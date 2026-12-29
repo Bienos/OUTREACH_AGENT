@@ -7,7 +7,7 @@ import unittest
 
 from starlette.testclient import TestClient
 
-from agents import store
+from agents import guard, store
 from engine import committee, company, dashboard, example, import_people
 from web import app as site
 
@@ -316,6 +316,12 @@ class Import(unittest.TestCase):
         self.run_it()
         self.write("contact_history", [["account_id", "kind", "date"], ["A2", "client", ""]]); self.run_it()
         self.assertEqual({(r[0], r[1]) for r in self.d.execute("select account_id, kind from contacts")}, {("A1", "written"), ("A2", "client")})
+
+    def test_a_file_never_takes_away_what_the_daily_check_found(self):
+        self.assertEqual(import_people.DAILY, guard.SOURCE)
+        self.d.execute("insert into contacts(account_id, kind, what, source) values ('A2', 'client', 'Elmtree', ?)", (guard.SOURCE,))
+        self.run_it()
+        self.assertEqual({(r[0], r[1]) for r in self.d.execute("select account_id, kind from contacts")}, {("A1", "written"), ("A1", "open deal"), ("A2", "client")})
 
     def test_what_we_do_not_understand_stops_everything(self):
         self.write("contact_history", [["account_id", "kind"], ["A1", "blorp"]])

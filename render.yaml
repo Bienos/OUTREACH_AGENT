@@ -27,6 +27,7 @@ services:
           property: connectionString
       - key: READER_LIMIT     # the most finds the Reader takes in one run, 0 turns it off
         value: "300"
+      # Added by hand in Render, never here: ANTHROPIC_API_KEY, PIPEDRIVE_API_TOKEN, LEMLIST_API_KEY
       - key: WORKERS
         value: "12"
       - key: PYTHONUNBUFFERED # shows the log while it works

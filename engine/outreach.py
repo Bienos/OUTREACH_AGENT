@@ -50,7 +50,7 @@ def blocked(account: dict, chosen: dict | None, b: dict, today) -> tuple[str, st
     if last:
         free = last + dt.timedelta(days=score.CFG["contacted_wait_days"])
         if free > today:
-            return "Wait", f"Someone there got an email from us on {last:%-d %B}. Free again on {free:%-d %B %Y}."
+            return "Wait", f"Someone there got a message from us on {last:%-d %B}. Free again on {free:%-d %B %Y}."
     q = next((b["queued"][k] for k in keys if k in b["queued"]), None)
     if q:
         return "In lemlist", f"Already in the campaign “{q}”."

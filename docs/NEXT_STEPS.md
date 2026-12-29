@@ -4,7 +4,7 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 
 ## 1. The last link: built
 The Closer picks the person and writes the lines, the Outreach page takes the decisions, and a test shows one invented company going from a news item to Ready. Still to do:
-- Refresh `contacts` and `blocks` from Pipedrive and lemlist every day. It needs a read-only key for each, from Pat. Until then a check counts for 7 days.
+- The daily check of Pipedrive and lemlist is built (`agents/guard.py`) and starts by itself when Pat has typed both keys into Render. Look at its first run together.
 - Find people for companies without a contact. Ask Pat first, it costs money.
 - Fill in size, sector and website of new companies.
 

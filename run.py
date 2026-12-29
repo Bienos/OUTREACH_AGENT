@@ -1,8 +1,9 @@
-"""python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, then write one line per company (close)
-python3 run.py search|match|check|close|status
+"""python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, once a day look in Pipedrive and lemlist, then write one line per company (close)
+python3 run.py search|match|check|guard|close|status
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
+python3 run.py leads file.xlsx   makes data/people.csv from an Excel download of the lead database, tab LEADS
 python3 run.py people data/   imports people.csv, contact_history.csv, do_not_contact.csv and signal_details.csv from that folder
                          A third word is the day they were taken from Pipedrive and lemlist, such as 2026-12-29. Without it the date of contact_history.csv counts
 python3 run.py web      shows the companies on http://127.0.0.1:8000, only on this computer (WEB_PORT)
@@ -14,12 +15,15 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import checker, closer, matcher, reader_ai, searcher, store
-from engine import company, example, import_people
+from agents import checker, closer, guard, matcher, reader_ai, searcher, store
+from engine import company, example, import_people, lead_sheet
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
     what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if what == "leads":                                               # only files, no database
+        lead_sheet.run(sys.argv[2] if len(sys.argv) > 2 else "")
+        raise SystemExit
     if what == "example":                                             # always its own file, never the real database
         file, server = file.parent / "example.db", ""
         if file.exists():
@@ -31,7 +35,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db = store.connect(server or str(file))
-    if server and what in ("search", "match", "check", "close", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "match", "check", "guard", "close", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -53,6 +57,8 @@ if __name__ == "__main__":
             print("Matcher ", matcher.Matcher(db).run())
     if what in ("check", "once"):
         print("Checker ", checker.run(db), flush=True)
+    if what in ("guard", "once"):
+        print("Guard   ", guard.run(db, force=what == "guard"), flush=True)
     if what == "people":
         import_people.run(db, sys.argv[2] if len(sys.argv) > 2 else "data/", sys.argv[3] if len(sys.argv) > 3 else "")
     if what in ("match", "check", "people"):
