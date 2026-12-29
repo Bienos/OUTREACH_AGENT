@@ -43,7 +43,8 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 One page per question, in `dashboard/`: Overview, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
 
 ## The company pages
-`python3 run.py web` shows them on http://127.0.0.1:8000, only on this computer, because they have no login yet. They only read.
+`python3 run.py web` shows them on http://127.0.0.1:8000, only on this computer, because they have no login yet. They send nothing. They save two things in our own database: who Pat puts in the buying committee, and if a signal is right.
+Every company has three tabs: Overview, Buying committee and Signal history. Pictures with invented companies are in `docs/screens/`.
 - `python3 run.py people data/` imports `people.csv`, `contact_history.csv`, `do_not_contact.csv` and `signal_details.csv`. The column names it accepts are in `config/import.json`. All or nothing: a column or word it does not know stops it. Running it again makes no doubles and keeps what Pat chose.
 - `engine/company.py` works out every number on the pages. The list reads one saved line per company (table `lines`), made again after each import, match and check, and once a day. `python3 run.py lines` does it by hand.
 - `python3 run.py example` makes `data/example.db` with 12 invented companies: `SIGNAL_DB=data/example.db python3 run.py web`.
