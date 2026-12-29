@@ -3,6 +3,10 @@ python3 run.py search|match|check|status
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
+python3 run.py people data/   imports people.csv, contact_history.csv, do_not_contact.csv and signal_details.csv from that folder
+python3 run.py lines    works out the line of every company again, for the list of companies
+python3 run.py web      shows the companies on http://127.0.0.1:8000, only on this computer (WEB_PORT)
+python3 run.py example  fills data/example.db with 12 invented companies. See them with SIGNAL_DB=data/example.db python3 run.py web
 python3 run.py move      copies data/signals.db (or SIGNAL_DB) into the empty Postgres database in DATABASE_URL"""
 import json
 import os
@@ -11,10 +15,15 @@ import sqlite3
 import sys
 
 from agents import checker, matcher, reader_ai, searcher, store
+from engine import company, example, import_people
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
     what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if what == "example":                                             # always its own file, never the real database
+        file, server = file.parent / "example.db", ""
+        if file.exists():
+            raise SystemExit(f"{file} is already there. Delete it to make a new one.")
     if os.environ.get("RENDER") and not server:                       # a file on the server is gone after each run
         raise SystemExit("DATABASE_URL is missing. Add it in Render, signal-engine, Environment.")
     if not server:
@@ -22,7 +31,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db = store.connect(server or str(file))
-    if server and what in ("search", "match", "check", "once", "move") and not db.only_run():
+    if server and what in ("search", "match", "check", "once", "move", "people", "lines") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
@@ -43,6 +52,17 @@ if __name__ == "__main__":
             print("Matcher ", matcher.Matcher(db).run())
     if what in ("check", "once"):
         print("Checker ", checker.run(db), flush=True)
+    if what == "people":
+        import_people.run(db, sys.argv[2] if len(sys.argv) > 2 else "data/")
+    if what in ("match", "check", "once", "people", "lines"):
+        print("Lines   ", company.refresh(db), "companies changed", flush=True)
+    if what == "example":
+        print(example.fill(db), f"invented companies in {file}. See them with: SIGNAL_DB={file} python3 run.py web")
+    if what == "web":
+        import web.app
+        db.close()
+        web.app.serve(server or str(file), int(os.environ.get("WEB_PORT", 8000)))
+        raise SystemExit
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)

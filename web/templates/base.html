@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}{% endblock %} | Signal engine</title>
+<link rel="stylesheet" href="/assets/brand.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="menu">
+  <a class="logo" href="/companies"><img src="/assets/logo-white.svg" width="144" height="36" alt="The Codest, to the list of companies"></a>
+  <nav aria-label="Menu"><a href="/companies"{% if menu == "companies" %} aria-current="page"{% elif menu == "company" %} class="in"{% endif %}>Companies</a></nav>
+  <p>Company data. Share it only inside The Codest.</p>
+</header>
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

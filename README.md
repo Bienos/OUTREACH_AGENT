@@ -42,6 +42,14 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 ## The website
 One page per question, in `dashboard/`: Overview, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
 
+## The company pages
+`python3 run.py web` shows them on http://127.0.0.1:8000, only on this computer, because they have no login yet. They only read.
+- `python3 run.py people data/` imports `people.csv`, `contact_history.csv`, `do_not_contact.csv` and `signal_details.csv`. The column names it accepts are in `config/import.json`. All or nothing: a column or word it does not know stops it. Running it again makes no doubles and keeps what Pat chose.
+- `engine/company.py` works out every number on the pages. The list reads one saved line per company (table `lines`), made again after each import, match and check, and once a day. `python3 run.py lines` does it by hand.
+- `python3 run.py example` makes `data/example.db` with 12 invented companies: `SIGNAL_DB=data/example.db python3 run.py web`.
+- `config/committee.json`: who holds which role. `config/company.json`: the words and questions on the page.
+- `dashboard/assets/` holds the fonts, the logo and `brand.css` for the dashboard and the company pages.
+
 ## What it can read
 News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed, EU tenders (TED) and Find a Tender. A new kind of source is one function in `agents/readers.py`.
 It follows robots.txt, waits between questions, and stops when a site says no. Sites that allow few questions get a small share per run (`per_run`).

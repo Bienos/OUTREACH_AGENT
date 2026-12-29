@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "marks.html" import state, out %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block main %}
+<p class="back"><a href="/companies">All companies</a></p>
+<h1{% if c.name|length > 45 %} class="long"{% endif %}>{{ c.name }}</h1>
+<p class="lead">{{ [c.sector or "Sector not known yet", c.country or "country not known yet", c.people|number ~ " people" if c.people else "size not known yet"]|join(", ") }}{% if c.website %}, {{ out(c.website, c.website|replace("https://", "")) }}{% endif %}</p>
+
+<section class="strip" aria-label="Score and next step">
+  <div class="score">
+    <h2>Score</h2>
+    {% if c.score is not none %}
+    <p class="big num">{{ c.score }}<small> of 100</small></p>
+    <dl>
+    {% for p in c.parts %}
+      <div><dt>{{ p.name }}</dt><dd>{% if p.points is none %}up to {{ p.max }}{% else %}<b>{{ p.points }}</b> of {{ p.max }}{% endif %}</dd><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="all" width="100" height="6"/><rect class="got" width="{{ 100 * (p.points or 0) / p.max }}" height="6"/></svg><dd class="say">{{ p.say }}</dd></div>
+    {% endfor %}
+    </dl>
+    {% else %}
+    <p class="big num">No score yet</p>
+    {% endif %}
+  </div>
+  <div class="answer">
+    <h2>Can we write today?</h2>
+    <p class="say num">{{ c.answer }}</p>
+    {{ state(c.state, tone) }}
+    {% if c.state_why %}<p>{{ c.state_why }}</p>{% endif %}
+    {% if c.step %}<p><span class="wrap">{{ out(c.step.link, c.step.say, "btn") }}</span></p>{% endif %}
+  </div>
+</section>
+
+<div class="cols">
+<div>
+  <section>
+    <h2>Why now</h2>
+    {% if c.why %}
+    <p class="reason">{{ c.why.text }}</p>
+    <p class="meta"><b>{{ c.why.short }}</b> <span>{{ c.why.date|date }}</span>{% if c.why.link %} {{ out(c.why.link, "Open the source") }}{% endif %}{% if c.why.standing %} <span class="chip look">{{ c.why.standing }}</span>{% endif %}</p>
+    <dl class="pairs">
+      <dt>What it means</dt><dd>{{ c.why.means or c.why.kind ~ "." }}</dd>
+      <dt>What to offer</dt><dd>{{ c.why.offer }}</dd>
+      <dt>Ask them</dt><dd class="ask">{{ c.why.ask }}</dd>
+    </dl>
+    {% else %}
+    <p>{{ c.state_why }}</p>
+    {% endif %}
+  </section>
+
+  {% if c.newest %}
+  <section>
+    <h2>Newest signals</h2>
+    <ol class="signals">
+    {% for s in c.newest %}
+      <li{% if s.wrong %} class="wrong"{% endif %}><time>{{ s.date|date(true) }}</time><div><b>{{ s.short }}</b><p>{{ s.text }}</p><p class="meta">{% if s.link %}{{ out(s.link, "Open the source") }}{% endif %}{% if s.standing %} <span class="chip look">{{ s.standing }}</span>{% endif %}</p></div><span class="pts">{% if s.wrong %}Not counted{% else %}{{ s.points|points }} points{% endif %}</span></li>
+    {% endfor %}
+    </ol>
+    {% if c.signals > c.newest|length %}<p class="meta">The newest {{ c.newest|length }} of {{ c.signals|number }}.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>What we know, what we don’t</h2>
+    <dl class="known">
+    {% for k in c.known %}
+      <div><dt>{{ k.ask }}</dt>{% if k.say %}<dd>{{ k.say }} <span class="meta">{{ k.signal.short }}, {{ k.signal.date|date(true) }}{% if k.signal.link %}. {{ out(k.signal.link, "Open the source") }}{% endif %}</span></dd>{% else %}<dd class="no">Not known yet</dd>{% endif %}</div>
+    {% endfor %}
+    </dl>
+  </section>
+</div>
+
+<aside aria-label="People, contact and facts">
+  {% if c.watch %}
+  <section class="watch"><h2>Watch out</h2><ul>{% for w in c.watch %}<li>{{ w }}</li>{% endfor %}</ul></section>
+  {% endif %}
+  <section>
+    <h2>People</h2>
+    <ul class="people">
+    {% for r in c.who %}
+      <li class="{{ 'empty' if not r.person }}{{ 'same' if r.same is defined }}"><h3{% if r.same is defined %} class="hide"{% endif %}>{% for n in r.roles %}{{ n if loop.first else ", " ~ n|lower }}{% endfor %}</h3>
+      {% if r.person %}{% set p = r.person %}
+        <div><b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span><span class="meta">{% if p.linkedin %}{{ out(p.linkedin, "LinkedIn") }}{% endif %}{% for x in p.reach if x != "LinkedIn" %}{% if p.linkedin or not loop.first %}, {% endif %}{{ x }}{% endfor %}. {{ p.sure }}.</span>{% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}</div>
+      {% else %}
+        <div>Nobody found yet<span class="meta">Look for: {{ r.look_for }}</span></div>
+      {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+    <p class="meta">{% if c.know %}We know {{ c.know|number }} {{ "person" if c.know == 1 else "people" }} there.{% else %}We know nobody there yet.{% endif %}</p>
+  </section>
+  <section>
+    <h2>Contact so far</h2>
+    {% if c.contacts %}
+    <ul class="contact">{% for x in c.contacts %}<li><b>{{ x.say }}</b>{% if x.what %}<span>{{ x.what }}</span>{% endif %}<span class="meta">{{ x.date|date if x.date else "Date not known yet" }}{% if x.link %}. {{ out(x.link, "Open") }}{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<p>No contact saved.</p>{% endif %}
+  </section>
+  <section>
+    <h2>Company facts</h2>
+    <dl class="facts">{% for f in c.facts %}<dt>{{ f.name }}</dt><dd>{% if f.value %}{{ f.value|number if f.name == "People" else f.value }}<span class="meta">From: {{ f.source }}</span>{% else %}Not known yet{% endif %}</dd>{% endfor %}<dt>Fits us</dt><dd>{{ fits_words[c.fits] }}<span class="meta">{{ c.fits_why }}</span></dd></dl>
+  </section>
+</aside>
+</div>
+{% endblock %}
