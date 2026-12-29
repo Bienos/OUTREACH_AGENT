@@ -234,6 +234,9 @@ class Campaigns(Base):
         v = self.view(); self.assertEqual(([c["id"] for c in v["campaigns"]], self.r["people in campaigns"]), (["run", "end"], 4))
         self.assertEqual({k: v["campaigns"][0][k] for k in ("people", "sent", "mails", "opened", "answered", "stopped", "bounced")}, {"people": 3, "sent": 2, "mails": 3, "opened": 1, "answered": 1, "stopped": 1, "bounced": 0})
 
+    def test_the_log_shows_counts_and_no_people(self):
+        t = dashboard.totals(self.d); self.assertEqual((t[0][0], t[0][1]["people"], t[0][1]["answered"]), ("run (running)", 3, 1)); self.assertNotIn("Anna", str(t))
+
     def test_one_campaign_email_by_email_and_every_person(self):
         v = self.view(id="run"); self.assertEqual([(s["step"], s["subject"], s["sent"], s["opened"], s["answered"]) for s in v["steps"]], [(1, "Your core system", 2, 1, 0), (2, "", 1, 0, 1)])
         self.assertEqual({p["name"]: p["result"] for p in v["list"]["rows"]}, {"Anna Reed": "answered", "Bo Reed": "stopped", "Cy Reed": "waiting"})

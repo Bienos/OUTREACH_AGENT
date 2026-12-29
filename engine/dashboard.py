@@ -263,6 +263,14 @@ def _numbers(people: list[dict]) -> dict:
     return {"people": len(people), "mails": sum(p["sent"] for p in people), **{k: sum(p[k] > 0 for p in people) for k in COUNTED}}
 
 
+def totals(db) -> list[tuple[str, dict]]:
+    """One line per campaign for the log. Counts only, no people."""
+    d, by = campaigns_of(db), collections.defaultdict(list)
+    for p in d["campaign_people"]:
+        by[p["campaign_id"]].append(p)
+    return [(f"{c['name']} ({c['status']})", _numbers(by[c["id"]])) for c in d["campaigns"]]
+
+
 def _steps(people: list[dict]) -> list[dict]:
     """What each email of the sequence brought. An answer belongs to the email it came after."""
     out = collections.defaultdict(lambda: collections.defaultdict(set))

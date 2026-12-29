@@ -19,7 +19,7 @@ import sqlite3
 import sys
 
 from agents import checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
-from engine import company, example, import_people, lead_sheet
+from engine import company, dashboard, example, import_people, lead_sheet
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -77,6 +77,8 @@ if __name__ == "__main__":
         print("Closer  ", closer.run(db), flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
         print("Lemlist ", lemlist.run(db), flush=True)
+        for name, n in dashboard.totals(db):                          # only counts, to compare with the numbers in lemlist
+            print("Campaign", name, n, flush=True)
     if what in ("write", "once"):
         print("Writer  ", writer.run(db, int(os.environ.get("WRITER_LIMIT") or 0)), dict(writer.USED), flush=True)
     if what in ("log", "once"):
