@@ -3,6 +3,7 @@ python3 run.py search|match|check|close|status
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
+python3 run.py leads file.xlsx   makes data/people.csv from an Excel download of the lead database, tab LEADS
 python3 run.py people data/   imports people.csv, contact_history.csv, do_not_contact.csv and signal_details.csv from that folder
                          A third word is the day they were taken from Pipedrive and lemlist, such as 2026-12-29. Without it the date of contact_history.csv counts
 python3 run.py web      shows the companies on http://127.0.0.1:8000, only on this computer (WEB_PORT)
@@ -15,11 +16,14 @@ import sqlite3
 import sys
 
 from agents import checker, closer, matcher, reader_ai, searcher, store
-from engine import company, example, import_people
+from engine import company, example, import_people, lead_sheet
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
     what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if what == "leads":                                               # only files, no database
+        lead_sheet.run(sys.argv[2] if len(sys.argv) > 2 else "")
+        raise SystemExit
     if what == "example":                                             # always its own file, never the real database
         file, server = file.parent / "example.db", ""
         if file.exists():

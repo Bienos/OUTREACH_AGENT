@@ -45,7 +45,7 @@ One page per question, in `dashboard/`: Overview, Outreach, Searches, Signals, P
 
 ## People, contacts and blocks
 One set of tables for the Outreach page and the company pages: `people`, `contacts` (written, campaign, open deal, client, in talks, colleague), `blocks` (emails and profiles that must never be contacted), `signal_details`, and `company_checks` (the day somebody last looked in Pipedrive and lemlist).
-They come from the four private CSV files: `python3 run.py people data/ 2026-12-29`, with the day the contact history was taken. For a computer that cannot reach the database, `tools/receive.py` takes the same files: put the SHA-256 of a one-time token into `IMPORT_TOKEN_SHA256` of the service `signal-engine-import`, resume it, send the files, suspend it again. The engine waits while it runs.
+They come from the four private CSV files: `python3 run.py people data/ 2026-12-29`, with the day the contact history was taken. Without `people.csv`: download the lead database as Excel and run `python3 run.py leads file.xlsx`, it makes the file from the tab LEADS. The import takes the files that are there and says which ones are missing. For a computer that cannot reach the database, `tools/receive.py` takes the same files: put the SHA-256 of a one-time token into `IMPORT_TOKEN_SHA256` of the service `signal-engine-import`, resume it, send the files, suspend it again. The engine waits while it runs.
 A database from the first Closer is moved to these tables by itself at the next start (`engine/old_tables.py`). Its old tables stay as `people_old` and `blocks_old`.
 
 ## The company pages
