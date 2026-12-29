@@ -29,7 +29,7 @@ Never in Git, in a file that is shared, or in a chat. On the server the Anthropi
 It runs on Render, in The Codest workspace, since 29 December 2026. `render.yaml` holds the settings.
 - `signal-engine-db`: its own Postgres database, closed to the internet. Only services in the same workspace reach it.
 - `signal-engine`: runs `python run.py once` at 10 past every hour and reads only the sources that are due. New code goes live when someone presses Deploy.
-- `signal-engine-site`: the website behind a password (`serve.py`). It only reads. The password is `DASHBOARD_PASSWORD` in its Environment. A new one logs everyone out.
+- `signal-engine-site`: the website behind a password (`serve.py`), with the company pages. It reads, and saves only what someone chooses there. The password is `DASHBOARD_PASSWORD` in its Environment. A new one logs everyone out.
 - The Reader takes up to `READER_LIMIT` finds per run. 0 turns it off.
 
 To start again with an empty database: `DATABASE_URL=... python3 run.py move` copies the SQLite file from a computer that reaches it. For a computer that does not, `tools/receive.py` takes the copy over HTTPS.
@@ -42,7 +42,7 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 - The Checker opens 150 links per run, 15 per site at most (`checker`).
 
 ## The website
-One page per question, in `dashboard/`: Overview, Outreach, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+One page per question, in `dashboard/`: Overview, Outreach, Companies, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
 
 ## People, contacts and blocks
 One set of tables for the Outreach page and the company pages: `people`, `contacts` (written, campaign, open deal, client, in talks, colleague), `blocks` (emails and profiles that must never be contacted), `signal_details`, and `company_checks` (the day somebody last looked in Pipedrive and lemlist).
@@ -51,7 +51,7 @@ They come from the four private CSV files: `python3 run.py people data/ 2026-12-
 A database from the first Closer is moved to these tables by itself at the next start (`engine/old_tables.py`). Its old tables stay as `people_old` and `blocks_old`.
 
 ## The company pages
-`python3 run.py web` shows them on http://127.0.0.1:8000, only on this computer, because they have no login yet. They send nothing. They save two things in our own database: who Pat puts in the buying committee, and if a signal is right.
+On the website they are under Companies, behind the same password (`serve.py` checks it and asks `web/app.py`). `python3 run.py web` shows them on http://127.0.0.1:8000, only on this computer and without a login. They send nothing. They save two things in our own database: who Pat puts in the buying committee, and if a signal is right.
 Every company has three tabs: Overview, Buying committee and Signal history. Pictures with invented companies are in `docs/screens/`.
 - `python3 run.py people data/` imports `people.csv`, `contact_history.csv`, `do_not_contact.csv` and `signal_details.csv`. The column names it accepts are in `config/import.json`. All or nothing: a column or word it does not know stops it. Running it again makes no doubles and keeps what Pat chose.
 - `engine/company.py` works out every number on the pages. The list reads one saved line per company (table `lines`), written together with the Outreach line, so both screens always say the same. It is made again after each import, match and check, and once a day. `python3 run.py close` does it by hand.

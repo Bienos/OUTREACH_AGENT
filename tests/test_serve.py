@@ -1,9 +1,13 @@
 import http.client
 import http.server
+import tempfile
 import threading
 import unittest
 
 import serve
+from agents import store
+from engine import example
+from web import app
 
 
 class Door(unittest.TestCase):
@@ -66,6 +70,58 @@ class Door(unittest.TestCase):
 
     def test_no_password_no_site(self):
         with self.assertRaises(SystemExit): serve.Site("", str)
+
+
+class Companies(unittest.TestCase):
+    """The company pages behind the same door, with the invented companies."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
+        self.file = folder.name + "/example.db"
+        db = store.connect(self.file); example.fill(db)
+        self.account, self.signal = db.execute("select account_id, id from signals order by id").fetchone()
+        db.close()
+        pages = app.make(self.file, online=True)
+        self.site = serve.Site("a long password", lambda: "numbers", lambda path, data, query: data, companies=lambda *ask: app.answer(pages, *ask))
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), serve.make(self.site))
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close); self.addCleanup(self.server.shutdown)
+        self.ticket = f"ticket={self.site.ticket()}"
+
+    ask = Door.ask
+
+    def reviews(self):
+        db = store.connect(self.file)
+        try: return [tuple(r) for r in db.execute("select signal_id, answer from signal_reviews where signal_id = ?", (self.signal,))]
+        finally: db.close()
+
+    def test_every_company_page_needs_the_password(self):
+        one = f"/companies/{self.account}"
+        for path in ("/companies", one, one + "/committee", one + "/signals", "/static/app.css"):
+            shut, open_ = self.ask("GET", path), self.ask("GET", path, Cookie=self.ticket)
+            self.assertIn('name="password"', shut[2], path); self.assertEqual(open_[0], 200, path); self.assertNotIn('name="password"', open_[2], path)
+        code, headers, html = self.ask("GET", "/companies?sort=name", Cookie=self.ticket)
+        self.assertIn(f'href="{one}"', html); self.assertIn('href="/outreach"', html); self.assertIn(" UTC", html)
+        self.assertEqual((headers["Cache-Control"], headers["X-Frame-Options"]), ("no-store", "DENY")); self.assertIn("script-src 'self'", headers["Content-Security-Policy"])
+        self.assertEqual(self.ask("GET", "/companies/nobody", Cookie=self.ticket)[0], 404)
+        self.assertEqual(self.ask("GET", "/companies/", Cookie=self.ticket)[0], 200)
+        for path in ("/static/../app.py", "/static/%2e%2e/app.py", "/static/..%2f..%2fserve.py"):
+            self.assertEqual(self.ask("GET", path, Cookie=self.ticket)[0], 404, path)
+
+    def test_a_button_needs_the_password_and_our_own_page(self):
+        path, form = f"/companies/{self.account}/signals/{self.signal}", {"Content-Type": "application/x-www-form-urlencoded"}
+        self.ask("POST", path, "answer=", Cookie=self.ticket, **form); self.assertEqual(self.reviews(), [])
+        self.assertEqual(self.ask("POST", path, "answer=right", **form)[1]["Location"], "/")
+        self.assertEqual(self.ask("POST", path, "answer=right", Cookie=self.ticket, Origin="https://other.example", **form)[0], 400)
+        self.assertEqual(self.ask("POST", path, "answer=right", Cookie=self.ticket, **form, **{"Sec-Fetch-Site": "cross-site"})[0], 403)
+        self.assertEqual(self.reviews(), [])
+        code, headers, _ = self.ask("POST", path, "answer=right", Cookie=self.ticket, Origin=f"https://127.0.0.1:{self.server.server_port}", **form)
+        self.assertEqual((code, headers["Location"]), (303, f"/companies/{self.account}/signals#s{self.signal}"))
+        self.assertEqual(self.reviews(), [(self.signal, "right")])
+
+    def test_a_broken_database_says_so(self):
+        def broken(*ask): raise OSError("no database")
+        self.site.companies = broken
+        self.assertEqual(self.ask("GET", "/companies", Cookie=self.ticket)[0], 503)
 
 
 if __name__ == "__main__":

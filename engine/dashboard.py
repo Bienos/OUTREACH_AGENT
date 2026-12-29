@@ -259,7 +259,7 @@ def page(path: str, d: dict, query: str = "") -> str:
     q = {k: v[0][:200].strip() for k, v in up.parse_qs(query).items()}
     if "pair" in q:
         q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
-    nav = "".join(f'<a href="{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, (_, t) in PAGES.items())
+    nav = "".join(f'<a href="{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, (_, t) in PAGES.items()).replace('<a href="/searches"', '<a href="/companies">Companies</a><a href="/searches"')          # the company pages are their own program: web/app.py
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
     html = (HERE / "base.html").read_text()
     for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": nav, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():

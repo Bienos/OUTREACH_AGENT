@@ -1,5 +1,6 @@
-"""The company pages: python3 run.py web. They only listen on this computer, because there is no login yet.
+"""The company pages. python3 run.py web shows them on this computer only, without a login. On the server they stand behind the password of serve.py, which asks them through 'answer'.
 They save two things, both in our own database: who Pat puts in the buying committee, and if a signal is right. Nothing is sent to anyone."""
+import asyncio
 import datetime as dt
 import pathlib
 import threading
@@ -32,23 +33,27 @@ def month(text: str) -> str:
     return f"{dt.date.fromisoformat(text + '-01'):%B %Y}" if text[:1].isdigit() else text
 
 
-def moment(text) -> str:
-    """The database keeps UTC. The screen shows the time on this computer."""
+def moment(text, zone=None) -> str:
+    """The database keeps UTC. The screen shows the time on this computer, or says UTC when the page comes from the server."""
     try:
-        t = dt.datetime.fromisoformat(str(text)[:19]).replace(tzinfo=dt.timezone.utc).astimezone()
+        t = dt.datetime.fromisoformat(str(text)[:19]).replace(tzinfo=dt.timezone.utc).astimezone(zone)
     except ValueError:
         return "Not known yet"
-    return f"{t.day} {t:%B} {t.year}, {t:%H:%M}"
+    return f"{t.day} {t:%B} {t.year}, {t:%H:%M}" + (" UTC" if zone else "")
 
 
-def make(where: str, today=dt.date.today) -> FastAPI:
-    """where: a SQLite file or a Postgres address. today: a function, so that tests can choose the day."""
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
+    """where: a SQLite file or a Postgres address. today: a function, so that tests can choose the day.
+    online: part of the website. The menu leads back to its pages, times are in UTC, and the engine works out the list, not the page."""
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])                              # a strange website can't reach this one through the browser
     app.mount("/static", StaticFiles(directory=HERE / "static"))
     files = dashboard.assets()                                                                                       # fonts, logo and brand.css, the same files as the dashboard
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
     pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}")
+    pages.globals.update(site=[(p, t) for p, (_, t) in dashboard.PAGES.items()] if online else [])
+    if online:
+        pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
     busy = threading.Lock()
 
     @contextmanager
@@ -111,7 +116,7 @@ def make(where: str, today=dt.date.today) -> FastAPI:
         q = given(request, FILTERS)
         with opened() as db:
             d = company.companies(db, q, today())
-        if d["at"] and old(d["at"]) and not busy.locked():
+        if not online and d["at"] and old(d["at"]) and not busy.locked():
             threading.Thread(target=again, daemon=True).start()
 
         def to(**change) -> str:
@@ -161,6 +166,28 @@ def make(where: str, today=dt.date.today) -> FastAPI:
     return app
 
 
+def answer(app: FastAPI, method: str, path: str, query: str = "", body: bytes = b"", headers: dict | None = None) -> tuple[int, dict, bytes]:
+    """Asks the pages one question inside this program, without a port. Whoever calls this has checked the login and where a button was pressed."""
+    out, sent = {"status": 500, "headers": {}, "body": b""}, []
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "http", "path": up.unquote(path), "raw_path": path.encode(), "root_path": "", "query_string": query.encode(),
+             "headers": [(k.lower().encode(), v.encode("latin-1")) for k, v in {**(headers or {}), "Host": "localhost", "Content-Length": str(len(body))}.items()], "client": ("127.0.0.1", 0), "server": ("localhost", 80)}
+
+    async def receive():
+        if sent:
+            await asyncio.Event().wait()                                                                             # nothing more comes, and the visitor is still there
+        sent.append(True)
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    async def send(m):
+        if m["type"] == "http.response.start":
+            out.update(status=m["status"], headers={k.decode().title(): v.decode("latin-1") for k, v in m["headers"]})
+        elif m["type"] == "http.response.body":
+            out["body"] += m.get("body", b"")
+
+    asyncio.run(app(scope, receive, send))
+    return out["status"], out["headers"], out["body"]
+
+
 def serve(where: str, port: int = 8000) -> None:
     import uvicorn
     app = make(where)
@@ -171,4 +198,4 @@ def serve(where: str, port: int = 8000) -> None:
         print("Working out the list of companies", flush=True)
         app.state.again()
     print(f"The companies are on http://127.0.0.1:{port}/companies. Stop with Ctrl+C.", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")                                               # only this computer, until there is a login
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")                                               # only this computer, because this way has no login

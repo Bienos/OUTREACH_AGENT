@@ -30,7 +30,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Status of both agents: last run, sources read, finds waiting, sources that stopped. Done: `serve.py`, behind one password. Later: one login per person.
 - Done: Right, Wrong company and Not a real reason on every signal in the company pages. The dashboard counts them.
 - Done: separate pages, all signals from the sheet and the engine in one list, the plan of the next batches, patterns over time and a how-to.
-- Done: the list of companies and one page per company, `python3 run.py web`. Still to do: the login, and the campaign step.
+- Done: the list of companies and one page per company, on the website behind the same password. Still to do: the campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
 ## 7. lemlist

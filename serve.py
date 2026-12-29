@@ -1,4 +1,4 @@
-"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the Outreach page.
+"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the Outreach page and the company pages.
 DASHBOARD_PASSWORD (12 characters or more) and DATABASE_URL (or SIGNAL_DB for a file) come from the server's own settings."""
 import base64
 import collections
@@ -22,10 +22,10 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
-        self.password, self.build, self.draw, self.decide = password.encode(), build, draw, decide
+        self.password, self.build, self.draw, self.decide, self.companies = password.encode(), build, draw, decide, companies
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
         self.lock, self.data, self.at, self.wrong = threading.Lock(), None, 0.0, collections.defaultdict(list)
@@ -68,6 +68,10 @@ def only_this_script(html: str) -> str:
     return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
+def of_companies(path: str) -> bool:
+    return path == "/companies" or path.startswith(("/companies/", "/static/"))
+
+
 def make(site: Site):
     class Handler(http.server.BaseHTTPRequestHandler):
         timeout = 20
@@ -104,6 +108,8 @@ def make(site: Site):
                 return self.send(200, "ok")
             if path == "/logout":
                 return self.send(303, Location="/", Set_Cookie="ticket=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
+            if site.companies and of_companies(path):
+                return self.company(path, url.query) if self.inside() else self.login()
             if path not in dashboard.PAGES:
                 return self.send(303, Location="/")
             if not self.inside():
@@ -118,10 +124,14 @@ def make(site: Site):
 
         def do_POST(self):
             size = self.headers.get("Content-Length", "")
-            path, origin = up.urlparse(self.path).path, self.headers.get("Origin", "")
-            if path not in ("/login", "/decide") or not size.isdigit() or int(size) > 8000 or (path == "/decide" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
+            url, origin = up.urlparse(self.path), self.headers.get("Origin", "")
+            path = url.path
+            company = bool(site.companies) and path.startswith("/companies/")
+            if not (path in ("/login", "/decide") or company) or not size.isdigit() or int(size) > 8000 or (path != "/login" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
                 self.close_connection = True
                 return self.send(400)
+            if company:
+                return self.company(path, url.query, self.rfile.read(int(size))) if self.inside() else self.send(303, Location="/")
             form = {k: v[0] for k, v in up.parse_qs(self.rfile.read(int(size)).decode("utf8", "replace")).items()}
             if path == "/decide":
                 return self.decided(form) if self.inside() else self.send(303, Location="/")
@@ -132,6 +142,18 @@ def make(site: Site):
                 return self.send(303, Location="/", Set_Cookie=f"ticket={site.ticket()}; Path=/; Max-Age={DAYS * 86400}; HttpOnly; Secure; SameSite=Lax")
             time.sleep(0.5)
             self.login(*((429, "Too many tries. Wait 15 minutes.") if r == "wait" else (401, "That password is not right.")))
+
+        def company(self, path, query, body=b""):
+            """The login and the origin were checked. The company pages answer, and their own headers count."""
+            try:
+                code, headers, data = site.companies("POST" if self.command == "POST" else "GET", path.rstrip("/"), query, body, {k: self.headers[k] for k in ("Content-Type", "Sec-Fetch-Site") if self.headers.get(k)})
+            except Exception as e:
+                print("company page failed:", type(e).__name__, str(e)[:200], flush=True)
+                return self.send(503, "<p>The database did not answer. Please go back and try again in a minute.</p>")
+            if self.command == "POST":
+                site.at = 0.0                                                                    # the other pages count again, so that they say the same
+            headers.pop("Content-Length", None)
+            self.send(code, data, **headers)
 
         def decided(self, form):
             get = lambda k: form.get(k, "")
@@ -171,6 +193,13 @@ def decide(*what) -> bool:
         db.close()
 
 
+def companies():
+    """The company pages, on the same database as the other pages."""
+    from web import app
+    pages = app.make(os.environ.get("DATABASE_URL", "") or os.environ.get("SIGNAL_DB", "data/signals.db"), online=True)
+    return lambda *ask: app.answer(pages, *ask)
+
+
 def first_look(site: Site):
     """Counts everything once at the start: the first visitor waits less, and the log shows whether the database answers."""
     t = time.time()
@@ -182,7 +211,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide)
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies())
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

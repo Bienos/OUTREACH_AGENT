@@ -130,3 +130,6 @@ blockquote{margin:0;padding:4px 0 4px 14px;border-left:4px solid var(--line);col
 .filters.small,.filters.small:has(.tick){grid-template-columns:minmax(0,1fr)}
 .wide{display:none!important}.filters .wide{display:block!important}.narrow{display:block!important}
 .history>li{grid-template-columns:minmax(0,1fr)}.history .when{flex-direction:row;flex-wrap:wrap;gap:4px 14px}}
+
+/* on the website the menu also leads to the other pages: on a phone they stand next to each other under the logo */
+@media(max-width:800px){.menu:has(nav a+a){flex-wrap:wrap;row-gap:12px}.menu:has(nav a+a) nav{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 4px;margin:0 -12px}.menu nav a+a{padding-inline:12px}}
