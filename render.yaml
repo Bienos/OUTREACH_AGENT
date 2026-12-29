@@ -31,23 +31,3 @@ services:
         value: "12"
       - key: PYTHON_VERSION
         value: 3.13.5
-
-  # Temporary: takes the first copy of the data, see tools/receive.py. Goes away when the copy is done.
-  - type: web
-    name: signal-engine-import
-    runtime: python
-    region: frankfurt
-    plan: free
-    autoDeployTrigger: "off"
-    buildCommand: pip install -r requirements.txt
-    startCommand: python tools/receive.py
-    healthCheckPath: /
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: signal-engine-db
-          property: connectionString
-      - key: IMPORT_TOKEN_SHA256   # a fingerprint, the token itself is not here
-        value: 9855c759857684b8a867f74bba58306c43d7b575c96b9c811d01a0fe0513a579
-      - key: PYTHON_VERSION
-        value: 3.13.5

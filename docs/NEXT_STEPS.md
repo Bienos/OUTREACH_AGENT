@@ -9,20 +9,12 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 - Add `agents/closer.py`: takes new signals, picks the person, scores, writes one row per company into `outreach`.
 - **Done when** `run.py once` ends with outreach rows, and a test shows one invented company going from a news item to Ready.
 
-## 2. Database in Supabase
-Ready in the code: `agents/store.py` speaks Postgres, `run.py move` copies the data, row level security is on. Still to do: the project itself.
-- Move `store.sql` to Postgres. Keep SQLite for tests.
-- Several workers may run at once: take finds with `for update skip locked`.
-- Row level security on for every table. The server key stays on the server.
-- Ask Pat before creating the project, and tell him the price.
-- **Done when** the data from `data/signals.db` is in Supabase and `run.py once` works against it.
+## 2. Own database: done
+Postgres on Render, not Supabase: the free Supabase plan was already full, and here it stands next to the engine. All rows were copied and counted on 29 December 2026.
 
-## 3. Server with a timer
-Ready in the code: `render.yaml`, one run at a time. Still to do: the service itself, and telling Pat when a source stops.
-- Search and match twice a day. Google News and Workable in small shares every hour (`per_run` in `config/look_for.json`).
-- One run at a time. A run that dies is picked up by the next one.
-- Tell Pat when a source that gave signals before stops working.
-- Ask Pat before creating the service, and tell him the price.
+## 3. Server with a timer: running, still to be watched
+- Runs every hour and reads only what is due. One run at a time. A run that dies is picked up by the next one.
+- Still to do: tell Pat when a source that gave signals before stops working.
 - **Done when** it ran for 3 days by itself and the table `runs` shows it.
 
 ## 4. The Reader

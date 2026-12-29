@@ -19,12 +19,15 @@ First time: `pip install -r requirements.txt`, then `python3 run.py seed` for th
 Settings: `SIGNAL_DB` (path of the database), `DATABASE_URL` (Postgres, used in place of the file), `ANTHROPIC_API_KEY` and `READER_LIMIT` (for the Reader, 0 is off), `LIMIT`, `READERS`, `WORKERS`.
 
 ## Where the keys go
-Never in Git, in a file that is shared, or in a chat. On the server they are typed into Render: open the service `signal-engine`, then Environment. The two secrets are `DATABASE_URL` and `ANTHROPIC_API_KEY`. On a laptop they go into `.env`, which Git ignores.
+Never in Git, in a file that is shared, or in a chat. On the server the Anthropic key is typed into Render: open the cron job `signal-engine`, then Environment, and add `ANTHROPIC_API_KEY`. The database address is filled in by Render. On a laptop both go into `.env`, which Git ignores.
 
-## Put it on the server
-1. Make an empty Supabase project of its own, in Frankfurt. Copy the Session pooler address from Connect.
-2. `DATABASE_URL=... python3 run.py move` copies `data/signals.db` and counts both sides. It stops when the new database is not empty.
-3. In Render: New, Blueprint, this repository. `render.yaml` holds the settings, and Render asks for the two secrets.
+## The server
+It runs on Render, in The Codest workspace, since 29 December 2026. `render.yaml` holds the settings.
+- `signal-engine-db`: its own Postgres database, closed to the internet. Only services in the same workspace reach it.
+- `signal-engine`: runs `python run.py once` at 10 past every hour and reads only the sources that are due. New code goes live when someone presses Deploy.
+- The Reader is off while `READER_LIMIT` is 0.
+
+To start again with an empty database: `DATABASE_URL=... python3 run.py move` copies the SQLite file from a computer that reaches it. For a computer that does not, `tools/receive.py` takes the copy over HTTPS.
 
 ## What it can read
 News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed, EU tenders (TED) and Find a Tender. A new kind of source is one function in `agents/readers.py`.
