@@ -10,7 +10,7 @@ import pathlib
 import statistics
 import urllib.parse as up
 
-from . import enrich, linkedin, message, outreach, score, talks
+from . import alarm, enrich, linkedin, message, outreach, score, talks
 from .text import first_link
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
@@ -358,7 +358,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
-        "mark": mark(db), "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "mark": mark(db), "alarms": [*alarm.agents(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
@@ -429,7 +429,7 @@ def _cut(rows: list, q: dict, name: str) -> dict:
 def view(name: str, d: dict, q: dict) -> dict:
     """Only what this page shows. 9,000 signals would be too much for one page, so the server filters and cuts."""
     has = lambda *k: {x: d[x] for x in k}
-    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", "")}
+    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
     if name == "overview":
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
         chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **{k: d["results"]["total"][k] for k in ("sent", "answered", "meeting", "held")}}

@@ -17,6 +17,10 @@ Finds companies that are about to buy software work, and turns each one into a l
 12. **Desk** (`agents/desk.py`): what the buttons on Messages and Conversations do, only in our own database.
 13. **Pipedrive log** (`agents/crm.py`, `config/pipedrive.json`): one lead with one note for a meeting where someone pressed the button. Off.
 
+## When something breaks
+Rules in `config/alarm.json`, work in `engine/alarm.py`. The dashboard shows every open problem on top of each page: a part of the engine that did not finish, a source that gave signals before and failed twice in a row, and no sign of the engine for 3 hours. A new problem also ends the run on Render as failed, after everything is saved. Render then sends a mail, if its notifications are on for failures (Render, Integrations, Notifications). The same problem fails only one run. If the engine never starts, only the website can show it.
+A source that can be read but gives nothing any more, for example after a redesign, is not seen yet.
+
 ## Email, LinkedIn or both
 Pat chooses the way for each person on Outreach, and can change it on Messages until the person is in lemlist or was written to. A change takes the approval of the texts back. When a text is missing, the Writer writes the set again, which costs money. Email is offered only where `email_first` in `config/target.json` allows it and the address is checked. The steps and days that the pages show are in `config/campaigns.json`. The emails go out on the days set in lemlist, so change them there first.
 

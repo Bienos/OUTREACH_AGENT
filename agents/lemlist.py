@@ -137,6 +137,12 @@ def answers(db, api, today: dt.date) -> dict:
     return dict(n)
 
 
+def mailboxes(c: dict) -> set[str]:
+    """The addresses a campaign sends from. lemlist names them on the sender, or in a list below the sender."""
+    senders = [s for s in c.get("senders") or [] if isinstance(s, dict)]
+    return {(x.get("email") or "").lower() for s in senders for x in (s.get("mailboxes") or [s])} - {""}
+
+
 def not_now(db, api, campaign: str, today: dt.date) -> str:
     """'' when people may be added, else why not. A campaign that can't be read counts as no, and the others go on."""
     try:
@@ -159,6 +165,9 @@ def _why_not(db, api, campaign: str, today: dt.date) -> str:
         return "Nobody counted lately what bounced"
     if bad := next((over(r) for r in rows if r["value"] == campaign and over(r)), None):
         return "The campaign crossed a stop line: " + bad[0]
+    ours = mailboxes(c)                                                                # when lemlist names none, every mailbox counts: waiting costs less than a mailbox that ends in spam
+    if bad := next((f"{r['value']}: {over(r)[0]}" for r in rows if r["kind"] == "mailbox" and (not ours or r["value"] in ours) and over(r)), None):
+        return "A mailbox of this campaign crossed a stop line: " + bad
     return ""
 
 

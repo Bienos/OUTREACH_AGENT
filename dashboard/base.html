@@ -121,6 +121,7 @@ section{padding-block:26px}h1,.hero h1{font-size:26px}h2{font-size:22px}
 .heat td:first-child,.heat th:first-child{position:sticky;left:0;background:var(--white);min-width:120px}}
 @media(max-width:900px){.line{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.scroll table{min-width:640px}.two .scroll table{min-width:0}a.bar1{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 44px;font-size:14px}.plan{grid-template-columns:repeat(12,minmax(0,1fr));row-gap:18px}.plan div{grid-template-rows:20px 80px 22px}.terms{grid-template-columns:minmax(0,1fr)!important}.terms dd{border:0!important;padding-top:0!important}}
+.alarm{max-width:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:18px 0 0;padding:12px 16px;background:var(--white);border-left:5px solid var(--orange);box-shadow:4px 4px 30px #00000014}.alarm span:nth-child(2){flex:1 1 260px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -175,6 +176,8 @@ const who = s => [el('b', {}, s.company), el('small', {}, [s.country, s.people ?
 const took = r => { if (!r.ended) return 'Not finished'; const s = Math.round((new Date(r.ended.replace(' ', 'T') + 'Z') - new Date(r.started.replace(' ', 'T') + 'Z')) / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
 </script>
 <main>
+<div class="in" id="alarms" role="alert"></div>
+<script>$('alarms').append(...D.alarms.map(a => el('p', {class: 'alarm'}, chip('look', 'Needs a look'), el('span', {}, a.say), el('a', {href: a.to}, 'Show'))));</script>
 <!--PAGE-->
 </main>
 <!--ONWARD-->
