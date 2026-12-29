@@ -134,8 +134,19 @@ def build() -> str:
         db.close()
 
 
+def first_look(site: Site):
+    """Writes the page once at the start: the first visitor waits less, and the log shows whether the database answers."""
+    t = time.time()
+    try:
+        print("The page is ready:", len(site.show()) // 1000, "kB,", round(time.time() - t, 1), "seconds", flush=True)
+    except Exception as e:
+        print("The page could not be made:", type(e).__name__, str(e)[:200], flush=True)
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(Site(os.environ.get("DASHBOARD_PASSWORD", ""), build)))
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build)
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
+    threading.Thread(target=first_look, args=(site,), daemon=True).start()
     server.serve_forever()
