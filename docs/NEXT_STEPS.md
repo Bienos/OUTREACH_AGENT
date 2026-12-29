@@ -18,9 +18,8 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - **Done when** it ran for 3 days by itself and the table `runs` shows it.
 
 ## 4. The Reader
-- Needs an Anthropic key from Pat, set on the server only.
-- Try it on 50 waiting finds first. Show Pat the answers and the cost before it runs on all.
-- **Done when** at least 9 of 10 answers in that try are right.
+- On since 29 December 2026. Pat added the key and chose to start without a trial.
+- Still to do: check a part of its answers by hand. **Done when** at least 9 of 10 are right.
 
 ## 5. More company pages
 - Readers for Workday and SuccessFactors job pages, then npm and similar sites as a second reason, never as a reason alone (`engine/devsites.py`).

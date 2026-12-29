@@ -1,5 +1,5 @@
 # The engine and its own database on Render. Every hour the engine reads only the sources that are due, so most runs are short.
-# The AI Reader is off until ANTHROPIC_API_KEY is added by hand: Render, signal-engine, Environment. Never put a key in this file.
+# The AI Reader needs ANTHROPIC_API_KEY, added by hand: Render, signal-engine, Environment. Never put a key in this file.
 databases:
   - name: signal-engine-db
     region: frankfurt
@@ -25,8 +25,8 @@ services:
         fromDatabase:
           name: signal-engine-db
           property: connectionString
-      - key: READER_LIMIT     # 0 keeps the Reader off. First try it on 50, then decide
-        value: "0"
+      - key: READER_LIMIT     # the most finds the Reader takes in one run, 0 turns it off
+        value: "300"
       - key: WORKERS
         value: "12"
       - key: PYTHON_VERSION
