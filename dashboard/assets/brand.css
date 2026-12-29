@@ -1,0 +1,20 @@
+/* The Codest's look, in one place: fonts, colours, links, the main button and the state marks. Used by the dashboard (serve.py) and the company pages (web/). */
+@font-face{font-family:Iosevka;font-weight:900;src:url(/assets/iosevka-900.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:400;src:url(/assets/fira-400.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:700;src:url(/assets/fira-700.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:400;src:url(/assets/fira-ext-400.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Fira Sans";font-weight:700;src:url(/assets/fira-ext-700.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+/* Values from The Codest design system, tokens.json. Pink is for actions only. */
+:root{color-scheme:light;--navy:#0d124c;--pink:#f2096e;--pink-hover:#cc085d;--white:#fff;--text:#3e4070;--purple:#b87dff;--orange:#ff584d;--blue-tint:#f6f7ff;--pink-tint:#f6f1fb;--peach:#fff2f1;--line:rgba(13,18,76,.15);--grey:#909090;--grey-light:#e4e4e4;--on-navy:rgba(255,255,255,.8);--on-navy-line:rgba(255,255,255,.4);--display:Iosevka,ui-monospace,monospace;--body:"Fira Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+a{color:var(--navy);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
+.btn{display:inline-block;margin-top:30px;font:900 18px/19px var(--display);text-transform:uppercase;text-decoration:none;text-align:center;color:var(--white);background:var(--pink);border:2px solid var(--pink);padding:14px 40px;cursor:pointer}
+.wrap{position:relative;isolation:isolate;display:inline-block}
+.wrap::after{content:"";position:absolute;z-index:-1;inset:34px -4px -4px 4px;border:2px solid var(--pink)}
+.btn:hover{background:var(--pink-hover);border-color:var(--pink-hover)}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;line-height:1.3;color:var(--navy);white-space:nowrap}
+.chip::before{content:"";flex:none;width:11px;height:11px;background:var(--navy);border:2px solid var(--navy)}
+.chip.look::before{background:var(--orange);border-color:var(--orange);transform:rotate(45deg)}
+.chip.off::before{background:none;border-color:var(--grey)}
+[hidden]{display:none!important}

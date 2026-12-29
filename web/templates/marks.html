@@ -1,0 +1,2 @@
+{% macro state(name, tone) %}<span class="chip {{ tone.get(name, 'off') }}">{{ name }}</span>{% endmacro %}
+{% macro out(url, words, cls="") %}<a{% if cls %} class="{{ cls }}"{% endif %} href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ words }}<span class="hide"> (opens in a new tab)</span></a>{% endmacro %}

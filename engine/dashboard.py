@@ -136,7 +136,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
 
     second = {r[0] for r in db.execute("select distinct signal_id from proofs")}
     seen = {r["signal_id"]: r for r in db.execute("select signal_id, state, note, words, at from checks")}
-    rows, by_source, reviewed = [], collections.Counter(), 0
+    rows, by_source, reviewed = [], collections.Counter(), one("select count(*) from signal_reviews")
     for r in db.execute("select s.id, a.name, a.country, a.sector, a.people, s.signal, s.title, s.proof, s.link, s.published, s.sure, s.how, s.fits, s.fits_why, s.points, s.state, s.source_id, s.saved_at from signals s join accounts a on a.id = s.account_id"):
         own, c = r["source_id"] is not None, seen.get(r["id"])
         p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened" if c and c["state"] == "named" else ""}, date)
@@ -144,7 +144,6 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         link = r["link"] or ""
         link = link if link.startswith("http") and " " not in link else first_link(link)
         by_source[r["source_id"]] += own
-        reviewed += own and r["state"] != "new"
         rows.append({"company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": r["title"], "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
                      "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet",
                      "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
@@ -263,5 +262,5 @@ def page(path: str, d: dict, query: str = "") -> str:
 
 
 def assets() -> dict[str, tuple[bytes, str]]:
-    kinds = {".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
+    kinds = {".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
     return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds}

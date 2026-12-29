@@ -1,0 +1,24 @@
+{
+  "about": "How the private CSV files are read. For each field: the column names that are accepted, first match wins. A file without a needed column is refused, and nothing is saved.",
+  "people": {
+    "file": "people.csv", "needed": ["account_id", "title", "may_write"],
+    "columns": {"id": ["person_id", "contact_id", "lead_id", "id"], "account_id": ["account_id"], "first": ["first_name", "first"], "last": ["last_name", "last"], "name": ["full_name", "name", "person"], "title": ["job_title", "title"], "team": ["team", "department"], "level": ["level", "seniority"],
+      "country": ["country", "person_country"], "linkedin": ["linkedin", "linkedin_url", "profile"], "email": ["email", "email_address"], "email_state": ["email_state", "email_status"], "since": ["since", "in_job_since"], "may_write": ["may_write"], "why_not": ["why_not", "may_write_why", "reason", "note"]}
+  },
+  "contacts": {
+    "file": "contact_history.csv", "needed": ["account_id", "kind"],
+    "columns": {"account_id": ["account_id"], "person": ["person_id", "contact_id", "email", "person"], "kind": ["kind", "type"], "date": ["date", "last_date", "contacted_at"], "what": ["what", "campaign", "details", "name", "owner"], "source": ["source", "where"]},
+    "kinds": {"written": ["written", "contacted", "email", "email sent", "message", "wrote", "wrote to them", "linkedin"], "campaign": ["campaign", "in campaign", "queued", "in lemlist"], "open deal": ["open deal", "deal"], "client": ["client", "customer"], "in talks": ["in talks", "talks", "talk"], "colleague": ["colleague", "owned by a colleague", "owner", "owned by colleague", "colleague owns"]}
+  },
+  "blocks": {
+    "file": "do_not_contact.csv", "needed": [],
+    "columns": {"email": ["email", "email_address"], "linkedin": ["linkedin", "linkedin_url", "profile"], "kind": ["kind", "type"], "value": ["value", "email_or_profile"], "note": ["reason", "why", "note"], "source": ["source"]}
+  },
+  "signal_details": {
+    "file": "signal_details.csv", "needed": ["signal_id", "account_id"],
+    "columns": {"signal_id": ["db_signal_id"], "account_id": ["account_id"], "category": ["category"], "text": ["text", "what_happened", "happened"], "means": ["means", "what_it_means"], "proof": ["proof", "how_checked", "checked"], "can_use": ["use", "can_use", "can_we_use_it"], "fits": ["fits", "fits_us"],
+      "country": ["country", "signal_country"], "person": ["person", "person_name"], "title": ["person_title", "job_title", "title"], "sure": ["person_sure", "sure", "how_sure"], "why": ["person_why", "why", "why_this_person"], "linkedin": ["person_linkedin", "linkedin"], "email": ["person_email", "email"],
+      "ask": ["ask", "question", "question_to_ask"], "offer": ["offer", "what_to_offer"], "watch": ["watch", "watch_out"]}
+  },
+  "words_we_know": {"proof": ["Page opened", "LinkedIn profile", "Not opened yet"], "can_use": ["Yes", "Closed", "Too old", "Not our market or size", "Extra reason only", "Open the link first", "Check the company first", "Ask a colleague first"], "sure": ["In the signal", "Good match", "Weak match, check first"]}
+}

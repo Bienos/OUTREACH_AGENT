@@ -4,7 +4,7 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 
 ## 1. The last link: built
 The Closer picks the person and writes the lines, the Outreach page takes the decisions, and a test shows one invented company going from a news item to Ready. Still to do:
-- Refresh `blocks` from Pipedrive and lemlist every day. It needs a read-only key for each, from Pat. Until then a check counts for 7 days.
+- Refresh `contacts` and `blocks` from Pipedrive and lemlist every day. It needs a read-only key for each, from Pat. Until then a check counts for 7 days.
 - Find people for companies without a contact. Ask Pat first, it costs money.
 - Fill in size, sector and website of new companies.
 
@@ -28,9 +28,9 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 ## 6. Screens
 - Outreach list with the reason, the person, the question, and Approve, Later or Skip.
 - Status of both agents: last run, sources read, finds waiting, sources that stopped. Done: `serve.py`, behind one password. Later: one login per person.
-- A way to mark a signal right or wrong. Until then nobody has checked how often the Matcher is right.
+- Done: Right, Wrong company and Not a real reason on every signal in the company pages. The dashboard counts them.
 - Done: separate pages, all signals from the sheet and the engine in one list, the plan of the next batches, patterns over time and a how-to.
-- One page per company: signals over time, buying committee as a tree, campaign step.
+- Done: the list of companies and one page per company, `python3 run.py web`. Still to do: the login, and the campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
 ## 7. lemlist
