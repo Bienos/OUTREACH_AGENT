@@ -14,8 +14,6 @@ b{color:var(--navy)}
 /* the same head and foot as the other pages of the website: dashboard/base.html */
 .top{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy)}
 .bar{display:flex;align-items:center;gap:12px 32px;flex-wrap:wrap;padding-block:26px}.bar .logo{margin-right:auto}.bar img{display:block}
-.bar nav{display:flex;flex-wrap:wrap;gap:4px 24px}.bar nav a{font:900 16px/1 var(--display);text-transform:uppercase;color:var(--white);text-decoration:none;padding-block:12px}
-.bar nav a:hover{color:var(--purple)}.bar nav a[aria-current],.bar nav .on{box-shadow:inset 0 -4px var(--pink)}
 .small{padding-block:24px 52px}.top h1,.top a{color:var(--white)}.top :focus-visible,footer :focus-visible{outline-color:var(--white)}
 footer{background:var(--navy);color:var(--on-navy);padding-block:36px;font-size:14px}footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer a{color:inherit}
 main{padding-block:40px 72px}

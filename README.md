@@ -54,7 +54,7 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 - The Checker opens 150 links per run, 15 per site at most (`checker`).
 
 ## The website
-One page per question, in `dashboard/`: Overview, Outreach, Messages, Conversations, Results, Companies, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+One path of five steps, and every page belongs to one of them: 1 Find (Signals, Patterns), 2 Choose (Outreach, Companies), 3 Write (Messages), 4 Talk (Conversations), 5 Learn (Results). Behind them is the engine room (How to, Searches, Checks). The start page says what waits for you, the nearest to a meeting first, and explains the steps with an invented example. Every step says what the engine does, what you do, and what comes next. The steps, their words and their pages are in `config/flow.json`. The pages are in `dashboard/`: `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
 
 ## People, contacts and blocks
 One set of tables for the Outreach page and the company pages: `people`, `contacts` (written, campaign, open deal, client, in talks, colleague), `blocks` (emails and profiles that must never be contacted), `signal_details`, and `company_checks` (the day somebody last looked in Pipedrive and lemlist).
@@ -80,6 +80,7 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 - `config/scoring.json`: points and how fast a signal gets old
 - `config/people.json`: who to write to
 - `config/target.json`: countries, sectors and size
+- `config/flow.json`: the steps of the website and their words
 
 ## Tests
 `python3 -m unittest discover -s tests -t .`

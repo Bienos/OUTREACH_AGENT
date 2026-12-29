@@ -8,6 +8,7 @@ import urllib.parse as up
 from contextlib import contextmanager
 
 import jinja2
+import markupsafe
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -51,7 +52,7 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
     files = dashboard.assets()                                                                                       # fonts, logo and brand.css, the same files as the dashboard
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
     pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}")
-    pages.globals.update(site=dashboard.MENU if online else [])
+    pages.globals.update(site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f("/companies", *a)) for f in (dashboard.menu, dashboard.crumbs, dashboard.guide, dashboard.onward)})
     if online:
         pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
     busy = threading.Lock()
@@ -122,13 +123,13 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         def to(**change) -> str:
             """The same list with other choices. A new choice starts at the first page again."""
             return address("/companies", q, **{"page": "", **change})
-        return show("companies.html", d=d, q=q, to=to, filtered=any(f in q for f in FILTERS[:8]), roles=company.committee.ROLES, committee=company.COMMITTEE, menu="companies")
+        return show("companies.html", d=d, q=q, to=to, filtered=any(f in q for f in FILTERS[:8]), roles=company.committee.ROLES, committee=company.COMMITTEE)
 
     @app.get("/companies/{account_id}")
     def one(account_id: str):
         with opened() as db:
             c = company.one(db, account_id, today())
-        return show("company.html", c=c, menu="company", tab="") if c else show("missing.html", 404, menu="")
+        return show("company.html", c=c, tab="") if c else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/committee")
     def the_committee(account_id: str, request: Request):
@@ -136,7 +137,7 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             c = company.the_committee(db, account_id, q, today())
         here = f"/companies/{up.quote(account_id, safe='')}/committee"
-        return show("committee.html", c=c, q=q, here=here, to=lambda **change: address(here, q, **change), menu="company", tab="committee") if c else show("missing.html", 404, menu="")
+        return show("committee.html", c=c, q=q, here=here, to=lambda **change: address(here, q, **change), tab="committee") if c else show("missing.html", 404)
 
     @app.post("/companies/{account_id}/committee")
     def choose(account_id: str, request: Request, person: str = Form(max_length=300), what: str = Form(max_length=10), role: str = Form("", max_length=20)):
@@ -144,7 +145,7 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
             return Response("Not from this page", 403)
         with opened() as db:
             done = company.choose(db, account_id, person, role, what, today())
-        return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/committee", {"person": person}) + "#person", 303) if done else show("missing.html", 404, menu="")
+        return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/committee", {"person": person}) + "#person", 303) if done else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/signals")
     def signals(account_id: str, request: Request):
@@ -152,7 +153,7 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             c = company.history(db, account_id, q, today())
         here = f"/companies/{up.quote(account_id, safe='')}/signals"
-        return show("signals.html", c=c, q=q, here=here, query=address("", q), menu="company", tab="signals") if c else show("missing.html", 404, menu="")
+        return show("signals.html", c=c, q=q, here=here, query=address("", q), tab="signals") if c else show("missing.html", 404)
 
     @app.post("/companies/{account_id}/signals/{signal_id}")
     def review(account_id: str, signal_id: str, request: Request, answer: str = Form("", max_length=30)):
@@ -161,7 +162,7 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             done = company.review(db, account_id, signal_id, answer, today())
         q = given(request, ["kind", "useful", "new"])
-        return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/signals", q) + f"#s{signal_id}", 303) if done else show("missing.html", 404, menu="")
+        return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/signals", q) + f"#s{signal_id}", 303) if done else show("missing.html", 404)
 
     return app
 

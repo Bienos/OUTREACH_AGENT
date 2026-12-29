@@ -18,3 +18,15 @@ a{color:var(--navy);text-underline-offset:3px}
 .chip.look::before{background:var(--orange);border-color:var(--orange);transform:rotate(45deg)}
 .chip.off::before{background:none;border-color:var(--grey)}
 [hidden]{display:none!important}
+
+/* The path of five steps, on every page: engine/dashboard.py writes it from config/flow.json */
+.path,.path ol{display:flex;flex-wrap:wrap;align-items:center}.path{gap:4px 28px}.path ol{margin:0;padding:0;list-style:none}
+.path a{display:flex;align-items:center;gap:8px;padding-block:10px;font:900 16px/1 var(--display);text-transform:uppercase;text-decoration:none;color:var(--white)}
+.path a:hover{color:var(--purple)}.path a[aria-current]{box-shadow:inset 0 -4px var(--pink)}
+.path i{display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--on-navy-line);border-radius:50%;font-style:normal;font-size:14px}.path [aria-current] i{background:var(--white);border-color:var(--white);color:var(--navy)}
+.path li{display:flex;align-items:center}.path li+li::before{content:"";width:18px;height:2px;margin-inline:10px;background:var(--on-navy-line)}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;padding-top:12px}.crumbs span{font-weight:700;color:var(--white)}
+.crumbs a{padding-block:6px;color:var(--white);text-decoration:none}.crumbs a:hover{text-decoration:underline}.crumbs a[aria-current],.crumbs .on{box-shadow:inset 0 -2px var(--white)}
+.guide{background:var(--pink-tint)}.guide .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 40px;padding-block:18px}.guide p{margin:0}.guide b{display:block;color:var(--navy)}
+.onward{background:var(--pink-tint);padding-block:36px}.onward .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 40px}.onward p{margin:0}.onward b{display:block;font-size:20px;color:var(--navy)}.onward .btn{margin:0}
+@media(max-width:700px){.path{width:100%;justify-content:space-between;gap:4px 12px}.path ol{order:3;width:100%;justify-content:space-between}.path li+li::before{display:none}.path li a{flex-direction:column;gap:6px;font-size:14px}.guide .in{grid-template-columns:minmax(0,1fr)}}
