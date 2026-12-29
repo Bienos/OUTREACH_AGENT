@@ -36,5 +36,6 @@
   "patterns": {"days": 90, "several": 3, "sector_companies": 40, "compare_days": 30, "weeks": 12, "order_companies": 20},
   "min_reason_points": 18,
   "advert_recheck_days": 14,
-  "contacted_wait_days": 90
+  "contacted_wait_days": 90,
+  "blocks_valid_days": 7
 }

@@ -44,6 +44,16 @@ class Door(unittest.TestCase):
         self.assertEqual((code, headers["Content-Type"]), (200, "image/svg+xml"))
         self.assertNotEqual(self.ask("GET", "/assets/../../run.py")[0], 200)
 
+    def test_a_decision_needs_the_password_and_our_own_page(self):
+        got, ticket = [], f"ticket={self.site.ticket()}"
+        self.site.decide = lambda *what: got.append(what) or what[0] == "A1"
+        body = "account=A1&person=C1&decision=approve&note=ok&back=state%3DReady%26evil%3D1"
+        self.assertEqual(self.ask("POST", "/decide", body)[0], 303); self.assertEqual(got, [])
+        self.assertEqual(self.ask("POST", "/decide", body, Cookie=ticket, Origin="https://other.example")[0], 400); self.assertEqual(got, [])
+        code, headers, _ = self.ask("POST", "/decide", body, Cookie=ticket)
+        self.assertEqual((code, headers["Location"], got), (303, "/outreach?state=Ready#list", [("A1", "C1", "approve", "ok")]))
+        self.assertEqual(self.ask("POST", "/decide", body.replace("A1", "A2"), Cookie=ticket)[0], 409)
+
     def test_guessing_stops(self):
         got = [self.site.enter("1.2.3.4", "guess", now=1000 + n) for n in range(serve.TRIES + 1)]
         self.assertEqual((got[0], got[-1]), ("wrong", "wait"))

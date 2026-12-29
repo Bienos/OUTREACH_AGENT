@@ -5,7 +5,7 @@ import re
 import sqlite3
 
 ROOT = pathlib.Path(__file__).parent.parent
-TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs"]                         # in this order, so that every link points at a row that is there
+TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "outreach", "decisions"]                         # in this order, so that every link points at a row that is there
 NUMBERED = ["finds", "signals", "runs"]
 NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')"
 ONE_RUN = 4815162342                                                                                   # any number, as long as every run uses the same one
@@ -68,8 +68,8 @@ class Postgres:
     def __init__(self, where: str):
         import psycopg
         self.pg = psycopg.connect(where, autocommit=True, row_factory=_rows, prepare_threshold=None, connect_timeout=20)
-        # 'checks' is the newest table: an older database gets what it does not have yet, and nothing else changes
-        if not self.pg.execute("select to_regclass('checks')").fetchone()[0]:
+        # 'decisions' is the newest table: an older database gets what it does not have yet, and nothing else changes
+        if not self.pg.execute("select to_regclass('decisions')").fetchone()[0]:
             with self:
                 self.pg.execute(schema_for_postgres((ROOT / "store.sql").read_text()))
 

@@ -1,5 +1,5 @@
 """python3 run.py once      search what is due, then match it, read the unclear ones, match again
-python3 run.py search|match|check|status
+python3 run.py search|match|check|close|status
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
@@ -10,7 +10,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import checker, matcher, reader_ai, searcher, store
+from agents import checker, closer, matcher, reader_ai, searcher, store
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -22,7 +22,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db = store.connect(server or str(file))
-    if server and what in ("search", "match", "check", "once", "move") and not db.only_run():
+    if server and what in ("search", "match", "check", "close", "once", "move") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
@@ -43,6 +43,8 @@ if __name__ == "__main__":
             print("Matcher ", matcher.Matcher(db).run())
     if what in ("check", "once"):
         print("Checker ", checker.run(db), flush=True)
+    if what in ("close", "once"):
+        print("Closer  ", closer.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)
