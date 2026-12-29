@@ -8,6 +8,7 @@ from . import enrich, outreach, people, score
 from .text import plain
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "messages.json").read_text())
+PLAN = json.loads((pathlib.Path(__file__).parent.parent / "config" / "campaigns.json").read_text())
 FIELDS = CFG["email_fields"] + CFG["linkedin_fields"]
 NEVER, AVOID = ([(re.compile(p, re.I), say) for p, say in CFG[k]] for k in ("never", "avoid"))
 GREETING = re.compile(r"^\s*(hi|hello|dear|hej|hallo|dzień dobry|guten tag)\b", re.I)
@@ -20,6 +21,40 @@ def route(person: dict, country: str) -> str:
     if person.get("email") and person.get("email_state") == "Verified" and where in enrich.CFG["email_first"]:
         return "email"
     return "linkedin" if person.get("linkedin") else ""
+
+
+def ways(person: dict, country: str) -> list[str]:
+    """What Pat can choose for this person, the fullest first. Email only where we may send one."""
+    link = bool(person.get("linkedin"))
+    if route(person, country) == "email":
+        return ["both", "email", "linkedin"] if link else ["email"]
+    return ["linkedin"] if link else []
+
+
+def way_of(c: dict) -> str:
+    """The way of a case. Texts from before there was a choice have none, and they were made for everything possible."""
+    return c.get("way") or ("both" if c.get("route") == "email" else "linkedin")
+
+
+def needed(c: dict) -> list[str]:
+    """The texts that this way uses."""
+    way = way_of(c)
+    return [f for f in FIELDS if f == "callLine" or (way != "linkedin" and c.get("route") == "email" and f in CFG["email_fields"]) or (way != "email" and f in CFG["linkedin_fields"])]
+
+
+def columns(way: str) -> tuple[str, str]:
+    """-> what stands in the columns route and linkedin of the table 'messages'"""
+    return "linkedin" if way == "linkedin" else "email", "left" if way == "email" else ""
+
+
+def way_now(db, account: str, person: str) -> str:
+    """What was chosen for this person, or everything that is possible."""
+    r = db.execute("select way from ways where account_id = ? and person = ?", (account, person)).fetchone()
+    if r:
+        return r[0]
+    r = db.execute("select line from outreach where account_id = ? and person = ?", (account, person)).fetchone()
+    line = json.loads(r[0]) if r else {}
+    return next(iter(ways(line["person"], line["country"])), "") if line.get("person") else ""
 
 
 def _fact(s: dict) -> dict:
@@ -36,10 +71,11 @@ def case(w: dict) -> dict | None:
     way = route(p, line["country"])
     if not way:
         return None
+    can = ways(p, line["country"])
     main, support = outreach.usable(w["now"])
     more = [s for s in sorted(main + support, key=lambda s: s["date"], reverse=True) if s["id"] != best["id"] and s["proof"] == "Page opened" and s["text"] != best["text"]]
     first, _, last = p["name"].partition(" ")
-    return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": p["team"] or people.team(p["title"]), "route": way, "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
+    return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": p["team"] or people.team(p["title"]), "route": way, "way": w["way"] if w.get("way") in can else can[0], "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
             "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "position": CFG["positions"].get(p["team"] or people.team(p["title"]), ""),
             "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "proof": CFG["proof"]}
 
@@ -68,11 +104,11 @@ def unknown_names(text: str, known: str) -> list[str]:
 def check(fields: dict, c: dict) -> dict:
     """-> {'stop': [...], 'look': [...]}. stop: may not be approved. look: Pat should read it."""
     stop, look, known = [], [], _all_words(c)
-    need = FIELDS if c["route"] == "email" else CFG["linkedin_fields"]
+    need = needed(c)
     for f in FIELDS:
         t, name = (fields.get(f) or "").strip(), CFG["names"][f]
         if f not in need:
-            if t:
+            if t and c["route"] != "email":                                        # a text that this way does not use may stay, but no email where none is allowed
                 stop.append(f"{name}: no email to this person, so it has to stay empty")
             continue
         if not t:
@@ -95,7 +131,7 @@ def check(fields: dict, c: dict) -> dict:
                 look.append(f"{name}: no question")
         if strange := unknown_names(t, known):
             look.append(f"{name}: not in our facts: {', '.join(strange[:5])}")
-    if c["route"] == "email" and "codest" not in (fields.get("sigBody1") or "").lower():
+    if "sigBody1" in need and "codest" not in (fields.get("sigBody1") or "").lower():
         look.append("Email 1: does not say who we are")
     return {"stop": stop, "look": look}
 

@@ -51,12 +51,20 @@ class Door(unittest.TestCase):
     def test_a_decision_needs_the_password_and_our_own_page(self):
         got, ticket = [], f"ticket={self.site.ticket()}"
         self.site.decide = lambda *what: got.append(what) or what[0] == "A1"
-        body = "account=A1&person=C1&decision=approve&note=ok&back=state%3DReady%26evil%3D1"
+        body = "account=A1&person=C1&decision=approve&note=ok&way=email&back=state%3DReady%26evil%3D1"
         self.assertEqual(self.ask("POST", "/decide", body)[0], 303); self.assertEqual(got, [])
         self.assertEqual(self.ask("POST", "/decide", body, Cookie=ticket, Origin="https://other.example")[0], 400); self.assertEqual(got, [])
         code, headers, _ = self.ask("POST", "/decide", body, Cookie=ticket)
-        self.assertEqual((code, headers["Location"], got), (303, "/outreach?state=Ready#list", [("A1", "C1", "approve", "ok")]))
+        self.assertEqual((code, headers["Location"], got), (303, "/outreach?state=Ready#list", [("A1", "C1", "approve", "ok", "email")]))
         self.assertEqual(self.ask("POST", "/decide", body.replace("A1", "A2"), Cookie=ticket)[0], 409)
+
+    def test_news_and_the_file_need_the_password(self):
+        self.site.file = lambda: "profile_url\nsecret numbers"
+        for path in ("/now", "/linked-helper.csv"):
+            code, _, text = self.ask("GET", path); self.assertEqual((code, text), (401, ""))
+        code, headers, text = self.ask("GET", "/linked-helper.csv", Cookie=f"ticket={self.site.ticket()}")
+        self.assertIn("secret numbers", text); self.assertIn("attachment", headers["Content-Disposition"]); self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(self.ask("GET", "/now", Cookie=f"ticket={self.site.ticket()}")[0], 200)
 
     def test_guessing_stops(self):
         got = [self.site.enter("1.2.3.4", "guess", now=1000 + n) for n in range(serve.TRIES + 1)]

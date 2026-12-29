@@ -10,13 +10,13 @@ import pathlib
 import statistics
 import urllib.parse as up
 
-from . import enrich, message, outreach, score, talks
+from . import enrich, linkedin, message, outreach, score, talks
 from .text import first_link
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
-PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
+PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/campaigns": ("campaigns", "Campaigns"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
 FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the five steps, their words and their pages. /companies is its own program: web/app.py
-PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 20, "messages": 10}
+PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 25, "messages": 25}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
 TO_READ = ("draft", "needs pat", "sending")            # texts that wait for a person
 BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
@@ -33,7 +33,7 @@ def _place(path: str) -> tuple[int, dict | None]:
 def menu(path: str) -> str:
     """The path of five steps at the top of every page."""
     _, here = _place(path)
-    link = lambda s, words: f'<a href="{s["pages"][0][0]}"{" aria-current=step" if s is here else ""}>{words}</a>'
+    link = lambda s, words: f'<a href="{s["pages"][0][0]}"{" aria-current=step" if s is here else ""} data-step="{s['id']}">{words}</a>'
     steps = "".join(f"<li>{link(s, f'<i>{i}</i>' + s['name'])}</li>" for i, s in enumerate(FLOW["steps"], 1))
     return f'<a href="/"{" aria-current=page" if path == "/" else ""}>Start</a><ol>{steps}</ol>{link(FLOW["room"], FLOW["room"]["name"])}'
 
@@ -87,9 +87,12 @@ def trust(own: bool, sure: str, check: str) -> str:
     return {"named": "ok", "not named": "read", "gone": "gone", "waiting": "waiting"}.get(check, "closed")
 
 
-def _stage(run) -> dict:
+def _stage(run, newest: int = 0, clock: dt.datetime | None = None) -> dict:
+    """newest: the number of the last run of any agent. They work one after the other, so an open run is only at work when nobody started after it."""
     if not run:
         return {"tone": "off", "say": "Has not run yet"}
+    if not run["ended"] and run["id"] == newest and clock and clock - _utc(run["started"]) < dt.timedelta(hours=1):
+        return {"tone": "now", "say": "Working now"}
     if run["ended"]:
         return {"tone": "good", "say": "Finished its last run"}
     return {"tone": "look", "say": "Did not finish its last run"}
@@ -170,6 +173,38 @@ def plan(sources: list[dict], now: dt.datetime, hours=24) -> list[dict]:
     return out
 
 
+def _utc(text) -> dt.datetime:
+    return dt.datetime.fromisoformat(str(text)[:19].replace("T", " "))
+
+
+MAIN = {"searcher": "new items", "matcher": "signals saved", "reader": "read", "checker": "links opened", "guard": "companies checked", "closer": "changed", "writer": "written", "lemlist": "answers"}          # what the small bars show
+
+
+def day_of(runs: list[dict], agent: str, clock: dt.datetime) -> dict:
+    """What one agent did in the last 24 hours: its runs, its numbers together, and one number for each hour."""
+    mine, sums, hours = [], collections.Counter(), [None] * 24
+    for r in runs:
+        ago = int((clock - _utc(r["started"])).total_seconds() // 3600)
+        if r["agent"] == agent and 0 <= ago < 24:
+            mine.append(r)
+            sums.update({k: v for k, v in r["numbers"].items() if isinstance(v, int)})
+            hours[23 - ago] = (hours[23 - ago] or 0) + (r["numbers"].get(MAIN[agent]) or 0)
+    return {"runs": len(mine), "numbers": dict(sums), "hours": hours}
+
+
+def mark(db) -> str:
+    """Changes when an agent finishes. Cheap, so an open page may ask for it."""
+    r = db.execute("select count(ended), max(ended) from runs").fetchone()
+    return f"{r[0]} {r[1] or ''}"
+
+
+def counts(d: dict) -> dict:
+    """What waits in each step. The start page and the marks in the menu show the same numbers."""
+    since = (dt.date.fromisoformat(d["today"]) - dt.timedelta(days=1)).isoformat()
+    return {"find": sum(r["from"] == "engine" and r["fits"] == "yes" and r["saved"][:10] >= since for r in d["rows"]), "choose": sum(x["state"] == "Ready" and decision(d, x) == "none" for x in d["lines"]), "write": sum(m["state"] in TO_READ for m in d["messages"]),
+            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "learn": d["results"]["total"]["held"]}
+
+
 def runs_of(db, agent: str, limit: int) -> list[dict]:
     return [{"id": r["id"], "agent": r["agent"], "started": str(r["started"])[:19], "ended": str(r["ended"] or "")[:19], "numbers": json.loads(r["numbers"] or "{}")} for r in db.execute("select * from runs where agent = ? or ? = '' order by id desc limit ?", (agent, agent, limit))]
 
@@ -177,6 +212,7 @@ def runs_of(db, agent: str, limit: int) -> list[dict]:
 def work(db, today: dt.date) -> dict:
     """Messages, answers, states, meetings and results. Small, so it is counted again after every button."""
     from agents import crm, lemlist
+    links, open_steps = linkedin.profiles(db), {m["id"] for m in linkedin.queue(db)}
     firms = {r["id"]: r["name"] for r in db.execute("select id, name from accounts where id in (select account_id from messages union select account_id from replies union select account_id from talks union select account_id from meetings)")}
     lines = {r["account_id"]: json.loads(r["line"]) for r in db.execute("select account_id, line from outreach where account_id in (select account_id from messages union select account_id from meetings union select account_id from replies)")}
     texts, replies = [dict(r) for r in db.execute("select * from messages order by id desc")], [dict(r) for r in db.execute("select * from replies order by at desc, id")]
@@ -188,7 +224,7 @@ def work(db, today: dt.date) -> dict:
     for m in texts:
         c = json.loads(m["given"])
         show.append({**{k: m[k] for k in ("id", "account_id", "state", "route", "note", "sent_at", "linkedin", "team", "country")}, "made_at": str(m["made_at"]), "campaign": lemlist.CFG["campaigns"].get(lemlist.GROUP.get(m["kind"], ""), {}).get("name", ""), "company": firms.get(m["account_id"], ""), "who": f"{c['person']['first']} {c['person']['last']}".strip(), "title": c["person"]["title"],
-                     "profile": ((lines.get(m["account_id"]) or {}).get("person") or {}).get("linkedin", ""), "facts": c["facts"], "position": c.get("position", ""), "careful": c.get("careful", ""), "fields": json.loads(m["fields"]), "problems": json.loads(m["problems"])})
+                     "kind": m["kind"], "profile": links.get((m["account_id"], m["person"]), ""), "way": message.way_of(c), "ways": _can(c, links.get((m["account_id"], m["person"]), "")), "open_step": m["id"] in open_steps, "approved_at": str(m["approved_at"])[:10], "facts": c["facts"], "position": c.get("position", ""), "careful": c.get("careful", ""), "fields": json.loads(m["fields"]), "problems": json.loads(m["problems"])})
     answers = [{**{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]),
                 "answer": talks.answer(r["kind"], r["first"], enrich_country(db, r), (lines.get(r["account_id"]) or {}).get("offer", "")), "inside": inside[r["account_id"]][:12] if r["account_id"] and r["kind"] != "away" else []} for r in replies]
     said, wrote = (collections.defaultdict(list) for _ in range(2))
@@ -199,7 +235,11 @@ def work(db, today: dt.date) -> dict:
     prepared = [{**{k: m[k] for k in ("id", "account_id", "person", "name", "day", "clock", "state", "notes", "crm")}, "company": firms.get(m["account_id"], ""), "log": crm.note(db, m), "prep": talks.prepare(m, lines.get(m["account_id"]), said[m["account_id"]], wrote[m["account_id"]]) if m["state"] == "booked" else None} for m in meetings]
     states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": bool(r["next_at"]) and r["next_at"] <= today.isoformat()} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
-    return {"messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+    return {"ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+
+
+def _can(c: dict, profile: str) -> list[str]:
+    return message.ways({"linkedin": profile, "email": "x", "email_state": "Verified", "country": c["person"]["country"]} if c["route"] == "email" else {"linkedin": profile}, c["country"])
 
 
 def enrich_country(db, reply) -> str:
@@ -221,7 +261,7 @@ def results(texts: list[dict], replies: list[dict], meetings: list[dict], firms:
     row = {a: {"sent": 1, "answered": int(any(r["kind"] != "away" for r in after(replies, a, "at"))), "open door": int(any(r["kind"] in talks.WANTS for r in after(replies, a, "at"))),
                "meeting": int(any(m["state"] != "cancelled" for m in after(meetings, a, "day"))), "held": int(any(m["state"] == "held" for m in after(meetings, a, "day")))} for a in sent}
     from agents import lemlist
-    for title, group in (("Campaign", lambda m: lemlist.CFG["campaigns"].get(lemlist.GROUP.get(m["kind"], ""), {}).get("name", "Not known")), ("Signal", lambda m: names.get(m["kind"], "Not known")), ("Position", lambda m: m["team"] or "Not known"), ("Country", lambda m: m["country"] or "Not known"), ("Way", lambda m: {"email": "Email", "linkedin": "LinkedIn by hand"}.get(m["route"], ""))):
+    for title, group in (("Campaign", lambda m: lemlist.CFG["campaigns"].get(lemlist.GROUP.get(m["kind"], ""), {}).get("name", "Not known")), ("Signal", lambda m: names.get(m["kind"], "Not known")), ("Position", lambda m: m["team"] or "Not known"), ("Country", lambda m: m["country"] or "Not known"), ("Way", lambda m: message.PLAN["ways"][message.way_of({"route": m["route"], **json.loads(m["given"])})]["name"])):
         n = collections.defaultdict(collections.Counter)
         for a, m in sent.items():
             n[group(m)].update(row[a])
@@ -271,14 +311,15 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
 
     finds = {r["state"]: int(r["n"]) for r in db.execute("select state, count(*) n from finds group by state")}
     runs = runs_of(db, "", 40)
-    newest = lambda a: next(iter(runs_of(db, a, 1)), None)
-    last = {a: newest(a) for a in ("searcher", "matcher", "reader", "checker", "closer", "guard", "writer", "lemlist")}
+    last = {a: next(iter(runs_of(db, a, 1)), None) for a in MAIN}
+    clock, newest, today_runs = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), max((r["id"] for r in runs), default=0), runs_of(db, "", 300)
     checked = one("select max(checked_at) from company_checks") or ""
     decided = {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}
     lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
-        "stages": {**{a: _stage(r) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
+        "mark": mark(db), "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
         "plan": plan(sources, now), "batch": searcher.CFG["batch"], "checker": searcher.CFG["checker"], "items": sum(s["items"] for s in sources),
@@ -294,6 +335,35 @@ def decision(d: dict, line: dict) -> str:
     """A decision counts only for the person who was shown when it was made."""
     x = d["decided"].get(line["account_id"])
     return x["decision"] or "none" if x and x["person"] == (line["person"] or {}).get("contact_id", "") else "none"
+
+
+def way(d: dict, line: dict) -> dict:
+    """How the person on this line can be written to, and how they will be."""
+    can = message.ways(line["person"], line["country"]) if line["person"] else []
+    who, chosen = d["ways"].get(line["account_id"], ("", ""))
+    return {"ways": can, "way": chosen if can and who == line["person"].get("contact_id") and chosen in can else next(iter(can), "")}
+
+
+def campaigns(d: dict) -> list[dict]:
+    """The campaigns by kind of signal, each with its people and how far they are. 'state' is what the last lemlist run saw, and empty when nobody looked."""
+    from agents import lemlist
+    seen = ((d["agents"]["lemlist"]["last"] or {}).get("numbers") or {}).get("campaigns") or {}
+    answered, met, people = {}, {m["account_id"]: m["state"] for m in reversed(d["meetings"]) if m["state"] != "cancelled"}, collections.defaultdict(list)
+    for r in d["replies"]:
+        if r["kind"] != "away":
+            answered.setdefault(r["account_id"], r["at"][:10])                          # newest first
+    for m in d["messages"]:
+        if m["state"] == "old" and not m["sent_at"]:
+            continue
+        out, back = bool(m["sent_at"]), answered.get(m["account_id"], "")
+        back = back if out and back >= m["sent_at"][:10] else ""
+        people[lemlist.GROUP.get(m["kind"], "")].append({**{k: m[k] for k in ("id", "account_id", "company", "who", "title", "country", "way", "state", "linkedin", "sent_at", "approved_at")}, "answered": back, "meeting": met.get(m["account_id"], "") if out else ""})
+    rows = []
+    for g, name in [*((g, c["name"]) for g, c in lemlist.CFG["campaigns"].items()), ("", "No campaign for this signal")]:
+        who = people[g]
+        if g or who:
+            rows.append({"id": g, "name": name, "state": seen.get(g, ""), "people": who[:60], "count": {"all": len(who), "read": sum(p["state"] in (*TO_READ, "again") for p in who), "approved": sum(p["state"] == "approved" for p in who), "out": sum(p["state"] in ("in lemlist", "by hand") for p in who), "answered": sum(bool(p["answered"]) for p in who), "met": sum(bool(p["meeting"]) for p in who)}})
+    return rows
 
 
 SIGNAL_FILTERS = {"fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust"}
@@ -319,26 +389,26 @@ def _cut(rows: list, q: dict, name: str) -> dict:
 def view(name: str, d: dict, q: dict) -> dict:
     """Only what this page shows. 9,000 signals would be too much for one page, so the server filters and cuts."""
     has = lambda *k: {x: d[x] for x in k}
-    out = {**has("as_of", "today"), "q": q}
+    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", "")}
     if name == "overview":
-        since = (dt.date.fromisoformat(d["today"]) - dt.timedelta(days=1)).isoformat()
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
-        ready = [x for x in d["lines"] if x["state"] == "Ready"]
-        count = {"find": sum(r["fits"] == "yes" and r["saved"][:10] >= since for r in new), "choose": sum(decision(d, x) == "none" for x in ready), "write": sum(m["state"] in TO_READ for m in d["messages"]),
-                 "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "learn": d["results"]["total"]["held"]}
-        return {**out, **has("total", "sources", "items"), "fresh": new[:5], "count": count, "steps": FLOW["steps"], "searcher": d["stages"]["searcher"]}
+        chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **{k: d["results"]["total"][k] for k in ("sent", "answered", "meeting", "held")}}
+        return {**out, **has("total", "sources", "items", "agents"), "fresh": new[:8], "count": out["counts"], "chain": chain, "steps": FLOW["steps"], "next": d["plan"][0]}
     if name == "outreach":
-        lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
+        lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), **way(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
         tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
         rows, choices = _filter([{**x, "who": " ".join((x[p] or {}).get("name", "") for p in ("person", "second"))} for x in lines if x["state"] == tab], q, {"kind": "kind", "country": "country", "decision": "decision"}, ("company", "who"))
-        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
+        rows.sort(key=lambda x: x["decision"] != "none")                                # still in the order of the score, the open ones first
+        return {**out, "plan": message.PLAN, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "messages":
         rows = d["messages"]
-        tabs = {"To read": lambda m: m["state"] in TO_READ, "Approved": lambda m: m["state"] == "approved" and m["route"] == "email", "LinkedIn by hand": lambda m: m["linkedin"] not in ("written", "left") and m["profile"] and (m["state"] in ("in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "linkedin")),
+        tabs = {"To read": lambda m: m["state"] in TO_READ, "Approved": lambda m: m["state"] == "approved" and m["route"] == "email", "LinkedIn": lambda m: m["open_step"],
                 "Sent": lambda m: m["state"] in ("in lemlist", "by hand"), "Old": lambda m: m["state"] in ("old", "again")}
         tab = q.get("state") if q.get("state") in tabs else next((t for t, f in tabs.items() if any(map(f, rows))), "To read")
         ready = {x["account_id"] for x in d["lines"] if x["state"] == "Ready" and decision(d, x) == "approve"}
-        return {**out, "tab": tab, "tabs": {t: sum(bool(f(m)) for m in rows) for t, f in tabs.items()}, "fields": message.CFG["names"], "waiting": len(ready - {m["account_id"] for m in rows if m["state"] != "old"}), "adding": d["adding"], "list": _cut([m for m in rows if tabs[tab](m)], q, "messages")}
+        return {**out, "tab": tab, "tabs": {t: sum(bool(f(m)) for m in rows) for t, f in tabs.items()}, "fields": message.CFG["names"], "plan": message.PLAN, "helper": {"waiting": sum(m["open_step"] and not m["linkedin"] for m in rows), "given": sum(m["open_step"] and m["linkedin"] == "helper" for m in rows)}, "waiting": len(ready - {m["account_id"] for m in rows if m["state"] != "old"}), "adding": d["adding"], "list": _cut([m for m in rows if tabs[tab](m)], q, "messages")}
+    if name == "campaigns":
+        return {**out, "plan": message.PLAN, "fields": message.CFG["names"], "adding": d["adding"], "campaigns": campaigns(d), "asked": (d["agents"]["lemlist"]["last"] or {}).get("ended", "")}
     if name == "conversations":
         cut = [r for r in d["replies"] if r["state"] == "open"]
         firms = sorted({(x["account_id"], x["company"]) for k in ("replies", "talks", "messages") for x in d[k] if x["account_id"] and x["company"]}, key=lambda x: x[1].lower())
@@ -351,7 +421,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
         if q.get("gave"):
             rows = [r for r in rows if r["signals"]]
-        return {**out, **has("stages", "finds", "states", "blocks_at", "looked", "sources", "source_why", "groups", "rhythm", "plan", "batch", "runs", "items"), "choices": choices, "ready": sum(x["state"] == "Ready" for x in d["lines"]), "list": _cut(rows, q, "sources")}
+        return {**out, **has("stages", "agents", "finds", "states", "blocks_at", "looked", "sources", "source_why", "groups", "rhythm", "plan", "batch", "runs", "items"), "choices": choices, "ready": sum(x["state"] == "Ready" for x in d["lines"]), "list": _cut(rows, q, "sources")}
     if name == "signals":
         rows, choices = _filter(d["rows"], q, SIGNAL_FILTERS, ("company", "title", "words", "signal"))
         if q.get("sort") == "new":
@@ -378,14 +448,17 @@ def page(path: str, d: dict, query: str = "") -> str:
         q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
     html = (HERE / "base.html").read_text()
-    for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": menu(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
+    for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": menu(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--LIVE-->": LIVE, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
         html = html.replace(mark, text, 1)
     return html
 
 
-LOOK = hashlib.sha256((HERE / "assets" / "brand.css").read_bytes()).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
+LOOK = hashlib.sha256(b"".join((HERE / "assets" / f).read_bytes() for f in ("brand.css", "live.js"))).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
+
+
+LIVE = (HERE / "assets" / "live.js").read_text()
 
 
 def assets() -> dict[str, tuple[bytes, str]]:
-    kinds = {".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
+    kinds = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
     return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds}

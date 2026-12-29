@@ -28,8 +28,8 @@ const trust = s => [chip(sure[s.trust], TRUST[s.trust]), s.second ? el('small', 
 $('rows').tBodies[0].append(...L.rows.map(s => el('tr', {},
   el('td', {}, ...who(s)),
   el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}${s.future ? ', in the future' : ''}`)),
-  el('td', {}, link(s.link, cut(s.title, 200)), s.words && s.words !== s.title ? el('small', {}, cut(s.words, 220)) : ''),
-  el('td', {}, chip(tone[s.fits], FITS[s.fits]), el('small', {}, s.fits === 'yes' ? '' : s.why)),
+  el('td', {}, el('div', {class: 'clip', title: s.title}, link(s.link, s.title)), s.words && !s.words.startsWith(s.title) ? el('small', {class: 'clip one', title: s.words}, s.words) : ''),
+  el('td', {}, chip(tone[s.fits], FITS[s.fits]), el('small', {class: 'clip', title: s.why}, s.fits === 'yes' ? '' : s.why)),
   el('td', {}, ...trust(s)),
   el('td', {class: 'r', 'data-l': 'Points'}, el('b', {}, String(s.points))))));
 pager('pages', L, 'signals', '');

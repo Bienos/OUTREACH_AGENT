@@ -41,3 +41,6 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
 - Compare signals and positions only after 100 companies.
+- Done: email, LinkedIn or both for each person, the Campaigns page, and a file for Linked Helper.
+- Try the Linked Helper file with 2 or 3 people first. **Done when** both texts arrive in the right places.
+- Pat decides whether the Linked Helper account moves to cloud storage. It costs no extra payment but shortens the licence. Only then can invitations and answers come back by themselves.

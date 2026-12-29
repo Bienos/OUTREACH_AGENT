@@ -13,7 +13,7 @@
 <header class="top">
   <div class="in bar"><a class="logo" href="{{ '/' if site else '/companies' }}"><img src="/assets/logo-white.svg" width="144" height="36" alt="The Codest. In code we trust"></a>
   <nav class="path" aria-label="Steps">{% if site %}{{ menu() }}{% else %}<a href="/companies" aria-current="page">Companies</a>{% endif %}</nav></div>
-  {% if site %}{{ crumbs(tab is defined) }}{% endif %}
+  {% if site %}<div class="in sub">{{ crumbs(tab is defined) }}<span class="live" id="live" role="status"></span></div>{% endif %}
   <div class="in small">
 {% block head %}{% endblock %}
   </div>
@@ -24,5 +24,7 @@
 </main>
 {% if site %}{{ onward() }}{% endif %}
 <footer><div class="in"><img src="/assets/logo-white.svg" width="144" height="36" alt=""><p>Company data. Share it only inside The Codest.</p>{% if site %}<a href="/logout">Log out</a>{% endif %}</div></footer>
+{% if site %}<script src="/assets/live.js?{{ look }}" defer></script>
+{% endif %}
 </body>
 </html>

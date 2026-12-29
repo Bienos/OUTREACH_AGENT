@@ -280,7 +280,7 @@ class ByHand(Base):
         self.write({**GOOD, **{f: "" for f in message.CFG["email_fields"]}}); self.assertEqual(self.m()["route"], "linkedin")
         self.assertTrue(self.act("linkedin", step="invited")); self.assertEqual(self.act("approve"), "")
         with mock.patch.dict(lemlist.CFG, on=True): api = Fake(); lemlist.run(self.d, DAY, api, Adding.ENV); self.assertEqual(api.added, [])
-        v = lambda: dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {})["tabs"]["LinkedIn by hand"]
+        v = lambda: dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {})["tabs"]["LinkedIn"]
         self.assertEqual(v(), 1); self.assertEqual(self.act("linkedin", step="invited"), ""); self.assertEqual((self.m()["state"], v()), ("by hand", 1))
         self.assertTrue(self.act("linkedin", step="invited")); self.assertEqual(self.act("linkedin", step="written"), ""); self.assertEqual(v(), 0)
         self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "Wait")

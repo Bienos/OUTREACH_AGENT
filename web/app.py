@@ -21,7 +21,7 @@ HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page"]
 FITS = {"yes": "Fits", "check": "Check first", "unknown": "Not known yet", "no": "Does not fit"}
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
-SAFE = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+SAFE = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex, nofollow"}
 
 

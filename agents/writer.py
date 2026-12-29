@@ -33,7 +33,7 @@ Lengths
 {SIZE}
 
 Rules
-- When route is linkedin, sigSubject, sigBody1, sigBody2 and sigBody3 are empty strings.
+- way says what this person gets. When way is linkedin, sigSubject, sigBody1, sigBody2 and sigBody3 are empty strings. When way is email, liConnect and liMessage are empty strings.
 - The template adds the greeting, the goodbye, the signature and the unsubscribe link. Leave them out of sigBody1, sigBody2 and sigBody3. Separate paragraphs with an empty line.
 - Open with their situation, from the facts. Never with a question, a compliment or who we are.
 - State the fact, then ask. Do not tell them they have a problem, and do not guess why something happened.
@@ -135,11 +135,12 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
                         db.execute("update messages set tries = tries + 1 where id = ?", (m["id"],))
                 continue
             state, js = "needs pat" if a["problems"] else "draft", lambda x: json.dumps(x, ensure_ascii=False)
+            route, done = message.columns(c["way"])
             n["for Pat to read" if a["problems"] else "written"] += 1
             with db:
-                db.execute("""insert into messages(account_id, person, signal_id, kind, country, route, given, fields, first, uses, problems, state, team) values (?,?,?,?,?,?,?,?,?,?,?,?,?)
-                  on conflict (account_id, person, signal_id) do update set kind = excluded.kind, country = excluded.country, route = excluded.route, given = excluded.given, fields = excluded.fields, first = excluded.first, uses = excluded.uses, problems = excluded.problems, state = excluded.state, team = excluded.team, note = '', tries = 0, approved_at = '', made_at = current_timestamp""",
-                           (c["account_id"], c["person_id"], c["signal_id"], c["kind"], c["person"]["country"], c["route"], js(c), js(a["fields"]), js(a["fields"]), js(a["uses"]), js(a["problems"]), state, c["team"]))
+                db.execute("""insert into messages(account_id, person, signal_id, kind, country, route, given, fields, first, uses, problems, state, team, linkedin) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                  on conflict (account_id, person, signal_id) do update set kind = excluded.kind, country = excluded.country, route = excluded.route, given = excluded.given, fields = excluded.fields, first = excluded.first, uses = excluded.uses, problems = excluded.problems, state = excluded.state, team = excluded.team, linkedin = excluded.linkedin, note = '', tries = 0, approved_at = '', made_at = current_timestamp""",
+                           (c["account_id"], c["person_id"], c["signal_id"], c["kind"], c["person"]["country"], route, js(c), js(a["fields"]), js(a["fields"]), js(a["uses"]), js(a["problems"]), state, c["team"], done))
     finally:
         store.finish(db, run_id, {**n, **USED})
     return dict(n)

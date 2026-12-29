@@ -1,0 +1,112 @@
+"""Email, LinkedIn or both for one person, the campaigns page, the file for Linked Helper, and numbers that stay fresh."""
+import csv
+import datetime as dt
+import io
+import json
+import threading
+import time
+from unittest import mock
+
+import serve
+from agents import closer, desk, lemlist, store
+from engine import dashboard, linkedin, message
+
+from .test_agents import DAY
+from . import test_messages
+from .test_messages import GOOD, Base, Fake, said
+
+EMAILS = message.CFG["email_fields"]
+
+
+class Ways(Base):
+    def choose(self, way): return closer.decide(self.d, "A1", "C1", "approve", "", way)
+    def lemlist(self, api=None):
+        self.api = api or Fake()
+        with mock.patch.dict(lemlist.CFG, on=True): return lemlist.run(self.d, DAY, self.api, test_messages.Adding.ENV)
+    def rows(self): return list(csv.DictReader(io.StringIO(linkedin.file(self.d))))
+    def tab(self): return dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {})["tabs"]
+
+    def test_what_is_possible(self):
+        p = {"email": "a@b.example", "email_state": "Verified", "country": "Sweden", "linkedin": "x"}
+        self.assertEqual(message.ways(p, "Sweden"), ["both", "email", "linkedin"]); self.assertEqual(message.ways({**p, "linkedin": ""}, "Sweden"), ["email"])
+        self.assertEqual(message.ways({**p, "country": "Germany"}, "Germany"), ["linkedin"]); self.assertEqual(message.ways({**p, "country": "Germany", "linkedin": ""}, "Germany"), [])
+
+    def test_email_only(self):
+        self.assertTrue(self.choose("email")); self.write({**GOOD, "liConnect": "", "liMessage": ""}); m = self.m()
+        self.assertEqual((m["route"], m["linkedin"], m["state"]), ("email", "left", "draft")); self.assertIn('"way": "email"', self.asked[0][1])
+        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.lemlist()["added"], 1); self.assertEqual(self.tab()["LinkedIn"], 0)
+
+    def test_linkedin_only_never_goes_to_lemlist(self):
+        self.assertTrue(self.choose("linkedin")); self.write({**GOOD, **{f: "" for f in EMAILS}}); self.assertEqual((self.m()["route"], self.m()["state"]), ("linkedin", "draft"))
+        self.assertEqual(self.act("approve"), ""); self.lemlist(); self.assertEqual(self.api.added, []); self.assertEqual(self.tab()["LinkedIn"], 1)
+
+    def test_an_email_that_is_not_allowed_cannot_be_chosen(self):
+        self.d.execute("update people set country = 'Germany'"); closer.run(self.d, DAY)
+        self.assertFalse(self.choose("both")); self.assertFalse(self.choose("email")); self.assertFalse(self.choose("fax")); self.assertTrue(self.choose("linkedin"))
+
+    def test_another_way_takes_the_approval_back(self):
+        self.write(); self.act("approve"); self.assertEqual(self.act("way", way="linkedin"), ""); m = self.m()
+        self.assertEqual((m["state"], m["approved_at"], m["route"]), ("draft", "", "linkedin")); self.lemlist(); self.assertEqual(self.api.added, [])
+        self.assertEqual(self.act("way", way="both"), ""); self.assertEqual((self.m()["state"], self.m()["route"]), ("draft", "email"))       # the emails were kept, so nothing is paid for twice
+
+    def test_a_missing_text_is_written_again(self):
+        self.choose("email"); self.write({**GOOD, "liConnect": "", "liMessage": ""}); self.assertEqual(self.act("way", way="both"), ""); self.assertEqual(self.m()["state"], "again")
+        self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["linkedin"]), ("draft", "")); self.assertTrue(self.m()["fields"].count("Thanks for connecting"))
+
+    def test_too_late_when_lemlist_has_the_person(self):
+        self.write(); self.act("approve"); self.lemlist(); self.assertIn("Too late", self.act("way", way="linkedin")); self.assertFalse(self.choose("linkedin")); self.assertEqual(self.m()["route"], "email")
+
+    def test_linked_helper_gets_a_file_with_the_approved_texts(self):
+        self.write(); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")                                    # not approved yet
+        self.act("approve"); self.lemlist(); self.assertEqual(self.rows(), []); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0], "")
+        self.assertEqual([(r["profile_url"], r["cs_note"], r["cs_message"], r["name"]) for r in self.rows()], [("https://www.linkedin.com/in/c1", GOOD["liConnect"], GOOD["liMessage"], "Anna Reed")])
+        self.assertEqual(self.m()["linkedin"], "helper"); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")       # never given twice
+        self.lemlist(Fake(emailsReplied=[said("a1", "Hi,")])); self.assertEqual((self.rows(), self.tab()["LinkedIn"]), ([], 0))                # an answer stops LinkedIn too
+
+    def test_someone_who_asked_to_stop_is_not_in_the_file(self):
+        self.write(); self.act("approve"); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
+        self.d.execute("insert into blocks(kind, value) values ('linkedin', 'c1')"); self.assertEqual(self.rows(), [])
+
+    def test_the_file_never_shows_the_profile_of_somebody_else(self):
+        self.write(); self.act("approve"); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
+        line = json.loads(self.d.execute("select line from outreach").fetchone()[0]); line["person"].update(contact_id="C9", linkedin="https://www.linkedin.com/in/c9")
+        self.d.execute("update outreach set line = ?", (json.dumps(line),)); self.assertEqual(self.rows()[0]["profile_url"], "https://www.linkedin.com/in/c1")
+
+    def test_the_campaigns_show_how_far_everyone_is(self):
+        see = lambda: next(c for c in dashboard.view("campaigns", dashboard.collect(self.d, DAY, {}), {})["campaigns"] if c["people"])
+        self.write(); self.assertEqual((see()["count"]["read"], see()["people"][0]["way"], see()["state"]), (1, "both", ""))
+        self.act("approve"); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["out"], see()["state"]), (0, 1, "ready"))
+        self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(see()["count"]["answered"], 1)
+
+    def test_the_plans_use_the_texts_that_are_written(self):
+        for way, plan in message.PLAN["plans"].items():
+            self.assertEqual({f for _, f, _ in plan} | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
+            self.assertLessEqual({by for *_, by in plan}, set(message.PLAN["by"]))
+
+
+class Fresh(Base):
+    def test_an_agent_at_work_is_not_called_unfinished(self):
+        store.start(self.d, "checker"); d = lambda: dashboard.collect(self.d, DAY, {})["stages"]["checker"]["say"]; self.assertEqual(d(), "Working now")
+        store.start(self.d, "guard"); self.assertEqual(d(), "Did not finish its last run")                                                    # they work one after the other
+
+    def test_the_day_adds_up_the_runs(self):
+        for n in (3, 4): store.finish(self.d, store.start(self.d, "checker"), {"links opened": n})
+        a = dashboard.collect(self.d, DAY, {})["agents"]["checker"]; self.assertEqual((a["runs"], a["numbers"], a["hours"][-1], a["hours"][0]), (2, {"links opened": 7}, 7, None))
+
+    def test_a_finished_agent_changes_the_numbers_of_an_open_page(self):
+        data, marks = {"n": 0}, ["1"]
+        def build():
+            data["n"] += 1; d = dashboard.collect(self.d, DAY, {}); return {**d, "mark": marks[0]}
+        site = serve.Site("a long password", build, pulse=lambda: {"mark": marks[0], "working": "", "last": ""})
+        with mock.patch.multiple(serve, LOOK=-1, REST=-1), mock.patch.object(threading.Thread, "start", lambda t: t.run()):                # the test database belongs to this thread
+            site.show(); first = site.news()["stamp"]; self.assertEqual((site.news()["stamp"], data["n"]), (first, 1))
+            marks[0] = "2"; time.sleep(0.002); site.news(); self.assertNotEqual(site.news()["stamp"], first); self.assertEqual(data["n"], 2)
+
+    def test_a_choice_made_while_counting_is_not_lost(self):
+        site, n = None, []
+        def build():
+            n.append(1); site.saves += len(n) == 1; return {"n": len(n)}
+        site = serve.Site("a long password", build); site.count(); self.assertEqual(site.data["n"], 2)
+
+
+del Base

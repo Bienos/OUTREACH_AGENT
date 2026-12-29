@@ -1,0 +1,14 @@
+{
+  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. The days of the emails are the ones set in the four lemlist campaigns (4 and 6 days after the one before). Change them there first, then here.",
+  "ways": {
+    "both": {"name": "Email and LinkedIn", "short": "Both"},
+    "email": {"name": "Email only", "short": "Email"},
+    "linkedin": {"name": "LinkedIn only", "short": "LinkedIn"}
+  },
+  "by": {"lemlist": "lemlist sends it", "you": "By hand or Linked Helper", "call": "You, if you call"},
+  "plans": {
+    "both": [["Day 1", "sigBody1", "lemlist"], ["Day 3", "liConnect", "you"], ["Day 5", "sigBody2", "lemlist"], ["When they accept", "liMessage", "you"], ["Day 11", "sigBody3", "lemlist"], ["Any day", "callLine", "call"]],
+    "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 11", "sigBody3", "lemlist"], ["Any day", "callLine", "call"]],
+    "linkedin": [["Day 1", "liConnect", "you"], ["When they accept", "liMessage", "you"], ["Any day", "callLine", "call"]]
+  }
+}

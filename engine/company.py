@@ -66,6 +66,7 @@ def load(db, account_id: str | None = None) -> dict:
             "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if account_id else " where") + " chosen_by = 'Pat' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
             "talks": {r["account_id"]: dict(r) for r in db.execute("select * from talks" + where.format(""), args)},
+            "ways": {(r[0], r[1]): r[2] for r in db.execute("select account_id, person, way from ways" + where.format(""), args)},
             "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
 
@@ -145,7 +146,7 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     if best and best["fits"] == "Yes" and verdict[0] == "check":                                                      # as in outreach.build
         verdict = ("yes", verdict[1])
     state = line["state"] if line else "No good reason now" if good else "No signal yet"
-    return {"account": account, "signals": signals, "good": good, "now": now, "everyone": who, "contacts": contacts, "line": line, "best": best, "kind": kind, "state": state, "state_why": line["state_why"] if line else CFG["no_line"][state],
+    return {"account": account, "signals": signals, "good": good, "now": now, "everyone": who, "contacts": contacts, "line": line, "way": d["ways"].get((i, (line["person"] or {}).get("contact_id", "")), "") if line else "", "best": best, "kind": kind, "state": state, "state_why": line["state_why"] if line else CFG["no_line"][state],
             "fits": verdict[0], "fits_why": verdict[1], "picks": picks, "seats": committee.seats(who, first, picks, country, account["sector"] or "", kind)}
 
 

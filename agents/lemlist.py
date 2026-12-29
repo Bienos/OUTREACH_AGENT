@@ -146,8 +146,8 @@ def ready(db, m, stopped: set, today: dt.date) -> tuple[dict | None, str]:
     looked = db.execute("select checked_at from company_checks where account_id = ?", (m["account_id"],)).fetchone()
     if not looked or (today - dt.date.fromisoformat(looked[0][:10])).days > CFG["check_days"]:
         return None, "wait: the daily check is too old"
-    p, fields = w["line"]["person"], json.loads(m["fields"])
-    if c["route"] != "email":
+    p, fields = w["line"]["person"], {**{f: "" for f in message.FIELDS}, **{f: t for f, t in json.loads(m["fields"]).items() if f in message.needed(c)}}
+    if c["route"] != "email" or c["way"] == "linkedin":
         return None, "This person gets no email"
     if p["email"].lower() in stopped or "@" + p["email"].lower().split("@")[-1] in stopped or (slug(p["linkedin"]) or "-") in {slug(s) for s in stopped if "linkedin.com/in/" in s}:
         return None, "This person is on the block list in lemlist"
@@ -184,7 +184,9 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
                     db.execute("update messages set state = 'needs pat', approved_at = '', problems = ? where id = ?", (json.dumps([why], ensure_ascii=False), m["id"]))
             continue
         with db:                                                                       # written down first: if this run dies, nobody is added a second time
-            db.execute("update messages set state = 'sending', sent_at = ? where id = ?", (today.isoformat(), m["id"]))
+            mine = db.execute("update messages set state = 'sending', sent_at = ? where id = ? and state = 'approved' and route = 'email'", (today.isoformat(), m["id"])).rowcount
+        if not mine:                                                                   # Pat took it back or chose another way a moment ago
+            continue
         try:
             a = api.add(campaign, person)
         except Unsure as e:

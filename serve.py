@@ -8,6 +8,7 @@ import hmac
 import html
 import http.cookies
 import http.server
+import json
 import os
 import pathlib
 import re
@@ -16,20 +17,22 @@ import time
 import urllib.parse as up
 
 from agents import closer, desk, store
-from engine import dashboard
+from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
+LOOK, REST = 15, 45                                                            # an open page asks for news: seconds between two looks into the database, and between two counts
 FILES = dashboard.assets()
 LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, pulse=None, file=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
-        self.password, self.build, self.draw, self.decide, self.companies, self.act = password.encode(), build, draw, decide, companies, act
+        self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
+        self.looked, self.beat, self.behind, self.saves = 0.0, {}, False, 0
         self.lock, self.data, self.at, self.wrong = threading.Lock(), None, 0.0, collections.defaultdict(list)
 
     def ticket(self, now=None) -> str:
@@ -59,15 +62,51 @@ class Site:
     def show(self, path="/", query="") -> str:
         with self.busy:                                                                      # one visitor counts, the others wait for the same numbers
             if self.data is None or time.time() - self.at > FRESH:
-                self.data, self.at = self.build(), time.time()
+                self.count()
             data = self.data
         return self.draw(path, data, query)
+
+    def count(self):
+        """Counts everything. When someone pressed a button in the meantime it counts again, or the page would show the choice as lost."""
+        for _ in range(3):
+            saves, data = self.saves, self.build()
+            if saves == self.saves:
+                break
+        if isinstance(data, dict):
+            data["stamp"] = f"{time.time():.3f}"                                              # an open page compares this with its own
+        self.data, self.at = data, time.time()
+
+    def news(self) -> dict:
+        """What an open page asks every half minute: who is working, what waits, and which numbers are the newest. New numbers are counted behind the scenes, nobody waits for them."""
+        with self.lock:
+            look = self.pulse and time.time() - self.looked > LOOK
+            if look:
+                self.looked = time.time()
+        if look:
+            self.beat = self.pulse()
+        data = self.data if isinstance(self.data, dict) else {}
+        with self.lock:
+            late = not data or (self.beat.get("mark", "") != data.get("mark", "") and time.time() - self.at > REST)
+            start = bool(self.pulse) and late and not self.behind
+            self.behind = self.behind or start
+        if start:
+            threading.Thread(target=self.catch_up, daemon=True).start()
+        return {"stamp": data.get("stamp", ""), "counts": dashboard.counts(data) if data else {}, "signals": data["total"]["all"] if data else 0, "working": self.beat.get("working", ""), "last": self.beat.get("last", "")}
+
+    def catch_up(self):
+        try:
+            with self.busy:
+                self.count()
+        except Exception as e:
+            print("counting again failed:", type(e).__name__, str(e)[:200], flush=True)
+        finally:
+            self.behind = False
 
 
 def only_this_script(html: str) -> str:
     """The browser may run the scripts of this page and no others, not even one that slips in through a headline."""
     marks = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'" for s in re.findall(r"<script>(.*?)</script>", html, re.S)) or "'none'"
-    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
 def of_companies(path: str) -> bool:
@@ -110,6 +149,16 @@ def make(site: Site):
                 return self.send(200, "ok")
             if path == "/logout":
                 return self.send(303, Location="/", Set_Cookie="ticket=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
+            if path == "/now" or path == "/linked-helper.csv":
+                if not self.inside():
+                    return self.send(401)
+                try:
+                    if path == "/now":
+                        return self.send(200, json.dumps(site.news()).encode(), Content_Type="application/json")
+                    return self.send(200, site.file().encode(), Content_Type="text/csv; charset=utf-8", Content_Disposition=f'attachment; filename="linked-helper-{dt.date.today()}.csv"')
+                except Exception as e:
+                    print(path, "failed:", type(e).__name__, str(e)[:200], flush=True)
+                    return self.send(503, "<p>The database did not answer. Please try again in a minute.</p>")
             if site.companies and of_companies(path):
                 return self.company(path, url.query) if self.inside() else self.login()
             if path not in dashboard.PAGES:
@@ -155,7 +204,7 @@ def make(site: Site):
                 print("company page failed:", type(e).__name__, str(e)[:200], flush=True)
                 return self.send(503, "<p>The database did not answer. Please go back and try again in a minute.</p>")
             if self.command == "POST":
-                site.at = 0.0                                                                    # the other pages count again, so that they say the same
+                site.at, site.saves = 0.0, site.saves + 1                                        # the other pages count again, so that they say the same
             headers.pop("Content-Length", None)
             self.send(code, data, **headers)
 
@@ -166,6 +215,7 @@ def make(site: Site):
             except Exception as e:
                 print("button failed:", type(e).__name__, str(e)[:200], flush=True)
                 return self.send(503, "<p>Not saved. The database did not answer. Please go back and try again.</p>")
+            site.saves += 1
             if site.data:
                 site.data.update(new)
             back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page")])
@@ -177,13 +227,16 @@ def make(site: Site):
         def decided(self, form):
             get = lambda k: form.get(k, "")
             try:
-                ok = site.decide(get("account"), get("person"), get("decision"), get("note"))
+                ok = site.decide(get("account"), get("person"), get("decision"), get("note"), get("way"))
             except Exception as e:
                 print("decision failed:", type(e).__name__, str(e)[:200], flush=True)
                 return self.send(503, "<p>Not saved. The database did not answer. Please go back and try again.</p>")
             if not ok:
                 site.at = 0.0                                                                    # the line changed since the page was made: count again and show the new one
                 return self.send(409, '<p>Not saved. This line has changed in the meantime. <a href="/outreach">Open the list again</a></p>')
+            site.saves += 1
+            if isinstance(ok, dict) and site.data:                                                # another way changes the texts too
+                site.data.update(ok)
             if site.data:
                 site.data["decided"][get("account")] = {"account_id": get("account"), "person": get("person"), "decision": get("decision"), "note": get("note")}
             back = up.urlencode([(k, v) for k, v in up.parse_qsl(get("back")) if k in ("state", "q", "kind", "country", "decision", "page")])
@@ -203,11 +256,11 @@ def build() -> dict:
         db.close()
 
 
-def decide(*what) -> bool:
+def decide(*what) -> dict | bool:
     server = os.environ.get("DATABASE_URL", "")
     db = store.connect(server or os.environ.get("SIGNAL_DB", "data/signals.db"))
     try:
-        return closer.decide(db, *what)
+        return closer.decide(db, *what) and dashboard.work(db, dt.date.today())
     finally:
         db.close()
 
@@ -219,6 +272,22 @@ def act(form: dict):
         return *desk.act(db, form), dashboard.work(db, dt.date.today())
     finally:
         db.close()
+
+
+def ask(what):
+    """One small question to the database, only reading."""
+    server = os.environ.get("DATABASE_URL", "")
+    db = store.connect(server or os.environ.get("SIGNAL_DB", "data/signals.db"))
+    try:
+        return what(db)
+    finally:
+        db.close()
+
+
+def pulse(db) -> dict:
+    newest = next(iter(dashboard.runs_of(db, "", 1)), None)
+    at_work = dashboard._stage(newest, newest["id"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))["tone"] == "now" if newest else False
+    return {"mark": dashboard.mark(db), "working": newest["agent"] if at_work else "", "last": (newest["ended"] or newest["started"]) if newest else ""}
 
 
 def companies():
@@ -239,7 +308,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act)
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file))
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

@@ -59,6 +59,8 @@ create index if not exists lines_score on lines(signals, score);
 create table if not exists outreach (account_id text primary key, state text not null, score real not null, person text not null default '', line text not null, made_at text not null default current_timestamp);
 -- what a person decided on the website. It counts only for the person who was shown
 create table if not exists decisions (account_id text primary key, person text not null, decision text not null default '', note text not null default '', at text not null default current_timestamp);
+-- how this person is written to: both | email | linkedin. No row: everything that is possible
+create table if not exists ways (account_id text primary key, person text not null, way text not null, at text not null default current_timestamp);
 -- when somebody last looked in Pipedrive and lemlist for this company. Without a fresh look it is never Ready
 create table if not exists company_checks (account_id text primary key references accounts(id), checked_at text not null);
 -- one set of texts for one person and one signal, written after Pat approved the person. fields: the texts now, first: as they were written. Nothing leaves without approved_at
@@ -66,7 +68,7 @@ create table if not exists messages (
   id integer primary key, account_id text not null references accounts(id), person text not null, signal_id text not null default '', kind text not null default '', country text not null default '', route text not null default '',
   given text not null default '{}', fields text not null default '{}', first text not null default '{}', uses text not null default '[]', problems text not null default '[]',
   state text not null default 'draft', note text not null default '', tries integer not null default 0, made_at text not null default current_timestamp, approved_at text not null default '', sent_at text not null default '', lead_id text not null default '', team text not null default '', linkedin text not null default '',
-  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin, done by hand: '' | invited | written | left
+  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | left
 -- answers that came in through lemlist. preview: the first words, that is all lemlist gives. text: what Pat pasted
 create table if not exists replies (
   id text primary key, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', campaign text not null default '', channel text not null default '',

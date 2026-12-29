@@ -1,59 +1,56 @@
 <style>
-.walk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:36px}
-.walk button{all:unset;box-sizing:border-box;position:relative;cursor:pointer;padding:0 16px 22px 0;color:var(--text)}
-.walk button::before{content:"";position:absolute;top:23px;left:0;right:0;height:2px;background:var(--line)}.walk button:last-child::before{right:calc(100% - 48px)}
-.walk button.past::before{background:var(--navy)}
-.walk i{position:relative;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;font:900 20px/1 var(--display);background:var(--white);color:var(--navy);border:2px solid var(--grey)}
-.walk .past i{border-color:var(--navy)}.walk [aria-selected=true] i{background:var(--navy);border-color:var(--navy);color:var(--white)}
-.walk b{display:block;margin-top:14px;font:900 22px/1.2 var(--display);color:var(--navy)}.walk span{display:block;margin-top:4px;font-size:15px;line-height:1.4}.walk .wait{font-weight:700;color:var(--navy)}
-.walk button:hover b{text-decoration:underline}.walk button:focus-visible{outline:2px solid var(--navy);outline-offset:6px}
-.show{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px 56px;align-items:center;min-height:360px}
-.show dl{margin:18px 0 0}.show dt{font-weight:700;color:var(--navy);margin-top:14px}.show dd{margin:2px 0 0;max-width:60ch}
-.show .go{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:26px}.show .more{margin:0}
-.piece{background:var(--blue-tint);padding:26px 28px}.piece small{display:block;font-size:14px}.piece h4{margin:10px 0 0;font-size:20px;line-height:1.3;color:var(--navy)}.piece p{margin-top:10px}.piece .foot{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
-@media(prefers-reduced-motion:no-preference){.piece{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateX(24px)}}}
-@media(max-width:1000px){.show{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:700px){.walk button{padding-right:4px}.walk i{width:40px;height:40px}.walk button::before{top:19px}.walk button:last-child::before{right:calc(100% - 40px)}.walk b{font-size:15px}.walk span{display:none}}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:4px 4px 30px #00000014}
+.board>li{display:flex;flex-direction:column;padding:18px 16px 16px}.board>li+li{border-left:1px solid var(--line)}.board>li.next{box-shadow:inset 0 5px var(--pink-hover)}
+.board h3{display:flex;align-items:center;gap:8px;font-size:18px}.board h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--navy);border-radius:50%;font:900 14px/1 var(--display)}
+.board .num{font-size:40px;line-height:1;margin-top:14px}.board .num+p{font-size:15px;line-height:1.35;min-height:41px;margin-top:4px}.board .mini{margin-top:10px;align-self:flex-start}
+.agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:18px 0 0;padding:1px;list-style:none;background:var(--line)}.agents li{padding:14px 16px;background:var(--white);font-size:14px;line-height:1.4}.agents i.at{font-style:normal;color:var(--text)}.agents .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.agents b{color:var(--navy);font-size:15px}
+.hours{display:flex;align-items:end;gap:1px;height:22px;margin:6px 0 4px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--navy)}
+.chain{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:14px 0 0;padding:0;list-style:none}.chain li{position:relative;padding:0 14px 0 0;font-size:14px;line-height:1.35}.chain .num{font-size:26px}.chain li+li{padding-left:18px}.chain li+li::before{content:"";position:absolute;left:2px;top:11px;width:7px;height:7px;border:solid var(--grey);border-width:2px 2px 0 0;transform:rotate(45deg)}.chain a{color:inherit}
+@media(max-width:1000px){.board{grid-template-columns:minmax(0,1fr)}.board>li+li{border-left:0;border-top:2px solid var(--navy)}.board .num+p{min-height:0}.agents{grid-template-columns:repeat(2,minmax(0,1fr))}.chain{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:16px}}
+@media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.board>li:nth-child(even){border-left:1px solid var(--line)}.board>li:nth-child(2){border-top:0}.board>li:last-child{grid-column:1/-1}}
+@media(max-width:560px){.agents{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section><div class="in">
-  <h2>From a headline to a meeting, in five steps</h2>
-  <p>Choose a step to see what happens there. The example company is invented.</p>
-  <div class="walk" id="walk" role="tablist" aria-label="The five steps"></div>
-  <div class="card show" id="show" role="tabpanel" tabindex="0"></div>
+  <h2>Your five steps, from a headline to a meeting</h2>
+  <ol class="board" id="board"></ol>
+</div></section>
+<section><div class="in">
+  <h2>What the agents did in the last 24 hours</h2>
+  <p>They work one after the other, every hour. Each bar is one hour.</p>
+  <ol class="agents" id="agents"></ol>
+</div></section>
+<section><div class="in">
+  <h2>From everything we read to a meeting</h2>
+  <p>Since the start, apart from “ready now”.</p>
+  <ol class="chain" id="chain"></ol>
 </div></section>
 <section><div class="in">
   <h2>Just found</h2>
-  <p>The newest signals, without companies that do not fit.</p>
-  <table class="cards"><thead><tr><th style="width:24%">Company</th><th style="width:20%">Signal</th><th>What the page says</th><th style="width:15%">Fits us</th></tr></thead><tbody id="fresh"></tbody></table>
+  <table class="cards"><thead><tr><th style="width:22%">Company</th><th style="width:20%">Signal</th><th>What the page says</th><th style="width:14%">Fits us</th></tr></thead><tbody id="fresh"></tbody></table>
   <a class="more" href="/signals?sort=new">See all signals</a>
 </div></section>
 <script>
 {
-const N = D.count, S = D.steps, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`;
-const WAIT = {find: N.find ? many(N.find, 'new signal that fits', 'new signals that fit') : 'Nothing new since yesterday', choose: N.choose ? `${many(N.choose, 'company', 'companies')} to decide` : 'Nothing to decide', write: N.write ? `${many(N.write, 'set of texts', 'sets of texts')} to read` : 'Nothing to read',
-  talk: [N.talk && many(N.talk, 'open answer', 'open answers'), N.due && many(N.due, 'date is due', 'dates are due')].filter(Boolean).join(', ') || 'Nobody waits for you', learn: N.learn ? `${many(N.learn, 'meeting', 'meetings')} held` : 'No meeting held yet'};
+const N = D.count, S = D.steps, A = D.agents, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`;
 // the nearest to a meeting comes first: answers, then texts, then people, then news
 const [next, title, why, href, press] = N.talk ? ['talk', `${many(N.talk, 'answer waits', 'answers wait')} for you`, 'Answer the same day. This is the closest you are to a meeting.', '/conversations', 'Open the answers']
   : N.due ? ['talk', `${many(N.due, 'date is', 'dates are')} due`, 'You wanted to come back to them about now.', '/conversations#dates', 'See who is due']
   : N.write ? ['write', `${many(N.write, 'set of texts waits', 'sets of texts wait')} for you`, 'Read them, change what you like, then approve.', '/messages', 'Read the texts']
   : N.choose ? ['choose', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask. You decide who gets a message.', '/outreach?state=Ready&decision=none', 'Choose who to write to']
   : ['find', N.find ? `${many(N.find, 'new signal fits', 'new signals fit')} us` : 'Nothing waits for you', 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?fits=yes&sort=new', 'See the newest signals'];
-$('head').append(el('div', {class: 'hero'}, el('h1', {}, title), el('p', {}, why), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press)),
-  el('p', {style: 'font-size:16px;margin-top:26px'}, `The engine has read ${fmt(D.items)} items and found ${fmt(D.total.all)} signals at ${fmt(D.total.companies)} companies. `, el('a', {href: '/searches', style: 'color:inherit'}, D.searcher.say === 'Finished its last run' ? 'It finished its last run' : `The Searcher: ${D.searcher.say.toLowerCase()}`))));
-const tabs = S.map((s, i) => el('button', {type: 'button', role: 'tab', id: 't-' + s.id, 'aria-controls': 'show'}, el('i', {}, String(i + 1)), el('b', {}, s.name), el('span', {}, s.question), el('span', {class: 'wait'}, WAIT[s.id])));
-const open = i => {
-  const s = S[i], x = s.example, last = i === S.length - 1;
-  tabs.forEach((t, n) => { t.setAttribute('aria-selected', n === i); t.tabIndex = n === i ? 0 : -1; t.className = n < i ? 'past' : ''; });
-  const on = el('button', {class: 'more', type: 'button'}, last ? 'Back to step 1' : `Then: ${S[i + 1].name}`);
-  on.addEventListener('click', () => { const n = last ? 0 : i + 1; open(n); tabs[n].focus(); });
-  $('show').setAttribute('aria-labelledby', 't-' + s.id);
-  $('show').replaceChildren(el('div', {}, el('h3', {style: 'font-size:28px'}, s.question), el('dl', {}, el('dt', {}, 'The engine'), el('dd', {}, s.engine), el('dt', {}, 'You'), el('dd', {}, s.you), el('dt', {}, 'Now'), el('dd', {}, WAIT[s.id])), el('div', {class: 'go'}, el('a', {class: 'more', href: s.pages[0][0]}, `Go to ${s.pages[0][1]}`), on)),
-    el('div', {class: 'piece'}, el('small', {}, `Example: ${x.label.toLowerCase()}`), el('h4', {}, x.title), el('p', {}, x.text), el('small', {class: 'foot'}, x.foot)));
-};
-tabs.forEach((t, i) => { t.addEventListener('click', () => open(i)); t.addEventListener('keydown', e => { const n = {ArrowRight: (i + 1) % S.length, ArrowLeft: (i + S.length - 1) % S.length, Home: 0, End: S.length - 1}[e.key]; if (n != null) { e.preventDefault(); open(n); tabs[n].focus(); } }); });
-$('walk').append(...tabs);
-open(S.findIndex(s => s.id === next));
-$('fresh').append(...D.fresh.map(s => el('tr', {}, el('td', {}, ...who(s)), el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}`)), el('td', {}, link(s.link, cut(s.title))), el('td', {}, chip(tone[s.fits], FITS[s.fits])))));
+$('head').append(el('div', {class: 'hero'}, el('div', {}, el('h1', {}, title), el('p', {}, why)), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))));
+const WAIT = {find: [N.find, 'new signals that fit us, since yesterday', '/signals?fits=yes&sort=new', 'See them'], choose: [N.choose, 'ready companies for you to decide', '/outreach', 'Decide'], write: [N.write, 'sets of texts for you to read', '/messages', 'Read'], talk: [N.talk + N.due, `${many(N.talk, 'open answer', 'open answers')}, ${many(N.due, 'date', 'dates')} due`, '/conversations', 'Open'], learn: [N.learn, 'meetings held so far', '/results', 'See what works']};
+const bars = h => { const top = Math.max(1, ...h.map(x => x || 0)); return el('div', {class: 'hours', 'aria-hidden': 'true'}, ...h.map((x, i) => el('i', x == null ? {} : {class: 'ran', style: `--h:${100 * x / top}%`, title: `${23 - i ? `${23 - i} hours ago` : 'In the last hour'}: ${fmt(x)}`}))); };
+// the Guard and the Closer look at everything each time, so their last run says more than a sum
+const agent = ([id, name], step) => { const a = A[id], one = ['guard', 'closer'].includes(id), n = one ? a.last?.numbers : a.numbers;
+  return el('li', {}, el('div', {class: 't'}, el('span', {}, el('b', {}, name), el('i', {class: 'at'}, ` ${step}`)), chip(a.tone, a.tone === 'good' ? when(a.last.ended)[0] === when(D.as_of)[0] ? `Done ${when(a.last.ended)[1]}` : `Done ${short(when(a.last.ended)[0])}` : a.tone === 'off' ? 'Not yet' : a.say)), bars(a.hours),
+    n && Object.keys(n).length ? `${did(id, n)}.` : a.runs ? 'Nothing was waiting for it.' : 'No run in the last 24 hours.'); };
+$('board').append(...S.map((s, i) => { const [n, words, go, press] = WAIT[s.id];
+  return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('p', {}, words), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
+$('agents').append(...S.flatMap(s => s.agents.map(a => agent(a, s.name))));
+const C = D.chain;
+$('chain').append(...[[D.items, 'items read', '/searches'], [D.total.all, 'signals', '/signals'], [D.total.companies, 'companies with a signal', '/companies'], [C.ready, 'ready now', '/outreach?state=Ready'], [C.approved, 'approved by you', '/campaigns'], [C.sent, 'written to', '/campaigns'], [C.answered, 'answered', '/conversations'], [C.meeting, 'meetings', '/results']].map(([n, words, go]) => el('li', {}, el('div', {class: 'num'}, fmt(n)), el('a', {href: go}, words))));
+$('fresh').append(...D.fresh.map(s => el('tr', {}, el('td', {}, ...who(s)), el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}`)), el('td', {}, el('div', {class: 'clip', title: s.title}, link(s.link, s.title))), el('td', {}, chip(tone[s.fits], FITS[s.fits])))));
 if (!D.fresh.length) $('fresh').append(el('tr', {}, el('td', {colspan: '4'}, 'Nothing found yet.')));
 }
 </script>

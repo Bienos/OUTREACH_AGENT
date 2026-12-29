@@ -1,0 +1,39 @@
+// Keeps an open page up to date: asks /now every half minute while somebody looks at it. The same file runs on the dashboard and on the company pages.
+(() => {
+  const box = document.getElementById('live'), D = window.PAGE || {}, SAY = {searcher: 'Searcher', matcher: 'Matcher', reader: 'AI Reader', checker: 'Checker', guard: 'Guard', closer: 'Closer', writer: 'Writer', lemlist: 'lemlist', crm: 'Pipedrive log'};
+  if (!box) return;
+  let touched = false, wait = 0;
+  const fmt = n => n.toLocaleString('en-GB'), clock = s => { const d = new Date(s.replace(' ', 'T').slice(0, 19) + 'Z'); return isNaN(d) ? '' : (Date.now() - d > 72e6 ? d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + ', ' : '') + d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); };
+  const marks = c => { for (const [id, n] of Object.entries({find: c.find, choose: c.choose, write: c.write, talk: (c.talk || 0) + (c.due || 0)})) { const a = document.querySelector(`.path [data-step="${id}"]`); if (!a) continue; let b = a.querySelector('em'); if (!n) { if (b) b.remove(); continue; } if (!b) a.append(b = document.createElement('em')); b.textContent = n > 99 ? '99+' : n; b.title = `${fmt(n)} new or waiting`; } };
+  const say = (words, tone) => { box.className = 'live ' + tone; box.textContent = words; };
+  // somebody is in the middle of something: never take the page away from them
+  const busy = () => touched || document.querySelector('[data-open="yes"], dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+  document.addEventListener('input', e => { if (e.target.closest('form') || e.target.form) touched = true; });
+  const ask = async () => {
+    clearTimeout(wait);
+    if (document.hidden) return;
+    try {
+      const r = await fetch('/now', {cache: 'no-store'});
+      if (r.status === 401) return say('Logged out. Load the page again', 'look');
+      if (!r.ok) throw 0;
+      const n = await r.json();
+      if (n.stamp) {
+        marks(n.counts);
+        if (D.stamp && n.stamp !== D.stamp) {
+          if (!busy()) return location.reload();
+          const a = document.createElement('a'); a.href = ''; a.textContent = 'New numbers are in. Show them'; a.addEventListener('click', e => { e.preventDefault(); location.reload(); });
+          box.className = 'live now'; box.replaceChildren(a);
+        } else say(n.working ? `${SAY[n.working] || 'The engine'} is working now` : `${fmt(n.signals)} signals, ${fmt(n.counts.choose)} to decide. Last run ${clock(n.last)}`, n.working ? 'now' : 'good');
+      }
+      wait = setTimeout(ask, n.stamp ? 30000 : 4000);
+    } catch { say('No connection. Trying again', 'look'); wait = setTimeout(ask, 60000); }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  if (D.counts) marks(D.counts);
+  ask();
+  // after a button the list stays where it was
+  const key = 'at ' + location.pathname;
+  document.addEventListener('submit', e => { if (e.target.method === 'post') sessionStorage.setItem(key, scrollY); });
+  const y = sessionStorage.getItem(key);
+  if (y !== null) { sessionStorage.removeItem(key); addEventListener('load', () => setTimeout(() => scrollTo({top: +y, behavior: 'instant'}))); }
+})();

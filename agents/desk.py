@@ -2,10 +2,10 @@
 import datetime as dt
 import json
 
-from engine import company, message, talks
+from engine import company, linkedin as waiting, message, talks
 from engine.text import day, slug
 
-from . import lemlist, store
+from . import closer, lemlist, store
 
 MAX = 3000
 
@@ -62,21 +62,36 @@ def back(db, f, today) -> str:
 
 
 def linkedin(db, f, today) -> str:
-    """Pat did a LinkedIn step by hand and tells us."""
+    """Pat did a LinkedIn step, or gave the person to Linked Helper, and tells us."""
     m, step = _message(db, f), f.get("step", "")
-    order = {"": 0, "invited": 1, "written": 2, "left": 3}
-    if not m or step not in ("invited", "written", "left") or order[step] <= order[m["linkedin"]] or m["state"] not in ("approved", "in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "email"):
+    order = {"": 0, "helper": 1, "invited": 2, "written": 3, "left": 4}
+    if not m or step not in ("helper", "invited", "written", "left") or order[step] <= order[m["linkedin"]] or m["state"] not in ("approved", "in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "email"):
         return "This step is not possible now."
     with db:
         db.execute("update messages set linkedin = ? where id = ?", (step, m["id"]))
         if step != "left":
-            db.execute("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", (m["account_id"], m["person"], "written", today.isoformat(), "LinkedIn, by hand", "Messages page"))
+            db.execute("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", (m["account_id"], m["person"], "written", today.isoformat(), "LinkedIn, through Linked Helper" if "helper" in (step, m["linkedin"]) else "LinkedIn, by hand", "Messages page"))
         if m["state"] == "approved":
             db.execute("update messages set state = 'by hand', sent_at = ? where id = ?", (today.isoformat(), m["id"]))
             if step != "left":
                 talks.put(db, m["account_id"], "In sequence", today, "Written to on LinkedIn")
     company.refresh(db, m["account_id"], today)
     return ""
+
+
+def helper(db, f, today) -> str:
+    """Gives one person or everyone who waits to Linked Helper. They count as written to from now on, so nobody does the step twice."""
+    ids = [m["id"] for m in waiting.queue(db) if m["linkedin"] == "" and (f.get("all") or str(m["id"]) == f.get("id"))]
+    for i in ids:
+        linkedin(db, {"id": str(i), "step": "helper"}, today)
+    return "" if ids else "Nobody is waiting for a LinkedIn step here."
+
+
+def way(db, f, today) -> str:
+    m = _message(db, f)
+    if not m or _changed(f, m):
+        return "These texts have changed in the meantime."
+    return closer.set_way(db, m["account_id"], m["person"], f.get("way", ""))
 
 
 def settle(db, f, today) -> str:
@@ -156,7 +171,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
