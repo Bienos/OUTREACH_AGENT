@@ -5,6 +5,8 @@
   "every_hours": 20,
   "live": ["running", "paused"],
   "draft_days": 14,
+  "about_idle": "Campaigns that hold people but never wrote to them. Pat chose on 29 December 2026 that these two block nobody. It counts only while they are paused: when one is started, its companies are left alone again. Whoever got a message in the last days is held back anyway.",
+  "idle": "^BUYING SIGNALS \\| 2-WAVE \\|",
   "written": ["emailsSent", "linkedinSent"],
   "answered": ["replied", "interested", "warmed", "meetingbooked"],
   "client_field": "3604b95676c210adc8bbec351c540559d45fde6b",

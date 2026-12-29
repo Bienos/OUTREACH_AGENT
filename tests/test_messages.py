@@ -135,8 +135,8 @@ class Fake:
         x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
         if isinstance(x, Exception): raise x
         return x[k["offset"]:k["offset"] + k["limit"]] if "offset" in k else x
-    def add(self, campaign, person):
-        self.added.append(person)
+    def add(self, campaign, person, waits=False):
+        self.added.append(person); self.waits = waits
         if e := self.data.get("error"): raise e
         return {"_id": "lea_1", "campaignName": "One", **person}
 
@@ -197,6 +197,15 @@ class Adding(Base):
     def test_a_no_goes_back_to_pat(self):
         self.go(Fake(error=ValueError("lemlist said no (409): Lead already in other campaign"))); self.assertEqual((self.m()["state"], self.m()["approved_at"]), ("needs pat", "")); self.assertIn("other campaign", self.m()["problems"])
 
+    def test_someone_who_only_waits_in_a_paused_wave_can_still_be_added(self):
+        wave = "BUYING SIGNALS | 2-WAVE | W1"
+        for status, others, waits in (("paused", [], True), ("running", [], False), ("paused", [("old", "Old", "ended")], False)):
+            self.d.execute("delete from messages"); self.d.execute("delete from contacts"); self.d.execute("delete from talks"); closer.run(self.d, DAY); self.write(); self.act("approve")
+            api = Fake(**{"v2/campaigns/w/export/leads": [{"_id": "x", "email": "C1@northmoor.example"}]}); real = api.get
+            for i, n, s in others: api.data[f"v2/campaigns/{i}/export/leads"] = [{"_id": "y", "email": "c1@northmoor.example"}]
+            api.get = lambda path, **k: ([{"_id": i, "name": n, "status": s, "createdAt": "2026-12-01"} for i, n, s in [("cam_1", "One", "paused"), ("w", wave, status), *others]] if k["offset"] == 0 else []) if path == "campaigns" else real(path, **k)
+            self.d.execute("delete from sending"); self.assertEqual(self.go(api)["added"], 1); self.assertEqual(api.waits, waits, (status, others))
+
     def test_the_stop_line(self):
         sent = [{"_id": f"s{n}", "campaignId": "cam_1", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "pat@mail.example"} for n in range(60)]
         r = self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]])); self.assertIn("stop line", r["not adding"][0]); self.assertEqual(self.api.added, [])
@@ -211,6 +220,7 @@ class Adding(Base):
         door, seen = lemlist.Door("https://x.example/"), []
         door.s.request = lambda how, url, **k: seen.append((how, url, k["params"])) or mock.Mock(status_code=200, json=lambda: {})
         door.add("cam_1", {}); self.assertEqual(seen, [("POST", "https://x.example/campaigns/cam_1/leads/", {"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"})])
+        door.add("cam_1", {}, True); self.assertEqual(seen[1][2]["deduplicate"], "false")
         door.s.request = lambda *a, **k: mock.Mock(status_code=502)
         with self.assertRaises(lemlist.Unsure): door.add("cam_1", {})
 

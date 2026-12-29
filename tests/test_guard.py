@@ -64,6 +64,18 @@ class Guarding(unittest.TestCase):
                             "v2/campaigns/old/export/leads": [lead(companyName="Tide")], "v2/campaigns/end/export/leads": [lead(companyName="Tide")]})
         self.assertEqual((b["A1"]["campaign"], b["A2"], b["A3"]), ("run", {"campaign": "new"}, {})); self.assertIn("answered", b["A1"]["ask first"])
 
+    def test_a_paused_wave_blocks_nobody_until_it_is_started(self):
+        wave = {"_id": "w", "name": "BUYING SIGNALS | 2-WAVE | W1 | x", "createdAt": "2026-12-27"}
+        self.d.execute("insert into contacts(account_id, kind, what, source) values ('A3', 'campaign', ?, 'contact_history.csv')", (wave["name"],))
+        lem = lambda status, **k: {"campaigns": [{**wave, "status": status}], "v2/campaigns/w/export/leads": [{"email": "c1@people.example", "state": "scanned"}], **k}
+        out, b = self.go(lem=lem("paused")); self.assertEqual((b["A1"], b["A3"], out["campaigns that block nobody"]), ({}, {}, 1))
+        self.assertEqual(self.go(lem=lem("paused", activities=[{"_id": "1", "leadEmail": "c1@people.example", "createdAt": "2026-12-20T08:00:00Z"}]))[1]["A1"], {"written": "2026-12-20"})
+        self.assertEqual(self.go(lem=lem("running"))[1]["A1"], {"campaign": wave["name"]})
+
+    def test_new_rules_mean_a_new_check(self):
+        self.go(); now = dt.datetime.now(dt.timezone.utc); self.assertFalse(guard.due(self.d, now))
+        with mock.patch.dict(guard.CFG, draft_days=3): self.assertTrue(guard.due(self.d, now))
+
     def test_the_last_message_counts_for_90_days_over_many_pages(self):
         sent = [{"_id": f"x{n}", "leadCompanyName": "Tide", "createdAt": f"2026-{10 + n % 3}-0{1 + n % 9}T08:00:00Z"} for n in range(250)]
         out, b = self.go(lem={"activities": sent})

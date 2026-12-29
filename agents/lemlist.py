@@ -24,10 +24,10 @@ class Unsure(Exception):
 
 
 class Door(guard.Api):
-    def add(self, campaign: str, person: dict) -> dict:
-        """One person into one campaign. lemlist refuses someone who is in any other campaign. Never tried twice."""
+    def add(self, campaign: str, person: dict, waits: bool = False) -> dict:
+        """One person into one campaign. lemlist refuses someone who is in any other campaign, except when 'waits': then we know that the only other one is paused and blocks nobody. Never tried twice."""
         try:
-            r = self.s.request("POST", f"{self.base}campaigns/{campaign}/leads/", params={"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"}, json=person, timeout=90, allow_redirects=False)
+            r = self.s.request("POST", f"{self.base}campaigns/{campaign}/leads/", params={"deduplicate": "false" if waits else "true", "updateStrategy": "overwriteIgnoreEmpty"}, json=person, timeout=90, allow_redirects=False)
         except requests.RequestException as e:
             raise Unsure(type(e).__name__)
         if r.status_code >= 500:
@@ -185,6 +185,13 @@ def ready(db, m, stopped: set, today: dt.date) -> tuple[dict | None, str]:
             **{f: message.html(fields[f]) if f.startswith("sigBody") else fields[f] for f in message.FIELDS}, "signalId": str(m["signal_id"])}, ""
 
 
+def only_waits(db, api) -> set:
+    """Emails of people whose only campaign is a paused one that blocks nobody (config/guard.json, 'idle'). Asked fresh, because Pat may have started it."""
+    inside = {(p.get("email") or "").lower() for c in _all(api, "campaigns") if guard.idle(c) for p in api.get(f"v2/campaigns/{c['_id']}/export/leads", state="all", format="json")} - {""}
+    others = {r["email"] for r in db.execute("select p.email, c.name, c.status from campaign_people p join campaigns c on c.id = p.campaign_id") if not guard.idle(r)} if inside else set()
+    return inside - others
+
+
 def add(db, api, campaigns: dict, today: dt.date) -> dict:
     n, shut = collections.Counter({"added": 0}), {}
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
@@ -192,6 +199,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
     room = max(0, min(CFG["per_run"], CFG["per_week"] - week))
     if not todo or not room:
         return dict(n)
+    waits = only_waits(db, api)
     stopped = {x["value"].strip().lower() for x in api.get("v2/unsubscribes/exports/variables", format="json")}
     for m in todo:
         group = GROUP.get(m["kind"], "")
@@ -216,7 +224,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
         if not mine:                                                                   # Pat took it back or chose another way a moment ago
             continue
         try:
-            a = api.add(campaign, person)
+            a = api.add(campaign, person, person["email"].lower() in waits)
         except Unsure as e:
             with db:
                 db.execute("update messages set note = ? where id = ?", (f"Look in lemlist if this person is there. No clear answer: {e}", m["id"]))

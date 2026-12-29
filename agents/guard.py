@@ -3,8 +3,10 @@ It only reads: every request goes through 'get', and there is no other way out. 
 Needs LEMLIST_API_KEY in the server's own settings, and PIPEDRIVE_API_TOKEN when "pipedrive" is true in config/guard.json. Both keys could also write, so they are used nowhere else."""
 import collections
 import datetime as dt
+import hashlib
 import json
 import os
+import re
 import time
 
 import requests
@@ -63,6 +65,16 @@ def pipedrive(api) -> dict:
     return {"orgs": orgs, "deals": deals, "people": people}
 
 
+def idle(c) -> bool:
+    """A paused campaign that blocks nobody, by Pat's choice."""
+    return bool(CFG["idle"]) and c["status"] == "paused" and bool(re.search(CFG["idle"], c["name"] or ""))
+
+
+def rules() -> str:
+    """Changes when config/guard.json changes. Then the check runs again at once and not only tomorrow."""
+    return hashlib.sha256(json.dumps(CFG, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def lemlist(api, today: dt.date) -> dict:
     def every(path, **k):
         out, seen = [], set()
@@ -79,12 +91,12 @@ def lemlist(api, today: dt.date) -> dict:
     campaigns = every("campaigns")
     if not campaigns:
         raise RuntimeError("lemlist shows no campaigns. The key may not see them.")
-    live = [c for c in campaigns if c.get("status") in CFG["live"] or (c.get("status") == "draft" and c["createdAt"][:10] >= keep)]
+    live = [c for c in campaigns if not idle(c) and (c.get("status") in CFG["live"] or (c.get("status") == "draft" and c["createdAt"][:10] >= keep))]
     leads = [{**{k: x.get(k) or "" for k in ("email", "linkedinUrl", "companyName", "companyDomain", "state")}, "campaign": c["name"]} for c in live for x in api.get(f"v2/campaigns/{c['_id']}/export/leads", state="all", format="json")]
     since = (today - dt.timedelta(days=score.CFG["contacted_wait_days"])).isoformat() + "T00:00:00Z"
     sent = [{"email": x.get("leadEmail") or "", "linkedinUrl": ((x.get("lead") or {}).get("variables") or {}).get("linkedinUrl") or "", "companyName": x.get("leadCompanyName") or "", "companyDomain": ((x.get("lead") or {}).get("variables") or {}).get("companyDomain") or "", "day": x["createdAt"][:10]}
             for kind in CFG["written"] for x in every("activities", type=kind, minDate=since)]
-    return {"leads": leads, "sent": sent, "stopped": api.get("v2/unsubscribes/exports/variables", format="json")}
+    return {"leads": leads, "sent": sent, "stopped": api.get("v2/unsubscribes/exports/variables", format="json"), "idle": [c["name"] for c in campaigns if idle(c)]}
 
 
 class Finder:
@@ -160,8 +172,9 @@ def stop_people(db, stopped: list[dict]) -> collections.Counter:
 
 
 def due(db, now: dt.datetime) -> bool:
-    last = db.execute("select max(started) from runs where agent = 'guard' and ended is not null").fetchone()[0]
-    return not last or str(last)[:19] < (now - dt.timedelta(hours=CFG["every_hours"])).strftime("%Y-%m-%d %H:%M:%S")
+    r = db.execute("select started, numbers from runs where agent = 'guard' and ended is not null order by id desc limit 1").fetchone()
+    last = r and r["started"]
+    return not last or json.loads(r["numbers"] or "{}").get("rules") != rules() or str(last)[:19] < (now - dt.timedelta(hours=CFG["every_hours"])).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
@@ -188,9 +201,10 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
             db.execute("delete from contacts where source in (?, ?)", (SOURCE, FIRST_CHECK))
         else:                                                                                     # what Pipedrive said the last time stays: a client does not stop being one
             db.execute("delete from contacts where (source in (?, ?) and kind in ('campaign', 'written')) or (source = ? and kind = 'ask first')", (SOURCE, FIRST_CHECK, SOURCE))
+        db.executemany("delete from contacts where kind = 'campaign' and what = ?", [(x,) for x in mail.get("idle", [])])      # also the rows that an older file brought
         db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE) for r in sorted(rows)])
         db.execute("delete from company_checks")
         db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])
-    out = {"services": "Pipedrive and lemlist" if both else "lemlist", "companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
+    out = {"services": "Pipedrive and lemlist" if both else "lemlist", "companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), "campaigns that block nobody": len(mail.get("idle", [])), "rules": rules(), **n}
     store.finish(db, run_id, out)
     return out
