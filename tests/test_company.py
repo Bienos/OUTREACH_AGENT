@@ -319,10 +319,9 @@ class Import(unittest.TestCase):
 
     def test_a_file_never_takes_away_what_the_daily_check_found(self):
         self.assertEqual(import_people.DAILY, guard.SOURCE)
-        self.assertTrue(guard.HALF.startswith(import_people.DAILY))
-        self.d.executemany("insert into contacts(account_id, kind, what, source) values ('A2', ?, 'Elmtree', ?)", [("client", guard.SOURCE), ("campaign", guard.HALF)])
+        self.d.execute("insert into contacts(account_id, kind, what, source) values ('A2', 'client', 'Elmtree', ?)", (guard.SOURCE,))
         self.run_it()
-        self.assertEqual({(r[0], r[1]) for r in self.d.execute("select account_id, kind from contacts")}, {("A1", "written"), ("A1", "open deal"), ("A2", "client"), ("A2", "campaign")})
+        self.assertEqual({(r[0], r[1]) for r in self.d.execute("select account_id, kind from contacts")}, {("A1", "written"), ("A1", "open deal"), ("A2", "client")})
 
     def test_what_we_do_not_understand_stops_everything(self):
         self.write("contact_history", [["account_id", "kind"], ["A1", "blorp"]])

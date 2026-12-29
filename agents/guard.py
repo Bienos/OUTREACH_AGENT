@@ -1,7 +1,6 @@
 """Agent helper, the Guard. Once a day it reads Pipedrive and lemlist and writes down which companies must be left alone, and why, into the tables 'contacts', 'blocks' and 'company_checks'.
 It only reads: every request goes through 'get', and there is no other way out. Both services must answer in full, or nothing is changed and the old check runs out by itself.
-Needs LEMLIST_API_KEY and PIPEDRIVE_API_TOKEN in the server's own settings. Without the Pipedrive one it reads lemlist alone: that adds reasons to leave a company alone,
-but takes none away and does not count as a check, because a new client would look free to write to. Both keys could also write, so they are used nowhere else."""
+Needs PIPEDRIVE_API_TOKEN and LEMLIST_API_KEY in the server's own settings. Both keys could also write, so they are used nowhere else."""
 import collections
 import datetime as dt
 import json
@@ -20,8 +19,6 @@ from . import store
 CFG = json.loads((store.ROOT / "config" / "guard.json").read_text())
 PIPEDRIVE, LEMLIST = "https://api.pipedrive.com/api/v2/", "https://api.lemlist.com/api/"
 SOURCE = "Daily check"
-HALF = "Daily check, lemlist only"
-NOTHING = {"orgs": [], "deals": [], "people": {}}
 
 
 class Api:
@@ -162,23 +159,21 @@ def stop_people(db, stopped: list[dict]) -> collections.Counter:
     return n
 
 
-def due(db, now: dt.datetime, both=True) -> bool:
-    """both: the two keys are there. Then a check of lemlist alone does not count, and a full one starts at once."""
-    done = db.execute("select started, numbers from runs where agent = 'guard' and ended is not null order by id desc limit 20").fetchall()
-    last = max((str(r["started"]) for r in done if not (both and "lemlist only" in json.loads(r["numbers"] or "{}"))), default="")
+def due(db, now: dt.datetime) -> bool:
+    last = db.execute("select max(started) from runs where agent = 'guard' and ended is not null").fetchone()[0]
     return not last or str(last)[:19] < (now - dt.timedelta(hours=CFG["every_hours"])).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
     token, secret = env.get("PIPEDRIVE_API_TOKEN", "").strip(), env.get("LEMLIST_API_KEY", "").strip()
-    both = bool(token or p)
-    if not (secret or l):
-        return {"guard": "off, missing: LEMLIST_API_KEY" + ("" if both else ", PIPEDRIVE_API_TOKEN")}
-    if not force and not due(db, dt.datetime.now(dt.timezone.utc), both):
+    missing = [n for n, v in (("PIPEDRIVE_API_TOKEN", token or p), ("LEMLIST_API_KEY", secret or l)) if not v]
+    if missing:
+        return {"guard": "off, missing: " + ", ".join(missing)}
+    if not force and not due(db, dt.datetime.now(dt.timezone.utc)):
         return {"guard": "checked already today"}
     today, run_id = today or dt.date.today(), store.start(db, "guard")
     try:
-        crm = pipedrive(p or Api(PIPEDRIVE, {"x-api-token": token})) if both else NOTHING
+        crm = pipedrive(p or Api(PIPEDRIVE, {"x-api-token": token}))
         mail = lemlist(l or Api(LEMLIST, auth=("", secret)), today)
     except Exception as e:                                                                        # the run stays open, so the next one tries again and the website shows it
         return {"guard": f"failed, the old check stays: {str(e)[:160] if isinstance(e, RuntimeError) else type(e).__name__}"}
@@ -188,14 +183,10 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
         n[kind] = len({r[0] for r in rows if r[2] == kind})
     with db:
         n.update(stop_people(db, mail["stopped"]))
-        if both:
-            db.execute("delete from contacts where source in (?, ?, ?)", (SOURCE, HALF, FIRST_CHECK))  # only our own rows, what came from a file stays
-        else:
-            db.execute("delete from contacts where source = ?", (HALF,))
-        db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE if both else HALF) for r in sorted(rows)])
-        if both:
-            db.execute("delete from company_checks")
-            db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])
-    out = {**({"companies checked": len(find.all), "open deals": len(crm["deals"])} if both else {"lemlist only": 1}), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
+        db.execute("delete from contacts where source in (?, ?)", (SOURCE, FIRST_CHECK))          # only our own rows, what came from a file stays
+        db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE) for r in sorted(rows)])
+        db.execute("delete from company_checks")
+        db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])
+    out = {"companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
     store.finish(db, run_id, out)
     return out
