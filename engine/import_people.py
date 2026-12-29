@@ -10,6 +10,7 @@ import re
 from .text import day, key, plain, slug
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "import.json").read_text())
+DAILY = "Daily check"                                                                                                       # the source that agents/guard.py writes. Its rows are fresher than any file
 FILES = ["people", "blocks", "contacts", "signal_details"]
 UPDATE = {"people": ("id", ["account_id", "first", "last", "title", "team", "level", "country", "linkedin", "email", "email_state", "since", "may_write", "why_not", "search"]),
           "signal_details": ("signal_id", ["account_id", "category", "text", "means", "proof", "can_use", "fits", "country", "person", "title", "sure", "why", "linkedin", "email", "ask", "offer", "watch"])}
@@ -138,7 +139,7 @@ def load(db, given: dict[str, list[dict]], checked: str = "") -> dict:
     with db:
         for t, (rows, _) in done.items():
             if t == "contacts":                                                                                             # a deal that is closed since the last file must go. What we wrote stays
-                db.execute("delete from contacts where kind <> 'written'")
+                db.execute("delete from contacts where kind <> 'written' and source <> ?", (DAILY,))
             save(db, t, rows)
         if "contacts" in given and day(checked):
             db.executemany("insert into company_checks(account_id, checked_at) values (?,?) on conflict (account_id) do update set checked_at = excluded.checked_at where excluded.checked_at > company_checks.checked_at", [(a, checked) for a in accounts])

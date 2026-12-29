@@ -9,8 +9,9 @@ Finds companies that are about to buy software work, and turns each one into a l
 4. **Reader** (`agents/reader_ai.py`): Claude Haiku, only for news where no company was found by rule. It must copy the exact words, or the answer is thrown away. Off without a key.
 5. **Checker** (`agents/checker.py`): opens the links of the signals that came from the sheet, in small batches, and notes in the table `checks` whether the page still opens and names the company. It changes no signal and uses no AI.
 6. **Enrich, person, score** (`engine/`): fills in the company, picks the person, gives 0 to 100 points and says why.
-7. **Closer** (`agents/closer.py`, the work is in `engine/company.py` and `engine/outreach.py`): one line per company in the table `outreach`: Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now. A company that was not checked in Pipedrive and lemlist in the last 7 days (`blocks_valid_days`) is never Ready.
-8. **Decisions** (table `decisions`): what someone chose on the Outreach page. It counts only for the person who was shown. Nothing is sent.
+7. **Guard** (`agents/guard.py`, rules in `config/guard.json`): once a day it reads Pipedrive and lemlist and writes into `contacts` and `blocks` who must be left alone: clients, open deals, campaigns, answers, messages of the last 90 days, and everyone who asked us to stop. It can only read. When one service does not answer, nothing changes and the old check runs out after 7 days.
+8. **Closer** (`agents/closer.py`, the work is in `engine/company.py` and `engine/outreach.py`): one line per company in the table `outreach`: Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now. A company that was not checked in Pipedrive and lemlist in the last 7 days (`blocks_valid_days`) is never Ready.
+9. **Decisions** (table `decisions`): what someone chose on the Outreach page. It counts only for the person who was shown. Nothing is sent.
 
 ## Run it
 First time: `pip install -r requirements.txt`, then `python3 run.py seed` for the general sources, or put `signals.db` with the companies into `data/`.
@@ -22,7 +23,7 @@ First time: `pip install -r requirements.txt`, then `python3 run.py seed` for th
 Settings: `SIGNAL_DB` (path of the database), `DATABASE_URL` (Postgres, used in place of the file), `ANTHROPIC_API_KEY` and `READER_LIMIT` (for the Reader, 0 is off), `LIMIT`, `READERS`, `WORKERS`.
 
 ## Where the keys go
-Never in Git, in a file that is shared, or in a chat. On the server the Anthropic key is typed into Render: open the cron job `signal-engine`, then Environment, and add `ANTHROPIC_API_KEY`. The database address is filled in by Render. On a laptop both go into `.env`, which Git ignores.
+Never in Git, in a file that is shared, or in a chat. On the server the Anthropic key is typed into Render: open the cron job `signal-engine`, then Environment, and add `ANTHROPIC_API_KEY`. The database address is filled in by Render. The Guard needs `PIPEDRIVE_API_TOKEN` and `LEMLIST_API_KEY` in the same place. Neither service offers a key that can only read, so treat them like passwords. Copy the Pipedrive token that is there: making a new one stops everything that uses the old one. On a laptop they go into `.env`, which Git ignores.
 
 ## The server
 It runs on Render, in The Codest workspace, since 29 December 2026. `render.yaml` holds the settings.
@@ -45,6 +46,7 @@ One page per question, in `dashboard/`: Overview, Outreach, Searches, Signals, P
 
 ## People, contacts and blocks
 One set of tables for the Outreach page and the company pages: `people`, `contacts` (written, campaign, open deal, client, in talks, colleague), `blocks` (emails and profiles that must never be contacted), `signal_details`, and `company_checks` (the day somebody last looked in Pipedrive and lemlist).
+The Guard writes `contacts` with the source `Daily check` and replaces only its own rows and those of the very first check. What came from a file stays until the file is changed.
 They come from the four private CSV files: `python3 run.py people data/ 2026-12-29`, with the day the contact history was taken. Without `people.csv`: download the lead database as Excel and run `python3 run.py leads file.xlsx`, it makes the file from the tab LEADS. The import takes the files that are there and says which ones are missing. For a computer that cannot reach the database, `tools/receive.py` takes the same files: put the SHA-256 of a one-time token into `IMPORT_TOKEN_SHA256` of the service `signal-engine-import`, resume it, send the files, suspend it again. The engine waits while it runs.
 A database from the first Closer is moved to these tables by itself at the next start (`engine/old_tables.py`). Its old tables stay as `people_old` and `blocks_old`.
 
@@ -72,4 +74,4 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 With `TEST_DATABASE_URL` set they run on Postgres too. That database is emptied, so use one that is only for tests.
 
 ## Not built yet
-Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding people who are not in the lead database, a daily check of Pipedrive and lemlist, and sending approved people to lemlist.
+Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding people who are not in the lead database and sending approved people to lemlist.

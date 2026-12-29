@@ -1,0 +1,13 @@
+{
+  "about": "What the daily check of Pipedrive and lemlist counts. live: a company in a campaign with one of these states is left alone. draft_days: a draft counts only when it was made in the last days, older drafts are leftovers. client_*: numbers of the field 'Client status', the labels and the pipelines in Pipedrive.",
+  "every_hours": 20,
+  "live": ["running", "paused"],
+  "draft_days": 14,
+  "written": ["emailsSent", "linkedinSent"],
+  "answered": ["replied", "interested", "warmed", "meetingbooked"],
+  "client_field": "3604b95676c210adc8bbec351c540559d45fde6b",
+  "client_now": 132,
+  "client_before": 133,
+  "client_labels": [5, 12],
+  "client_pipelines": [9]
+}
