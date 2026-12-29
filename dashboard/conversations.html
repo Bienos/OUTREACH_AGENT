@@ -12,7 +12,7 @@
   <h3 style="margin-top:36px">Add a company by hand</h3><form class="filters" method="post" action="/do" id="put"></form></div></section>
 <script>
 {
-head('Conversations', 'Who answered, what to say next, and when to come back. The answers are drafts for you to copy. Nothing is sent from here.');
+head('Who answered, and what to say next', 'The answers, the meetings, and when to come back. The replies are drafts for you to copy. Nothing is sent from here.');
 const K = D.kinds, hid = o => Object.entries(o).map(([name, value]) => el('input', {type: 'hidden', name, value})), form = (cls, o, ...kids) => el('form', {method: 'post', action: '/do', class: cls}, ...hid(o), ...kids);
 const pick = (name, list, now, label) => { const s = el('select', {name, 'aria-label': label}, ...list.map(([v, t]) => el('option', {value: v}, t))); s.value = now; return s; };
 const area = (name, value, ph = '') => { const t = el('textarea', {name, placeholder: ph, rows: '3'}); t.value = value; return t; };

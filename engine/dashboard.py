@@ -2,6 +2,7 @@
 The pages hold company data, so they are only shown behind the password and never saved in Git."""
 import collections
 import datetime as dt
+import hashlib
 import itertools
 import json
 import os
@@ -14,11 +15,51 @@ from .text import first_link
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
 PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
-MENU = [(p, t) for p, (_, t) in PAGES.items()]
-MENU.insert(5, ("/companies", "Companies"))                                         # the company pages are their own program: web/app.py
+FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the five steps, their words and their pages. /companies is its own program: web/app.py
 PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 20, "messages": 10}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
+TO_READ = ("draft", "needs pat", "sending")            # texts that wait for a person
 BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
+
+
+def _place(path: str) -> tuple[int, dict | None]:
+    """-> (number of the step, the step). The engine room has no number, the start page has no step."""
+    for n, s in enumerate(FLOW["steps"], 1):
+        if any(p == path for p, _ in s["pages"]):
+            return n, s
+    return 0, FLOW["room"] if any(p == path for p, _ in FLOW["room"]["pages"]) else None
+
+
+def menu(path: str) -> str:
+    """The path of five steps at the top of every page."""
+    _, here = _place(path)
+    link = lambda s, words: f'<a href="{s["pages"][0][0]}"{" aria-current=step" if s is here else ""}>{words}</a>'
+    steps = "".join(f"<li>{link(s, f'<i>{i}</i>' + s['name'])}</li>" for i, s in enumerate(FLOW["steps"], 1))
+    return f'<a href="/"{" aria-current=page" if path == "/" else ""}>Start</a><ol>{steps}</ol>{link(FLOW["room"], FLOW["room"]["name"])}'
+
+
+def crumbs(path: str, inside: bool = False) -> str:
+    """Which step this is, and the pages inside it. inside: one level below 'path', for example one company."""
+    n, here = _place(path)
+    if not here:
+        return ""
+    pages = "".join(f'<a href="{p}"{(" class=on" if inside else " aria-current=page") if p == path else ""}>{t}</a>' for p, t in here["pages"])
+    return f'<nav class="in crumbs" aria-label="Pages of this step"><span>{f"Step {n} of {len(FLOW['steps'])}: " if n else ""}{here["name"]}</span>{pages}</nav>'
+
+
+def guide(path: str) -> str:
+    """Under the head: what the tool does in this step, and what you do."""
+    n, here = _place(path)
+    return f'<aside class="guide" aria-label="About this step"><div class="in"><p><b>The engine</b>{here["engine"]}</p><p><b>You</b>{here["you"]}</p></div></aside>' if n else ""
+
+
+def onward(path: str) -> str:
+    """At the end of the page: the next step. After the last one it begins again."""
+    n, here = _place(path)
+    if not n:
+        return ""
+    s = FLOW["steps"][n % len(FLOW["steps"])]
+    return f'<nav class="onward" aria-label="Next step"><div class="in"><p><b>{"Next" if n < len(FLOW["steps"]) else "And again"}: {s["question"]}</b>{s["you"]}</p><a class="btn" href="{s["pages"][0][0]}">{n % len(FLOW["steps"]) + 1}. {s["name"]}</a></div></nav>'
 
 
 def source_state(state: str, last_at) -> tuple[str, str]:
@@ -280,9 +321,12 @@ def view(name: str, d: dict, q: dict) -> dict:
     has = lambda *k: {x: d[x] for x in k}
     out = {**has("as_of", "today"), "q": q}
     if name == "overview":
-        p = d["patterns"]
-        fresh = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)[:8]
-        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts", "blocks_at", "looked"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+        since = (dt.date.fromisoformat(d["today"]) - dt.timedelta(days=1)).isoformat()
+        new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
+        ready = [x for x in d["lines"] if x["state"] == "Ready"]
+        count = {"find": sum(r["fits"] == "yes" and r["saved"][:10] >= since for r in new), "choose": sum(decision(d, x) == "none" for x in ready), "write": sum(m["state"] in TO_READ for m in d["messages"]),
+                 "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "learn": d["results"]["total"]["held"]}
+        return {**out, **has("total", "sources", "items"), "fresh": new[:5], "count": count, "steps": FLOW["steps"], "searcher": d["stages"]["searcher"]}
     if name == "outreach":
         lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
         tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
@@ -290,7 +334,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "messages":
         rows = d["messages"]
-        tabs = {"To read": lambda m: m["state"] in ("draft", "needs pat", "sending"), "Approved": lambda m: m["state"] == "approved" and m["route"] == "email", "LinkedIn by hand": lambda m: m["linkedin"] not in ("written", "left") and m["profile"] and (m["state"] in ("in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "linkedin")),
+        tabs = {"To read": lambda m: m["state"] in TO_READ, "Approved": lambda m: m["state"] == "approved" and m["route"] == "email", "LinkedIn by hand": lambda m: m["linkedin"] not in ("written", "left") and m["profile"] and (m["state"] in ("in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "linkedin")),
                 "Sent": lambda m: m["state"] in ("in lemlist", "by hand"), "Old": lambda m: m["state"] in ("old", "again")}
         tab = q.get("state") if q.get("state") in tabs else next((t for t, f in tabs.items() if any(map(f, rows))), "To read")
         ready = {x["account_id"] for x in d["lines"] if x["state"] == "Ready" and decision(d, x) == "approve"}
@@ -307,7 +351,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
         if q.get("gave"):
             rows = [r for r in rows if r["signals"]]
-        return {**out, **has("sources", "source_why", "groups", "rhythm", "plan", "batch", "runs", "items"), "choices": choices, "list": _cut(rows, q, "sources")}
+        return {**out, **has("stages", "finds", "states", "blocks_at", "looked", "sources", "source_why", "groups", "rhythm", "plan", "batch", "runs", "items"), "choices": choices, "ready": sum(x["state"] == "Ready" for x in d["lines"]), "list": _cut(rows, q, "sources")}
     if name == "signals":
         rows, choices = _filter(d["rows"], q, SIGNAL_FILTERS, ("company", "title", "words", "signal"))
         if q.get("sort") == "new":
@@ -324,7 +368,7 @@ def view(name: str, d: dict, q: dict) -> dict:
     looks = collections.defaultdict(list)
     for s, (k, _) in score.CFG["signals"].items():
         looks[k].append(s)
-    return {**out, **has("batch", "checker", "total", "sources", "looked"), "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
+    return {**out, **has("batch", "checker", "total", "sources", "looked"), "steps": FLOW["steps"], "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
 
 
 def page(path: str, d: dict, query: str = "") -> str:
@@ -332,12 +376,14 @@ def page(path: str, d: dict, query: str = "") -> str:
     q = {k: v[0][:200].strip() for k, v in up.parse_qs(query).items()}
     if "pair" in q:
         q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
-    nav = "".join(f'<a href="{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in MENU)
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
     html = (HERE / "base.html").read_text()
-    for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": nav, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
+    for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": menu(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
         html = html.replace(mark, text, 1)
     return html
+
+
+LOOK = hashlib.sha256((HERE / "assets" / "brand.css").read_bytes()).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
 
 
 def assets() -> dict[str, tuple[bytes, str]]:

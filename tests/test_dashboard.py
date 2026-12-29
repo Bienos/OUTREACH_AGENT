@@ -55,6 +55,25 @@ class Page(unittest.TestCase):
                 json.loads(re.search(r'id="data">(.*?)</script>', html, re.S)[1])
                 self.assertNotRegex(html, "<!--[A-Z]+-->")
 
+    def test_every_page_stands_on_the_path_and_leads_to_the_next_step(self):
+        steps = dashboard.FLOW["steps"]
+        placed = [p for s in [*steps, dashboard.FLOW["room"]] for p, _ in s["pages"]]
+        self.assertEqual(sorted(placed), sorted([*(set(dashboard.PAGES) - {"/"}), "/companies"]))          # no page is lost, none stands twice
+        for n, s in enumerate(steps):
+            for path, _ in s["pages"]:
+                self.assertEqual(dashboard.menu(path).count("aria-current=step"), 1)
+                self.assertIn(f"Step {n + 1} of 5: {s['name']}", dashboard.crumbs(path))
+                self.assertIn(f'href="{steps[(n + 1) % 5]["pages"][0][0]}"', dashboard.onward(path))
+        self.assertEqual((dashboard.crumbs("/"), dashboard.guide("/checks"), dashboard.onward("/checks")), ("", "", ""))
+
+    def test_the_start_page_counts_what_waits(self):
+        d = dashboard.collect(self.d, DAY, {})
+        d["lines"] = [{"account_id": a, "state": s, "person": {"contact_id": "C" + a}} for a, s in (("1", "Ready"), ("2", "Ready"), ("3", "Wait"))]
+        d["decided"] = {"1": {"account_id": "1", "person": "C1", "decision": "approve", "note": ""}}
+        d["messages"], d["replies"], d["talks"] = [{"state": "draft"}, {"state": "approved"}], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False}]
+        n = dashboard.view("overview", d, {})["count"]
+        self.assertEqual((n["choose"], n["write"], n["talk"], n["due"], n["learn"]), (1, 1, 1, 1, 0))
+
     def test_the_plan_reads_each_source_once_and_keeps_the_batch_size(self):
         now = dt.datetime(2026, 12, 29, 12, 30)
         s = [dict(id=str(n), address="https://a.example", reader="rss", group="News", active=n > 0, every_hours=24, next_at="2026-12-29T10:00:00") for n in range(901)]
