@@ -1,0 +1,39 @@
+{
+  "about": "Starting guesses. Change a number here, not in code. Every score shows its parts on the screen.",
+  "max": {"reason": 50, "fit": 20, "person": 30},
+  "bands": {"first": 70, "next": 55},
+  "proof": {"Page opened": 1.0, "LinkedIn profile": 0.8, "Not opened yet": 0.65},
+  "more_signals": {"second_kind": 6, "third_kind": 4},
+  "kinds": {
+    "outside": {"name": "Looks for outside help", "half_life_days": 45, "offer": "One defined piece of work", "ask": "Which piece would you hand over first?"},
+    "system":  {"name": "Replaces or builds a system", "half_life_days": 90, "offer": "One move, one link or one round of tests", "ask": "Which system still has to move?"},
+    "hands":   {"name": "Not enough hands", "half_life_days": 30, "offer": "One feature or one backlog for a fixed time", "ask": "Which part of the work waits for those roles?"},
+    "leader":  {"name": "New leader", "half_life_days": 60, "offer": "One first project with a clear result", "ask": "What did you decide to look at first?"},
+    "join":    {"name": "Companies join or split", "half_life_days": 90, "offer": "Join one pair of systems", "ask": "Will both end up on one platform?"},
+    "money":   {"name": "Money or a plan", "half_life_days": 60, "offer": "One feature or a small team for a fixed time", "ask": "What has to ship first?"},
+    "ai":      {"name": "AI in daily work", "half_life_days": 60, "offer": "One use case, from test to daily use", "ask": "Which process comes first in daily use?"},
+    "product": {"name": "New product or market", "half_life_days": 60, "offer": "One part of the new product", "ask": "What has to be ready first?"},
+    "rule":    {"name": "Rule with a date", "half_life_days": 90, "offer": "One change, built and tested before the date", "ask": "Is that work staffed?"},
+    "trouble": {"name": "Trouble", "half_life_days": 30, "offer": "Tests or repair of one part", "ask": "Which part needs hands right now?"}
+  },
+  "signals": {
+    "Open tender": ["outside", 40], "Open supplier list": ["outside", 36], "Looks for contractors": ["outside", 36], "Works with outside teams": ["outside", 34],
+    "Purchase in planning": ["outside", 34], "Changes in purchasing": ["outside", 30], "Contract ends soon": ["outside", 34], "Tender, closing date not known": ["outside", 22],
+    "Jobs open for a long time": ["hands", 36], "Several open jobs": ["hands", 30], "Looks for a leader": ["hands", 24], "New site or team": ["hands", 26], "Hiring": ["hands", 18],
+    "Replacing an old system": ["system", 38], "Rebuilding the software": ["system", 38], "Large change programme": ["system", 34], "Many systems become one": ["system", 34],
+    "New platform planned": ["system", 34], "Move to the cloud": ["system", 32], "Move to a new system": ["system", 32], "New standard software": ["system", 28], "System renewal": ["system", 28],
+    "Data project": ["system", 28], "New app, website or portal": ["system", 24], "Payment project": ["system", 26], "System with a chosen supplier": ["system", 14],
+    "New technology chief": ["leader", 32], "New technology chief, starts soon": ["leader", 34], "New IT leader": ["leader", 24], "New leader for change projects": ["leader", 26],
+    "New engineering leader": ["leader", 24], "New AI leader": ["leader", 20], "New product leader": ["leader", 18], "New data leader": ["leader", 20], "Leader leaves": ["leader", 20], "Interim leader": ["leader", 22], "New top manager": ["leader", 14],
+    "Takeover done": ["join", 32], "Two companies become one": ["join", 32], "Takeover planned": ["join", 24], "Part of the company sold": ["join", 28], "Company being split": ["join", 30], "New owner": ["join", 24], "New owner planned": ["join", 20], "Company becomes independent": ["join", 32],
+    "New money from investors": ["money", 28], "New credit": ["money", 16],
+    "AI plan or budget": ["ai", 26], "New AI team": ["ai", 24], "AI project": ["ai", 20], "AI in test": ["ai", 20], "AI agents in use": ["ai", 16],
+    "New product planned": ["product", 22], "New product launched": ["product", 14], "New country or market": ["product", 20],
+    "Problems with a system": ["trouble", 26], "Company writes off software": ["system", 32], "Rule with a date": ["rule", 28], "New purchasing leader": ["leader", 22]
+  },
+  "words": [["already chosen", "outside", 14], ["cyber|attack|outage|breach|problem|delay|late project", "trouble", 26], ["award|shortlist|winner|prize", "product", 4], ["tender|rfp|framework", "outside", 30], ["supplier|vendor|purchas|procure", "outside", 28], ["contractor|freelanc|outside team|nearshore", "outside", 34], ["replac|old system|legacy|rebuild", "system", 34], ["cloud|migrat", "system", 30], ["programme|transformation", "system", 30], ["itself|in-house", "system", 24], ["regulat|rule|dora|fine", "rule", 26], ["saving|cut", "money", 20]],
+  "category_default": {"Supplier review / RFP": ["outside", 26], "Platform modernisation": ["system", 24], "Hiring": ["hands", 18], "Leadership change": ["leader", 18], "M&A": ["join", 20], "AI initiative": ["ai", 16], "Funding": ["money", 18], "Product launch": ["product", 14], "Expansion": ["product", 16], "Partnership": ["product", 10], "Contract win": ["product", 12]},
+  "min_reason_points": 18,
+  "advert_recheck_days": 14,
+  "contacted_wait_days": 90
+}

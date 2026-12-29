@@ -1,0 +1,23 @@
+# Signal engine: rules for Claude Code
+
+Read `README.md` first, then `docs/NEXT_STEPS.md`. Work on one step at a time, in that order.
+
+## What this is
+A tool for The Codest, a software company. It finds companies that are about to buy software work and turns each one into a line with the reason, the person and the question to ask. The goal is a booked meeting. It is a separate tool. Don't connect it to the old sales intelligence app and don't change that app.
+
+## Rules that must not break
+- Never commit company data, people, messages, database files or keys. They live in `data/` and in the database. Test data uses invented names.
+- Two agents stay apart. The Searcher only finds. The Matcher only decides which company it is. They talk through the table `finds` and nothing else.
+- Rules first, AI second. The Searcher uses no AI. The Reader gets only what the rules could not solve, and its proof must be copied from the text.
+- Unknown stays unknown. Never guess a date, a person, an email address or a number of people.
+- Every signal keeps its link, its exact words and how it was matched.
+- Follow robots.txt. When a site says no or slow down, stop there. Don't look for a way around it.
+- Nothing is sent to anyone without Pat's approval of that person. Nothing in lemlist is paused, changed or launched by the code.
+- All countries in `config/target.json` count. None is parked.
+- One signal is enough to write to a company.
+
+## How to work
+- Words, points and limits go into `config/`, not into code.
+- Run `python3 -m unittest discover -s tests -t .` before each commit. Add a test for each bug.
+- Small commits on a branch, then a pull request. Plain English in code, commits and texts on the screen.
+- Stop and ask Pat before anything that costs money, needs a key, or writes to lemlist, Pipedrive, Gmail or his Google Sheets.

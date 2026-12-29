@@ -1,0 +1,109 @@
+import datetime as dt
+import unittest
+
+from agents import matcher, reader_ai, readers, searcher, store
+
+DAY = dt.date(2026, 12, 29)
+
+
+class FakeWeb:
+    def __init__(self, pages): self.pages = pages
+    def get(self, url, **k):
+        x = self.pages[url]
+        if isinstance(x, Exception): raise x
+        return x.encode(), None
+
+
+def db():
+    d = store.connect(":memory:")
+    d.executemany("insert into accounts(id, name, country, sector, people) values (?,?,?,?,?)", [("A1", "Northmoor Bank plc", "United Kingdom", "Banking", 9000), ("A2", "Fjordkraft Pay AS", "Norway", "Payments", 700), ("A3", "Tide", "United Kingdom", "Fintech", 1500)])
+    d.executemany("insert into sources(id, name, reader, address, account_id, country) values (?,?,?,?,?,?)", [("news", "Paper", "rss", "https://paper.example/feed", None, "United Kingdom"), ("own", "Own page", "rss", "https://northmoor.example/feed", "A1", "United Kingdom")])
+    d.commit()
+    return d
+
+
+def feed(*titles, day="Mon, 28 Dec 2026 09:00:00 GMT"):
+    return "<rss><channel>" + "".join(f"<item><title>{t}</title><link>https://paper.example/{i}</link><guid>{t}</guid><pubDate>{day}</pubDate></item>" for i, t in enumerate(titles)) + "</channel></rss>"
+
+
+def go(d, general=feed(), own=feed()):
+    r = searcher.run(d, web=FakeWeb({"https://paper.example/feed": general, "https://northmoor.example/feed": own}), today=DAY, workers=2, say=lambda *a, **k: None)
+    return r, matcher.Matcher(d, DAY).run()
+
+
+class Searching(unittest.TestCase):
+    def test_words_in_seven_languages(self):
+        for t, s in {"Nordbank ersetzt sein Kernbanksystem": "Replacing an old system", "Eira Pay byter affärssystem": "Replacing an old system", "Bank Morski wdraża nowy system ERP": "Replacing an old system", "Anna Reed appointed CTO at Northmoor": "New technology chief", "Uusi tietohallintojohtaja nimitetty": "New technology chief", "Kjeden kjøper opp nettbutikk for handel": "Takeover planned"}.items():
+            self.assertIn(s, [x[0] for x in searcher.news(t, "")], t)
+
+    def test_noise_is_left_out(self):
+        for t in ("Northmoor wins award for its core banking replacement", "Northmoor opens a new branch", "Share buyback: Northmoor bank to acquire own shares"):
+            self.assertEqual(searcher.news(t, ""), [], t)
+
+    def test_a_wish_for_the_person_is_not_a_signal(self):
+        ad = lambda b: [dict(item="1", title="Senior Software Engineer", body=b, link="l", published="2026-12-20", company="", country="", place="London")]
+        self.assertEqual([x["signal"] for x in searcher.jobs(ad("You have experience replacing legacy systems."), DAY)], [])
+        self.assertEqual([x["signal"] for x in searcher.jobs(ad("This team is replacing our legacy platform by 2028."), DAY)], ["Replacing an old system"])
+
+    def test_jobs_outside_our_markets_do_not_count(self):
+        ads = [dict(item=str(n), title="Software Engineer", body="", link="l", published="2026-09-01", company="", country="", place="São Paulo, Brazil") for n in range(4)]
+        self.assertEqual(searcher.jobs(ads, DAY), [])
+
+    def test_nothing_is_read_twice(self):
+        d = db(); g = feed("Northmoor Bank replaces its core banking system")
+        go(d, g); d.execute("update sources set next_at = '1970-01-01'")
+        self.assertEqual(go(d, g)[0]["finds"], 0)
+
+    def test_searches_on_a_shy_site_are_spread_over_the_day(self):
+        d = db(); d.executemany("insert into sources(id, name, reader, address) values (?,?,?,?)", [(f"g{n}", "g", "rss", f"https://news.google.com/rss/search?q={n}") for n in range(100)])
+        self.assertEqual(len(searcher.due(d, "2026-12-29", 5000)), searcher.CFG["per_run"]["news.google.com"] + 2)
+
+    def test_a_no_is_respected_and_the_rest_goes_on(self):
+        d = db(); r, _ = go(d, readers.Refused("answered 403"), feed("Northmoor Bank replaces its core banking system"))
+        self.assertEqual((r["sources that said no"], r["finds"]), (1, 1))
+
+
+class Matching(unittest.TestCase):
+    def one(self, d): return [tuple(r) for r in d.execute("select account_id, signal, sure from signals")]
+
+    def test_own_page_is_certain(self):
+        d = db(); go(d, own=feed("We are replacing our core banking system"))
+        self.assertEqual(self.one(d), [("A1", "Replacing an old system", "certain")])
+
+    def test_name_in_a_headline(self):
+        d = db(); go(d, feed("Northmoor Bank replaces its core banking system"))
+        self.assertEqual(self.one(d), [("A1", "Replacing an old system", "likely")])
+
+    def test_unknown_company_waits_for_the_reader(self):
+        d = db(); go(d, feed("Quillfeather replaces its core banking system"))
+        self.assertEqual(d.execute("select state from finds").fetchone()[0], "needs reader")
+
+    def test_company_named_by_the_source_becomes_a_new_account(self):
+        d = db(); d.execute("insert into finds(source_id, item, title, company, company_country, signal) values ('news','x','New case system','Stadt Musterfeld','Germany','Open tender')")
+        matcher.Matcher(d, DAY).run()
+        self.assertEqual(tuple(d.execute("select name, sector, state from accounts where id = 'N00001'").fetchone()), ("Stadt Musterfeld", "Public Sector", "new: fill in details"))
+
+    def test_same_fact_from_two_places_is_one_signal(self):
+        d = db(); go(d, feed("Northmoor Bank replaces its core banking system"), feed("We are replacing our core banking system"))
+        self.assertEqual(len(self.one(d)), 1)
+
+    def test_an_ordinary_word_is_not_a_company(self):
+        d = db(); go(d, feed("Tide turns as banks replace core banking systems"))
+        self.assertEqual(self.one(d), [])
+
+    def test_the_reader_must_prove_it(self):
+        t = "Quillfeather said on Monday it will replace its core banking system by 2028."
+        ok = dict(useful=True, company="Quillfeather", country="", signal="Replacing an old system", exact_words="it will replace its core banking system")
+        self.assertEqual(reader_ai.check(ok, t), "")
+        self.assertTrue(reader_ai.check({**ok, "exact_words": "it hired 300 consultants last year"}, t))
+        self.assertTrue(reader_ai.check({**ok, "company": "Northmoor"}, t))
+
+    def test_reader_sends_it_back_to_the_matcher(self):
+        d = db(); go(d, feed("Quillfeather replaces its core banking system"))
+        reader_ai.run(d, ask=lambda t, k: dict(useful=True, company="Quillfeather", country="United Kingdom", signal="Replacing an old system", exact_words="replaces its core banking system"), key="test")
+        matcher.Matcher(d, DAY).run()
+        self.assertEqual(d.execute("select a.name from signals s join accounts a on a.id = s.account_id").fetchone()[0], "Quillfeather")
+
+
+if __name__ == "__main__":
+    unittest.main()

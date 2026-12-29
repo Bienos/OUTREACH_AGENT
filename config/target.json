@@ -1,0 +1,11 @@
+{
+  "about": "Who fits us. A company below its size can still count from 300 people when the signal is strong. A part of a group counts with the size of its group.",
+  "regions": {"UK": ["United Kingdom"], "Nordics": ["Sweden", "Denmark", "Norway", "Finland", "Iceland"], "DACH": ["Germany", "Austria", "Switzerland", "Liechtenstein"], "Poland": ["Poland"]},
+  "min_people": {"Banking": 5000, "Financial Services": 1000, "Asset Management": 1000, "Wealth & Investment Technology": 1000,
+    "Enterprise Software": 500, "SaaS": 500, "Fintech": 500, "Payments": 500, "Financial Software": 500, "E-commerce": 500, "Marketplaces": 500, "HealthTech": 500, "HRTech": 500, "AdTech": 500, "IoT": 500, "RegTech": 500, "InsurTech": 500, "Internet": 500, "Financial Data & Analytics": 500},
+  "check_sectors_min_people": 1000,
+  "strong_signal_min_people": 300,
+  "sells_the_same": ["Consulting & IT Services"],
+  "email_first": ["United Kingdom", "Sweden"],
+  "email_first_about": "Cold email starts here without asking. In other countries LinkedIn starts now and email waits for the sales lead's OK."
+}

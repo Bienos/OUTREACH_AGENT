@@ -1,0 +1,12 @@
+# company data, people and keys never go into Git
+data/
+private/
+*.db
+*.db-*
+*.xlsx
+*.csv
+.env
+.env.*
+!.env.example
+__pycache__/
+.venv/

@@ -1,0 +1,60 @@
+"""Opportunity score, 0 to 100: reason to talk (50), fits us (20), right person (30). Every part comes with its own sentence."""
+import json
+import pathlib
+import re
+
+from .text import day
+
+CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "scoring.json").read_text())
+
+
+def kind(signal: dict) -> tuple[str, int]:
+    known = CFG["signals"].get(signal.get("short", ""))
+    if known:
+        return known[0], known[1]
+    for words, k, points in CFG["words"]:
+        if re.search(words, signal.get("short", ""), re.I):
+            return k, points
+    k, points = CFG["category_default"].get(signal.get("category", ""), ["product", 10])
+    return k, points
+
+
+def points(signal: dict, today) -> dict:
+    k, base = kind(signal)
+    proof = CFG["proof"].get(signal.get("proof", ""), 0.65)
+    d = day(signal.get("date", ""))
+    age = max((today - d).days, 0) if d else None
+    half = CFG["kinds"][k]["half_life_days"]
+    fresh = 0.4 if age is None else 1.0 if age <= 14 else max(0.2, 0.5 ** ((age - 14) / half))
+    return {"kind": k, "base": base, "proof": proof, "fresh": round(fresh, 2), "age": age, "points": round(base * proof * fresh, 1)}
+
+
+def reason(signals: list[dict], today) -> dict:
+    """Best signal, plus a little for other kinds of reason at the same company. The best one is the one we write about."""
+    scored = sorted(({**points(s, today), "signal": s} for s in signals), key=lambda x: -x["points"])
+    if not scored:
+        return {"points": 0, "best": None, "others": [], "say": "No usable signal."}
+    best, kinds, extra, others = scored[0], {scored[0]["kind"]}, 0, []
+    for s in scored[1:]:
+        if s["kind"] not in kinds and s["points"] >= 6 and len(kinds) < 3:
+            extra += CFG["more_signals"]["second_kind" if len(kinds) == 1 else "third_kind"]
+            kinds.add(s["kind"])
+        others.append(s)
+    total = min(CFG["max"]["reason"], round(best["points"] + extra))
+    age = best["age"]
+    when = "no date" if age is None else "today" if age == 0 else f"{age} day{'s' if age != 1 else ''} old"
+    say = f"{best['signal'].get('short') or best['signal'].get('category')}, {when}, {best['signal'].get('proof', '').lower().replace('linkedin', 'LinkedIn') or 'not opened yet'}"
+    if extra:
+        say += f". {len(kinds)} different reasons"
+    return {"points": total, "best": best, "others": others, "say": say + "."}
+
+
+def fit(verdict: str, why: str, people) -> dict:
+    p = {"yes": 14, "check": 7, "unknown": 4, "no": 0}[verdict]
+    if verdict in ("yes", "check") and people:
+        p += 6 if 500 <= people <= 20000 else 3
+    return {"points": min(p, CFG["max"]["fit"]), "say": why}
+
+
+def band(total: int) -> str:
+    return "Start first" if total >= CFG["bands"]["first"] else "Start next" if total >= CFG["bands"]["next"] else "Later"
