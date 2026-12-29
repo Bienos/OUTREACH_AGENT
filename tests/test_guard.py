@@ -86,6 +86,25 @@ class Guarding(unittest.TestCase):
         now = dt.datetime.now(dt.timezone.utc)
         self.assertTrue(guard.due(self.d, now)); self.go(); self.assertFalse(guard.due(self.d, now)); self.assertTrue(guard.due(self.d, now + dt.timedelta(hours=21)))
 
+    def test_lemlist_alone_adds_reasons_but_is_not_a_check(self):
+        self.d.executemany("insert into contacts(account_id, kind, what, source) values (?, ?, 'x', ?)", [("A1", "client", guard.SOURCE), ("A2", "open deal", guard.FIRST_CHECK), ("A3", "campaign", guard.FIRST_CHECK)])
+        self.d.execute("insert into company_checks values ('A1', '2026-12-25')")
+        half = lambda leads: guard.run(self.d, True, DAY, None, Fake(campaigns=[{"_id": "run", "name": "Wave 3", "status": "running", "createdAt": "2026-12-01"}], **{"v2/campaigns/run/export/leads": leads, "v2/unsubscribes/exports/variables": [{"value": "c1@people.example", "source": "lead"}]}), {"LEMLIST_API_KEY": "b"})
+        see = lambda: {(r[0], r[1], r[2]) for r in self.d.execute("select account_id, kind, what from contacts")}
+        old = {("A1", "client", "x"), ("A2", "open deal", "x"), ("A3", "campaign", "x")}
+        out = half([{"email": "c2@people.example", "state": "emailsSent"}])
+        self.assertEqual((out["lemlist only"], "companies checked" in out, see()), (1, False, old | {("A2", "campaign", "Wave 3")}))
+        self.assertEqual([tuple(r) for r in self.d.execute("select * from company_checks")], [("A1", "2026-12-25")])
+        self.assertEqual(self.d.execute("select value from blocks").fetchone()[0], "c1@people.example")
+        half([]); self.assertEqual(see(), old)                                                       # its own rows follow lemlist
+        half([{"email": "c2@people.example", "state": "emailsSent"}]); self.go(); self.assertEqual(see(), set())        # a full check replaces them all
+
+    def test_a_new_pipedrive_key_starts_a_full_check_at_once(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        guard.run(self.d, True, DAY, None, Fake(campaigns=[{"_id": "c0", "name": "Old", "status": "ended", "createdAt": "2026-01-01"}]), {"LEMLIST_API_KEY": "b"})
+        self.assertEqual((guard.due(self.d, now, both=False), guard.due(self.d, now, both=True)), (False, True))
+        self.go(); self.assertFalse(guard.due(self.d, now, both=True))
+
     def test_only_its_own_rows_are_replaced(self):
         self.d.executemany("insert into contacts(account_id, kind, what, source) values ('A1', ?, 'x', ?)", [("client", guard.SOURCE), ("open deal", guard.FIRST_CHECK), ("colleague", "contact_history.csv")])
         self.assertEqual(self.go()[1]["A1"], {"colleague": "x"})
