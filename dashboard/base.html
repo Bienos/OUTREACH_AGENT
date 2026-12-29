@@ -5,15 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><!--TITLE--> | Signal engine</title>
+<link rel="stylesheet" href="/assets/brand.css">
 <style>
-@font-face{font-family:Iosevka;font-weight:900;src:url(/assets/iosevka-900.woff2) format("woff2")}
-@font-face{font-family:"Fira Sans";font-weight:400;src:url(/assets/fira-400.woff2) format("woff2")}
-@font-face{font-family:"Fira Sans";font-weight:700;src:url(/assets/fira-700.woff2) format("woff2")}
-@font-face{font-family:"Fira Sans";font-weight:400;src:url(/assets/fira-ext-400.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
-@font-face{font-family:"Fira Sans";font-weight:700;src:url(/assets/fira-ext-700.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
-/* Values from The Codest design system, tokens.json. Pink is for actions only. */
-:root{color-scheme:light;--navy:#0d124c;--pink:#f2096e;--pink-hover:#cc085d;--white:#fff;--text:#3e4070;--purple:#b87dff;--orange:#ff584d;--blue-tint:#f6f7ff;--pink-tint:#f6f1fb;--peach:#fff2f1;--line:rgba(13,18,76,.15);--grey:#909090;--grey-light:#e4e4e4;--on-navy:rgba(255,255,255,.8);--on-navy-line:rgba(255,255,255,.4);--display:Iosevka,ui-monospace,monospace;--body:"Fira Sans",system-ui,sans-serif}
-*{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--white);color:var(--text);font:16px/1.5 var(--body);overflow-x:clip}
 .in{max-width:1240px;margin:auto;padding-inline:20px}
@@ -24,8 +17,6 @@ h1{font-size:46px;color:var(--white)}h2{font-size:36px}h3{font-size:22px}
 p{margin:0;max-width:68ch}
 h2+p{margin-top:12px}
 .tint{background:var(--blue-tint)}.pinkish{background:var(--pink-tint)}
-a{color:var(--navy);text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
 .top :focus-visible,footer :focus-visible{outline-color:var(--white)}
 
 .top{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy)}
@@ -37,18 +28,10 @@ a{color:var(--navy);text-underline-offset:3px}
 .small{padding-block:24px 52px}.small p{margin-top:14px;font-size:20px}
 .hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;align-items:center;padding-block:44px 72px}
 .hero p{margin-top:18px;font-size:20px}
-.btn{display:inline-block;margin-top:30px;font:900 18px/19px var(--display);text-transform:uppercase;text-decoration:none;text-align:center;color:var(--white);background:var(--pink);border:2px solid var(--pink);padding:14px 40px;cursor:pointer}
-.wrap{position:relative;isolation:isolate;display:inline-block}
-.wrap::after{content:"";position:absolute;z-index:-1;inset:34px -4px -4px 4px;border:2px solid var(--pink)}
-.btn:hover{background:var(--pink-hover);border-color:var(--pink-hover)}
 .stages{margin:0;padding:8px 26px;list-style:none;background:var(--navy);border:2px solid var(--on-navy-line)}
 .stages li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding-block:14px;border-top:1px solid var(--on-navy-line)}
 .stages li:first-child{border:0}
 .stages b{color:var(--white)}.stages small{grid-column:1/-1;font-size:14px}
-.chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;line-height:1.3;color:var(--navy);white-space:nowrap}
-.chip::before{content:"";flex:none;width:11px;height:11px;background:var(--navy);border:2px solid var(--navy)}
-.chip.look::before{background:var(--orange);border-color:var(--orange);transform:rotate(45deg)}
-.chip.off::before{background:none;border-color:var(--grey)}
 .top .chip{color:var(--white)}.top .chip::before{background:var(--white);border-color:var(--white)}
 .top .chip.look::before{background:var(--orange);border-color:var(--orange)}.top .chip.off::before{background:none;border-color:var(--on-navy)}
 
@@ -114,7 +97,6 @@ a.more{display:inline-block;text-decoration:none}a.bar1{display:grid;grid-templa
 .do{margin:26px 0 0;padding:0;list-style:none;counter-reset:n;display:grid;gap:22px}.do li{counter-increment:n;display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 18px}.do li::before{content:counter(n);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--white);font:900 16px/1 var(--display);grid-row:span 2}
 .do b{color:var(--navy);font-size:18px}
 dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 30px;margin:24px 0 0}.terms dt,.terms dd{margin:0;padding-block:12px;border-top:1px solid var(--line)}.terms dt{font-weight:700;color:var(--navy)}
-[hidden]{display:none!important}
 footer{background:var(--navy);color:var(--on-navy);padding-block:36px;font-size:14px}
 footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:144px;height:36px}
 

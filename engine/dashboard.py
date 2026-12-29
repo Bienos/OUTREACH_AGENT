@@ -250,5 +250,5 @@ def page(path: str, d: dict, query: str = "") -> str:
 
 
 def assets() -> dict[str, tuple[bytes, str]]:
-    kinds = {".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
+    kinds = {".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
     return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds}

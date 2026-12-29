@@ -65,7 +65,7 @@ class Site:
 def only_this_script(html: str) -> str:
     """The browser may run the scripts of this page and no others, not even one that slips in through a headline."""
     marks = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'" for s in re.findall(r"<script>(.*?)</script>", html, re.S)) or "'none'"
-    return f"default-src 'none'; script-src {marks}; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
 def make(site: Site):
