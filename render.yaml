@@ -28,7 +28,7 @@ services:
       - key: READER_LIMIT     # the most finds the Reader takes in one run, 0 turns it off
         value: "300"
       - key: WRITER_LIMIT     # the most people the Writer writes for in one run. 0 is off, each person costs money
-        value: "0"
+        value: "5"
       # Added by hand in Render, never here: ANTHROPIC_API_KEY, PIPEDRIVE_API_TOKEN, LEMLIST_API_KEY, LEMLIST_CAMPAIGNS
       - key: WORKERS
         value: "12"

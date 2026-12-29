@@ -33,9 +33,9 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Done: the list of companies and one page per company, on the website behind the same password. Still to do: the campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
-## 7. From the text to the meeting: built, switched off
+## 7. From the text to the meeting: built, only the texts are on
 Messages, adding to lemlist, answers, one state and date per company, meetings, the Pipedrive log and results. Tested with invented companies, never yet with the real services. To do, in this order:
-- Pat sets `WRITER_LIMIT` to 5 and reads the first texts. **Done when** 7 of 10 go out with only light changes.
+- `WRITER_LIMIT` is 5 since 29 December 2026. Pat reads the first texts. **Done when** 7 of 10 go out with only light changes.
 - Four campaigns in lemlist, one per kind of signal, with the fields from the README. Pat says yes first. Use only mailboxes with a warm-up score of 90 or more.
 - Switch adding on. **Done when** 5 approved test people are in a campaign that is not running, with the right texts.
 - Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.
