@@ -14,7 +14,7 @@
 <script>
 {
 const L = D.list, F = D.fields, mail = ['sigSubject', 'sigBody1', 'sigBody2', 'sigBody3'], hand = ['liConnect', 'liMessage', 'callLine'];
-head('Messages', 'Written for one person, from the signal, their company and their position. Read them, change what you like, then approve. Nothing goes out without you.');
+head('Read the texts, then approve them', 'Written for one person, from the signal, their company and their position. Read them, change what you like, then approve. Nothing goes out without you.');
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/messages?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
 const SAY = {'To read': `Texts wait here for 7 days, then they are old.${D.waiting ? ` ${fmt(D.waiting)} approved ${D.waiting === 1 ? 'person waits' : 'people wait'} for a text.` : ''}`,
   Approved: D.adding ? 'The next hourly run adds each person to the lemlist campaign of their signal, as long as it is not running. You start it.' : 'Adding people to lemlist is switched off, so they stay here.',

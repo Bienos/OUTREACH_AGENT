@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><!--TITLE--> | Signal engine</title>
-<link rel="stylesheet" href="/assets/brand.css">
+<link rel="stylesheet" href="/assets/brand.css?<!--LOOK-->">
 <style>
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--white);color:var(--text);font:16px/1.5 var(--body);overflow-x:clip}
@@ -22,18 +22,8 @@ h2+p{margin-top:12px}
 .top{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy)}
 .bar{display:flex;align-items:center;gap:12px 32px;flex-wrap:wrap;padding-block:26px}
 .bar img{display:block;width:144px;height:36px;margin-right:auto}
-.bar nav{display:flex;flex-wrap:wrap;gap:4px 24px}
-.bar nav a{font:900 16px/1 var(--display);text-transform:uppercase;color:var(--white);text-decoration:none;padding-block:12px}
-.bar nav a:hover{color:var(--purple)}.bar nav a[aria-current]{box-shadow:inset 0 -4px var(--pink)}
 .small{padding-block:24px 52px}.small p{margin-top:14px;font-size:20px}
-.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;align-items:center;padding-block:44px 72px}
-.hero p{margin-top:18px;font-size:20px}
-.stages{margin:0;padding:8px 26px;list-style:none;background:var(--navy);border:2px solid var(--on-navy-line)}
-.stages li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding-block:14px;border-top:1px solid var(--on-navy-line)}
-.stages li:first-child{border:0}
-.stages b{color:var(--white)}.stages small{grid-column:1/-1;font-size:14px}
-.top .chip{color:var(--white)}.top .chip::before{background:var(--white);border-color:var(--white)}
-.top .chip.look::before{background:var(--orange);border-color:var(--orange)}.top .chip.off::before{background:none;border-color:var(--on-navy)}
+.hero{padding-block:44px 64px}.hero p{margin-top:14px;font-size:20px}
 
 .steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:44px 0 0;padding:0;list-style:none}
 .steps li{position:relative;padding-right:20px}
@@ -56,6 +46,7 @@ h2+p{margin-top:12px}
 
 .checks{margin:36px 0 0;padding:0;list-style:none;border-top:2px solid var(--navy)}
 .checks li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr) 132px;gap:6px 36px;align-items:center;padding-block:18px;border-bottom:1px solid var(--line)}
+.checks .agent{grid-template-columns:minmax(0,2fr) minmax(0,5fr) minmax(0,3fr);padding-block:12px}
 .checks b{color:var(--navy)}.checks p{font-size:14px}
 .checks .v{color:var(--navy);font-weight:700}.checks .v small{font-size:14px;font-weight:400;color:var(--text)}
 .meter{height:10px;margin-top:6px;background:var(--grey-light)}.meter span{display:block;height:100%;background:var(--navy)}
@@ -103,12 +94,11 @@ dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 
 footer{background:var(--navy);color:var(--on-navy);padding-block:36px;font-size:14px}
 footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:144px;height:36px}
 
-@media(max-width:1000px){.hero{grid-template-columns:minmax(0,1fr);gap:36px}.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){
 section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px}.hero{padding-block:20px 52px}.hero p{font-size:17px}
-.bar nav{gap:0 18px}
 .steps{grid-template-columns:minmax(0,1fr);row-gap:0}.steps li{padding:0 0 26px 58px}.steps li::before{top:0;bottom:0;left:19px;right:auto;width:2px;height:auto}.steps li:last-child::before{display:none}.steps i{position:absolute;left:0;top:0}.steps .num{font-size:28px;margin-top:0}
-.checks li{grid-template-columns:minmax(0,1fr)}.card{padding:22px 20px}.stages{padding-inline:18px}
+.checks li,.checks .agent{grid-template-columns:minmax(0,1fr)}.card{padding:22px 20px}
 .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:first-child{grid-column:1/-1}
 .cards thead{display:none}.cards tr{display:block;padding-block:14px;border-bottom:1px solid var(--line)}.cards td{display:block;border:0;padding:2px 0;text-align:left}.cards td[data-l]::before{content:attr(data-l) ": ";color:var(--navy);font-weight:700}.cards td[data-l] small{display:inline}
 .bars button{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 36px;font-size:14px}
@@ -121,9 +111,11 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
 </head>
 <body>
 <header class="top">
-  <div class="in bar"><a href="/" style="margin-right:auto"><img src="/assets/logo-white.svg" alt="The Codest. In code we trust"></a><nav aria-label="Pages"><!--NAV--></nav></div>
+  <div class="in bar"><a href="/" style="margin-right:auto"><img src="/assets/logo-white.svg" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps"><!--NAV--></nav></div>
+  <!--CRUMBS-->
   <div class="in" id="head"></div>
 </header>
+<!--GUIDE-->
 <script type="application/json" id="data"><!--DATA--></script>
 <script>
 "use strict";
@@ -159,6 +151,7 @@ const took = r => { if (!r.ended) return 'Not finished'; const s = Math.round((n
 <main>
 <!--PAGE-->
 </main>
+<!--ONWARD-->
 <footer><div class="in"><img src="/assets/logo-white.svg" alt=""><p id="foot"></p><a href="/logout" style="color:inherit">Log out</a></div></footer>
 <script>$('foot').textContent = `Counted from the engine’s own database. Last run: ${day(when(D.as_of)[0])}, ${when(D.as_of)[1]}. It holds company data, so share it only inside The Codest.`;</script>
 </body>

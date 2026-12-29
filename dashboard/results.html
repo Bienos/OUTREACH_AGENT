@@ -4,7 +4,7 @@
 <script>
 {
 const R = D.results, T = R.total, C = [['sent', 'Written to'], ['answered', 'Answered'], ['open door', 'Open door'], ['meeting', 'Meeting'], ['held', 'We met']];
-head('Results', 'Which signal, position and country leads to a meeting, and if the mailboxes are still healthy.');
+head('What leads to a meeting', 'Which signal, position and country works, and if the mailboxes are still healthy.');
 $('lead').textContent = `${fmt(R.written)} sets of texts written, ${fmt(R.approved)} approved${R.approved ? `, ${pc(R.as_written, R.approved)}% of them without a change by you` : ''}. Earlier lemlist campaigns are not in these numbers.`;
 const SAY = ['In lemlist, or by hand on LinkedIn.', 'Any answer, but not out of office.', 'Wants to talk, asks something, or names a colleague.', 'Planned, held or missed.', 'The number that counts.'];
 $('steps').append(...C.map(([k, n], i) => el('li', T[k] ? {} : {class: 'off'}, el('i', {}, String(i + 1)), el('div', {class: 'num'}, fmt(T[k])), el('b', {}, n), el('p', {}, SAY[i]))));

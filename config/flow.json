@@ -1,0 +1,31 @@
+{
+  "about": "The path through the website: five steps, in the order of the work. Every page belongs to one step, or to the engine room behind them. 'engine' is what the tool does by itself, 'you' is what the person does. 'example' is shown on the start page and is invented.",
+  "steps": [
+    {"id": "find", "name": "Find", "question": "Who is about to buy?",
+     "engine": "Reads thousands of news pages, job adverts and tenders, and keeps only the reasons to talk.",
+     "you": "Look at what is new. Open the link when something catches your eye.",
+     "pages": [["/signals", "Signals"], ["/patterns", "Patterns"]],
+     "example": {"label": "A signal", "title": "Northmoor Bank replaces its core payment system", "text": "“We will retire the current payment system by the end of next year.”", "foot": "The Example Paper, 6 days ago"}},
+    {"id": "choose", "name": "Choose", "question": "Who do we write to, and why?",
+     "engine": "Picks the right person at each company, and holds back everyone we should leave alone.",
+     "you": "Read the reason, then choose Approve, Later or Skip.",
+     "pages": [["/outreach", "Outreach"], ["/companies", "Companies"]],
+     "example": {"label": "A person and a question", "title": "Edda Fennimore, Chief Technology Officer", "text": "Ask: which part of the old system has to move first?", "foot": "You press Approve"}},
+    {"id": "write", "name": "Write", "question": "What do we say?",
+     "engine": "Writes emails, a LinkedIn note and a call line for each person you approved, and compares each sentence with the source.",
+     "you": "Read the texts, change what you like, then approve them.",
+     "pages": [["/messages", "Messages"]],
+     "example": {"label": "A first email", "title": "Your old payment system", "text": "Hi Edda, I read that the current payment system goes by the end of next year. Which part has to move first?", "foot": "You approve the texts"}},
+    {"id": "talk", "name": "Talk", "question": "Who answered?",
+     "engine": "Collects the answers, stops all other messages to that company here, and drafts a reply.",
+     "you": "Answer the same day, agree a time and write the meeting down.",
+     "pages": [["/conversations", "Conversations"]],
+     "example": {"label": "An answer", "title": "Edda wrote back", "text": "“Good timing. Can we talk on Thursday?”", "foot": "You copy the reply and set the meeting"}},
+    {"id": "learn", "name": "Learn", "question": "What leads to a meeting?",
+     "engine": "Counts which signals, positions and countries bring answers and meetings.",
+     "you": "Do more of what works. Then start again with the next signal.",
+     "pages": [["/results", "Results"]],
+     "example": {"label": "A result", "title": "One meeting held", "text": "Signal: replacing an old system. Position: Chief Technology Officer.", "foot": "It counts in Results"}}
+  ],
+  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"]]}
+}

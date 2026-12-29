@@ -1,4 +1,8 @@
 <section><div class="in">
+  <h2>What is working now</h2>
+  <ul class="checks" id="stages"></ul>
+</div></section>
+<section><div class="in">
   <h2>The next 24 hours</h2>
   <p id="plan-lead"></p>
   <div class="plan" id="plan" role="img"></div>
@@ -29,6 +33,9 @@
 {
 const S = D.sources, all = Object.values(S).reduce((a, b) => a + b, 0), top = Math.max(1, ...D.plan.map(p => p.n)), stamp = s => s ? `${short(when(s)[0])}, ${when(s)[1]}` : 'Not yet';
 head(`${fmt(all)} sources, read in batches every hour`, `The next batch starts at ${when(D.plan[0].at)[1]} and reads ${fmt(D.plan[0].n)} of them. So far the engine has read ${fmt(D.items)} items.`);
+const F = D.finds, n0 = when(D.plan[0].at);
+for (const [k, name, what] of [['searcher', 'Searcher', `Next batch at ${n0[1]}: ${fmt(D.plan[0].n)} sources`], ['matcher', 'Matcher', 'Decides which company it is about'], ['reader', 'AI Reader', `${fmt(F.reader)} finds wait for it`], ['checker', 'Checker', `${fmt(D.states.waiting)} links still to open`], ['guard', 'Guard', D.blocks_at ? `${D.looked[0].toUpperCase() + D.looked.slice(1)} checked on ${day(D.blocks_at)}` : 'Not checked yet'], ['closer', 'Closer', `${fmt(D.ready)} companies are ready to approve`], ['timer', 'Timer', 'Starts the engine every hour']])
+  $('stages').append(el('li', {class: 'agent'}, el('b', {}, name), el('span', {}, what), chip(D.stages[k].tone, D.stages[k].say)));
 $('plan-lead').textContent = `${fmt(D.plan.reduce((a, p) => a + p.n, 0))} sources have their turn. One batch takes ${fmt(D.batch.sources)} at most, and those that waited longest go first.`;
 $('plan').setAttribute('aria-label', D.plan.map(p => `${when(p.at)[1]}: ${p.n}`).join(', '));
 $('plan').append(...D.plan.map(p => el('div', {title: `${when(p.at)[1]}: ${fmt(p.n)} sources. ${Object.entries(p.kinds).map(([k, n]) => `${k} ${fmt(n)}`).join(', ')}`}, el('span', {}, fmt(p.n)), el('i', {style: `--h:${100 * p.n / top}%`}), el('span', {}, when(p.at)[1].slice(0, 2)))));
