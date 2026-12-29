@@ -16,6 +16,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Runs every hour and reads only what is due. One run at a time. A run that dies is picked up by the next one.
 - Still to do: tell Pat when a source that gave signals before stops working.
 - **Done when** it ran for 3 days by itself and the table `runs` shows it.
+- Look at the first days of the Checker: how many links from the sheet are gone or do not name the company.
 
 ## 4. The Reader
 - On since 29 December 2026. Pat added the key and chose to start without a trial.
@@ -29,6 +30,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Outreach list with the reason, the person, the question, and Approve, Later or Skip.
 - Status of both agents: last run, sources read, finds waiting, sources that stopped. Done: `serve.py`, behind one password. Later: one login per person.
 - A way to mark a signal right or wrong. Until then nobody has checked how often the Matcher is right.
+- Done: separate pages, all signals from the sheet and the engine in one list, the plan of the next batches, patterns over time and a how-to.
 - One page per company: signals over time, buying committee as a tree, campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 

@@ -1,0 +1,44 @@
+<section><div class="in">
+  <h2>What grows and what slows down</h2>
+  <p id="moves-lead"></p>
+  <div class="scroll"><table><thead><tr><th>Reason</th><th class="r" id="h-now"></th><th class="r" id="h-before"></th><th>Change</th><th id="h-weeks"></th></tr></thead><tbody id="moves"></tbody></table></div>
+  <p class="note">Read a change with care. Part of it comes from when signals were collected for your sheet, and the engine only started on 29 December 2026. After a month of its own runs the comparison is fair.</p>
+</div></section>
+<section id="companies"><div class="in">
+  <h2>Start with these companies</h2>
+  <p id="top-lead"></p>
+  <table class="cards"><thead><tr><th style="width:26%">Company</th><th>Reasons to talk now</th></tr></thead><tbody id="top"></tbody></table>
+  <div class="pages" id="pages"></div>
+</div></section>
+<section><div class="in two" style="margin-top:0">
+  <div class="card"><h2 style="font-size:26px">Reasons that come together</h2><p style="margin-top:8px">How many companies that fit show both. Choose a pair to see the ones with several reasons in the list above.</p><ul class="bars" id="pairs"></ul></div>
+  <div class="card"><h2 style="font-size:26px">What usually comes first</h2><p style="margin-top:8px" id="order-lead"></p><table><thead><tr><th>First, then</th><th class="r">In this order</th><th class="r">Days between</th></tr></thead><tbody id="order"></tbody></table></div>
+</div></section>
+<section><div class="in">
+  <h2>Who shows what</h2>
+  <p>Out of 100 companies with a signal, how many show this reason. The darker, the more.</p>
+  <h3 style="margin-top:30px">By sector</h3><div class="scroll"><table class="heat" id="sectors"><thead></thead><tbody></tbody></table></div>
+  <h3 style="margin-top:36px">By country</h3><div class="scroll"><table class="heat" id="countries"><thead></thead><tbody></tbody></table></div>
+</div></section>
+<script>
+{
+const N = D.names, L = D.list, two = (a, b) => `${N[a]} + ${N[b].toLowerCase().replace('ai ', 'AI ')}`;
+head(`${fmt(D.all)} companies that fit show ${D.several} or more reasons at once`, `From the last ${D.days} days: ${fmt(D.used.sheet)} signals from your sheet and ${fmt(D.used.engine)} from the engine, put into ${Object.keys(N).length} reasons. ${fmt(D.used.weak)} weak ones, such as a single open job, do not count.`);
+$('moves-lead').textContent = `How many companies show each reason. Ten headlines about one company count once.`;
+$('h-now').textContent = `Last ${D.compare} days`; $('h-before').textContent = `The ${D.compare} days before`; $('h-weeks').textContent = `Last ${D.moves[0]?.weeks.length || 0} weeks`;
+$('moves').append(...D.moves.map(m => { const top = Math.max(1, ...m.weeks), d = m.now - m.before; return el('tr', {}, el('td', {}, el('a', {href: '/signals?reason=' + m.kind}, el('b', {}, N[m.kind]))), el('td', {class: 'r'}, el('b', {}, fmt(m.now))), el('td', {class: 'r'}, fmt(m.before)), el('td', {}, m.before < 10 ? 'Too few to compare' : d === 0 ? 'Same' : `${d > 0 ? '▲ +' : '▼ −'}${Math.round(100 * Math.abs(d) / m.before)}%`), el('td', {}, el('div', {class: 'spark', role: 'img', 'aria-label': m.weeks.join(', ')}, ...m.weeks.map((n, i) => el('i', {style: `--h:${100 * n / top}%`, title: `${i === m.weeks.length - 1 ? 'This week' : m.weeks.length - 1 - i + ' weeks ago'}: ${fmt(n)} companies`}))))); }));
+$('top-lead').append(D.pair.length === 2 ? `${fmt(L.found)} of the ${fmt(D.all)} show both “${N[D.pair[0]]}” and “${N[D.pair[1]]}”. ` : 'Most reasons first. Big companies are in the news more, so they lead the list. Open the link before you write.', D.pair.length ? el('a', {href: '/patterns#companies'}, 'Show all') : '');
+$('top').append(...L.rows.map(f => el('tr', {}, el('td', {}, el('b', {}, f.company), el('small', {}, [f.country, f.sector, f.people ? `${fmt(f.people)} people` : ''].filter(Boolean).join(', ')), chip(tone[f.fits], FITS[f.fits])), el('td', {}, el('ul', {class: 'why'}, ...f.why.map(w => el('li', {}, el('b', {}, N[w.kind]), ': ', link(w.link, cut(w.title, 130)), ` (${short(w.date)})`)))))));
+pager('pages', L, 'companies', '#companies');
+const most = Math.max(1, ...D.pairs.map(p => p.n));
+$('pairs').append(...D.pairs.map(p => { const on = D.pair.join() === [p.a, p.b].join(); return el('li', {}, el('a', {class: 'bar1', href: to({pair: on ? '' : `${p.a}+${p.b}`}) + '#companies', ...(on ? {'aria-current': 'true'} : {})}, el('span', {}, two(p.a, p.b)), el('i', {style: `--w:${100 * p.n / most}%`}), el('b', {}, fmt(p.n)))); }));
+$('order-lead').textContent = `At companies that fit and show both on different days. Only pairs with ${D.order_companies} or more such companies. A help to choose the moment, not a rule.`;
+$('order').append(...(D.order.length ? D.order.map(o => el('tr', {}, el('td', {}, el('b', {}, N[o.first]), `, then ${N[o.then].toLowerCase().replace('ai ', 'AI ')}`), el('td', {class: 'r'}, `${o.share}%`, el('small', {}, `of ${fmt(o.n)}`)), el('td', {class: 'r'}, fmt(o.days)))) : [el('tr', {}, el('td', {colspan: 3}, 'Not enough companies yet.'))]));
+for (const id of ['sectors', 'countries']) {
+  const G = D[id], kinds = Object.keys(N).filter(k => G.some(s => s.share[k] >= 5)), dark = Math.max(1, ...G.flatMap(s => kinds.map(k => s.share[k])));
+  if (!G.length) { $(id).tBodies[0].append(el('tr', {}, el('td', {}, 'Not enough companies yet.'))); continue; }
+  $(id).tHead.append(el('tr', {}, el('th', {}, id === 'sectors' ? 'Sector' : 'Country'), ...kinds.map(k => el('th', {}, N[k]))));
+  $(id).tBodies[0].append(...G.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .5 ? 'dark' : '', style: `background:rgba(13,18,76,${(0.04 + 0.9 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${N[k]}”`}, String(s.share[k]))))));
+}
+}
+</script>

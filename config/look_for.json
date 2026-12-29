@@ -158,6 +158,10 @@
   "tender_topic": "software|information technology|\\bIT\\b|computer|programming|internet|web|database|data (?:processing|management)|information systems?|application",
   "tender_never": "gigabit|breitband|broadband|bredbånd|bredband|fibre|glasfaser|hydraulik|licen[sc]e|lizenz|licens|hardware|printer|drucker|laptop|video ?surveillance|telefon",
   "reader": {"answer_tokens": 3000},
+  "about_batch": "The engine starts every hour at this minute. One batch reads at most this many sources, those that waited longest first. A company page that never gave a signal is read every quiet_hours.",
+  "batch": {"minute": 10, "sources": 400, "quiet_hours": 72},
+  "about_checker": "How many links from the sheet are opened in one run, and at most how many on one site.",
+  "checker": {"per_run": 150, "per_site": 15},
   "per_run": {
     "news.google.com": 30,
     "workable": 40

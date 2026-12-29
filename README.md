@@ -7,15 +7,17 @@ Finds companies that are about to buy software work, and turns each one into a l
 2. **Hand-over** (`store.sql`, table `finds`): the Searcher puts its finds here. The Matcher takes them from here. If one of them stops, nothing is lost.
 3. **Matcher** (`agents/matcher.py`): decides which company it is, adds new companies, joins the same fact from two places, saves the signal.
 4. **Reader** (`agents/reader_ai.py`): Claude Haiku, only for news where no company was found by rule. It must copy the exact words, or the answer is thrown away. Off without a key.
-5. **Enrich, person, score** (`engine/`): fills in the company, picks the person, gives 0 to 100 points and says why.
-6. **Outreach line** (`engine/outreach.py`): Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now.
+5. **Checker** (`agents/checker.py`): opens the links of the signals that came from the sheet, in small batches, and notes in the table `checks` whether the page still opens and names the company. It changes no signal and uses no AI.
+6. **Enrich, person, score** (`engine/`): fills in the company, picks the person, gives 0 to 100 points and says why.
+7. **Outreach line** (`engine/outreach.py`): Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now.
 
 ## Run it
 First time: `pip install -r requirements.txt`, then `python3 run.py seed` for the general sources, or put `signals.db` with the companies into `data/`.
 
 `python3 run.py once` searches, matches, reads the unclear ones and matches again.
 `python3 run.py status` shows what was read and found.
-`python3 run.py dashboard` writes `data/dashboard.html`: how far everything has come, what to trust, what to check first, and all signals. Open it in a browser. It holds company data, so it stays out of Git.
+`python3 run.py check` opens the next links from the sheet.
+`DASHBOARD_PASSWORD=... python3 serve.py` shows the website on http://localhost:10000.
 Settings: `SIGNAL_DB` (path of the database), `DATABASE_URL` (Postgres, used in place of the file), `ANTHROPIC_API_KEY` and `READER_LIMIT` (for the Reader, 0 is off), `LIMIT`, `READERS`, `WORKERS`.
 
 ## Where the keys go
@@ -25,10 +27,20 @@ Never in Git, in a file that is shared, or in a chat. On the server the Anthropi
 It runs on Render, in The Codest workspace, since 29 December 2026. `render.yaml` holds the settings.
 - `signal-engine-db`: its own Postgres database, closed to the internet. Only services in the same workspace reach it.
 - `signal-engine`: runs `python run.py once` at 10 past every hour and reads only the sources that are due. New code goes live when someone presses Deploy.
-- `signal-engine-site`: the dashboard behind a password (`serve.py`). It only reads. The password is `DASHBOARD_PASSWORD` in its Environment. A new one logs everyone out.
+- `signal-engine-site`: the website behind a password (`serve.py`). It only reads. The password is `DASHBOARD_PASSWORD` in its Environment. A new one logs everyone out.
 - The Reader takes up to `READER_LIMIT` finds per run. 0 turns it off.
 
 To start again with an empty database: `DATABASE_URL=... python3 run.py move` copies the SQLite file from a computer that reaches it. For a computer that does not, `tools/receive.py` takes the copy over HTTPS.
+
+## When a source is read
+The engine starts every hour and takes one batch, 400 sources at most, those that waited longest first (`batch` in `config/look_for.json`).
+- Most sources have their turn once a day, web searches once a week, tenders twice a day (`every_hours` of the source).
+- A company's own page that never gave a signal is read every 3 days (`quiet_hours`). When it gives one, it goes back to its own rhythm.
+- Sites that allow few questions get a small share per batch (`per_run`). A source that fails waits longer each time.
+- The Checker opens 150 links per run, 15 per site at most (`checker`).
+
+## The website
+One page per question, in `dashboard/`: Overview, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
 
 ## What it can read
 News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed, EU tenders (TED) and Find a Tender. A new kind of source is one function in `agents/readers.py`.

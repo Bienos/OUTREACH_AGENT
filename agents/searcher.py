@@ -113,13 +113,12 @@ def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict]
     return out, [i["item"] for i in fresh]
 
 
-def due(db, now: str, limit: int, readers: list[str] | None = None) -> list[dict]:
-    q, a = "select * from sources where active = 1 and next_at <= ?", [now]
-    if readers:
-        q += f" and reader in ({','.join('?' * len(readers))})"
-        a += readers
-    rows, taken, out = db.execute(q + " order by next_at, every_hours limit ?", a + [limit]), collections.Counter(), []
-    for r in rows:                                                                                    # some sites allow only a few questions at a time: the rest waits for the next run
+def pick(rows, limit: int) -> list[dict]:
+    """One batch out of the line. Some sites allow only a few questions at a time: the rest of theirs waits for the next batch and takes no place in this one."""
+    taken, out = collections.Counter(), []
+    for r in rows:
+        if len(out) >= limit:
+            break
         shy = next((site for site in CFG["per_run"] if site in r["address"] or site == r["reader"]), None)
         taken[shy] += 1
         if shy is None or taken[shy] <= CFG["per_run"][shy]:
@@ -127,10 +126,25 @@ def due(db, now: str, limit: int, readers: list[str] | None = None) -> list[dict
     return out
 
 
-def run(db, limit=5000, readers=None, web=None, today=None, workers=40, say=print) -> dict:
+def pause(source, found: bool) -> int:
+    """Hours until the next visit. A company's own page that never gave a signal is read less often."""
+    if source["account_id"] and not found and not source["find_count"]:
+        return max(source["every_hours"], CFG["batch"]["quiet_hours"])
+    return source["every_hours"]
+
+
+def due(db, now: str, limit: int, readers: list[str] | None = None) -> list[dict]:
+    q, a = "select * from sources where active = 1 and next_at <= ?", [now]
+    if readers:
+        q += f" and reader in ({','.join('?' * len(readers))})"
+        a += readers
+    return pick(db.execute(q + " order by next_at, every_hours", a), limit)
+
+
+def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=print) -> dict:
     today, web = today or dt.date.today(), web or Web()
     now = dt.datetime.now().isoformat(timespec="seconds")
-    run_id, todo, n = store.start(db, "searcher"), due(db, now, limit, readers), collections.Counter()
+    run_id, todo, n = store.start(db, "searcher"), due(db, now, limit or CFG["batch"]["sources"], readers), collections.Counter()
     known = {s["id"]: {r[0] for r in db.execute("select item from seen where source_id = ?", (s["id"],))} for s in todo}
 
     def one(s):
@@ -153,7 +167,7 @@ def run(db, limit=5000, readers=None, web=None, today=None, workers=40, say=prin
             except Exception as e:
                 state = f"failed: {type(e).__name__} {str(e)[:80]}"
             ok = state == "read"
-            wait = s["every_hours"] if ok else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
+            wait = pause(s, bool(finds)) if ok else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
             with db:                                                                                   # one source, one step: seen and finds are saved together
                 db.executemany("insert or ignore into seen(source_id, item) values (?, ?)", [(s["id"], i) for i in new])
                 saved = 0

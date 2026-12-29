@@ -1,0 +1,56 @@
+<section><div class="in">
+  <h2>Your 10 minutes in the morning</h2>
+  <ol class="do">
+    <li><b>Open Overview</b><span>See if the engine ran, and what it just found.</span></li>
+    <li><b>Go to <a href="/signals?fits=yes&amp;sort=new">the newest signals at companies that fit</a></b><span>Open the link and read it. If the news is real and still open, you have a reason to write.</span></li>
+    <li><b>Look at <a href="/patterns#companies">companies with several reasons</a></b><span>A new technology chief and an old system at the same company say more than one headline.</span></li>
+    <li><b>Take the question that belongs to the reason</b><span>They are in the table below. Ask one question, about their news, not about us.</span></li>
+  </ol>
+</div></section>
+<section><div class="in">
+  <h2>What each page answers</h2>
+  <dl class="terms">
+    <dt><a href="/">Overview</a></dt><dd>Is it working, and what is new?</dd>
+    <dt><a href="/searches">Searches</a></dt><dd>Where does it look, when is the next batch, and which sources give signals?</dd>
+    <dt><a href="/signals">Signals</a></dt><dd>Which company has a reason to buy, and what does the page say? Filter by reason, country or fit.</dd>
+    <dt><a href="/patterns">Patterns</a></dt><dd>What happens across the market: what grows, what comes together, what comes first, and in which sector.</dd>
+    <dt><a href="/checks">Checks</a></dt><dd>What is proven, and what should you read twice?</dd>
+  </dl>
+</div></section>
+<section><div class="in">
+  <h2>How the engine works</h2>
+  <ol class="do" id="work"></ol>
+</div></section>
+<section><div class="in">
+  <h2>What it looks for, and what to ask</h2>
+  <p>Ten reasons to talk. The Searcher knows the words for them in English, German, Swedish, Danish, Norwegian, Finnish and Polish.</p>
+  <table class="cards"><thead><tr><th style="width:22%">Reason</th><th>Signals, for example</th><th style="width:32%">Question to ask</th></tr></thead><tbody id="kinds"></tbody></table>
+</div></section>
+<section><div class="in">
+  <h2>What the words mean</h2>
+  <dl class="terms">
+    <dt>Fits</dt><dd>Country, sector and size match our target. “Check first” means the size is right but it is not a main sector.</dd>
+    <dt>Not known yet</dt><dd>We miss the country, the sector or the number of people. The engine never guesses them.</dd>
+    <dt>Certain</dt><dd>The company’s own page, the tender or the advert names it.</dd>
+    <dt>Read first</dt><dd>The name was found in a headline, or the AI Reader named it. It can be the wrong company.</dd>
+    <dt>Page names the company</dt><dd>For signals from your sheet: the link opens and the name is on the page. It does not prove the signal.</dd>
+    <dt>Points</dt><dd>Up to 50. The kind of signal, its age and its proof. They do not count the company or the person.</dd>
+  </dl>
+</div></section>
+<section><div class="in">
+  <h2>What it does not do</h2>
+  <dl class="terms">
+    <dt>It sends nothing</dt><dd>No email and no LinkedIn message. Nothing in lemlist is changed.</dd>
+    <dt>It picks no person yet</dt><dd>Who to write to is the next step to build.</dd>
+    <dt>It does not force its way in</dt><dd>When a site says no, it stops there. Some sites are therefore missing.</dd>
+  </dl>
+</div></section>
+<script>
+{
+const all = Object.values(D.sources).reduce((a, b) => a + b, 0), B = D.batch;
+head('How to use it', 'The tool finds companies that are about to buy software work and shows you why. You decide who to write to.');
+for (const [b, s] of [['The Searcher reads', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['The Matcher decides which company it is', 'It joins the same news from two places and adds companies we did not have.'], ['The AI Reader helps with unclear headlines', 'It must copy the exact words from the text, or its answer is thrown away.'], ['The Checker opens the links from your sheet', `Up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], ['Every signal gets points', 'Fresh and strong signals go to the top. Old ones sink by themselves.']])
+  $('work').append(el('li', {}, el('b', {}, b), el('span', {}, s)));
+$('kinds').append(...D.kinds.map(k => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, k.signals.slice(0, 5).join(', ')), el('td', {'data-l': 'Ask'}, k.ask))));
+}
+</script>

@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import re
 import unittest
@@ -13,16 +14,52 @@ class Page(unittest.TestCase):
         self.d = db()
         go(self.d, feed("Northmoor Bank replaces its core banking system", "Quillfeather replaces its core banking system"), feed("We are moving to the cloud with a new cloud migration programme </script><b>"))
 
+    def sheet(self, account="A1", signal="Replacing an old system", day="2026-12-20", link="https://paper.example/x", title="From the sheet"):
+        return self.d.execute("insert into signals(account_id, signal, title, published, link) values (?,?,?,?,?) returning id", (account, signal, title, day, link)).fetchone()[0]
+
     def test_numbers_come_from_the_database(self):
-        n = dashboard.numbers(self.d, DAY, {})
+        n = dashboard.collect(self.d, DAY, {})
         saved = self.d.execute("select count(*) from signals where source_id is not null").fetchone()[0]
         self.assertGreater(saved, 0)
-        self.assertEqual((len(n["signals"]), sum(n["fits"].values()), n["trust"]["link"]), (saved, saved, saved))
+        self.assertEqual((n["total"]["engine"], n["total"]["all"], n["trust"]["link"]), (saved, saved, saved))
         self.assertEqual((n["finds"]["reader"], n["sources"]["read"], n["trust"]["reviewed"]), (1, 2, 0))
-        self.assertEqual(n["trust"]["company"], sum(s["sure"] == "certain" for s in n["signals"]))
+
+    def test_signals_from_the_sheet_are_in_the_list(self):
+        self.sheet()
+        d = dashboard.collect(self.d, DAY, {})
+        self.assertEqual(d["total"]["all"], d["total"]["engine"] + 1)
+        got = dashboard.view("signals", d, {"from": "sheet"})["list"]["rows"]
+        self.assertEqual([(r["title"], r["fits"], r["check"]) for r in got], [("From the sheet", "yes", "waiting")])
+        self.assertGreater(got[0]["points"], 0)
+
+    def test_filters_pages_and_nonsense_in_the_address(self):
+        for n in range(120):
+            self.sheet(title=f"Item {n}", day=f"2026-11-{n % 28 + 1:02d}")
+        d = dashboard.collect(self.d, DAY, {})
+        see = lambda **q: dashboard.view("signals", d, q)["list"]
+        self.assertEqual((see(**{"from": "sheet"})["found"], see(**{"from": "sheet"})["pages"], len(see(**{"from": "sheet"}, page="3")["rows"])), (120, 3, 20))
+        self.assertEqual([see(page=p)["page"] for p in ("0", "-1", "x", "²", "999999")], [1, 1, 1, 1, 3])
+        self.assertEqual((see(q="item 119")["found"], see(country="Atlantis")["found"]), (1, 0))
+        days = [r["date"] for r in see(sort="new")["rows"]]
+        self.assertEqual(days, sorted(days, reverse=True))
+
+    def test_every_page_can_be_written_also_when_empty(self):
+        self.sheet()
+        for d in (dashboard.collect(self.d, DAY, {}), dashboard.collect(db(), DAY, {})):
+            for path in dashboard.PAGES:
+                html = dashboard.page(path, d, "q=%3C/script%3E&page=2&pair=system%2Bleader")
+                json.loads(re.search(r'id="data">(.*?)</script>', html, re.S)[1])
+                self.assertNotRegex(html, "<!--[A-Z]+-->")
+
+    def test_the_plan_reads_each_source_once_and_keeps_the_batch_size(self):
+        now = dt.datetime(2026, 12, 29, 12, 30)
+        s = [dict(id=str(n), address="https://a.example", reader="rss", group="News", active=n > 0, every_hours=24, next_at="2026-12-29T10:00:00") for n in range(901)]
+        s.append(dict(s[1], id="late", next_at="2026-12-30T05:00:00"))
+        p = dashboard.plan(s, now)
+        self.assertEqual((p[0]["at"], [x["n"] for x in p[:4]], sum(x["n"] for x in p)), ("2026-12-29 13:10:00", [400, 400, 100, 0], 901))
 
     def test_the_reader_shows_what_it_did(self):
-        say = lambda: dashboard.numbers(self.d, DAY, {})["stages"]["reader"]["say"]
+        say = lambda: dashboard.collect(self.d, DAY, {})["stages"]["reader"]["say"]
         self.assertEqual(say(), "Has not run yet")
         reader_ai.run(self.d, limit=0, key="test")
         self.assertEqual(say(), "Has not run yet")
@@ -31,10 +68,19 @@ class Page(unittest.TestCase):
 
     def test_a_headline_cannot_break_the_page(self):
         self.d.execute("update signals set title = '</script><script>alert(1)</script>'")
-        html = dashboard.page(self.d, today=DAY, env={})
-        self.assertEqual(html.count("</script>"), 1)
-        self.assertNotIn("assets/", re.sub(r"base64,[A-Za-z0-9+/=]+", "", html))
-        self.assertIn("alert(1)", json.loads(re.search(r"const D = (.*);\n", html)[1])["signals"][0]["title"])
+        d = dashboard.collect(self.d, DAY, {})
+        html = dashboard.page("/signals", d)
+        self.assertEqual(html.count("</script>"), dashboard.page("/signals", dashboard.collect(db(), DAY, {})).count("</script>"))
+        self.assertIn("alert(1)", json.loads(re.search(r'id="data">(.*?)</script>', html, re.S)[1])["list"]["rows"][0]["title"])
+
+    def test_which_reason_grows_and_which_comes_first(self):
+        self.d.execute("delete from signals")
+        for n in range(20):
+            self.d.execute("insert into accounts(id, name, country, sector, people) values (?,?,'Norway','Banking',9000)", (f"B{n}", f"Bank {n}"))
+            self.sheet(f"B{n}", "New technology chief", "2026-11-10"); self.sheet(f"B{n}", "Replacing an old system", "2026-12-10"); self.sheet(f"B{n}", "Replacing an old system", "2026-12-12")
+        p = dashboard.patterns(self.d, DAY)
+        self.assertEqual({m["kind"]: (m["now"], m["before"]) for m in p["moves"]}, {"system": (20, 0), "leader": (0, 20)})
+        self.assertEqual(p["order"], [{"first": "leader", "then": "system", "share": 100, "n": 20, "days": 30}])
 
     def test_patterns_count_reasons_and_not_weak_or_old_signals(self):
         add = lambda a, s, day: self.d.execute("insert into signals(account_id, signal, title, published) values (?, ?, 'x', ?)", (a, s, day))

@@ -25,4 +25,6 @@ create table if not exists signals (
   how text default '', sure text not null default 'likely', fits text default '', fits_why text default '', points real, state text not null default 'new', saved_at text not null default current_timestamp);
 create index if not exists signals_account on signals(account_id, signal);
 create table if not exists proofs (signal_id integer not null references signals(id), link text not null, source_id text, primary key (signal_id, link));
+-- what the Checker saw when it opened the link of a signal from the sheet
+create table if not exists checks (signal_id integer primary key references signals(id), state text not null, note text not null default '', words text not null default '', tries integer not null default 1, at text not null default current_timestamp);
 create table if not exists runs (id integer primary key, agent text not null, started text not null, ended text, numbers text default '{}');

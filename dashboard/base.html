@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><!--TITLE--> | Signal engine</title>
+<style>
+@font-face{font-family:Iosevka;font-weight:900;src:url(/assets/iosevka-900.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:400;src:url(/assets/fira-400.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:700;src:url(/assets/fira-700.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:400;src:url(/assets/fira-ext-400.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Fira Sans";font-weight:700;src:url(/assets/fira-ext-700.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+/* Values from The Codest design system, tokens.json. Pink is for actions only. */
+:root{color-scheme:light;--navy:#0d124c;--pink:#f2096e;--pink-hover:#cc085d;--white:#fff;--text:#3e4070;--purple:#b87dff;--orange:#ff584d;--blue-tint:#f6f7ff;--pink-tint:#f6f1fb;--peach:#fff2f1;--line:rgba(13,18,76,.15);--grey:#909090;--grey-light:#e4e4e4;--on-navy:rgba(255,255,255,.8);--on-navy-line:rgba(255,255,255,.4);--display:Iosevka,ui-monospace,monospace;--body:"Fira Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--white);color:var(--text);font:16px/1.5 var(--body);overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:20px}
+section{padding-block:56px}
+main>section:nth-child(even){background:var(--blue-tint)}
+h1,h2,h3,.num{font-family:var(--display);font-weight:900;color:var(--navy);line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:46px;color:var(--white)}h2{font-size:36px}h3{font-size:22px}
+p{margin:0;max-width:68ch}
+h2+p{margin-top:12px}
+.tint{background:var(--blue-tint)}.pinkish{background:var(--pink-tint)}
+a{color:var(--navy);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
+.top :focus-visible,footer :focus-visible{outline-color:var(--white)}
+
+.top{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy)}
+.bar{display:flex;align-items:center;gap:12px 32px;flex-wrap:wrap;padding-block:26px}
+.bar img{display:block;width:144px;height:36px;margin-right:auto}
+.bar nav{display:flex;flex-wrap:wrap;gap:4px 24px}
+.bar nav a{font:900 16px/1 var(--display);text-transform:uppercase;color:var(--white);text-decoration:none;padding-block:12px}
+.bar nav a:hover{color:var(--purple)}.bar nav a[aria-current]{box-shadow:inset 0 -4px var(--pink)}
+.small{padding-block:24px 52px}.small p{margin-top:14px;font-size:20px}
+.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;align-items:center;padding-block:44px 72px}
+.hero p{margin-top:18px;font-size:20px}
+.btn{display:inline-block;margin-top:30px;font:900 18px/19px var(--display);text-transform:uppercase;text-decoration:none;text-align:center;color:var(--white);background:var(--pink);border:2px solid var(--pink);padding:14px 40px;cursor:pointer}
+.wrap{position:relative;isolation:isolate;display:inline-block}
+.wrap::after{content:"";position:absolute;z-index:-1;inset:34px -4px -4px 4px;border:2px solid var(--pink)}
+.btn:hover{background:var(--pink-hover);border-color:var(--pink-hover)}
+.stages{margin:0;padding:8px 26px;list-style:none;background:var(--navy);border:2px solid var(--on-navy-line)}
+.stages li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding-block:14px;border-top:1px solid var(--on-navy-line)}
+.stages li:first-child{border:0}
+.stages b{color:var(--white)}.stages small{grid-column:1/-1;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;line-height:1.3;color:var(--navy);white-space:nowrap}
+.chip::before{content:"";flex:none;width:11px;height:11px;background:var(--navy);border:2px solid var(--navy)}
+.chip.look::before{background:var(--orange);border-color:var(--orange);transform:rotate(45deg)}
+.chip.off::before{background:none;border-color:var(--grey)}
+.top .chip{color:var(--white)}.top .chip::before{background:var(--white);border-color:var(--white)}
+.top .chip.look::before{background:var(--orange);border-color:var(--orange)}.top .chip.off::before{background:none;border-color:var(--on-navy)}
+
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:44px 0 0;padding:0;list-style:none}
+.steps li{position:relative;padding-right:20px}
+.steps li::before{content:"";position:absolute;top:19px;left:0;right:0;height:2px;background:var(--line)}
+.steps li:last-child::before{right:calc(100% - 40px)}
+.steps i{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--white);font:900 16px/1 var(--display)}
+.steps .off i{background:var(--white);color:var(--navy);border:2px solid var(--grey)}
+.steps .num{font-size:36px;margin-top:18px}
+.steps b{display:block;color:var(--navy);margin-top:4px}
+.steps p{font-size:14px;line-height:1.45;margin-top:6px}
+
+.card{background:var(--white);box-shadow:4px 4px 30px #00000014;padding:28px 30px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;margin-top:36px;align-items:start}
+.stack{display:flex;gap:2px;height:36px;margin-top:20px}
+.stack span{flex:var(--n) 0 0;min-width:4px;background:var(--c)}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 26px;margin:20px 0 0;padding:0;list-style:none}
+.key li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:0 10px;align-content:start;font-size:14px;line-height:1.4}
+.key li::before{content:"";width:14px;height:14px;margin-top:5px;background:var(--c)}
+.key b{font-size:16px;color:var(--navy)}.key span{grid-column:2}
+
+.checks{margin:36px 0 0;padding:0;list-style:none;border-top:2px solid var(--navy)}
+.checks li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr) 132px;gap:6px 36px;align-items:center;padding-block:18px;border-bottom:1px solid var(--line)}
+.checks b{color:var(--navy)}.checks p{font-size:14px}
+.checks .v{color:var(--navy);font-weight:700}.checks .v small{font-size:14px;font-weight:400;color:var(--text)}
+.meter{height:10px;margin-top:6px;background:var(--grey-light)}.meter span{display:block;height:100%;background:var(--navy)}
+.note{margin-top:30px;padding:20px 26px;background:var(--peach);color:var(--navy);max-width:none}
+
+.bars{margin:18px 0 0;padding:0;list-style:none}
+.bars button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 44px;gap:14px;align-items:center;width:100%;min-height:36px;font-size:15px;color:var(--navy)}
+.bars button:focus-visible{outline:2px solid var(--navy)}
+.bars i{display:block;height:16px;width:var(--w);min-width:3px;background:var(--navy);border-radius:0}
+.bars button:hover i,.bars [aria-pressed=true] i{background:var(--purple)}.bars [aria-pressed=true]{font-weight:700}
+.bars b{text-align:right}
+
+.pairs button{grid-template-columns:minmax(0,11fr) minmax(0,8fr) 60px}
+.why{margin:0;padding:0;list-style:none}.why li{padding-block:3px}.why li+li{margin-top:4px}
+.heat{font-size:14px}.heat th{vertical-align:bottom;padding:8px 6px;line-height:1.25;min-width:84px;text-align:center}.heat th:first-child{text-align:left;min-width:170px;padding-left:0}
+.heat td{padding:0;border:2px solid var(--white);text-align:center;height:42px;vertical-align:middle;color:var(--navy)}.heat td:first-child{text-align:left;border-left:0;padding-right:10px}.heat td.dark{color:var(--white)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:30px}
+.filters label{font-size:14px;color:var(--navy);font-weight:700}
+input,select{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;font:16px var(--body);color:var(--navy);background:var(--white);border:2px solid var(--line);border-radius:0}
+.count{margin-top:18px;color:var(--navy);font-weight:700}
+.scroll{overflow-x:auto}
+table{width:100%;margin-top:14px;border-collapse:collapse;font-size:15px;line-height:1.4}
+th{font-size:14px;text-align:left;color:var(--navy);padding:10px 16px 10px 0;border-bottom:2px solid var(--navy);vertical-align:bottom}
+td{padding:14px 16px 14px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td b{color:var(--navy)}td small{display:block;font-size:14px}
+.r{text-align:right}
+#rows th:nth-child(1){width:21%}#rows th:nth-child(2){width:16%}#rows th:nth-child(4){width:15%}#rows th:nth-child(5){width:12%}#rows th:nth-child(6){width:8%}
+.more{font:900 16px/1 var(--display);text-transform:uppercase;color:var(--pink-hover);background:var(--white);border:2px solid var(--pink-hover);padding:12px 20px;margin-top:22px;cursor:pointer}
+.more:hover{background:var(--pink-hover);color:var(--white)}
+
+.plan{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;margin-top:26px}
+.plan div{display:grid;grid-template-rows:20px 140px 22px;font-size:14px;line-height:20px;text-align:center;color:var(--navy)}
+.plan i{align-self:end;display:block;width:70%;max-width:24px;margin:0 auto;height:var(--h);min-height:1px;background:var(--navy);border-radius:4px 4px 0 0}
+.plan div:hover i{background:var(--purple)}
+.spark{display:flex;gap:2px;align-items:end;height:32px;width:130px}.spark i{flex:1;height:var(--h);min-height:1px;background:var(--navy)}.spark i:hover{background:var(--purple)}
+.pages{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin-top:24px;color:var(--navy)}.pages .more{margin:0}
+a.more{display:inline-block;text-decoration:none}a.bar1{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 52px;gap:14px;align-items:center;min-height:36px;font-size:15px;color:var(--navy);text-decoration:none}a.bar1:hover i,a.bar1[aria-current] i{background:var(--purple)}a.bar1[aria-current]{font-weight:700}
+.bars a:hover span{text-decoration:underline}.steps a{color:inherit}
+.do{margin:26px 0 0;padding:0;list-style:none;counter-reset:n;display:grid;gap:22px}.do li{counter-increment:n;display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 18px}.do li::before{content:counter(n);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--white);font:900 16px/1 var(--display);grid-row:span 2}
+.do b{color:var(--navy);font-size:18px}
+dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 30px;margin:24px 0 0}.terms dt,.terms dd{margin:0;padding-block:12px;border-top:1px solid var(--line)}.terms dt{font-weight:700;color:var(--navy)}
+[hidden]{display:none!important}
+footer{background:var(--navy);color:var(--on-navy);padding-block:36px;font-size:14px}
+footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:144px;height:36px}
+
+@media(max-width:1000px){.hero{grid-template-columns:minmax(0,1fr);gap:36px}.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px}.hero{padding-block:20px 52px}.hero p{font-size:17px}
+.bar nav{gap:0 18px}
+.steps{grid-template-columns:minmax(0,1fr);row-gap:0}.steps li{padding:0 0 26px 58px}.steps li::before{top:0;bottom:0;left:19px;right:auto;width:2px;height:auto}.steps li:last-child::before{display:none}.steps i{position:absolute;left:0;top:0}.steps .num{font-size:28px;margin-top:0}
+.checks li{grid-template-columns:minmax(0,1fr)}.card{padding:22px 20px}.stages{padding-inline:18px}
+.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:first-child{grid-column:1/-1}
+.cards thead{display:none}.cards tr{display:block;padding-block:14px;border-bottom:1px solid var(--line)}.cards td{display:block;border:0;padding:2px 0;text-align:left}.cards td[data-l]::before{content:attr(data-l) ": ";color:var(--navy);font-weight:700}.cards td[data-l] small{display:inline}
+.bars button{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 36px;font-size:14px}
+.pairs button{grid-template-columns:minmax(0,1fr);gap:4px;padding-block:8px}.pairs b{text-align:left}
+.heat td:first-child,.heat th:first-child{position:sticky;left:0;background:var(--white);min-width:120px}}
+@media(max-width:700px){.scroll table{min-width:640px}.two .scroll table{min-width:0}a.bar1{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 44px;font-size:14px}.plan{grid-template-columns:repeat(12,minmax(0,1fr));row-gap:18px}.plan div{grid-template-rows:20px 80px 22px}.terms{grid-template-columns:minmax(0,1fr)!important}.terms dd{border:0!important;padding-top:0!important}.small p{font-size:17px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in bar"><a href="/" style="margin-right:auto"><img src="/assets/logo-white.svg" alt="The Codest. In code we trust"></a><nav aria-label="Pages"><!--NAV--></nav></div>
+  <div class="in" id="head"></div>
+</header>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id), fmt = n => n.toLocaleString('en-GB'), pc = (a, b) => b ? Math.round(100 * a / b) : 0;
+// every value from the database goes in as text, never as HTML
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k === 'style' ? e.style.cssText = v : e.setAttribute(k, v); e.append(...kids.filter(k => k !== '' && k != null)); return e; };
+const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const day = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : 'No date', short = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1].slice(0, 3)} ${s.slice(0, 4)}` : 'No date';
+const when = s => { const d = new Date(s.replace(' ', 'T') + 'Z'), p = n => String(n).padStart(2, '0'); return isNaN(d) ? ['', ''] : [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`]; };   // the reader's own time
+const chip = (tone, say) => el('span', {class: 'chip ' + tone}, say);
+const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, words) : words;
+const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};
+const CHECK = {waiting: 'Waits for the Checker', named: 'Page names the company', 'not named': 'Name not on the page', gone: 'Page is gone', 'said no': 'Site said no', 'no answer': 'No answer', 'no link': 'No link'};
+const head = (title, lead) => $('head').append(el('div', {class: 'small'}, el('h1', {}, title), el('p', {}, lead)));
+const cut = (s, n = 150) => s.length > n ? s.slice(0, n - 3) + '…' : s;
+// the same page with other choices. A new choice starts at the first page again
+const to = (change, path = location.pathname, from = D.q) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries({...from, page: '', ...change})) if (v) p.set(k, v); return path + (p.size ? '?' + p : ''); };
+const pager = (box, L, what, hash) => $(box).append(...[L.page > 1 && el('a', {class: 'more', href: to({page: L.page - 1}) + hash}, 'Back'), el('span', {}, `${fmt(L.found)} ${what}. Page ${fmt(L.page)} of ${fmt(L.pages)}`), L.page < L.pages && el('a', {class: 'more', href: to({page: L.page + 1}) + hash}, 'Next')].filter(Boolean));
+const choose = (id, name, label, first, list, say = v => v) => { const s = el('select', {name, id: 'f-' + name}, el('option', {value: ''}, first), ...list.map(([v, n]) => el('option', {value: v}, n == null ? say(v) : `${say(v)} (${fmt(n)})`))); s.value = D.q[name] || ''; s.addEventListener('change', () => s.form.requestSubmit()); $(id).append(el('label', {for: 'f-' + name}, label, s)); };
+const search = (id, words) => $(id).append(el('label', {for: 'q'}, 'Search', el('input', {id: 'q', name: 'q', type: 'search', placeholder: words, autocomplete: 'off', value: D.q.q || ''})));
+const stacked = (bar, key, total, parts) => {
+  parts = parts.filter(p => p[0]);
+  $(bar).setAttribute('aria-label', parts.map(([n, name]) => `${name}: ${fmt(n)}`).join(', '));
+  $(bar).append(...parts.map(([n, name, , c]) => el('span', {style: `--n:${n};--c:var(--${c})`, title: `${name}: ${fmt(n)} (${pc(n, total)}%)`})));
+  $(key).append(...parts.map(([n, name, say, c]) => el('li', {style: `--c:var(--${c})`}, el('b', {}, `${fmt(n)} ${name}`), el('span', {}, `${pc(n, total)}%. ${say}`))));
+};
+const who = s => [el('b', {}, s.company), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : ''].filter(Boolean).join(', '))];
+const took = r => { if (!r.ended) return 'Not finished'; const s = Math.round((new Date(r.ended.replace(' ', 'T') + 'Z') - new Date(r.started.replace(' ', 'T') + 'Z')) / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+</script>
+<main>
+<!--PAGE-->
+</main>
+<footer><div class="in"><img src="/assets/logo-white.svg" alt=""><p id="foot"></p><a href="/logout" style="color:inherit">Log out</a></div></footer>
+<script>$('foot').textContent = `Counted from the engine’s own database. Last run: ${day(when(D.as_of)[0])}, ${when(D.as_of)[1]}. It holds company data, so share it only inside The Codest.`;</script>
+</body>
+</html>

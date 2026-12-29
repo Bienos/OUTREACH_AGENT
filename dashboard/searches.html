@@ -1,0 +1,52 @@
+<section><div class="in">
+  <h2>The next 24 hours</h2>
+  <p id="plan-lead"></p>
+  <div class="plan" id="plan" role="img"></div>
+  <p style="margin-top:14px;font-size:14px">How many sources each batch will read, by the hour in your time. Only sources whose turn it is are read, so quiet hours are normal.</p>
+</div></section>
+<section><div class="in two" style="margin-top:0">
+  <div><h2 style="font-size:26px">How often a source is read</h2><table><thead><tr><th>Rhythm</th><th class="r">Sources</th></tr></thead><tbody id="rhythm"></tbody></table><p id="rhythm-say" style="margin-top:14px;font-size:14px"></p></div>
+  <div><h2 style="font-size:26px" id="state-title"></h2><div class="stack" id="s-bar" role="img"></div><ul class="key" id="s-key"></ul><table><thead><tr><th>Why a source was not read</th><th class="r">Sources</th></tr></thead><tbody id="why"></tbody></table></div>
+</div></section>
+<section><div class="in">
+  <h2>Where it searches, and what came out</h2>
+  <p>Choose a kind to see its sources below.</p>
+  <div class="scroll"><table><thead><tr><th>Kind of source</th><th class="r">Sources</th><th class="r">Read in the last 24 hours</th><th class="r">Items read</th><th class="r">Finds</th><th class="r">Signals</th></tr></thead><tbody id="groups"></tbody></table></div>
+</div></section>
+<section id="list"><div class="in">
+  <h2>All sources</h2>
+  <p>The ones that gave the most signals come first.</p>
+  <form class="filters" id="filters" action="/searches#list"></form>
+  <div class="scroll"><table><thead><tr><th>Source</th><th>Kind</th><th>Last read</th><th>Next turn</th><th class="r">Items</th><th class="r">Finds</th><th class="r">Signals</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="pages" id="pages"></div>
+</div></section>
+<section><div class="in">
+  <h2>Last runs</h2>
+  <p>A run can read the same source again, so do not add the runs up.</p>
+  <div class="scroll"><table><thead><tr><th>Started</th><th>Agent</th><th class="r">Took</th><th>What it did</th></tr></thead><tbody id="runs"></tbody></table></div>
+</div></section>
+<script>
+{
+const S = D.sources, all = Object.values(S).reduce((a, b) => a + b, 0), top = Math.max(1, ...D.plan.map(p => p.n)), stamp = s => s ? `${short(when(s)[0])}, ${when(s)[1]}` : 'Not yet';
+head(`${fmt(all)} sources, read in batches every hour`, `The next batch starts at ${when(D.plan[0].at)[1]} and reads ${fmt(D.plan[0].n)} of them. So far the engine has read ${fmt(D.items)} items.`);
+$('plan-lead').textContent = `${fmt(D.plan.reduce((a, p) => a + p.n, 0))} sources have their turn. One batch takes ${fmt(D.batch.sources)} at most, and those that waited longest go first.`;
+$('plan').setAttribute('aria-label', D.plan.map(p => `${when(p.at)[1]}: ${p.n}`).join(', '));
+$('plan').append(...D.plan.map(p => el('div', {title: `${when(p.at)[1]}: ${fmt(p.n)} sources. ${Object.entries(p.kinds).map(([k, n]) => `${k} ${fmt(n)}`).join(', ')}`}, el('span', {}, fmt(p.n)), el('i', {style: `--h:${100 * p.n / top}%`}), el('span', {}, when(p.at)[1].slice(0, 2)))));
+const often = h => h < 24 ? `Every ${h} hours` : h === 24 ? 'Every day' : h === 168 ? 'Every week' : h % 24 ? `Every ${h} hours` : `Every ${h / 24} days`;
+$('rhythm').append(...D.rhythm.map(r => el('tr', {}, el('td', {}, often(r.hours)), el('td', {class: 'r'}, fmt(r.n)))));
+$('rhythm-say').textContent = `A company’s own page that never gave a signal is read every ${D.batch.quiet_hours / 24} days. When it gives one, it goes back to its normal rhythm. A source that fails waits longer each time.`;
+$('state-title').textContent = `${pc(S.read, all)}% could be read the last time`;
+stacked('s-bar', 's-key', all, [[S.read, 'read', 'Worked the last time.', 'navy'], [S.no, 'said no', 'We stopped there.', 'purple'], [S.failed, 'failed', 'Tried again later.', 'orange'], [S.never, 'not read yet', 'These sites get a small share per batch.', 'grey']]);
+$('why').append(...D.source_why.map(w => el('tr', {}, el('td', {}, w.why), el('td', {class: 'r'}, fmt(w.n)))));
+$('groups').append(...D.groups.map(g => el('tr', {}, el('td', {}, el('a', {href: to({group: g.name}, '/searches', {}) + '#list'}, g.name)), ...['all', 'day', 'items', 'finds', 'signals'].map(k => el('td', {class: 'r'}, fmt(g[k]))))));
+const say = {read: 'Read', no: 'Said no', failed: 'Failed', never: 'Not read yet', off: 'Switched off'}, mark = {read: 'good', no: 'off', failed: 'look', never: 'off', off: 'off'};
+search('filters', 'Name or address');
+choose('filters', 'group', 'Kind', 'All', D.choices.group);
+choose('filters', 'state', 'State', 'All', D.choices.state, v => say[v]);
+choose('filters', 'gave', 'Result', 'All', [['1', null]], () => 'Gave a signal');
+$('rows').append(...D.list.rows.map(s => el('tr', {}, el('td', {}, el('b', {}, link(s.address, s.name)), el('small', {}, [s.country, often(s.hours).toLowerCase()].filter(Boolean).join(', '))), el('td', {}, s.group), el('td', {}, chip(mark[s.state], say[s.state]), el('small', {}, s.last_at ? stamp(s.last_at) : '', s.why && s.last_at ? el('span', {}, `. ${s.why}`) : '')), el('td', {}, s.state === 'off' ? 'None' : stamp(s.next_at < D.as_of.replace(' ', 'T') ? D.plan[0].at : s.next_at)), ...['items', 'finds', 'signals'].map(k => el('td', {class: 'r'}, fmt(s[k]))))));
+pager('pages', D.list, 'sources', '#list');
+const did = r => { const n = r.numbers, v = k => fmt(n[k] || 0); return !Object.keys(n).length ? 'Nothing was waiting' : r.agent === 'checker' ? `Opened ${v('links opened')} links from your sheet: ${v('named')} name the company, ${v('not named')} do not, ${v('gone')} are gone` : r.agent === 'reader' ? `Read ${v('read')} finds, ${v('sent back to the Matcher')} back to the Matcher, ${v('dropped')} dropped, ${v('no answer')} without an answer` : r.agent === 'searcher' ? `Read ${v('sources read')} sources, ${v('new items')} new items, ${v('finds')} finds` : `Took ${v('finds taken')} finds, saved ${v('signals saved')} signals, ${v('new companies')} new companies`; };
+$('runs').append(...D.runs.slice(0, 24).map(r => el('tr', {}, el('td', {}, stamp(r.started)), el('td', {}, el('b', {}, r.agent[0].toUpperCase() + r.agent.slice(1))), el('td', {class: 'r'}, took(r)), el('td', {}, did(r)))));
+}
+</script>

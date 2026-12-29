@@ -8,7 +8,7 @@ import serve
 
 class Door(unittest.TestCase):
     def setUp(self):
-        self.site = serve.Site("a long password", lambda: "<p>secret numbers</p><script>let a = 1</script>")
+        self.site = serve.Site("a long password", lambda: "secret numbers", lambda path, data, query: f"<p>{path} {query} {data}</p><script>let a = 1</script>")
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), serve.make(self.site))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close); self.addCleanup(self.server.shutdown)
@@ -34,6 +34,15 @@ class Door(unittest.TestCase):
         code, headers, html = self.ask("GET", "/", Cookie=headers["Set-Cookie"].split(";")[0])
         self.assertIn("secret numbers", html)
         self.assertIn("script-src 'sha256-", headers["Content-Security-Policy"]); self.assertEqual(headers["Cache-Control"], "no-store")
+
+    def test_pages_have_their_own_address_and_the_logo_is_open(self):
+        ticket = f"ticket={self.site.ticket()}"
+        self.assertIn("/signals fits=yes secret numbers", self.ask("GET", "/signals?fits=yes", Cookie=ticket)[2])
+        self.assertNotIn("secret numbers", self.ask("GET", "/signals?fits=yes")[2])
+        self.assertEqual(self.ask("GET", "/nothing", Cookie=ticket)[0], 303)
+        code, headers, _ = self.ask("GET", "/assets/logo-white.svg")
+        self.assertEqual((code, headers["Content-Type"]), (200, "image/svg+xml"))
+        self.assertNotEqual(self.ask("GET", "/assets/../../run.py")[0], 200)
 
     def test_guessing_stops(self):
         got = [self.site.enter("1.2.3.4", "guess", now=1000 + n) for n in range(serve.TRIES + 1)]
