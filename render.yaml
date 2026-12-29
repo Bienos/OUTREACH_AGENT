@@ -29,5 +29,27 @@ services:
         value: "300"
       - key: WORKERS
         value: "12"
+      - key: PYTHONUNBUFFERED # shows the log while it works
+        value: "1"
+      - key: PYTHON_VERSION
+        value: 3.13.5
+
+  # The dashboard as a website, behind a password. Free: it sleeps when nobody looks, so the first visit takes about a minute.
+  - type: web
+    name: signal-engine-site
+    runtime: python
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python serve.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: signal-engine-db
+          property: connectionString
+      - key: DASHBOARD_PASSWORD   # Render makes it up. Read or change it in Render, signal-engine-site, Environment
+        generateValue: true
       - key: PYTHON_VERSION
         value: 3.13.5

@@ -8,6 +8,7 @@ import requests
 
 from engine.enrich import REGION
 
+from . import store
 from .readers import plain
 from .searcher import CFG
 
@@ -52,7 +53,16 @@ def run(db, limit=200, ask=ask, key=None) -> dict:
     key = key or os.environ.get("ANTHROPIC_API_KEY")
     if not key:
         return {"reader": "off, no key"}
-    n = {"read": 0, "sent back to the Matcher": 0, "dropped": 0, "no answer": 0}
+    if limit < 1:
+        return {"reader": "off"}
+    n, run_id = {"read": 0, "sent back to the Matcher": 0, "dropped": 0, "no answer": 0}, store.start(db, "reader")
+    try:
+        return _read(db, limit, ask, key, n)
+    finally:
+        store.finish(db, run_id, {**n, **USED})
+
+
+def _read(db, limit, ask, key, n) -> dict:
     for f in db.execute("select id, title, body from finds where state = 'needs reader' and tries < 3 order by id desc limit ?", (limit,)).fetchall():
         text = f"{f['title']}. {f['body']}"
         try:
@@ -68,6 +78,8 @@ def run(db, limit=200, ask=ask, key=None) -> dict:
                 db.execute("update finds set tries = tries + 1 where id = ?", (f["id"],))
             continue
         n["read"] += 1
+        if n["read"] % 50 == 0:
+            print("Reader  ", n, flush=True)
         why = check(a, text)
         with db:
             if why:

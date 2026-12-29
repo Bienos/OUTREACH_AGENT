@@ -2,6 +2,7 @@ import json
 import re
 import unittest
 
+from agents import reader_ai
 from engine import dashboard
 
 from .test_agents import DAY, db, feed, go
@@ -20,9 +21,13 @@ class Page(unittest.TestCase):
         self.assertEqual((n["finds"]["reader"], n["sources"]["read"], n["trust"]["reviewed"]), (1, 2, 0))
         self.assertEqual(n["trust"]["company"], sum(s["sure"] == "certain" for s in n["signals"]))
 
-    def test_the_reader_is_only_on_with_a_key_and_a_limit(self):
-        say = lambda **env: dashboard.numbers(self.d, DAY, env)["stages"]["reader"]["say"]
-        self.assertEqual([say(), say(ANTHROPIC_API_KEY="x", READER_LIMIT="0"), say(ANTHROPIC_API_KEY="x")], ["Off, needs a key", "Off", "On"])
+    def test_the_reader_shows_what_it_did(self):
+        say = lambda: dashboard.numbers(self.d, DAY, {})["stages"]["reader"]["say"]
+        self.assertEqual(say(), "Has not run yet")
+        reader_ai.run(self.d, limit=0, key="test")
+        self.assertEqual(say(), "Has not run yet")
+        reader_ai.run(self.d, ask=lambda t, k: dict(useful=False, company="", country="", signal="None", exact_words=""), key="test")
+        self.assertEqual(say(), "Finished its last run")
 
     def test_a_headline_cannot_break_the_page(self):
         self.d.execute("update signals set title = '</script><script>alert(1)</script>'")

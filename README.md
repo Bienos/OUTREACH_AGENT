@@ -25,6 +25,7 @@ Never in Git, in a file that is shared, or in a chat. On the server the Anthropi
 It runs on Render, in The Codest workspace, since 29 December 2026. `render.yaml` holds the settings.
 - `signal-engine-db`: its own Postgres database, closed to the internet. Only services in the same workspace reach it.
 - `signal-engine`: runs `python run.py once` at 10 past every hour and reads only the sources that are due. New code goes live when someone presses Deploy.
+- `signal-engine-site`: the dashboard behind a password (`serve.py`). It only reads. The password is `DASHBOARD_PASSWORD` in its Environment. A new one logs everyone out.
 - The Reader takes up to `READER_LIMIT` finds per run. 0 turns it off.
 
 To start again with an empty database: `DATABASE_URL=... python3 run.py move` copies the SQLite file from a computer that reaches it. For a computer that does not, `tools/receive.py` takes the copy over HTTPS.

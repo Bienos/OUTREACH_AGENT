@@ -33,6 +33,7 @@ if __name__ == "__main__":
             n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
         print(n, "sources added")
     if what in ("search", "once"):
+        print("Searcher starts", flush=True)
         print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT", 5000)), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
     if what in ("match", "once"):
         print("Matcher ", matcher.Matcher(db).run())

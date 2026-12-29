@@ -222,13 +222,14 @@ const $ = id => document.getElementById(id), fmt = n => n.toLocaleString('en-GB'
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k === 'style' ? e.style.cssText = v : e.setAttribute(k, v); e.append(...kids.filter(k => k !== '' && k != null)); return e; };
 const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const day = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : 'No date', short = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1].slice(0, 3)} ${s.slice(0, 4)}` : 'No date';
+const when = s => { const d = new Date(s.replace(' ', 'T') + 'Z'), p = n => String(n).padStart(2, '0'); return isNaN(d) ? ['', ''] : [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`]; };   // the reader's own time
 const chip = (tone, say) => el('span', {class: 'chip ' + tone}, say);
 const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, words) : words;
 const S = D.signals, all = S.length, srcAll = Object.values(D.sources).reduce((a, b) => a + b, 0), F = D.fits, findsAll = Object.values(D.finds).reduce((a, b) => a + b, 0), withCompany = D.finds.matched + D.finds.new;
 const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};
 
 $('title').textContent = `${fmt(all)} buying signals found. ${fmt(F.yes)} come from companies that fit us.`;
-$('lead').textContent = `${fmt(F.check + F.unknown)} more need a check of the company first, and ${fmt(F.no)} do not fit. Last run: ${day(D.as_of)}, ${D.as_of.slice(11, 16)} UTC.`;
+$('lead').textContent = `${fmt(F.check + F.unknown)} more need a check of the company first, and ${fmt(F.no)} do not fit. Last run: ${day(when(D.as_of)[0])}, ${when(D.as_of)[1]}.`;
 $('see').textContent = `See the ${fmt(F.yes)} that fit`;
 
 for (const [k, name, what] of [['searcher', 'Searcher', 'Reads the sources and keeps what matters'], ['matcher', 'Matcher', 'Decides which company it is about'], ['reader', 'AI Reader', `${fmt(D.finds.reader)} finds wait for it`], ['outreach', 'Outreach lines', 'The reason, the person and the question'], ['timer', 'Timer', 'Runs without anyone starting it']])
@@ -326,8 +327,8 @@ $('see').addEventListener('click', () => { $('q').value = $('f-signal').value = 
 draw();
 
 const took = r => { if (!r.ended) return 'Not finished'; const s = Math.round((new Date(r.ended.replace(' ', 'T') + 'Z') - new Date(r.started.replace(' ', 'T') + 'Z')) / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
-const did = r => { const n = r.numbers, v = k => fmt(n[k] || 0); return !Object.keys(n).length ? 'Nothing was waiting' : r.agent === 'searcher' ? `Read ${v('sources read')} sources, ${v('new items')} new items, ${v('finds')} finds` : `Took ${v('finds taken')} finds, saved ${v('signals saved')} signals, ${v('new companies')} new companies`; };
-$('run-rows').append(...D.runs.map(r => el('tr', {}, el('td', {}, `${short(r.started)}, ${r.started.slice(11, 16)} UTC`), el('td', {}, el('b', {}, r.agent[0].toUpperCase() + r.agent.slice(1))), el('td', {class: 'r'}, took(r)), el('td', {}, did(r)))));
+const did = r => { const n = r.numbers, v = k => fmt(n[k] || 0); return !Object.keys(n).length ? 'Nothing was waiting' : r.agent === 'reader' ? `Read ${v('read')} finds, ${v('sent back to the Matcher')} back to the Matcher, ${v('dropped')} dropped, ${v('no answer')} without an answer` : r.agent === 'searcher' ? `Read ${v('sources read')} sources, ${v('new items')} new items, ${v('finds')} finds` : `Took ${v('finds taken')} finds, saved ${v('signals saved')} signals, ${v('new companies')} new companies`; };
+$('run-rows').append(...D.runs.map(r => el('tr', {}, el('td', {}, `${short(when(r.started)[0])}, ${when(r.started)[1]}`), el('td', {}, el('b', {}, r.agent[0].toUpperCase() + r.agent.slice(1))), el('td', {class: 'r'}, took(r)), el('td', {}, did(r)))));
 $('foot').textContent = `Written from the engine’s own database on ${day(D.today)}. It holds company data, so share it only inside The Codest.`;
 }
 </script>

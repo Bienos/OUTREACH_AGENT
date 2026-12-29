@@ -27,7 +27,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 
 ## 6. Screens
 - Outreach list with the reason, the person, the question, and Approve, Later or Skip.
-- Status of both agents: last run, sources read, finds waiting, sources that stopped. First version done: `run.py dashboard`. Still to do: a login, so that it can be on the server.
+- Status of both agents: last run, sources read, finds waiting, sources that stopped. Done: `serve.py`, behind one password. Later: one login per person.
 - A way to mark a signal right or wrong. Until then nobody has checked how often the Matcher is right.
 - One page per company: signals over time, buying committee as a tree, campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
