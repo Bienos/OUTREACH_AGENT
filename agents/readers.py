@@ -14,8 +14,13 @@ import xml.etree.ElementTree as ET
 import requests
 
 AGENT = "codest-signal-engine/0.1"
-PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2}
+PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2, "myworkdayjobs.com": 0.4}
+SHARED = ("myworkdayjobs.com",)                        # many employers on one server: together they get one slow line
 BIGGEST = 60_000_000
+
+
+def one_line(host: str) -> str:
+    return next((x for x in SHARED if host.endswith("." + x)), host)
 
 
 class Refused(Exception):
@@ -30,6 +35,7 @@ class Web:
         self.lock, self.next, self.no, self.rules = threading.Lock(), {}, {}, {}
 
     def _wait(self, host):
+        host = one_line(host)
         with self.lock:
             if self.no.get(host, 0) >= 4:
                 raise Refused(f"{host} asked us to slow down")
@@ -43,7 +49,7 @@ class Web:
         r = self.s.request(kw.pop("method", "GET"), url, timeout=20, stream=True, **kw)
         if r.status_code in (401, 403, 429):
             with self.lock:
-                self.no[host] = self.no.get(host, 0) + 1
+                self.no[one_line(host)] = self.no.get(one_line(host), 0) + 1
             raise Refused(f"answered {r.status_code}")
         r.raise_for_status()
         data = b""
