@@ -1,6 +1,6 @@
 """Agent helper, the Guard. Once a day it reads Pipedrive and lemlist and writes down which companies must be left alone, and why, into the tables 'contacts', 'blocks' and 'company_checks'.
-It only reads: every request goes through 'get', and there is no other way out. Both services must answer in full, or nothing is changed and the old check runs out by itself.
-Needs PIPEDRIVE_API_TOKEN and LEMLIST_API_KEY in the server's own settings. Both keys could also write, so they are used nowhere else."""
+It only reads: every request goes through 'get', and there is no other way out. Every service it uses must answer in full, or nothing is changed and the old check runs out by itself.
+Needs LEMLIST_API_KEY in the server's own settings, and PIPEDRIVE_API_TOKEN when "pipedrive" is true in config/guard.json. Both keys could also write, so they are used nowhere else."""
 import collections
 import datetime as dt
 import json
@@ -166,14 +166,15 @@ def due(db, now: dt.datetime) -> bool:
 
 def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
     token, secret = env.get("PIPEDRIVE_API_TOKEN", "").strip(), env.get("LEMLIST_API_KEY", "").strip()
-    missing = [n for n, v in (("PIPEDRIVE_API_TOKEN", token or p), ("LEMLIST_API_KEY", secret or l)) if not v]
+    both = CFG["pipedrive"]
+    missing = [n for n, v in (("PIPEDRIVE_API_TOKEN", token or p or not both), ("LEMLIST_API_KEY", secret or l)) if not v]
     if missing:
         return {"guard": "off, missing: " + ", ".join(missing)}
     if not force and not due(db, dt.datetime.now(dt.timezone.utc)):
         return {"guard": "checked already today"}
     today, run_id = today or dt.date.today(), store.start(db, "guard")
     try:
-        crm = pipedrive(p or Api(PIPEDRIVE, {"x-api-token": token}))
+        crm = pipedrive(p or Api(PIPEDRIVE, {"x-api-token": token})) if both else {"orgs": [], "deals": [], "people": {}}
         mail = lemlist(l or Api(LEMLIST, auth=("", secret)), today)
     except Exception as e:                                                                        # the run stays open, so the next one tries again and the website shows it
         return {"guard": f"failed, the old check stays: {str(e)[:160] if isinstance(e, RuntimeError) else type(e).__name__}"}
@@ -183,10 +184,13 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
         n[kind] = len({r[0] for r in rows if r[2] == kind})
     with db:
         n.update(stop_people(db, mail["stopped"]))
-        db.execute("delete from contacts where source in (?, ?)", (SOURCE, FIRST_CHECK))          # only our own rows, what came from a file stays
+        if both:                                                                                  # only our own rows, what came from a file stays
+            db.execute("delete from contacts where source in (?, ?)", (SOURCE, FIRST_CHECK))
+        else:                                                                                     # what Pipedrive said the last time stays: a client does not stop being one
+            db.execute("delete from contacts where (source in (?, ?) and kind in ('campaign', 'written')) or (source = ? and kind = 'ask first')", (SOURCE, FIRST_CHECK, SOURCE))
         db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE) for r in sorted(rows)])
         db.execute("delete from company_checks")
         db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])
-    out = {"companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
+    out = {"services": "Pipedrive and lemlist" if both else "lemlist", "companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
     store.finish(db, run_id, out)
     return out
