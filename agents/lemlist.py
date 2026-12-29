@@ -110,7 +110,14 @@ def answers(db, api, today: dt.date) -> dict:
 
 
 def not_now(db, api, campaign: str, today: dt.date) -> str:
-    """'' when people may be added, else why not. Everything that can't be read counts as no."""
+    """'' when people may be added, else why not. A campaign that can't be read counts as no, and the others go on."""
+    try:
+        return _why_not(db, api, campaign, today)
+    except (RuntimeError, AttributeError, ValueError, requests.RequestException) as e:
+        return f"It could not be read: {str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__}"
+
+
+def _why_not(db, api, campaign: str, today: dt.date) -> str:
     c = api.get(f"campaigns/{campaign}")
     if c.get("status") not in CFG["not_running"]:
         return f"The campaign is {c.get('status') or 'in an unknown state'}. People go only into one that is not running"

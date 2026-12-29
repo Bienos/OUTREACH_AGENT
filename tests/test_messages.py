@@ -164,6 +164,10 @@ class Adding(Base):
         self.assertEqual(lemlist.numbers("Capacity = cam_2, ai=cam_4,other=x,leader="), {"capacity": "cam_2", "ai": "cam_4"})
         r = self.go(env={"LEMLIST_CAMPAIGNS": "ai=cam_4"}); self.assertEqual((self.api.added, self.m()["state"]), ([], "approved")); self.assertIn("Modernise", r["not adding"][0])
 
+    def test_a_campaign_that_is_gone_does_not_stop_the_others(self):
+        r = self.go(Fake(**{"campaigns/cam_9": RuntimeError("campaigns/cam_9 answered 404")}), env={"LEMLIST_CAMPAIGNS": "ai=cam_9,modernise=cam_1"})
+        self.assertEqual((r["added"], r["campaigns"]["modernise"]), (1, "ready")); self.assertIn("404", r["campaigns"]["ai"])
+
     def test_an_approved_person_goes_in_once(self):
         r = self.go(); self.assertEqual((r["added"], r["campaigns"]), (1, {"modernise": "ready"})); p = self.api.added[0]
         self.assertEqual((p["email"], p["firstName"]), ("c1@northmoor.example", "Anna")); self.assertIn("work.<br><br>I'm Pat", p["sigBody1"])
