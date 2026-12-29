@@ -33,6 +33,7 @@ def deal(**k): return {"org_id": None, "person_id": None, "pipeline_id": 2, "tit
 
 class Guarding(unittest.TestCase):
     def setUp(self):
+        on = mock.patch.dict(guard.CFG, pipedrive=True); on.start(); self.addCleanup(on.stop)
         self.d = db()
         for i, a in (("C1", "A1"), ("C2", "A2")):
             self.d.execute("insert into people(id, account_id, first, last, title, email, linkedin) values (?,?,?,?,?,?,?)", (i, a, "Anna", "Reed", "CTO", f"{i}@people.example".lower(), f"https://www.linkedin.com/in/{i}"))
@@ -89,6 +90,14 @@ class Guarding(unittest.TestCase):
     def test_only_its_own_rows_are_replaced(self):
         self.d.executemany("insert into contacts(account_id, kind, what, source) values ('A1', ?, 'x', ?)", [("client", guard.SOURCE), ("open deal", guard.FIRST_CHECK), ("colleague", "contact_history.csv")])
         self.assertEqual(self.go()[1]["A1"], {"colleague": "x"})
+
+    def test_lemlist_alone_keeps_the_clients_and_deals_we_know(self):
+        self.d.executemany("insert into contacts(account_id, kind, what, source) values ('A1', ?, 'x', ?)", [("client", guard.FIRST_CHECK), ("open deal", guard.FIRST_CHECK), ("campaign", guard.FIRST_CHECK), ("ask first", guard.SOURCE)])
+        lem = Fake(campaigns=[{"_id": "c", "name": "Run", "status": "running", "createdAt": "2026-12-01"}], **{"v2/campaigns/c/export/leads": [{"companyName": "Tide", "state": "emailsSent"}]})
+        with mock.patch.dict(guard.CFG, pipedrive=False), mock.patch.object(guard, "pipedrive", side_effect=AssertionError("not asked for")):
+            out = guard.run(self.d, True, DAY, l=lem, env={"LEMLIST_API_KEY": "b"})
+            self.assertIn("LEMLIST_API_KEY", guard.run(self.d, True, DAY, env={})["guard"])
+        self.assertEqual((out["services"], sorted((r["account_id"], r["kind"]) for r in self.d.execute("select * from contacts"))), ("lemlist", [("A1", "client"), ("A1", "open deal"), ("A3", "campaign")]))
 
     def test_the_closer_uses_it(self):
         self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', 'https://a.example/1', '2026-12-20')"); self.d.execute("insert into checks(signal_id, state) select id, 'named' from signals")

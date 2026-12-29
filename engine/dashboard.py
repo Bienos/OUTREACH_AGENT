@@ -187,7 +187,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
-        "patterns": patterns(db, date), "lines": lines, "decided": decided, "contacts": one("select count(*) from people"), "blocks_at": checked,
+        "patterns": patterns(db, date), "lines": lines, "decided": decided, "contacts": one("select count(*) from people"), "blocks_at": checked, "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
     }
 
 
@@ -224,12 +224,12 @@ def view(name: str, d: dict, q: dict) -> dict:
     if name == "overview":
         p = d["patterns"]
         fresh = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)[:8]
-        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts", "blocks_at"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts", "blocks_at", "looked"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
     if name == "outreach":
         lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
         tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
         rows, choices = _filter([{**x, "who": " ".join((x[p] or {}).get("name", "") for p in ("person", "second"))} for x in lines if x["state"] == tab], q, {"kind": "kind", "country": "country", "decision": "decision"}, ("company", "who"))
-        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
+        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "searches":
         rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
         if q.get("gave"):
@@ -251,7 +251,7 @@ def view(name: str, d: dict, q: dict) -> dict:
     looks = collections.defaultdict(list)
     for s, (k, _) in score.CFG["signals"].items():
         looks[k].append(s)
-    return {**out, **has("batch", "checker", "total", "sources"), "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
+    return {**out, **has("batch", "checker", "total", "sources", "looked"), "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
 
 
 def page(path: str, d: dict, query: str = "") -> str:

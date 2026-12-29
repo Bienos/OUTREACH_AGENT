@@ -15,7 +15,7 @@ const DEC = {approve: 'Approve', later: 'Later', skip: 'Skip'}, DONE = {approve:
 head(D.tabs.Ready ? `${fmt(D.tabs.Ready)} companies are ready for you` : 'Who to write to, and why', `One line per company, with the person and the question to ask. Picked from ${fmt(D.contacts)} contacts. You approved ${fmt(D.approved)} so far.`);
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
 const old = D.blocks_at ? Math.floor((new Date(D.today) - new Date(D.blocks_at)) / 864e5) : 99;
-$('say').textContent = SAY[D.tab] + (old > D.days ? ' Pipedrive and lemlist were not checked lately, so nothing can be Ready.' : ` Pipedrive and lemlist: checked on ${day(D.blocks_at)}.`);
+$('say').textContent = SAY[D.tab] + (old > D.days ? ` We did not look in ${D.looked} lately, so nothing can be Ready.` : ` Checked in ${D.looked} on ${day(D.blocks_at)}.${D.looked === 'lemlist' ? ' New clients and deals in Pipedrive are not checked, so look there before you approve.' : ''}`);
 $('filters').append(el('input', {type: 'hidden', name: 'state', value: D.tab}));
 search('filters', 'Company or person');
 choose('filters', 'kind', 'Reason', 'All', C.kind);
