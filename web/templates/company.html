@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% from "marks.html" import state, out %}
 {% block title %}{{ c.name }}{% endblock %}
+{% block head %}{% include "head.html" %}{% endblock %}
 {% block main %}
-{% include "head.html" %}
+{% include "tabs.html" %}
 
 <section class="strip" aria-label="Score and next step">
   <div class="score">

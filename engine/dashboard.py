@@ -14,6 +14,8 @@ from .text import first_link
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
 PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
+MENU = [(p, t) for p, (_, t) in PAGES.items()]
+MENU.insert(2, ("/companies", "Companies"))                                         # the company pages are their own program: web/app.py
 PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 20}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
 BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
@@ -259,7 +261,7 @@ def page(path: str, d: dict, query: str = "") -> str:
     q = {k: v[0][:200].strip() for k, v in up.parse_qs(query).items()}
     if "pair" in q:
         q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
-    nav = "".join(f'<a href="{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, (_, t) in PAGES.items()).replace('<a href="/searches"', '<a href="/companies">Companies</a><a href="/searches"')          # the company pages are their own program: web/app.py
+    nav = "".join(f'<a href="{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in MENU)
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
     html = (HERE / "base.html").read_text()
     for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": nav, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():

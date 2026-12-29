@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% from "marks.html" import out %}
 {% block title %}Signal history, {{ c.name }}{% endblock %}
+{% block head %}{% include "head.html" %}{% endblock %}
 {% block main %}
-{% include "head.html" %}
+{% include "tabs.html" %}
 {% if c.charts %}
 <section class="chart">
   <h2 class="first">How strong the reason to talk was</h2>

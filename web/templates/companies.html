@@ -11,9 +11,11 @@
 {% macro column(sort, words, cls="") %}
 <th scope="col"{% if cls %} class="{{ cls }}"{% endif %}{% if d.sort == sort %} aria-sort="{{ 'ascending' if sort == 'name' else 'descending' }}"{% endif %}><a href="{{ to(sort='' if sort == 'score' else sort) }}">{{ words }}</a></th>
 {% endmacro %}
-{% block main %}
+{% block head %}
 <h1>{% if d.ready == 1 %}1 company is ready to write to{% elif d.ready %}{{ d.ready|number }} companies are ready to write to{% else %}No company is ready to write to yet{% endif %}</h1>
 <p class="lead">{{ d.with_signal|number }} {{ "company has" if d.with_signal == 1 else "companies have" }} a signal. {% if d.at %}Last worked out {{ d.at|moment }}.{% else %}The list was not worked out yet.{% endif %}</p>
+{% endblock %}
+{% block main %}
 
 <form class="filters" id="filters" action="/companies">
   <label class="wide">Search<input type="search" name="q" value="{{ q.get('q', '') }}" placeholder="Company, website or person" autocomplete="off"></label>

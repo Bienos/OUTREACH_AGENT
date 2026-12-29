@@ -2,8 +2,3 @@
 <p class="back"><a href="/companies">All companies</a></p>
 <h1{% if c.name|length > 45 %} class="long"{% endif %}>{{ c.name }}</h1>
 <p class="lead">{{ [c.sector or "Sector not known yet", c.country or "country not known yet", c.people|number ~ " people" if c.people else "size not known yet"]|join(", ") }}{% if c.website %}, {{ out(c.website, c.website|replace("https://", "")) }}{% endif %}</p>
-<nav class="tabs" aria-label="About this company">
-{% for path, words in (("", "Overview"), ("committee", "Buying committee"), ("signals", "Signal history")) %}
-<a href="/companies/{{ c.id|urlencode }}{{ '/' ~ path if path }}"{% if tab == path %} aria-current="page"{% endif %}>{{ words }}</a>
-{% endfor %}
-</nav>

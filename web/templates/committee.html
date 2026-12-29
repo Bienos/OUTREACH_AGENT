@@ -18,8 +18,9 @@
 {% macro change(what, words, role="", cls="plain") %}
 <form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ c.person.id }}"><input type="hidden" name="what" value="{{ what }}"><input type="hidden" name="role" value="{{ role }}"><button class="{{ cls }}">{{ words }}</button></form>
 {% endmacro %}
+{% block head %}{% include "head.html" %}{% endblock %}
 {% block main %}
-{% include "head.html" %}
+{% include "tabs.html" %}
 <h2 class="first">{% if c.filled == 5 %}Someone is known for all five roles{% elif c.filled %}{{ c.filled }} of 5 roles {{ "has" if c.filled == 1 else "have" }} someone{% else %}Nobody found yet. Start with the person who has the problem{% endif %}</h2>
 <div class="{{ 'with' if c.person }}">
 <div>
