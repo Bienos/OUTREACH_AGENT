@@ -16,6 +16,12 @@ def key(name: str) -> str:
     return (short or s.strip()).replace(" ", "")
 
 
+def plain(text: str) -> str:
+    """For searching: small letters without marks, so that 'lodz' finds 'Łódź' and 'strasse' finds 'Straße'."""
+    s = (text or "").lower().replace("ß", "ss").replace("ø", "o").replace("æ", "ae").replace("ł", "l").replace("đ", "d")
+    return re.sub(r"\s+", " ", "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))).strip()
+
+
 def names(name: str) -> list[str]:
     """Every name inside one cell: 'SEB (Skandinaviska Enskilda Banken)' and 'Nordea Bank Abp / Nordea Group' hold two each."""
     parts = [name or ""]

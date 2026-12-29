@@ -1,0 +1,12 @@
+{
+  "about": "Who usually has a say when a company buys software work. 'titles' are tried in this order, the first one that fits wins. 'look_for' is the title to search when nobody is known.",
+  "never": "assistant|former|retired|intern\\b|trainee|student|office of|deputy|to the (cio|cto|cfo|coo)|field (cto|cio)|freelance|advisor",
+  "roles": [
+    {"id": "budget", "name": "Holds the budget", "look_for": "Chief Information Officer", "max": 1, "titles": ["\\bcio\\b|chief information officer", "\\bcto\\b|chief technology officer", "\\bcfo\\b|chief financial? officer|chief finance officer", "\\bcoo\\b|chief operati(ng|ons) officer"]},
+    {"id": "problem", "name": "Has the problem", "look_for": "Head of Software Engineering", "max": 1, "about": "The first choice of the people rules for the best signal, see config/people.json.",
+      "look_for_kind": {"outside": "Head of IT Procurement", "system": "Chief Technology Officer", "hands": "Head of Engineering", "leader": "Chief Technology Officer", "join": "Chief Technology Officer", "money": "Head of Engineering", "ai": "Head of AI", "product": "Head of Product", "rule": "Chief Technology Officer", "trouble": "Head of IT Operations"}},
+    {"id": "suppliers", "name": "Chooses suppliers", "look_for": "Head of IT Procurement", "max": 1, "team": "Procurement & Vendor Management", "titles": ["\\bit\\b|technology|software|digital|indirect", "chief|director|head|\\bvp\\b|leiter|direktor", "procure|sourcing|purchas|vendor|supplier|einkauf|beschaffung|ink[oö]p|indk[oø]b|innkj[oø]p|zakup|hankinta"]},
+    {"id": "security", "name": "Checks security", "look_for": "Chief Information Security Officer", "max": 1, "titles": ["\\bciso\\b|chief (information )?security", "(head|director|vp|leiter|chef).*(security|sicherheit|säkerhet)|(security|sicherheit|säkerhet).*(head|director|lead)", "information security|it security|cyber|it[- ]risk|technology risk", "chief (risk|compliance)|(head|director|vp).*(risk|compliance)", "security|compliance|\\brisk\\b"]},
+    {"id": "shapes", "name": "Shapes the choice", "look_for": "Engineering Manager", "max": 3, "titles": ["(engineering|development|software) manager|manager.*(engineering|software)", "architect", "(lead|principal|staff|senior lead).*(developer|engineer|entwickler|programmer)|(developer|engineer|engineering|tech|technical|team) lead\\b"]}
+  ]
+}

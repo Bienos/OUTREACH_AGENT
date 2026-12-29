@@ -28,3 +28,30 @@ create table if not exists proofs (signal_id integer not null references signals
 -- what the Checker saw when it opened the link of a signal from the sheet
 create table if not exists checks (signal_id integer primary key references signals(id), state text not null, note text not null default '', words text not null default '', tries integer not null default 1, at text not null default current_timestamp);
 create table if not exists runs (id integer primary key, agent text not null, started text not null, ended text, numbers text default '{}');
+-- people, blocks, contacts and signal_details come from the private files in data/ (python3 run.py people data/)
+create table if not exists people (
+  id text primary key, account_id text not null references accounts(id), first text not null default '', last text not null default '', title text not null default '', team text not null default '',
+  level text not null default '', country text not null default '', linkedin text not null default '', email text not null default '', email_state text not null default '', since text not null default '',
+  may_write text not null default 'yes', why_not text not null default '', search text not null default '', added_at text not null default current_timestamp);   -- may_write = no: never write to this person
+create index if not exists people_account on people(account_id);
+-- emails and profiles that must never be contacted, also when the person is not in 'people'
+create table if not exists blocks (kind text not null, value text not null, note text not null default '', source text not null default '', added_at text not null default current_timestamp, primary key (kind, value));   -- kind: email | linkedin
+create table if not exists contacts (
+  id integer primary key, account_id text not null references accounts(id), person text not null default '', kind text not null, date text not null default '', what text not null default '', source text not null default '',
+  unique (account_id, person, kind, date, what));                                   -- kind: written | campaign | open deal | client | in talks | colleague
+-- more about the signals that came from the sheet
+create table if not exists signal_details (
+  signal_id integer primary key references signals(id), account_id text not null, category text not null default '', text text not null default '', means text not null default '', proof text not null default '', can_use text not null default '',
+  fits text not null default '', country text not null default '', person text not null default '', title text not null default '', sure text not null default '', why text not null default '', linkedin text not null default '',
+  email text not null default '', ask text not null default '', offer text not null default '', watch text not null default '');
+-- who has a say. A row by Pat always wins over the rules. state: in | out | left (left the company)
+create table if not exists committee (
+  account_id text not null references accounts(id), person text not null, role text not null, chosen_by text not null default 'rules', state text not null default 'in', note text not null default '', at text not null default current_timestamp,
+  primary key (account_id, role, person));
+create table if not exists signal_reviews (signal_id integer primary key references signals(id), answer text not null, note text not null default '', at text not null default current_timestamp);   -- right | wrong company | not a real reason
+-- one saved line per company for the list, worked out by engine/company.py. It can always be made again
+create table if not exists lines (
+  account_id text primary key references accounts(id), name text not null, country text not null default '', sector text not null default '', people integer, search text not null default '', signals integer not null default 0,
+  state text not null, state_why text not null default '', score integer, fits text not null default 'unknown', kinds text not null default '', best text not null default '', best_text text not null default '', best_date text not null default '',
+  seats text not null default '00000', last_contact text not null default '', new_at text not null default '', at text not null default current_timestamp);
+create index if not exists lines_score on lines(signals, score);

@@ -1,0 +1,18 @@
+{
+  "about": "Words on the company pages. Questions are answered only by saved signals with one of these names, and technologies only when the word is in a saved signal.",
+  "answers": {"Ready": "Yes, write today", "Tender": "Not with a message, it is a tender", "One step missing": "Not yet, one step is missing", "Ask first": "Ask a colleague first", "In lemlist": "No, a campaign already writes to them", "Wait": "No, wait a little", "Not now": "No, not now", "No good reason now": "No, there is no good reason right now", "No signal yet": "No, there is no reason to write yet"},
+  "no_line": {"No good reason now": "The signals we have are closed, too old or only an extra reason.", "No signal yet": "We found no signal for this company yet."},
+  "new_days": 7,
+  "questions": [
+    {"id": "changing", "ask": "What are they changing?", "kinds": ["system", "join", "ai", "product"]},
+    {"id": "runs", "ask": "Who runs it?", "person": true},
+    {"id": "team", "ask": "Is the team big enough?", "signals": ["Jobs open for a long time", "Several open jobs", "New site or team", "Looks for contractors", "Hiring", "Looks for a leader"]},
+    {"id": "outside", "ask": "Do they work with outside firms?", "signals": ["Works with outside teams", "Looks for contractors", "Open tender", "Open supplier list", "Purchase in planning", "Contract ends soon", "Tender, closing date not known", "System with a chosen supplier", "Changes in purchasing"]},
+    {"id": "technology", "ask": "Which technology do they use?", "words": true}
+  ],
+  "technologies": ["SAP", "S/4HANA", "Salesforce", "Oracle", "Microsoft Dynamics", "ServiceNow", "Workday", "Temenos", "Mambu", "Thought Machine", "Adyen", "Kubernetes", "Terraform", "AWS", "Azure", "Google Cloud", "Snowflake", "Databricks", "Kafka", "PostgreSQL", "MongoDB", "Java", "Kotlin", "Scala", "Python", "TypeScript", "JavaScript", "React Native", "React", "Angular", "Vue", "Node.js", ".NET", "C#", "Golang", "Ruby on Rails", "PHP", "Swift", "Flutter", "COBOL", "Magento", "Shopify", "Drupal"],
+  "steps": [
+    ["Find the person", "Find the person", "find"], ["Find someone in", "Find the person", "find"], ["Find an email", "Find the profile", "profile"], ["Check that this person", "Check the person", "person"],
+    ["Check that the advert", "Check the advert", "source"], ["Open the link", "Open the source", "source"], ["Check that this is the right company", "Check the company", "source"], ["Look for a newer", "Look for news", "news"], ["Check the company size", "Look up the company", "company"], ["Fill in", "Look up the company", "company"]
+  ]
+}
