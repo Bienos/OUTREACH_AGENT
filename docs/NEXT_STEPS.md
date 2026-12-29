@@ -4,7 +4,7 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 
 ## 1. The last link: built
 The Closer picks the person and writes the lines, the Outreach page takes the decisions, and a test shows one invented company going from a news item to Ready. Still to do:
-- The daily check of Pipedrive and lemlist is built (`agents/guard.py`) and starts by itself when Pat has typed both keys into Render. Look at its first run together.
+- The daily check of Pipedrive and lemlist is built (`agents/guard.py`) and runs with lemlist alone. Pat chose that this is enough to stay Ready, so new clients and deals in Pipedrive are not seen: look there before approving. To add Pipedrive: put `PIPEDRIVE_API_TOKEN` into Render and set `pipedrive` to true in `config/guard.json`.
 - Find people for companies without a contact. Ask Pat first, it costs money.
 - Fill in size, sector and website of new companies.
 
