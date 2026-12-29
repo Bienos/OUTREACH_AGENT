@@ -210,6 +210,16 @@ class Adding(Base):
         sent = [{"_id": f"s{n}", "campaignId": "cam_1", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "pat@mail.example"} for n in range(60)]
         r = self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]])); self.assertIn("stop line", r["not adding"][0]); self.assertEqual(self.api.added, [])
 
+    def test_a_mailbox_over_the_stop_line_stops_its_campaigns(self):
+        """The mailbox got its bad numbers in another campaign."""
+        sent = [{"_id": f"s{n}", "campaignId": "other", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "Bad@mail.example"} for n in range(60)]
+        bad = {"emailsSent": sent, "emailsBounced": [{**s, "_id": "b" + s["_id"]} for s in sent[:2]]}
+        for senders, added in (([{"email": "bad@mail.example"}], 0), ([{"id": "u", "mailboxes": [{"email": "ok@mail.example"}, {"email": "bad@mail.example"}]}], 0), ([], 0), ([{"email": "ok@mail.example"}], 1)):
+            api = Fake(**bad); real = api.get
+            api.get = lambda path, **k: {"status": "paused", "senders": senders} if path == "campaigns/cam_1" else real(path, **k)
+            r = self.go(api); self.assertEqual((len(api.added), r["added"]), (added, added), senders)
+            if not added: self.assertIn("bad@mail.example", r["not adding"][0]); self.assertEqual(self.m()["state"], "approved")
+
     def test_no_more_than_the_week_allows(self):
         with mock.patch.dict(lemlist.CFG, per_week=0): self.assertEqual(self.go()["added"], 0)
 

@@ -12,6 +12,7 @@ python3 run.py people data/   imports people.csv, contact_history.csv, do_not_co
 python3 run.py web      shows the companies on http://127.0.0.1:8000, only on this computer (WEB_PORT)
 python3 run.py example  fills data/example.db with 12 invented companies. See them with SIGNAL_DB=data/example.db python3 run.py web
 python3 run.py move      copies data/signals.db (or SIGNAL_DB) into the empty Postgres database in DATABASE_URL"""
+import datetime as dt
 import json
 import os
 import pathlib
@@ -19,7 +20,7 @@ import sqlite3
 import sys
 
 from agents import checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
-from engine import company, dashboard, example, import_people, lead_sheet
+from engine import alarm, company, dashboard, example, import_people, lead_sheet
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -37,7 +38,7 @@ if __name__ == "__main__":
         file.parent.mkdir(parents=True, exist_ok=True)
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
-    db = store.connect(server or str(file))
+    db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
     if server and what in ("search", "match", "check", "guard", "close", "lemlist", "write", "log", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
@@ -91,6 +92,12 @@ if __name__ == "__main__":
     if what in ("search", "match", "once"):                             # proof that the run was kept
         n = lambda q: db.execute(q).fetchone()[0]
         print("Saved in the database:", n("select count(*) from signals where source_id is not null"), "signals found by the engine,", n("select count(*) from finds"), "finds,", n("select count(*) from finds where state = 'needs reader'"), "waiting for the Reader,", n("select count(*) from seen"), "items seen,", n("select count(*) from accounts"), "companies")
+    if what == "once":                                                # the very last step: everything is saved, now say what is broken
+        problems, new = alarm.after_run(db, began)
+        for p in problems:
+            print("Problem ", p, flush=True)
+        if new:
+            raise SystemExit("Something new is broken, see the lines above. The run ends as failed so that Render sends a mail. What was found is saved.")
     if what == "status":
         for q in ("select reader, count(*) n, sum(case when last_state = 'read' then 1 else 0 end) works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
             for r in db.execute(q):

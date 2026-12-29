@@ -13,7 +13,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 
 ## 3. Server with a timer: running, still to be watched
 - Runs every hour and reads only what is due. One run at a time. A run that dies is picked up by the next one.
-- Still to do: tell Pat when a source that gave signals before stops working.
+- Built: Pat is told when a source that gave signals before stops working, when a part does not finish, and when the engine stands still (`engine/alarm.py`). Still to do: put it live and check that Render mails on failures.
 - **Done when** it ran for 3 days by itself and the table `runs` shows it.
 - Look at the first days of the Checker: how many links from the sheet are gone or do not name the company.
 
