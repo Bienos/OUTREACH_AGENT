@@ -106,7 +106,14 @@ class Matching(unittest.TestCase):
         d = db(); go(d, feed("Quillfeather replaces its core banking system"))
         reader_ai.run(d, ask=lambda t, k: dict(useful=True, company="Quillfeather", country="United Kingdom", signal="Replacing an old system", exact_words="replaces its core banking system"), key="test")
         matcher.Matcher(d, DAY).run()
-        self.assertEqual(d.execute("select a.name from signals s join accounts a on a.id = s.account_id").fetchone()[0], "Quillfeather")
+        self.assertEqual(tuple(d.execute("select a.name, s.sure, s.how from signals s join accounts a on a.id = s.account_id").fetchone()), ("Quillfeather", "likely", "Named by the AI Reader, not in the database yet"))
+
+    def test_first_ai_answers_are_corrected_once(self):
+        d = db()
+        d.execute("insert into finds(id, source_id, item, title, company, signal, state, tries) values (1,'news','x','t','Quillfeather','Open tender','matched',2), (2,'news','y','t','Quillfeather','Open tender','matched',1)")
+        d.execute("insert into signals(account_id, signal, title, find_id, sure, points, saved_at) values ('A1','Open tender','t',1,'certain',40,'2026-12-29 19:52:10'), ('A1','Open tender','t',2,'certain',40,'2026-12-29 19:52:10')"); d.commit()
+        for _ in range(2): matcher.Matcher(d, DAY).run()
+        self.assertEqual([(r[0], round(r[1])) for r in d.execute("select sure, points from signals order by id")], [("likely", 26), ("certain", 40)])
 
     def answers(self, d, **k):
         a = dict(useful=True, company="Quillfeather", country="", signal="Replacing an old system", exact_words="replaces its core banking system")

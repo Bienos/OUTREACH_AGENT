@@ -28,7 +28,7 @@ USED = collections.Counter()                         # tokens, so that every run
 
 def ask(text: str, key: str) -> dict:
     r = requests.post("https://api.anthropic.com/v1/messages", timeout=60, headers={"x-api-key": key, "anthropic-version": "2026-10-21"},
-                      json={"model": MODEL, "max_tokens": 500, "system": ASK, "messages": [{"role": "user", "content": f"<text>\n{text[:6000]}\n</text>"}], "output_config": {"format": {"type": "json_schema", "schema": FORM}}})
+                      json={"model": MODEL, "max_tokens": CFG["reader"]["answer_tokens"], "system": ASK, "messages": [{"role": "user", "content": f"<text>\n{text[:6000]}\n</text>"}], "output_config": {"format": {"type": "json_schema", "schema": FORM}}})
     r.raise_for_status()
     a = r.json()
     USED.update({k: a.get("usage", {}).get(k, 0) for k in ("input_tokens", "output_tokens")})
@@ -92,7 +92,7 @@ def _read(db, limit, ask, key, n) -> dict:
                     db.execute("update finds set state = 'dropped', note = 'Already found under this signal' where id = ?", (f["id"],))
                     continue
                 n["sent back to the Matcher"] += 1
-                db.execute("update finds set state = 'waiting', company = ?, company_country = coalesce(nullif(?, ''), company_country), signal = ?, proof = ? where id = ?", (a["company"], a["country"], a["signal"], a["exact_words"], f["id"]))
+                db.execute("update finds set state = 'waiting', note = 'Read by AI', company = ?, company_country = coalesce(nullif(?, ''), company_country), signal = ?, proof = ? where id = ?", (a["company"], a["country"], a["signal"], a["exact_words"], f["id"]))
     return n
 
 

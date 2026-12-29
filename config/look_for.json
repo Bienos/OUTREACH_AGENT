@@ -157,6 +157,7 @@
   },
   "tender_topic": "software|information technology|\\bIT\\b|computer|programming|internet|web|database|data (?:processing|management)|information systems?|application",
   "tender_never": "gigabit|breitband|broadband|bredbånd|bredband|fibre|glasfaser|hydraulik|licen[sc]e|lizenz|licens|hardware|printer|drucker|laptop|video ?surveillance|telefon",
+  "reader": {"answer_tokens": 3000},
   "per_run": {
     "news.google.com": 30,
     "workable": 40
