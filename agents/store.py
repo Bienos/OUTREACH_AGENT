@@ -4,9 +4,11 @@ import pathlib
 import re
 import sqlite3
 
+from engine import old_tables
+
 ROOT = pathlib.Path(__file__).parent.parent
-TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "outreach", "decisions"]                         # in this order, so that every link points at a row that is there
-NUMBERED = ["finds", "signals", "runs"]
+TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "signal_details", "committee", "signal_reviews", "lines", "outreach", "decisions", "company_checks"]                         # in this order, so that every link points at a row that is there
+NUMBERED = ["finds", "signals", "runs", "contacts"]
 NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')"
 ONE_RUN = 4815162342                                                                                   # any number, as long as every run uses the same one
 
@@ -17,7 +19,11 @@ def connect(where: str):
     db = sqlite3.connect(where, timeout=30)
     db.row_factory = sqlite3.Row
     db.execute("pragma journal_mode=wal")
+    old = old_tables.set_aside(db)
     db.executescript((ROOT / "store.sql").read_text())
+    if old:
+        with db:
+            old_tables.bring_over(db, old)
     return db
 
 
@@ -68,10 +74,13 @@ class Postgres:
     def __init__(self, where: str):
         import psycopg
         self.pg = psycopg.connect(where, autocommit=True, row_factory=_rows, prepare_threshold=None, connect_timeout=20)
-        # 'decisions' is the newest table: an older database gets what it does not have yet, and nothing else changes
-        if not self.pg.execute("select to_regclass('decisions')").fetchone()[0]:
-            with self:
+        # 'company_checks' is the newest table: an older database gets what it does not have yet, and nothing else changes
+        if not self.pg.execute("select to_regclass('company_checks')").fetchone()[0]:
+            with self:                                                                                 # all or nothing, and one at a time: the site and the engine may start together
+                self.pg.execute("select pg_advisory_xact_lock(%s)", (ONE_RUN + 1,))
+                old = old_tables.set_aside(self)
                 self.pg.execute(schema_for_postgres((ROOT / "store.sql").read_text()))
+                old_tables.bring_over(self, old)
 
     @staticmethod
     def _clean(args):                                                                                  # Postgres does not take the empty character that some pages have

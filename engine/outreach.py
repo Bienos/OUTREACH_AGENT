@@ -50,7 +50,7 @@ def blocked(account: dict, chosen: dict | None, b: dict, today) -> tuple[str, st
     if last:
         free = last + dt.timedelta(days=score.CFG["contacted_wait_days"])
         if free > today:
-            return "Wait", f"Someone there got an email from us on {last:%-d %B}. Free again on {free:%-d %B %Y}."
+            return "Wait", f"Someone there got a message from us on {last:%-d %B}. Free again on {free:%-d %B %Y}."
     q = next((b["queued"][k] for k in keys if k in b["queued"]), None)
     if q:
         return "In lemlist", f"Already in the campaign “{q}”."
@@ -91,7 +91,7 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
         steps.append("Find the person")
     elif first.get("from_signal") == "Weak match, check first":
         steps.append("Check that this person still works there")
-    elif first.get("country") and first["country"] not in REGION and first.get("level") != "C-Level" and not first["named"]:
+    elif first.get("country") and first["country"] not in REGION and first.get("level") != "C-Level" and not first["named"] and not first.get("by_pat"):
         steps.append(f"Find someone in {s.get('country') or 'the right country'}")
     elif not start:
         steps.append("Find an email address or LinkedIn profile")

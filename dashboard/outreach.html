@@ -10,7 +10,7 @@
 const L = D.list, C = D.choices, SAY = {
   Ready: 'Complete, and nothing stands in the way. Best first. Approve saves your choice and sends nothing.', Tender: 'Purchases with their own rules. Answer the notice or decide to bid, and don’t send a cold message.',
   'One step missing': 'A good reason, but something is still open. The missing step stands at the top of each line.', 'Ask first': 'A colleague, an open deal or a sister company. Ask before you write.', 'In lemlist': 'Already in one of the campaigns. The reason is here so that you can answer well.',
-  Wait: 'Someone there got an email from us less than 90 days ago.', 'Not now': 'Too small, outside our markets, not a main sector, or already a client.'};
+  Wait: 'Someone there got a message from us less than 90 days ago.', 'Not now': 'Too small, outside our markets, not a main sector, or already a client.'};
 const DEC = {approve: 'Approve', later: 'Later', skip: 'Skip'}, DONE = {approve: 'Approved', later: 'Later', skip: 'Skipped', none: 'Not decided'};
 head(D.tabs.Ready ? `${fmt(D.tabs.Ready)} companies are ready for you` : 'Who to write to, and why', `One line per company, with the person and the question to ask. Picked from ${fmt(D.contacts)} contacts. You approved ${fmt(D.approved)} so far.`);
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));

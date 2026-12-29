@@ -1,4 +1,4 @@
-"""Agent helper, the Guard. Once a day it reads Pipedrive and lemlist and writes down which companies must be left alone, and why, into the table 'blocks'.
+"""Agent helper, the Guard. Once a day it reads Pipedrive and lemlist and writes down which companies must be left alone, and why, into the tables 'contacts', 'blocks' and 'company_checks'.
 It only reads: every request goes through 'get', and there is no other way out. Both services must answer in full, or nothing is changed and the old check runs out by itself.
 Needs PIPEDRIVE_API_TOKEN and LEMLIST_API_KEY in the server's own settings. Both keys could also write, so they are used nowhere else."""
 import collections
@@ -11,14 +11,14 @@ import requests
 
 from engine import score
 from engine.match import Accounts
+from engine.old_tables import SOURCE as FIRST_CHECK
 from engine.text import brand, domain, key, names, slug
 
 from . import store
 
 CFG = json.loads((store.ROOT / "config" / "guard.json").read_text())
 PIPEDRIVE, LEMLIST = "https://api.pipedrive.com/api/v2/", "https://api.lemlist.com/api/"
-ORDER = ["client", "left", "deal", "answered", "lemlist", "won", "group", "written"]            # the first one that is true is shown
-STATE = {"client": "Not now", "left": "Not now", "deal": "Ask first", "answered": "Ask first", "lemlist": "In lemlist", "won": "Ask first", "group": "Ask first", "written": "Wait"}
+SOURCE = "Daily check"
 
 
 class Api:
@@ -105,18 +105,12 @@ class Finder:
         return out | {a["id"] for d in {domain(site), domain(email)} - {""} for a in self.idx.by_domain.get(d, [])}
 
 
-def day(s: str) -> str:
-    return f"{dt.date.fromisoformat(s):%-d %B %Y}"
+def facts(find: Finder, p: dict, l: dict) -> set[tuple]:
+    """-> {(account, person, kind, date, what)}, the rows of the table 'contacts'"""
+    out = set()
 
-
-def reasons(find: Finder, p: dict, l: dict) -> dict[str, dict[str, tuple]]:
-    """-> {account: {kind of reason: (why, until)}}"""
-    out = collections.defaultdict(dict)
-
-    def add(ids, kind, why, until=""):
-        for i in ids:
-            if kind not in out[i] or until > out[i][kind][1]:
-                out[i][kind] = (why, until)
+    def add(ids, kind, what="", person="", date=""):
+        out.update((i, person, kind, date, what) for i in ids)
 
     orgs = {o["id"]: o for o in p["orgs"]}
     where = lambda o: find.find(o["name"] or "", o.get("website") or "")
@@ -124,49 +118,44 @@ def reasons(find: Finder, p: dict, l: dict) -> dict[str, dict[str, tuple]]:
         status = (o.get("custom_fields") or {}).get(CFG["client_field"])
         status = status.get("id") if isinstance(status, dict) else status
         if status == CFG["client_now"]:
-            add(where(o), "client", "Already a client.")
+            add(where(o), "client", o["name"])
         elif status == CFG["client_before"] or (o.get("won_deals_count") or 0) > 0 or set(o.get("label_ids") or []) & set(CFG["client_labels"]):
-            add(where(o), "won", "We worked with them before, says Pipedrive. Ask who knows them.")
+            add(where(o), "ask first", "We worked with them before, says Pipedrive. Ask who knows them.")
     groups = {}
     for d in p["deals"]:
         person = p["people"].get(d.get("person_id")) or {}
         o = orgs.get(d.get("org_id") or person.get("org_id"))
         ids = where(o) if o else set().union(find.find(d.get("title") or ""), *(find.find(email=e.get("value") or "") for e in person.get("emails") or []))
-        kind = "client" if d.get("pipeline_id") in CFG["client_pipelines"] else "deal"
-        add(ids, kind, "Already a client." if kind == "client" else "There is an open deal in Pipedrive.")
+        add(ids, "client" if d.get("pipeline_id") in CFG["client_pipelines"] else "open deal", d.get("title") or "")
         if o and brand(o["name"] or ""):
             groups.setdefault(brand(o["name"]), o["name"])
-    for a in find.all:
+    for a in find.all:                                                                            # also when the group itself is not one of our companies
         g = groups.get(brand(a["name"]))
         if g and key(g) != key(a["name"]):
-            add([a["id"]], "group", f"Maybe the same group as {g}, where we have an open deal.")
+            add([a["id"]], "ask first", f"Maybe the same group as {g}, where we have an open deal.")
     for x in l["leads"]:
         ids = find.find(x["companyName"], x["companyDomain"], x["email"], x["linkedinUrl"])
-        add(ids, "answered" if any(w in x["state"].lower() for w in CFG["answered"]) else "lemlist", f"Someone there answered in the campaign “{x['campaign']}”." if any(w in x["state"].lower() for w in CFG["answered"]) else f"Already in the campaign “{x['campaign']}”.")
+        add(ids, "campaign", x["campaign"], x["email"].lower())
+        if any(w in x["state"].lower() for w in CFG["answered"]):
+            add(ids, "ask first", f"Someone there answered in the campaign “{x['campaign']}”.")
     for x in l["sent"]:
-        free = (dt.date.fromisoformat(x["day"]) + dt.timedelta(days=score.CFG["contacted_wait_days"])).isoformat()
-        add(find.find(x["companyName"], x["companyDomain"], x["email"], x["linkedinUrl"]), "written", f"Someone there got a message from us on {day(x['day'])}. Free again on {day(free)}.", free)
+        add(find.find(x["companyName"], x["companyDomain"], x["email"], x["linkedinUrl"]), "written", "", x["email"].lower(), x["day"])
     for x in l["stopped"]:
         if x["value"].startswith("@"):
-            add({a["id"] for a in find.idx.by_domain.get(domain(x["value"][1:]), [])}, "left", "The whole company is on the block list in lemlist.")
+            add({a["id"] for a in find.idx.by_domain.get(domain(x["value"][1:]), [])}, "ask first", "The whole company is on the block list in lemlist.")
     return out
 
 
 def stop_people(db, stopped: list[dict]) -> collections.Counter:
-    """Someone who asked us to stop is never picked again. An address that bounced is taken off, the person stays."""
+    """Someone who asked us to stop is never picked again, also when a later import brings them back. An address that bounced is taken off, the person stays."""
     n = collections.Counter()
     for x in stopped:
         v = x["value"].strip().lower()
-        if v.startswith("@") or not v:
-            continue
         if x.get("source") == "bounced":
-            n["addresses taken off"] += db.execute("update people set email = '', email_state = 'Bounced' where lower(email) = ?", (v,)).rowcount
-        elif "@" in v:
-            n["people who must not be contacted"] += db.execute("update people set suppressed = 1 where lower(email) = ? and suppressed = 0", (v,)).rowcount
-        elif "linkedin.com/in/" in v:
-            ids = [r["id"] for r in db.execute("select id, linkedin from people where suppressed = 0") if slug(r["linkedin"]) == slug(v)]
-            n["people who must not be contacted"] += len(ids)
-            db.executemany("update people set suppressed = 1 where id = ?", [(i,) for i in ids])
+            n["addresses taken off"] += db.execute("update people set email = '', email_state = 'Bounced' where email <> '' and lower(email) = ?", (v,)).rowcount
+        elif "linkedin.com/in/" in v or ("@" in v and not v.startswith("@")):
+            kind, value = ("linkedin", slug(v)) if "linkedin.com/in/" in v else ("email", v)
+            n["new on the block list"] += db.execute("insert or ignore into blocks(kind, value, note, source) values (?,?,?,?)", (kind, value, "On the block list in lemlist", SOURCE)).rowcount
     return n
 
 
@@ -188,17 +177,16 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
         mail = lemlist(l or Api(LEMLIST, auth=("", secret)), today)
     except Exception as e:                                                                        # the run stays open, so the next one tries again and the website shows it
         return {"guard": f"failed, the old check stays: {str(e)[:160] if isinstance(e, RuntimeError) else type(e).__name__}"}
-    find, n = Finder(db), collections.Counter()
-    why, rows = reasons(find, crm, mail), []
-    for a in find.all:
-        kind = next((k for k in ORDER if k in why.get(a["id"], {})), None)
-        text, until = why[a["id"]][kind] if kind else ("", "")
-        rows.append((a["id"], a["name"], STATE.get(kind, ""), text, until, today.isoformat()))
-        n[STATE.get(kind, "free")] += 1
+    find = Finder(db)
+    rows, n = facts(find, crm, mail), collections.Counter()
+    for kind in ("client", "open deal", "campaign", "written", "ask first"):
+        n[kind] = len({r[0] for r in rows if r[2] == kind})
     with db:
         n.update(stop_people(db, mail["stopped"]))
-        db.execute("delete from blocks")
-        db.executemany("insert into blocks(account_id, company, state, why, until, checked_at) values (?,?,?,?,?,?)", rows)
-    out = {"companies checked": len(rows), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
+        db.execute("delete from contacts where source in (?, ?)", (SOURCE, FIRST_CHECK))          # only our own rows, what came from a file stays
+        db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE) for r in sorted(rows)])
+        db.execute("delete from company_checks")
+        db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])
+    out = {"companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), **n}
     store.finish(db, run_id, out)
     return out
