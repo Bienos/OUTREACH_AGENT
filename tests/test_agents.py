@@ -118,6 +118,14 @@ class Matching(unittest.TestCase):
         self.assertEqual(self.answers(d, signal="Move to the cloud")["dropped"], 1)
         self.assertEqual(self.answers(d)["read"], 0)
 
+    def test_a_trial_shows_answers_and_saves_nothing(self):
+        d = db(); go(d, feed("Quillfeather replaces its core banking system"))
+        before = [tuple(r) for r in d.execute("select * from finds")]
+        a = dict(useful=True, company="Quillfeather", country="", signal="Replacing an old system", exact_words="replaces its core banking system")
+        got = list(reader_ai.trial(d, 5, ask=lambda t, key: a, key="test"))
+        self.assertEqual([(g["company"], g["verdict"]) for g in got], [("Quillfeather", "to the Matcher")])
+        self.assertEqual([tuple(r) for r in d.execute("select * from finds")], before)
+
     def test_a_broken_answer_is_tried_three_times(self):
         d = db(); go(d, feed("Quillfeather replaces its core banking system"))
         def broken(t, key): raise ValueError("not the form")

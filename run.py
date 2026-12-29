@@ -1,6 +1,7 @@
 """python3 run.py once      search what is due, then match it, read the unclear ones, match again
 python3 run.py search|match|status
 python3 run.py seed      puts the general sources from config/sources.json into the database
+python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 run.py dashboard writes the dashboard to data/dashboard.html
 python3 run.py move      copies data/signals.db (or SIGNAL_DB) into the empty Postgres database in DATABASE_URL"""
 import json
@@ -39,6 +40,14 @@ if __name__ == "__main__":
         print("Reader  ", r)
         if r.get("sent back to the Matcher"):
             print("Matcher ", matcher.Matcher(db).run())
+    if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
+        for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
+            print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)
+    if what in ("match", "once", "try") and reader_ai.USED:
+        print("Tokens  ", dict(reader_ai.USED))
+    if what in ("search", "match", "once"):                             # proof that the run was kept
+        n = lambda q: db.execute(q).fetchone()[0]
+        print("Saved in the database:", n("select count(*) from signals where source_id is not null"), "signals found by the engine,", n("select count(*) from finds"), "finds,", n("select count(*) from finds where state = 'needs reader'"), "waiting for the Reader,", n("select count(*) from seen"), "items seen,", n("select count(*) from accounts"), "companies")
     if what == "dashboard":
         from engine import dashboard
         out = pathlib.Path(os.environ.get("DASHBOARD", "data/dashboard.html"))
