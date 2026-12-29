@@ -14,6 +14,8 @@ from agents import matcher, reader_ai, searcher, store
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
     what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if os.environ.get("RENDER") and not server:                       # a file on the server is gone after each run
+        raise SystemExit("DATABASE_URL is missing. Add it in Render, signal-engine, Environment.")
     if not server:
         file.parent.mkdir(parents=True, exist_ok=True)
     if what == "move" and not (server and file.exists()):

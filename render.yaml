@@ -7,6 +7,7 @@ services:
     region: frankfurt
     plan: standard          # 2 GB. The busiest sources need about 450 MB with 8 readers at a time
     schedule: "10 * * * *"
+    autoDeployTrigger: "off"  # new code goes live only when someone presses Deploy
     buildCommand: pip install -r requirements.txt
     startCommand: python run.py once
     envVars:
