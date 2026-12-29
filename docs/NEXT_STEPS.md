@@ -1,6 +1,6 @@
 # Next steps, in this order
 
-Works today: Searcher, Matcher, database (SQLite), company check, person choice, score, outreach lines, 46 tests. First full run on 29 December 2026: 5,322 sources, about 143,000 items, 303 useful signals.
+Works today: Searcher, Matcher, database (SQLite), company check, person choice, score, outreach lines. First full run on 29 December 2026: 5,322 sources, about 143,000 items, 303 useful signals.
 
 ## 1. The last link: built
 The Closer picks the person and writes the lines, the Outreach page takes the decisions, and a test shows one invented company going from a news item to Ready. Still to do:
@@ -33,8 +33,11 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Done: the list of companies and one page per company, on the website behind the same password. Still to do: the campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
-## 7. lemlist
-- Only people Pat approved. Check first: already in a campaign, written to in the last 90 days, open deal, block list.
-- New leads go into a campaign that is not running. Pat starts it.
-- A reply from one person stops the messages to everyone at that company.
-- **Done when** 5 approved test people are in a paused campaign with the right texts.
+## 7. From the text to the meeting: built, switched off
+Messages, adding to lemlist, answers, one state and date per company, meetings, the Pipedrive log and results. Tested with invented companies, never yet with the real services. To do, in this order:
+- Pat sets `WRITER_LIMIT` to 5 and reads the first texts. **Done when** 7 of 10 go out with only light changes.
+- Four campaigns in lemlist, one per kind of signal, with the fields from the README. Pat says yes first. Use only mailboxes with a warm-up score of 90 or more.
+- Switch adding on. **Done when** 5 approved test people are in a campaign that is not running, with the right texts.
+- Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.
+- Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
+- Compare signals and positions only after 100 companies.

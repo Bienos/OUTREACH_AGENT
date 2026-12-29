@@ -12,6 +12,18 @@ Finds companies that are about to buy software work, and turns each one into a l
 7. **Guard** (`agents/guard.py`, rules in `config/guard.json`): once a day it reads Pipedrive and lemlist and writes into `contacts` and `blocks` who must be left alone: clients, open deals, campaigns, answers, messages of the last 90 days, and everyone who asked us to stop. It can only read. Pipedrive is switched off in `config/guard.json` (`pipedrive`): the clients and open deals of the first check stay, new ones are not seen. When one service does not answer, nothing changes and the old check runs out after 7 days.
 8. **Closer** (`agents/closer.py`, the work is in `engine/company.py` and `engine/outreach.py`): one line per company in the table `outreach`: Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now. A company that was not checked in Pipedrive and lemlist in the last 7 days (`blocks_valid_days`) is never Ready.
 9. **Decisions** (table `decisions`): what someone chose on the Outreach page. It counts only for the person who was shown. Nothing is sent.
+10. **Writer** (`agents/writer.py`, rules in `config/messages.json`): for every person approved on the Outreach page it writes three emails, a LinkedIn note and message, and a call line. The signal gives the reason, the position gives the angle. The rules check every text, then a second look compares each sentence with the source. What is not proven goes to Pat. Off while `WRITER_LIMIT` is 0.
+11. **lemlist** (`agents/lemlist.py`, `config/lemlist.json`): counts what was sent, fetches the answers, and adds people whose texts were approved to the campaign of their signal. It can add one person and nothing else, and only into a campaign that is not running. Adding is off.
+12. **Desk** (`agents/desk.py`): what the buttons on Messages and Conversations do, only in our own database.
+13. **Pipedrive log** (`agents/crm.py`, `config/pipedrive.json`): one lead with one note for a meeting where someone pressed the button. Off.
+
+## Switch on writing and sending
+Each step works alone. Nothing below is on.
+- **Texts:** set `WRITER_LIMIT` in Render to the most people per run, for example 5. It uses `ANTHROPIC_API_KEY` and costs money for each person. The model is `WRITER_MODEL`.
+- **Adding to lemlist:** four campaigns, paused or drafts, that use `{{sigSubject}}`, `{{sigBody1}}`, `{{sigBody2}}`, `{{sigBody3}}` and `{{unsubscribeUrl}}`. Put their numbers into `LEMLIST_CAMPAIGNS` in Render: `modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4`. Then set `on` to true in `config/lemlist.json`. A campaign that is running gets nobody.
+- **Pipedrive:** `PIPEDRIVE_API_TOKEN` in Render and `on` in `config/pipedrive.json`.
+
+An answer stops the company here at once: nobody there is Ready any more. In lemlist the code may not pause anyone, so the page lists who Pat has to pause there.
 
 ## Run it
 First time: `pip install -r requirements.txt`, then `python3 run.py seed` for the general sources, or put `signals.db` with the companies into `data/`.
@@ -42,7 +54,7 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 - The Checker opens 150 links per run, 15 per site at most (`checker`).
 
 ## The website
-One page per question, in `dashboard/`: Overview, Outreach, Companies, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+One page per question, in `dashboard/`: Overview, Outreach, Messages, Conversations, Results, Companies, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
 
 ## People, contacts and blocks
 One set of tables for the Outreach page and the company pages: `people`, `contacts` (written, campaign, open deal, client, in talks, colleague), `blocks` (emails and profiles that must never be contacted), `signal_details`, and `company_checks` (the day somebody last looked in Pipedrive and lemlist).
@@ -74,4 +86,4 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 With `TEST_DATABASE_URL` set they run on Postgres too. That database is emptied, so use one that is only for tests.
 
 ## Not built yet
-Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding people who are not in the lead database and sending approved people to lemlist.
+Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding people who are not in the lead database, free times from a calendar, and sending answers. lemlist gives only the first words of an answer, so the full text is pasted by hand.
