@@ -41,7 +41,7 @@ def signal(r) -> dict:
     return {"id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
             "country": t("country") or t("company_country"), "link": web(t("link")), "ask": t("ask"), "offer": t("offer"), "watch": t("watch"),
             "person": t("person"), "title": t("person_title"), "sure": t("person_sure"), "why": t("why"), "linkedin": t("linkedin"), "email": t("email"),
-            "own": own, "headline": r["title"], "words": t("proof"), "body": t("body"), "how": t("how"), "matched": r["matched"], "page": t("page"), "answer": t("answer"), "saved": str(r["saved_at"])[:10] if own else ""}
+            "own": own, "headline": r["title"], "words": t("proof"), "body": t("body"), "how": t("how"), "matched": r["matched"], "page": t("page"), "checked": t("checked"), "answer": t("answer"), "saved": str(r["saved_at"])[:10] if own else ""}
 
 
 def _by_account(rows) -> dict:
@@ -78,6 +78,19 @@ def everyone(signals: list[dict], known: list[dict], blocked: set) -> list[dict]
     return out
 
 
+def names(p: dict) -> set[str]:
+    """Every id one person can have. Someone we knew only from a signal gets another id when the people file brings them, and Pat's choice has to follow."""
+    return {p["id"], "signal:" + key(p["first"] + p["last"])} | ({"signal:" + slug(p["linkedin"])} if p.get("linkedin") else set())
+
+
+def _same_people(picks: list[dict], who: list[dict]) -> list[dict]:
+    known, now = {p["id"] for p in who}, {}
+    for p in who:
+        for n in names(p):
+            now.setdefault(n, p["id"])
+    return [p if p["person"] in known else {**p, "person": now.get(p["person"], p["person"])} for p in picks]
+
+
 def _blocks(account_id: str, contacts: list[dict], d: dict) -> dict:
     has = lambda kind: {account_id} if any(c["kind"] == kind for c in contacts) else set()
     say = lambda kind, unknown: {account_id: next(c["what"] or unknown for c in contacts if c["kind"] == kind)} if has(kind) else {}
@@ -92,8 +105,10 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     signals, contacts, picks = d["signals"].get(i, []), d["contacts"].get(i, []), d["picks"].get(i, [])
     good = [s for s in signals if s["answer"] not in WRONG]
     who = everyone(good, d["people"].get(i, []), d["blocked"])
-    gone = {p["person"] for p in picks if p["state"] == "left"}
-    may = [p for p in who if not p["stop"] and p["id"] not in gone]
+    picks = _same_people(picks, who)
+    gone = {p["person"] for p in picks if p["state"] == "left"} | {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "out"}
+    mine = {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "in"}
+    may = [{**p, "by_pat": True} if p["id"] in mine else p for p in who if not p["stop"] and p["id"] not in gone]        # who has the problem is the one we write to, so Pat's choice counts here too
     line = outreach.build(account, good, may, _blocks(i, contacts, d), today) if good else None
     best = next((s for s in good if line and s["id"] == line["signal_id"]), None)
     kind, country = score.kind(best)[0] if best else "", (best or {}).get("country") or account["country"] or ""
@@ -106,7 +121,7 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
         verdict = ("yes", verdict[1])
     state = line["state"] if line else "No good reason now" if good else "No signal yet"
     return {"account": account, "signals": signals, "good": good, "everyone": who, "contacts": contacts, "line": line, "best": best, "kind": kind, "state": state, "state_why": line["state_why"] if line else CFG["no_line"][state],
-            "fits": verdict[0], "fits_why": verdict[1], "seats": committee.seats(who, first, picks, country, account["sector"] or "", kind)}
+            "fits": verdict[0], "fits_why": verdict[1], "picks": picks, "seats": committee.seats(who, first, picks, country, account["sector"] or "", kind)}
 
 
 # ---- the list ----
@@ -305,14 +320,29 @@ def reach(p: dict) -> list[str]:
     return [x for x in ("LinkedIn" if web(p.get("linkedin", "")) else "", mail) if x] or ["No way yet"]
 
 
-def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
-    """Everything the company page shows. None when we don't know the company."""
-    today = today or dt.date.today()
+def _open(db, account_id: str, today: dt.date) -> dict | None:
     d = load(db, account_id)
     a = d["accounts"].get(account_id)
-    if not a:
+    return work_out(a, d, today) if a else None
+
+
+def _head(w: dict) -> dict:
+    """What every tab of one company shows on top."""
+    a = w["account"]
+    return {"id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "website": web("https://" + re.sub(r"^https?://", "", a["website"], flags=re.I) if a["website"] else ""), "state": w["state"], "signals": len(w["signals"])}
+
+
+def _show(p: dict) -> dict:
+    return {**p, "name": f"{p['first']} {p['last']}".strip(), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
+
+
+def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
+    """Everything the overview shows. None when we don't know the company."""
+    today = today or dt.date.today()
+    w = _open(db, account_id, today)
+    if not w:
         return None
-    w = work_out(a, d, today)
+    a = w["account"]
     line, best, top = w["line"], w["best"], score.CFG["max"]
     parts = [{"name": n, "points": line["parts"][k][0], "max": top[m], "say": line["parts"][k][1]} for k, m, n in (("reason", "reason", "Reason to talk"), ("fit", "fit", "Fits us"), ("person", "person", "Right person"))] if line else []
     if line and not line["person"]:
@@ -320,10 +350,215 @@ def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
     origin = (a["origin"] or "").strip()
     origin = origin[:1].upper() + origin[1:]
     why = line and {"text": best["text"], "short": best["short"], "kind": line["kind"], "date": best["date"], "link": best["link"], "means": line["means"], "offer": line["offer"], "ask": line["ask"], "standing": standing(best, today)}
-    newest = [{"short": s["short"], "text": s["text"], "date": s["date"], "link": s["link"], "standing": standing(s, today), "points": 0 if s["answer"] in WRONG else score.points(s, today)["points"], "wrong": s["answer"] in WRONG} for s in _newest(w["signals"], today)[:5]]
-    roles = [{**s, "people": [{**p, "name": f"{p['first']} {p['last']}".strip(), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)} for p in s["people"]]} for s in w["seats"]]
-    return {"id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "website": web("https://" + re.sub(r"^https?://", "", a["website"], flags=re.I) if a["website"] else ""),
-            "state": w["state"], "answer": CFG["answers"][w["state"]], "state_why": w["state_why"], "score": line["score"] if line else None, "parts": parts, "step": next_step(w), "why": why, "newest": newest, "signals": len(w["signals"]),
+    newest = [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"], "link": s["link"], "standing": standing(s, today), "points": 0 if s["answer"] in WRONG else score.points(s, today)["points"], "wrong": s["answer"] in WRONG} for s in _newest(w["signals"], today)[:5]]
+    roles = [{**s, "people": [_show(p) for p in s["people"]]} for s in w["seats"]]
+    return {**_head(w),
+            "answer": CFG["answers"][w["state"]], "state_why": w["state_why"], "score": line["score"] if line else None, "parts": parts, "step": next_step(w), "why": why, "newest": newest,
             "known": known(w["good"], today), "watch": _watch(w, today), "seats": roles, "who": _short(roles), "know": len({p["id"] for p in w["everyone"]}),
             "write_to": line["person"] if line else None, "contacts": [{"say": CONTACT[c["kind"]], "what": c["what"], "date": c["date"], "link": web(c["source"])} for c in w["contacts"]],
             "facts": [{"name": n, "value": a[f], "source": origin or "Not known yet"} for f, n in (("website", "Website"), ("country", "Country"), ("sector", "Sector"), ("people", "People"))], "fits": w["fits"], "fits_why": w["fits_why"]}
+
+
+# ---- the buying committee ----
+
+SOMEONE = 25                                                                                                         # people per page under the tree
+
+
+def tree(seats: list[dict]) -> dict:
+    """The five roles as cards. One person with two roles is one card, at the first place in the tree. -> {top, middle, under, below}; below: the card that 'under' hangs on"""
+    cards, at = {}, {}
+    for s in seats[:-1]:
+        p = _show(s["people"][0]) if s["people"] else None
+        if p and p["id"] in at:
+            cards[at[p["id"]]]["roles"].append(s)
+        else:
+            cards[s["id"]] = {"id": s["id"], "roles": [s], "person": p}
+            if p:
+                at[p["id"]] = s["id"]
+    under = [_show(p) for p in seats[-1]["people"]]
+    both = [p for p in under if p["id"] in at]
+    for p in both:
+        cards[at[p["id"]]]["roles"].append(seats[-1])
+    middle = [c for i, c in cards.items() if i != "budget"]
+    place = next((n for n, c in enumerate(middle) if any(r["id"] == "problem" for r in c["roles"])), None)
+    return {"top": cards["budget"], "middle": middle, "under": {"role": seats[-1], "people": [p for p in under if p not in both], "show": len(both) < len(under) or not under}, "below": "top" if place is None else str(place + 1)}
+
+
+def _person(w: dict, i: str, today: dt.date) -> dict | None:
+    """The panel for one person."""
+    p = next((p for p in w["everyone"] if p["id"] == i), None)
+    if not p:
+        return None
+    line, now = w["line"], [s for s in w["seats"] if any(x["id"] == i for x in s["people"])]
+    left = any(x["person"] == i and x["state"] == "left" for x in w["picks"])
+    mine = any(x["person"] == i and x["state"] == "in" for x in w["picks"])
+    known = names(p)
+    named = [s for s in _newest(w["good"], today) for x in [import_sheets.person_from_signal(s)] if x and names({**x, "id": ""}) & known - {""}]
+    mail = (p.get("email") or "").lower()
+    full = plain(f"{p['first']} {p['last']}")
+    contacts = [c for c in w["contacts"] if c["person"] and (c["person"] == i or c["person"].lower() == mail or plain(c["person"]) == full)]
+    step, say = None, ""
+    if left:
+        say = "Left the company. Find who does this job now."
+    elif p["stop"]:
+        say = p.get("why_not") or "They must never be contacted."
+    elif line and line["person"] and line["person"]["contact_id"] == p.get("id"):
+        step, say = next_step(w), CFG["answers"][w["state"]] + "." + (f" {w['state_why']}" if w["state_why"] else "")
+    elif reach(p) == ["No way yet"]:
+        say, step = "Find the profile first.", {"say": "Find the profile", "link": _find(f"{p['first']} {p['last']}", w["account"]["name"])}
+    elif line and line["person"]:
+        say = f"Write to {line['person']['name']} first."
+    else:
+        say = w["state_why"]
+    team = people.team(p.get("title", ""), p.get("team", ""))
+    return {**_show(p), "why": people.why({**p, "team": team, "by_pat": mine}, w["kind"]), "sure": "Set by Pat" if mine else committee.sure(p), "left": left, "roles": [{"id": s["id"], "name": s["name"]} for s in now],
+            "signals": [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"]} for s in named], "contacts": [{"say": CONTACT[c["kind"]], "what": c["what"], "date": c["date"]} for c in contacts], "step": step, "say": say}
+
+
+def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
+    """q: person (whose panel is open), q and team (search below the tree), page"""
+    today = today or dt.date.today()
+    w = _open(db, account_id, today)
+    if not w:
+        return None
+    name = w["account"]["name"]
+    seated = {p["id"] for s in w["seats"] for p in s["people"]}
+    left = {p["person"] for p in w["picks"] if p["state"] == "left"}
+    everyone_ = {}
+    for p in w["everyone"]:
+        everyone_.setdefault(p["id"], p)
+    levels = list(people.CFG["level_points"])
+    rest = [{**_show(p), "team": people.team(p.get("title", ""), p.get("team", "")), "left": p["id"] in left, "rank": levels.index(lv) if lv in levels else len(levels)} for p in everyone_.values() if p["id"] not in seated for lv in [people.level(p.get("title", ""), p.get("level", ""))]]
+    rest.sort(key=lambda p: (p["left"], p["rank"], p["name"].lower(), p["id"]))
+    words = plain(q.get("q", "")).split()[:6]
+    found = [p for p in rest if all(x in plain(f"{p['name']} {p['title']}") for x in words)]
+    teams = collections.Counter(p["team"] or "-" for p in found)
+    found = [p for p in found if not q.get("team") or (p["team"] or "-") == q["team"]]
+    pages = max(1, -(-len(found) // SOMEONE))
+    page = q.get("page", "")
+    n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
+    shown = {p["id"]: p for s in w["seats"] for p in s["people"]}
+    missing = [{"what": s["name"], "say": f"Nobody found yet. Look for: {s['look_for']}", "do": "Search on LinkedIn", "link": _find(s["look_for"], name)} for s in w["seats"] if not s["people"]]
+    missing += [{"what": f"{p['first']} {p['last']}".strip(), "say": "We have no way to reach them yet", "do": "Find the profile", "link": _find(f"{p['first']} {p['last']}", name)} for p in shown.values() if reach(p) == ["No way yet"] and not p["stop"]]
+    missing += [{"what": s["name"], "say": f"We must not write to the one we know. Look for someone else: {s['look_for']}", "do": "Search on LinkedIn", "link": _find(s["look_for"], name)} for s in w["seats"] if s["people"] and all(p["stop"] for p in s["people"])]
+    who = {i: f"{p['first']} {p['last']}".strip() for i, p in everyone_.items()}
+    role = {r["id"]: r["name"] for r in committee.ROLES}
+    changes = [{"person": p["person"], "role": p["role"], "say": {"in": f"{who[p['person']]} is in “{role.get(p['role'], '')}”", "out": f"{who[p['person']]} is not in “{role.get(p['role'], '')}”", "left": f"{who[p['person']]} left the company"}[p["state"]]} for p in w["picks"] if p["person"] in who]
+    seats = [{**s, "link": _find(s["look_for"], name)} for s in w["seats"]]
+    return {**_head(w), "tree": tree(seats), "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
+            "rest": {"rows": found[(n - 1) * SOMEONE:n * SOMEONE], "found": len(found), "all": len(rest), "page": n, "pages": pages, "teams": teams.most_common()}}
+
+
+def choose(db, account_id: str, person: str, role: str, what: str, today: dt.date | None = None) -> bool:
+    """Pat's choice. what: in | out | left | undo. -> False when the company, the person or the role is not known"""
+    w = _open(db, account_id, today or dt.date.today())
+    sizes = {r["id"]: r["max"] for r in committee.ROLES}
+    if not w or what not in ("in", "out", "left", "undo") or (role not in sizes and not (what in ("left", "undo") and role == "")) or person not in {p["id"] for p in w["everyone"]}:
+        return False
+    role = "" if what == "left" else role
+    old = [r[0] for r in db.execute("select person from committee where account_id = ? and role = ? and chosen_by = 'Pat' and state = 'in' and person <> ? order by at desc, person", (account_id, role, person))]
+    with db:
+        for x in names(next(p for p in w["everyone"] if p["id"] == person)):                                         # also the id from before the people file
+            db.execute("delete from committee where account_id = ? and role = ? and person = ?", (account_id, role, x))
+        if what == "in":
+            for x in names(next(p for p in w["everyone"] if p["id"] == person)):                                     # back in a role means back in the company
+                db.execute("delete from committee where account_id = ? and role = '' and person = ?", (account_id, x))
+            for x in old[sizes[role] - 1:]:
+                db.execute("delete from committee where account_id = ? and role = ? and person = ?", (account_id, role, x))
+        if what != "undo":
+            db.execute("insert into committee(account_id, person, role, chosen_by, state) values (?,?,?,'Pat',?)", (account_id, person, role, what))
+    refresh(db, account_id, today)
+    return True
+
+
+# ---- the signal history ----
+
+ANSWERS = {"right": "Right", "wrong company": "Wrong company", "not a real reason": "Not a real reason"}
+
+
+def _how(s: dict) -> str:
+    """How we know that the signal is about this company."""
+    if s["page"] == "named":
+        return "We opened the page and it names the company."
+    if s["own"]:
+        return (s["how"] or "Not known yet").rstrip(".") + {"certain": ".", "likely": ". Likely, not certain.", "check": ". Not sure, please check."}.get(s["matched"], ".")
+    return {"not named": "We opened the page, but it does not name the company.", "gone": "The page is gone, so we could not check it.", "said no": "The site did not let us open the page.", "no answer": "The page did not open."}.get(s["page"], f"It came with the signal sheet, which says: {s['checked']}. The engine has not checked it yet." if s["checked"] else "It came with the signal sheet. Nobody has checked it yet.")
+
+
+def weeks(signals: list[dict], today: dt.date) -> dict | None:
+    """How strong the reason to talk was, week by week for 12 months, with the same score.reason as today's score. None when there is too little to draw."""
+    dated = [s for s in signals if s["date"] and s["date"] <= today.isoformat()]
+    counts = lambda s: s["answer"] not in WRONG and s["use"] not in ("Closed", "Not our market or size")             # 'Too old' was new once
+    first = today - dt.timedelta(days=7 * 52)
+    dots = [s for s in dated if s["date"] > first.isoformat()]
+    if len(dated) < 3 or not dots:
+        return None
+    line = []
+    for n in range(53):
+        end = first + dt.timedelta(days=7 * n)
+        out = [s for s in dated if counts(s) and s["date"] <= end.isoformat() and (n < 52 or s["use"] != "Too old")]
+        line.append({"date": end.isoformat(), "points": score.reason(out, end)["points"]})
+    return {"line": line, "max": score.CFG["max"]["reason"], "dots": [{"id": s["id"], "short": s["short"], "date": s["date"], "counts": counts(s), "day": (day(s["date"]) - first).days, "points": round(score.points(s, day(s["date"]))["points"])} for s in sorted(dots, key=lambda s: (s["date"], int(s["id"])))]}
+
+
+def drawing(c: dict, width: int, height: int = 230) -> dict:
+    """The chart as places on the screen: made twice, for a wide and for a narrow screen, so that letters keep their size."""
+    left, right, top, bottom = 34, 14, 14, 30
+    x = lambda n: round(left + n / 364 * (width - left - right), 1)
+    y = lambda p: round(top + (1 - p / c["max"]) * (height - top - bottom), 1)
+    dots = []
+    for d in c["dots"]:
+        at = [x(d["day"]), y(min(d["points"], c["max"]))]
+        while any(abs(at[0] - o["x"]) < 12 and abs(at[1] - o["y"]) < 13 for o in dots) and at[1] < y(0) - 13:         # two on the same place: the next one goes below
+            at[1] = round(at[1] + 13, 1)
+        dots.append({**d, "x": at[0], "y": at[1]})
+    first, months = dt.date.fromisoformat(c["line"][0]["date"]), []
+    for n in range(365):
+        t = first + dt.timedelta(days=n)
+        if t.day == 1 and t.month % (3 if width < 600 else 2) == 1 and x(n) < width - 34:
+            months.append({"x": x(n), "say": f"{t:%b}" + (f" {t.year}" if t.month == 1 else "")})
+    points = [(x(7 * n), y(p["points"])) for n, p in enumerate(c["line"])]
+    return {"width": width, "height": height, "left": left, "right": width - right, "base": y(0), "line": " ".join(f"{a},{b}" for a, b in points), "area": f"{left},{y(0)} " + " ".join(f"{a},{b}" for a, b in points) + f" {points[-1][0]},{y(0)}", "dots": dots, "months": months, "lines": [{"y": y(p), "say": p} for p in range(0, c["max"] + 1, 25)]}
+
+
+def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
+    """q: kind, useful, new"""
+    today = today or dt.date.today()
+    w = _open(db, account_id, today)
+    if not w:
+        return None
+    t, since = today.isoformat(), (today - dt.timedelta(days=CFG["new_days"])).isoformat()
+    links = collections.defaultdict(list)
+    for r in db.execute("select p.signal_id, p.link from proofs p join signals s on s.id = p.signal_id where s.account_id = ? order by p.link", (account_id,)):
+        links[str(r[0])].append(r[1])
+    main = {s["id"] for s in outreach.usable(w["good"])[0]}
+    out, groups = [], []
+    for s in _newest(w["signals"], today):
+        k = score.kind(s)[0]
+        if (q.get("kind") and q["kind"] != k) or (q.get("useful") and s["id"] not in main) or (q.get("new") and not any(since <= x <= t for x in (s["date"], s["saved"]) if x)):
+            continue
+        urls = [u for u in dict.fromkeys(web(x) for x in [s["link"], *links[s["id"]]]) if u]
+        out.append({"id": s["id"], "date": s["date"], "short": s["short"], "kind": score.CFG["kinds"][k]["name"], "text": s["text"], "means": s["means"], "words": s["words"], "links": [{"link": u, "say": up.urlparse(u).hostname.removeprefix("www.")} for u in urls], "how": _how(s), "found": s["saved"],
+                    "points": score.points(s, today)["points"], "standing": standing(s, today), "answer": s["answer"], "wrong": s["answer"] in WRONG, "month": "No date" if not s["date"] else "Date in the future" if s["date"] > t else s["date"][:7]})
+    for s in out:
+        if not groups or groups[-1]["name"] != s["month"]:
+            groups.append({"name": s["month"], "signals": []})
+        groups[-1]["signals"].append(s)
+    chart = weeks(w["signals"], today)
+    here = {s["id"] for s in out}
+    if chart:
+        chart["dots"] = [{**x, "here": x["id"] in here} for x in chart["dots"]]
+    kinds = collections.Counter(score.kind(s)[0] for s in w["signals"])
+    return {**_head(w), "groups": groups, "found": len(out), "answers": ANSWERS, "kinds": [(k, score.CFG["kinds"][k]["name"], n) for k, n in kinds.most_common()], "now": chart and chart["line"][-1]["points"], "charts": [drawing(chart, 1080), drawing(chart, 350, 210)] if chart else [], "left_out": sum(1 for s in w["signals"] if not s["date"] or s["date"] > t)}
+
+
+def review(db, account_id: str, signal_id: str, answer: str, today: dt.date | None = None) -> bool:
+    """Right, wrong company or not a real reason. An empty answer takes it back. -> False when this company has no such signal"""
+    if not (signal_id.isascii() and signal_id.isdigit() and len(signal_id) < 10) or (answer and answer not in ANSWERS) or not db.execute("select 1 from signals where id = ? and account_id = ?", (int(signal_id), account_id)).fetchone():
+        return False
+    with db:
+        db.execute("delete from signal_reviews where signal_id = ?", (int(signal_id),))
+        if answer:
+            db.execute("insert into signal_reviews(signal_id, answer) values (?,?)", (int(signal_id), answer))
+    refresh(db, account_id, today)
+    return True

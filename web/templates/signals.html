@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "marks.html" import out %}
+{% block title %}Signal history, {{ c.name }}{% endblock %}
+{% block main %}
+{% include "head.html" %}
+{% if c.charts %}
+<section class="chart">
+  <h2 class="first">How strong the reason to talk was</h2>
+  <p class="meta">Points for the reason, 0 to 50, week by week for 12 months. Today: {{ c.now }}.</p>
+  {% for g in c.charts %}
+  <svg class="{{ 'wide' if loop.first else 'narrow' }}" viewBox="0 0 {{ g.width }} {{ g.height }}" role="group" aria-label="Reason to talk, week by week. Each dot is a signal and leads to it in the list.">
+    {% for l in g.lines %}<line class="grid" x1="{{ g.left }}" x2="{{ g.right }}" y1="{{ l.y }}" y2="{{ l.y }}"/><text x="{{ g.left - 8 }}" y="{{ l.y + 5 }}" text-anchor="end">{{ l.say }}</text>{% endfor %}
+    {% for m in g.months %}<text x="{{ m.x }}" y="{{ g.height - 6 }}">{{ m.say }}</text>{% endfor %}
+    <polygon class="area" points="{{ g.area }}"/><polyline class="line" points="{{ g.line }}"/>
+    {% for d in g.dots %}<a href="{{ '' if d.here else here }}#s{{ d.id }}" aria-label="{{ d.short }}, {{ d.date|date }}, {{ d.points ~ ' points when new' if d.counts else 'does not count' }}"><circle class="hit" cx="{{ d.x }}" cy="{{ d.y }}" r="12"/><circle class="{{ 'dot' if d.counts else 'dot no' }}" cx="{{ d.x }}" cy="{{ d.y }}" r="5"/></a>{% endfor %}
+  </svg>
+  {% endfor %}
+  <p class="tip" id="tip" aria-hidden="true">Each dot is a signal, as high as its points when it was new. Choose one to see it in the list.</p>
+  <p class="meta">Empty dots are signals that do not count: wrong, closed or not our market.{% if c.left_out %} {{ c.left_out }} {{ "signal has" if c.left_out == 1 else "signals have" }} no date or a date in the future and {{ "is" if c.left_out == 1 else "are" }} not on the chart.{% endif %}</p>
+</section>
+{% endif %}
+
+<section>
+<h2{% if not c.charts %} class="first"{% endif %}>All signals</h2>
+{% if c.signals %}
+<form class="filters small" id="filters" action="{{ here }}">
+  <label>Kind of signal<select name="kind"><option value="">All</option>{% for v, words, n in c.kinds %}<option value="{{ v }}"{% if q.get("kind") == v %} selected{% endif %}>{{ words }} ({{ n }})</option>{% endfor %}</select></label>
+  <label class="tick"><input type="checkbox" name="useful" value="1"{% if q.get("useful") %} checked{% endif %}> Only useful ones</label>
+  <label class="tick"><input type="checkbox" name="new" value="1"{% if q.get("new") %} checked{% endif %}> New in the last 7 days</label>
+  <button class="plain">Show</button>
+</form>
+<p class="count" role="status">{% if c.found %}{{ c.found }} of {{ c.signals }} signals{% else %}No signal matches.{% endif %}{% if q %} <a href="{{ here }}">Clear all filters</a>{% endif %}</p>
+{% for g in c.groups %}
+<h3 class="month">{{ g.name|month }}</h3>
+<ol class="history">
+{% for s in g.signals %}
+<li id="s{{ s.id }}" class="{{ 'wrong' if s.wrong }}">
+  <div class="when"><time>{{ s.date|date(true) }}</time><span>{% if s.wrong %}Not counted{% else %}{{ s.points|points }} points today{% endif %}</span>{% if s.standing %}<span class="chip look">{{ s.standing }}</span>{% endif %}</div>
+  <div class="what">
+    <h4><span class="gone">{{ s.short }}</span> <small>{{ s.kind }}</small></h4>
+    <p class="gone">{{ s.text }}</p>
+    {% if s.means %}<p><b>What it means:</b> {{ s.means }}</p>{% endif %}
+    {% if s.words %}<blockquote>{{ s.words }}</blockquote>{% else %}<p class="meta">No exact words saved.</p>{% endif %}
+    <p class="meta">{% if s.links %}{{ "Sources:" if s.links|length > 1 else "Source:" }}{% for x in s.links %} {{ out(x.link, x.say) }}{% endfor %}{% else %}No link saved{% endif %}</p>
+    <p class="meta">{{ s.how }}{% if s.found %} Found on {{ s.found|date }}.{% endif %}</p>
+    <div class="judge" role="group" aria-label="Is this signal right?">
+    {% for v, words in c.answers.items() %}
+      <form method="post" action="{{ here }}/{{ s.id }}{{ query }}"><button name="answer" value="{{ '' if s.answer == v else v }}" aria-pressed="{{ 'true' if s.answer == v else 'false' }}">{{ words }}{% if s.answer == v %}. Undo{% endif %}</button></form>
+    {% endfor %}
+    </div>
+  </div>
+</li>
+{% endfor %}
+</ol>
+{% endfor %}
+{% else %}<p>We found no signal for this company yet.</p>{% endif %}
+</section>
+<script src="/static/list.js" defer></script>
+{% endblock %}

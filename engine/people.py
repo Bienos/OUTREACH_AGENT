@@ -40,13 +40,14 @@ def rate(person: dict, kind: str, signal_country: str, company_people) -> dict |
     """None when we would never write to this person."""
     title = person.get("title", "")
     last = [w for w in re.split(r"[\s,]+", person.get("last", "")) if w and not re.match(CFG["credentials"], w, re.I)]
-    if not title or NEVER.search(title) or not last or len(last[-1].strip(".")) < 2:
+    mine = person.get("by_pat")                                   # Pat put this person there: the rules may not throw them out
+    if not mine and (not title or NEVER.search(title) or not last or len(last[-1].strip(".")) < 2):
         return None
     t, lv = team(title, person.get("team", "")), level(title, person.get("level", ""))
     named = person.get("from_signal") == "In the signal"
     levels = CFG["level_points_big"] if (company_people or 0) >= CFG["big_company"] else CFG["level_points"]
     p = CFG["team_points"][kind].get(t, 3 if person.get("from_signal") else 0) + levels.get(lv, 0)
-    if not person.get("from_signal") and (p < 8 or lv not in CFG["own_pick_levels"]):
+    if not mine and not person.get("from_signal") and (p < 8 or lv not in CFG["own_pick_levels"]):
         return None
     p += {"In the signal": 7, "Good match": 4, "Named in another signal": 1, "Weak match, check first": -4}.get(person.get("from_signal", ""), 0)
     pc = person.get("country", "")
@@ -84,9 +85,10 @@ def why(person: dict, kind: str = "") -> str:
     """Only what we know: words from the signal sheet, or the job title and what that team does."""
     if person.get("why"):
         return person["why"]
+    chosen = "Set by Pat" if person.get("by_pat") else f"Chosen by job title from {'the people database' if person.get('found') else 'your lead database'}"
     line = CFG["why_team"].get(person.get("team", ""), "")
     since = f" In this job since {person['since']}." if person.get("since") else ""
-    return f"{line} {CFG['why_kind'].get(kind, '')}{since} Chosen by job title from {'the people database' if person.get('found') else 'your lead database'}.".strip()
+    return f"{line} {CFG['why_kind'].get(kind, '')}{since} {chosen}.".strip()
 
 
 def choose(candidates: list[dict], kind: str, signal_country: str, company_people, signal_id: str = "", sector: str = "", text: str = "") -> tuple[dict | None, dict | None]:
@@ -96,17 +98,17 @@ def choose(candidates: list[dict], kind: str, signal_country: str, company_peopl
             c = {**c, "from_signal": "Named in another signal", "why": ""}
         k = key(c.get("first", "") + c.get("last", ""))
         r = rate(c, kind, signal_country, company_people)
-        if r and not r["named"]:
+        if r and not r["named"] and not r.get("by_pat"):
             ok, extra = fits_topic(r["title"], r["team"], sector, text, kind)
             r = {**r, "points": max(0, r["points"] + extra)} if ok else None
         if r and k:
             rated.append((k, r))
-    rated.sort(key=lambda kr: (-kr[1]["points"], kr[1].get("title", "")))
+    rated.sort(key=lambda kr: (not kr[1].get("by_pat"), -kr[1]["points"], kr[1].get("title", "")))
     rated = [r for k, r in rated if not (k in seen or seen.add(k))]
     if not rated:
         return None, None
     first = rated[0]
-    if first["points"] < CFG["min_points_first"] and not first["named"]:
+    if first["points"] < CFG["min_points_first"] and not first["named"] and not first.get("by_pat"):
         return None, None
     rest = [r for r in rated[1:] if r["team"] != first["team"] and r["points"] >= 9 and r["level"] in CFG["own_pick_levels"]]
     second = next((r for r in rest if r["team"] == "Procurement & Vendor Management"), rest[0] if rest else None)

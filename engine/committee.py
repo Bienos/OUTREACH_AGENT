@@ -52,5 +52,5 @@ def seats(candidates: list[dict], first: dict | None, picks: list[dict], country
         there = (chosen + rules)[:max(role["max"], len(chosen))]
         if role["id"] == "problem" and there:
             problem = there[0]
-        out.append({"id": role["id"], "name": role["name"], "look_for": role.get("look_for_kind", {}).get(kind) or role["look_for"], "people": [{**p, "sure": sure(p)} for p in there]})
+        out.append({"id": role["id"], "name": role["name"], "look_for": role.get("look_for_kind", {}).get(kind) or role["look_for"], "people": [{**p, "sure": sure(p)} for p in there], "said": len(chosen)})
     return sorted(out, key=lambda s: [r["id"] for r in ROLES].index(s["id"]))

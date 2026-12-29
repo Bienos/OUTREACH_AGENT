@@ -2,9 +2,7 @@
 {% from "marks.html" import state, out %}
 {% block title %}{{ c.name }}{% endblock %}
 {% block main %}
-<p class="back"><a href="/companies">All companies</a></p>
-<h1{% if c.name|length > 45 %} class="long"{% endif %}>{{ c.name }}</h1>
-<p class="lead">{{ [c.sector or "Sector not known yet", c.country or "country not known yet", c.people|number ~ " people" if c.people else "size not known yet"]|join(", ") }}{% if c.website %}, {{ out(c.website, c.website|replace("https://", "")) }}{% endif %}</p>
+{% include "head.html" %}
 
 <section class="strip" aria-label="Score and next step">
   <div class="score">
@@ -54,7 +52,7 @@
       <li{% if s.wrong %} class="wrong"{% endif %}><time>{{ s.date|date(true) }}</time><div><b>{{ s.short }}</b><p>{{ s.text }}</p><p class="meta">{% if s.link %}{{ out(s.link, "Open the source") }}{% endif %}{% if s.standing %} <span class="chip look">{{ s.standing }}</span>{% endif %}</p></div><span class="pts">{% if s.wrong %}Not counted{% else %}{{ s.points|points }} points{% endif %}</span></li>
     {% endfor %}
     </ol>
-    {% if c.signals > c.newest|length %}<p class="meta">The newest {{ c.newest|length }} of {{ c.signals|number }}.</p>{% endif %}
+    <p class="meta"><a href="/companies/{{ c.id|urlencode }}/signals">{% if c.signals > c.newest|length %}See all {{ c.signals|number }} signals{% else %}See the full history{% endif %}</a></p>
   </section>
   {% endif %}
 
@@ -85,7 +83,7 @@
       </li>
     {% endfor %}
     </ul>
-    <p class="meta">{% if c.know %}We know {{ c.know|number }} {{ "person" if c.know == 1 else "people" }} there.{% else %}We know nobody there yet.{% endif %}</p>
+    <p class="meta">{% if c.know %}We know {{ c.know|number }} {{ "person" if c.know == 1 else "people" }} there.{% else %}We know nobody there yet.{% endif %} <a href="/companies/{{ c.id|urlencode }}/committee">See the buying committee</a></p>
   </section>
   <section>
     <h2>Contact so far</h2>

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "marks.html" import state, out %}
+{% block title %}Buying committee, {{ c.name }}{% endblock %}
+{% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
+{% macro person(p, roles) %}
+<a class="card{% if c.person and c.person.id == p.id %} open{% endif %}" href="{{ to(person=p.id) }}#person"{% if c.person and c.person.id == p.id %} aria-current="true"{% endif %}>
+  {% if roles %}<span class="role">{% for r in roles %}{{ r if loop.first else ", " ~ r|lower }}{% endfor %}</span>{% endif %}
+  <b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span>
+  <span class="meta">{{ p.country or "Country not known yet" }}</span>
+  <span class="meta">{{ reach(p) }}</span><span class="meta">{{ p.sure }}</span>
+  {% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}
+</a>
+{% endmacro %}
+{% macro nobody(role) %}
+<div class="card none"><span class="role">{{ role.name }}</span><b>Nobody found yet</b><span class="meta">Look for: {{ role.look_for }}</span>{{ out(role.link if role.link is defined else "", "Search on LinkedIn") }}</div>
+{% endmacro %}
+{% macro cell(x) %}{% if x.person %}{{ person(x.person, x.roles|map(attribute="name")|list) }}{% else %}{{ nobody(x.roles[0]) }}{% endif %}{% endmacro %}
+{% macro change(what, words, role="", cls="plain") %}
+<form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ c.person.id }}"><input type="hidden" name="what" value="{{ what }}"><input type="hidden" name="role" value="{{ role }}"><button class="{{ cls }}">{{ words }}</button></form>
+{% endmacro %}
+{% block main %}
+{% include "head.html" %}
+<h2 class="first">{% if c.filled == 5 %}Someone is known for all five roles{% elif c.filled %}{{ c.filled }} of 5 roles {{ "has" if c.filled == 1 else "have" }} someone{% else %}Nobody found yet. Start with the person who has the problem{% endif %}</h2>
+<div class="{{ 'with' if c.person }}">
+<div>
+{% set t = c.tree %}
+<div class="tree m{{ t.middle|length }} below-{{ t.below }}">
+  {% for x in t.middle if x.id == "problem" %}<div class="cell mid at1 problem">{{ cell(x) }}</div>{% endfor %}
+  <div class="cell budget{% if t.below == 'top' %} both{% endif %}">{{ cell(t.top) }}</div>
+  {% for x in t.middle if x.id != "problem" %}<div class="cell mid at{{ loop.index + (1 if t.middle[0].id == 'problem' else 0) }}">{{ cell(x) }}</div>{% endfor %}
+  {% if t.below == "top" and t.under.show %}<i class="through" aria-hidden="true"></i>{% endif %}
+  {% if t.under.show %}
+  <div class="cell shapes"><div class="group">
+    {% if t.under.people %}<h3>{{ t.under.role.name }}</h3><div class="three">{% for p in t.under.people %}{{ person(p, []) }}{% endfor %}</div>{% else %}{{ nobody(t.under.role) }}{% endif %}
+  </div></div>
+  {% endif %}
+</div>
+<p class="under">The lines show who usually has a say in a purchase like this. We don’t know who works for whom.</p>
+</div>
+
+{% if c.person %}{% set p = c.person %}
+<aside class="panel" id="person" aria-labelledby="who">
+  <p class="close"><a href="{{ to(person='') }}">Close</a></p>
+  <h2 id="who">{{ p.name }}</h2>
+  <p>{{ [p.title or "Job title not known yet", p.country or "country not known yet"]|join(", ") }}</p>
+  {% if p.stop %}<p class="chip look">Don’t write to this person</p>{% endif %}
+  <h3>Next step</h3><p>{{ p.say or "Nothing to do now." }}</p>
+  {% if p.step %}<p><span class="wrap">{{ out(p.step.link, p.step.say, "btn") }}</span></p>{% endif %}
+  <h3>Why this person</h3><p>{{ p.why }}</p>
+  <h3>Signals that name them</h3>
+  {% if p.signals %}<ul>{% for s in p.signals %}<li><a href="/companies/{{ c.id|urlencode }}/signals#s{{ s.id }}">{{ s.short }}</a>, {{ s.date|date(true) }}</li>{% endfor %}</ul>{% else %}<p>No signal names them.</p>{% endif %}
+  <h3>Contact so far</h3>
+  {% if p.contacts %}<ul>{% for x in p.contacts %}<li>{{ x.say }}{% if x.what %}: {{ x.what }}{% endif %}, {{ x.date|date(true) if x.date else "date not known yet" }}</li>{% endfor %}</ul>{% else %}<p>No contact with this person saved.</p>{% endif %}
+  <h3>How to reach them</h3>
+  <p>{% if p.linkedin %}{{ out(p.linkedin, "LinkedIn profile") }}{% else %}No LinkedIn profile yet{% endif %}</p>
+  <p class="mail">{% if p.email %}{{ p.email }}<span class="meta">{{ "Verified" if p.email_state == "Verified" else "Not checked" }}</span>{% else %}No email yet{% endif %}</p>
+  <h3>Change the committee</h3>
+  {% if p.left %}<p>Marked as: left the company.</p>{{ change("undo", "Undo") }}{% else %}
+  <form method="post" action="{{ here }}" class="put"><input type="hidden" name="person" value="{{ p.id }}"><input type="hidden" name="what" value="in"><label>Role<select name="role">{% for i, n in c.roles %}<option value="{{ i }}">{{ n }}</option>{% endfor %}</select></label><button class="plain">Put in this role</button></form>
+  {% for r in p.roles %}{{ change("out", "Take out of “" ~ r.name ~ "”", r.id) }}{% endfor %}
+  {{ change("left", "Left the company") }}
+  {% endif %}
+</aside>
+{% endif %}
+</div>
+
+<div class="half">
+<section>
+  <h2>What is still missing</h2>
+  {% if c.missing %}<ul class="todo">{% for m in c.missing %}<li><b>{{ m.what }}</b><span>{{ m.say }}</span>{{ out(m.link, m.do) }}</li>{% endfor %}</ul>{% else %}<p>Nothing. Every role has someone we can reach.</p>{% endif %}
+</section>
+{% if c.changes %}
+<section>
+  <h2>Set by Pat</h2>
+  <ul class="todo">{% for x in c.changes %}<li><span>{{ x.say }}</span><form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ x.person }}"><input type="hidden" name="role" value="{{ x.role }}"><input type="hidden" name="what" value="undo"><button class="text">Undo<span class="hide">: {{ x.say }}</span></button></form></li>{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+
+<section id="rest">
+  <h2>Everyone else we know there</h2>
+  {% if c.rest.all %}
+  <form class="filters small" id="filters" action="{{ here }}" data-hash="#rest">
+    <label>Search<input type="search" name="q" value="{{ q.get('q', '') }}" placeholder="Name or job title" autocomplete="off"></label>
+    <label>Team<select name="team"><option value="">All</option>{% for n, k in c.rest.teams %}<option value="{{ n }}"{% if q.get("team") == n %} selected{% endif %}>{{ "Not known yet" if n == "-" else n }} ({{ k|number }})</option>{% endfor %}</select></label>
+    <button class="plain">Show</button>
+  </form>
+  <p class="count" role="status">{% if c.rest.found %}{{ c.rest.found|number }} {{ "person" if c.rest.found == 1 else "people" }}{% else %}Nobody matches.{% endif %}{% if q.get("q") or q.get("team") %} <a href="{{ here }}#rest">Clear the search</a>{% endif %}</p>
+  {% if c.rest.rows %}
+  <table class="list"><thead><tr><th scope="col" class="c2">Person</th><th scope="col">Team</th><th scope="col">Country</th><th scope="col">How to reach them</th></tr></thead><tbody>
+  {% for p in c.rest.rows %}
+  <tr><td><a class="row" href="{{ to(person=p.id) }}#person">{{ p.name }}</a><small>{{ p.title or "Job title not known yet" }}</small>{% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}{% if p.left %}<span class="chip off">Left the company</span>{% endif %}</td><td data-l="Team">{{ p.team or "Not known yet" }}</td><td data-l="Country">{{ p.country or "Not known yet" }}</td><td data-l="Reach">{{ reach(p) }}</td></tr>
+  {% endfor %}
+  </tbody></table>
+  {% if c.rest.pages > 1 %}<nav class="pages" aria-label="Pages of people">{% if c.rest.page > 1 %}<a class="plain" href="{{ to(page=c.rest.page - 1) }}#rest" rel="prev">Back</a>{% endif %}<span>Page {{ c.rest.page }} of {{ c.rest.pages }}</span>{% if c.rest.page < c.rest.pages %}<a class="plain" href="{{ to(page=c.rest.page + 1) }}#rest" rel="next">Next</a>{% endif %}</nav>{% endif %}
+  {% endif %}
+  {% else %}<p>Nobody else is known yet.</p>{% endif %}
+</section>
+<script src="/static/list.js" defer></script>
+{% endblock %}

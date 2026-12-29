@@ -8,7 +8,7 @@ import unittest
 from starlette.testclient import TestClient
 
 from agents import store
-from engine import committee, company, example, import_people
+from engine import committee, company, dashboard, example, import_people
 from web import app as site
 
 DAY = dt.date(2026, 12, 29)
@@ -116,6 +116,120 @@ class Example(unittest.TestCase):
         self.assertEqual([company.web(x) for x in ("javascript:alert(1)", "data:text/html,x", "https://a.example/x", "", "see https://a.example/y")], ["", "", "https://a.example/x", "", "https://a.example/y"])
 
 
+    # ---- the buying committee ----
+
+    def tab(self, i, **q): return company.the_committee(self.d, i, q, DAY)
+    def choose(self, *a): return company.choose(self.d, *a, DAY)
+    def id_of(self, name): return self.d.execute("select id from people where search = ?", (name,)).fetchone()[0]
+
+    def test_pat_changes_who_we_write_to_and_can_undo_it(self):
+        mira = self.id_of("mira oakwell")
+        self.assertTrue(self.choose("E01", mira, "problem", "in"))
+        c = self.see("E01")
+        self.assertEqual((c["write_to"]["name"], self.person("E01", "problem"), c["seats"][1]["people"][0]["sure"]), ("Mira Oakwell", ["Mira Oakwell"], "Set by Pat"))
+        self.assertIn("Set by Pat", c["write_to"]["why"])
+        company.refresh(self.d, today=DAY)
+        self.assertEqual(self.person("E01", "problem"), ["Mira Oakwell"])
+        self.assertEqual([x["say"] for x in self.tab("E01")["changes"]], ["Mira Oakwell is in “Has the problem”"])
+        self.assertTrue(self.choose("E01", mira, "problem", "undo"))
+        self.assertEqual((self.see("E01")["write_to"]["name"], self.tab("E01")["changes"]), ("Edda Fennimore", []))
+
+    def test_pat_may_choose_someone_the_rules_would_never_take(self):
+        who = self.d.execute("select id from people where account_id = 'E02' and title = 'Head of Sales' order by id").fetchone()[0]
+        self.choose("E02", who, "problem", "in")
+        self.assertEqual(self.see("E02")["write_to"]["title"], "Head of Sales")
+
+    def test_even_pat_cannot_make_us_write_to_a_blocked_person(self):
+        astrid = self.id_of("astrid hojbjerg")
+        self.choose("E11", astrid, "problem", "in")
+        c = self.see("E11")
+        self.assertEqual((self.person("E11", "problem"), c["write_to"]["name"]), (["Astrid Højbjerg"], "Mads Kjærgaard-Tarnhelm"))
+        self.assertIsNone(self.tab("E11", person=astrid)["person"]["step"])
+
+    def test_taken_out_and_left_the_company(self):
+        edda = self.id_of("edda fennimore")
+        self.choose("E01", edda, "problem", "out")
+        self.assertNotEqual(self.see("E01")["write_to"]["name"], "Edda Fennimore")
+        self.assertEqual(self.person("E01", "budget"), ["Edda Fennimore"])
+        self.choose("E01", edda, "", "left")
+        self.assertEqual(self.person("E01", "budget"), ["Hugo Tarnhelm"])
+        self.assertTrue(self.tab("E01", person=edda)["person"]["left"])
+        self.choose("E01", edda, "budget", "in")
+        self.assertEqual(self.person("E01", "budget"), ["Edda Fennimore"])
+
+    def test_a_choice_follows_a_person_who_gets_another_id(self):
+        self.d.execute("update people set account_id = 'E04' where search = 'edda fennimore'")
+        self.assertTrue(self.choose("E01", "signal:eddafennimore", "suppliers", "in"))
+        self.d.execute("update people set account_id = 'E01' where search = 'edda fennimore'")
+        self.assertEqual(self.person("E01", "suppliers"), ["Edda Fennimore"])
+        self.choose("E01", self.id_of("edda fennimore"), "suppliers", "undo")
+        self.assertEqual(n(self.d, "committee"), 0)
+
+    def test_no_more_than_three_shape_the_choice_and_one_holds_the_budget(self):
+        who = [r[0] for r in self.d.execute("select id from people where account_id = 'E02' and title = 'Test Manager' order by id limit 5")]
+        for p in who:
+            self.choose("E02", p, "shapes", "in"); self.choose("E02", p, "budget", "in")
+        seats = {s["id"]: [p["id"] for p in s["people"]] for s in self.see("E02")["seats"]}
+        self.assertEqual((len(seats["shapes"]), seats["budget"]), (3, [who[-1]]))
+
+    def test_nonsense_changes_nothing(self):
+        for a in (("E01", "nobody", "budget", "in"), ("E01", "P0001", "king", "in"), ("E01", "P0001", "budget", "drop"), ("nope", "P0001", "budget", "in"), ("E02", "P0001", "budget", "in"), ("E01", "P0001", "", "in")):
+            self.assertFalse(self.choose(*a), a)
+        self.assertEqual(n(self.d, "committee"), 0)
+
+    def test_everyone_else_is_searched_and_cut(self):
+        c = self.tab("E02")
+        seated = {p["id"] for s in self.see("E02")["seats"] for p in s["people"]}
+        self.assertEqual((c["rest"]["all"], len(c["rest"]["rows"]), c["rest"]["pages"]), (276 - len(seated), 25, 11))
+        self.assertEqual({p["title"] for p in self.tab("E02", q="scrum")["rest"]["rows"]}, {"Scrum Master"})
+        self.assertEqual({p["team"] for p in self.tab("E02", team="AI, Data & Cloud", page="99")["rest"]["rows"]}, {"AI, Data & Cloud"})
+
+    def test_what_is_missing(self):
+        self.assertEqual((len(self.tab("E03")["missing"]), self.tab("E01")["missing"]), (5, []))
+        self.assertIn("We must not write", " ".join(m["say"] for m in self.tab("E11")["missing"]))
+
+    def test_the_tree_has_one_card_per_person(self):
+        t = self.tab("E01")["tree"]
+        self.assertEqual(([r["id"] for r in t["top"]["roles"]], [x["id"] for x in t["middle"]], t["below"]), (["budget", "problem"], ["suppliers", "security"], "top"))
+        self.assertEqual(self.tab("E03")["tree"]["below"], "1")
+
+    # ---- the signal history ----
+
+    def past(self, i, **q): return company.history(self.d, i, q, DAY)
+
+    def test_the_history_shows_every_signal_once(self):
+        c = self.past("E02")
+        ids = [s["id"] for g in c["groups"] for s in g["signals"]]
+        self.assertEqual((len(ids), len(set(ids)), c["groups"][-1]["name"], len(c["charts"][0]["dots"])), (41, 41, "No date", 40))
+        self.assertEqual([len(s["links"]) for g in self.past("E01")["groups"] for s in g["signals"]][0], 3)
+        self.assertEqual([g["name"] for g in self.past("E05")["groups"]], ["Date in the future", "No date"])
+        self.assertEqual({bool(s["found"]) for g in c["groups"] for s in g["signals"] if s["id"] not in ("6", "7")}, {False})
+
+    def test_the_chart_ends_at_the_score_of_today(self):
+        for i in ("E01", "E02"):
+            self.assertEqual(self.past(i)["now"], self.see(i)["parts"][0]["points"])
+        for i in ("E03", "E04", "E05"):
+            self.assertEqual(self.past(i)["charts"], [])
+
+    def test_the_filters_of_the_history(self):
+        self.assertEqual((self.past("E01", useful="1")["found"], self.past("E01", new="1")["found"], self.past("E01", kind="join")["found"], self.past("E01", kind="x")["found"]), (3, 1, 1, 0))
+
+    def test_a_review_counts_and_undo_takes_it_back(self):
+        score_ = lambda: (self.see("E01")["score"], self.d.execute("select score from lines where account_id = 'E01'").fetchone()[0])
+        before, marked = score_(), n(self.d, "signal_reviews")
+        self.assertTrue(company.review(self.d, "E01", "1", "not a real reason", DAY))
+        after = score_()
+        self.assertLess(after[0], before[0]); self.assertEqual(after[0], after[1])
+        s = self.past("E01")["groups"][0]["signals"][0]
+        self.assertEqual((s["id"], s["wrong"], s["standing"]), ("1", True, "Not a real reason"))
+        self.assertEqual(dashboard.collect(self.d, DAY, {})["trust"]["reviewed"], marked + 1)
+        self.assertTrue(company.review(self.d, "E01", "1", "", DAY))
+        self.assertEqual((score_(), n(self.d, "signal_reviews")), (before, marked))
+        self.assertTrue(company.review(self.d, "E01", "1", "right", DAY)); self.assertEqual(score_(), before)
+        for a in (("E02", "1", "right"), ("E01", "x", "right"), ("E01", "1", "maybe"), ("E01", "²", "right")):
+            self.assertFalse(company.review(self.d, *a, DAY), a)
+
+
 class Committee(unittest.TestCase):
     def man(self, i, title, **k): return {"id": i, "first": "Anna", "last": i, "title": title, "country": "", "linkedin": "x", **k}
     def go(self, who, first=None, picks=()): return {s["id"]: [p["id"] for p in s["people"]] for s in committee.seats(who, first, [{"state": "in", **p} for p in picks])}
@@ -200,19 +314,34 @@ class Pages(unittest.TestCase):
     def test_every_page_opens(self):
         self.assertIn("4 companies are ready to write to", self.web.get("/").text)
         for i in range(1, 13):
-            r = self.web.get(f"/companies/E{i:02d}")
-            self.assertEqual(r.status_code, 200)
-            for word in ("account_id", "None", "null", "enrichment"):
-                self.assertNotIn(f">{word}<", r.text)
+            for tab in ("", "/committee", "/signals"):
+                r = self.web.get(f"/companies/E{i:02d}{tab}")
+                self.assertEqual(r.status_code, 200)
+                self.assertNotIn("reports to", r.text.lower())
+                for word in ("account_id", "None", "null", "enrichment"):
+                    self.assertNotRegex(r.text, rf">\s*{word}\s*<")
         self.assertEqual(self.web.get("/companies/nobody").status_code, 404)
         self.assertEqual(self.web.get("/companies?page=x&state=%3Cb%3E&sort=;&new=1&q=%25").status_code, 200)
         self.assertEqual([self.web.get(p).status_code for p in ("/assets/brand.css", "/assets/logo-white.svg", "/static/app.css", "/assets/..%2f..%2frun.py")], [200, 200, 200, 404])
 
     def test_a_headline_cannot_run(self):
-        for path in ("/companies", "/companies/E12"):
+        for path in ("/companies", "/companies/E12", "/companies/E12/signals"):
             r = self.web.get(path)
             self.assertNotIn("<script>alert", r.text); self.assertIn("&lt;script&gt;alert", r.text)
             self.assertIn("script-src 'self'", r.headers["content-security-policy"])
+
+    def test_the_buttons_save_and_come_back(self):
+        r = self.web.post("/companies/E01/signals/1?useful=1", data={"answer": "wrong company"}, follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers["location"]), (303, "/companies/E01/signals?useful=1#s1"))
+        self.assertIn("Wrong company. Undo", self.web.get("/companies/E01/signals").text)
+        r = self.web.post("/companies/E01/committee", data={"person": "P0003", "what": "in", "role": "problem"}, follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers["location"]), (303, "/companies/E01/committee?person=P0003#person"))
+        self.assertIn("Set by Pat", self.web.get("/companies/E01/committee").text)
+        self.assertEqual([self.web.post(p, data=d).status_code for p, d in (("/companies/E01/signals/99", {"answer": "right"}), ("/companies/E01/committee", {"person": "x", "what": "in"}), ("/companies/E01/committee", {}))], [404, 404, 422])
+
+    def test_another_website_cannot_press_our_buttons(self):
+        for h in ({"origin": "https://bad.example"}, {"sec-fetch-site": "cross-site"}, {"origin": "null"}):
+            self.assertEqual([self.web.post(p, data=d, headers=h).status_code for p, d in (("/companies/E01/signals/1", {"answer": "right"}), ("/companies/E01/committee", {"person": "P0001", "what": "left"}))], [403, 403])
 
     def test_a_strange_address_does_not_reach_it(self):
         self.assertEqual(self.web.get("/companies", headers={"host": "bad.example"}).status_code, 400)

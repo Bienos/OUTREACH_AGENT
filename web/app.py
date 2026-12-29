@@ -1,4 +1,5 @@
-"""The company pages: python3 run.py web. They only read, and they only listen on this computer, because there is no login yet."""
+"""The company pages: python3 run.py web. They only listen on this computer, because there is no login yet.
+They save two things, both in our own database: who Pat puts in the buying committee, and if a signal is right. Nothing is sent to anyone."""
 import datetime as dt
 import pathlib
 import threading
@@ -6,7 +7,7 @@ import urllib.parse as up
 from contextlib import contextmanager
 
 import jinja2
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -19,12 +20,16 @@ FILTERS = ["q", "state", "country", "sector", "fits", "kind", "committee", "new"
 FITS = {"yes": "Fits", "check": "Check first", "unknown": "Not known yet", "no": "Does not fit"}
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
 SAFE = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-        "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow"}
+        "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex, nofollow"}
 
 
 def date(text: str, short: bool = False) -> str:
     d = company.day(text)
     return f"{d.day} {d:%b} {d.year}" if d and short else f"{d.day} {d:%B} {d.year}" if d else "No date"
+
+
+def month(text: str) -> str:
+    return f"{dt.date.fromisoformat(text + '-01'):%B %Y}" if text[:1].isdigit() else text
 
 
 def moment(text) -> str:
@@ -43,7 +48,7 @@ def make(where: str, today=dt.date.today) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"))
     files = dashboard.assets()                                                                                       # fonts, logo and brand.css, the same files as the dashboard
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
-    pages.filters.update(date=date, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}")
+    pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}")
     busy = threading.Lock()
 
     @contextmanager
@@ -69,6 +74,17 @@ def make(where: str, today=dt.date.today) -> FastAPI:
     def old(at) -> bool:
         return str(at)[:10] < min(today(), dt.datetime.now(dt.timezone.utc).date()).isoformat()
 
+    def given(request: Request, names: list[str]) -> dict:
+        return {f: v for f in names for v in [request.query_params.get(f, "")[:200].strip()] if v}
+
+    def address(path: str, q: dict, **change) -> str:
+        new = {f: str(v) for f, v in {**q, **change}.items() if v}
+        return path + ("?" + up.urlencode(new) if new else "")
+
+    def ours(request: Request) -> bool:
+        """Only a button on our own page may change something."""
+        return request.headers.get("sec-fetch-site", "same-origin") == "same-origin" and request.headers.get("origin", f"http://{request.headers.get('host')}") == f"http://{request.headers.get('host')}"
+
     app.state.again, app.state.opened, app.state.old = again, opened, old
 
     @app.middleware("http")
@@ -92,8 +108,7 @@ def make(where: str, today=dt.date.today) -> FastAPI:
 
     @app.get("/companies")
     def companies(request: Request):
-        q = {f: request.query_params.get(f, "")[:200].strip() for f in FILTERS}
-        q = {f: v for f, v in q.items() if v}
+        q = given(request, FILTERS)
         with opened() as db:
             d = company.companies(db, q, today())
         if d["at"] and old(d["at"]) and not busy.locked():
@@ -101,15 +116,47 @@ def make(where: str, today=dt.date.today) -> FastAPI:
 
         def to(**change) -> str:
             """The same list with other choices. A new choice starts at the first page again."""
-            new = {f: v for f, v in {**q, "page": "", **change}.items() if v}
-            return "/companies" + ("?" + up.urlencode(new) if new else "")
+            return address("/companies", q, **{"page": "", **change})
         return show("companies.html", d=d, q=q, to=to, filtered=any(f in q for f in FILTERS[:8]), roles=company.committee.ROLES, committee=company.COMMITTEE, menu="companies")
 
     @app.get("/companies/{account_id}")
     def one(account_id: str):
         with opened() as db:
             c = company.one(db, account_id, today())
-        return show("company.html", c=c, menu="company") if c else show("missing.html", 404, menu="")
+        return show("company.html", c=c, menu="company", tab="") if c else show("missing.html", 404, menu="")
+
+    @app.get("/companies/{account_id}/committee")
+    def the_committee(account_id: str, request: Request):
+        q = given(request, ["person", "q", "team", "page"])
+        with opened() as db:
+            c = company.the_committee(db, account_id, q, today())
+        here = f"/companies/{up.quote(account_id, safe='')}/committee"
+        return show("committee.html", c=c, q=q, here=here, to=lambda **change: address(here, q, **change), menu="company", tab="committee") if c else show("missing.html", 404, menu="")
+
+    @app.post("/companies/{account_id}/committee")
+    def choose(account_id: str, request: Request, person: str = Form(max_length=300), what: str = Form(max_length=10), role: str = Form("", max_length=20)):
+        if not ours(request):
+            return Response("Not from this page", 403)
+        with opened() as db:
+            done = company.choose(db, account_id, person, role, what, today())
+        return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/committee", {"person": person}) + "#person", 303) if done else show("missing.html", 404, menu="")
+
+    @app.get("/companies/{account_id}/signals")
+    def signals(account_id: str, request: Request):
+        q = given(request, ["kind", "useful", "new"])
+        with opened() as db:
+            c = company.history(db, account_id, q, today())
+        here = f"/companies/{up.quote(account_id, safe='')}/signals"
+        return show("signals.html", c=c, q=q, here=here, query=address("", q), menu="company", tab="signals") if c else show("missing.html", 404, menu="")
+
+    @app.post("/companies/{account_id}/signals/{signal_id}")
+    def review(account_id: str, signal_id: str, request: Request, answer: str = Form("", max_length=30)):
+        if not ours(request):
+            return Response("Not from this page", 403)
+        with opened() as db:
+            done = company.review(db, account_id, signal_id, answer, today())
+        q = given(request, ["kind", "useful", "new"])
+        return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/signals", q) + f"#s{signal_id}", 303) if done else show("missing.html", 404, menu="")
 
     return app
 
