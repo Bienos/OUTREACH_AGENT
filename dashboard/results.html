@@ -1,0 +1,19 @@
+<section id="list"><div class="in"><h2>From the message to the meeting</h2><p id="lead"></p><ol class="steps" id="steps"></ol><p class="note" id="small"></p></div></section>
+<section><div class="in"><h2>What works</h2><p>Companies, not people, because one answer stops the whole company. The rows with meetings stand on top.</p><div id="tables"></div></div></section>
+<section><div class="in"><h2>Sending health</h2><p id="health"></p><div class="scroll"><table><thead><tr><th style="width:44%">Campaign or mailbox</th><th class="r">Sent</th><th class="r">Bounced</th><th class="r">Asked to stop</th><th class="r">Answered</th><th style="width:24%">What to do</th></tr></thead><tbody id="sending"></tbody></table></div></div></section>
+<script>
+{
+const R = D.results, T = R.total, C = [['sent', 'Written to'], ['answered', 'Answered'], ['open door', 'Open door'], ['meeting', 'Meeting'], ['held', 'We met']];
+head('Results', 'Which signal, position and country leads to a meeting, and if the mailboxes are still healthy.');
+$('lead').textContent = `${fmt(R.written)} sets of texts written, ${fmt(R.approved)} approved${R.approved ? `, ${pc(R.as_written, R.approved)}% of them without a change by you` : ''}. Earlier lemlist campaigns are not in these numbers.`;
+const SAY = ['In lemlist, or by hand on LinkedIn.', 'Any answer, but not out of office.', 'Wants to talk, asks something, or names a colleague.', 'Planned, held or missed.', 'The number that counts.'];
+$('steps').append(...C.map(([k, n], i) => el('li', T[k] ? {} : {class: 'off'}, el('i', {}, String(i + 1)), el('div', {class: 'num'}, fmt(T[k])), el('b', {}, n), el('p', {}, SAY[i]))));
+$('small').textContent = T.sent < 100 ? `${fmt(T.sent)} of 100 companies. Below 100 the differences are luck, so don’t change the plan yet.` : 'Enough companies to compare. Change one thing at a time.';
+if (!T.sent) $('tables').append(el('p', {style: 'margin-top:20px'}, 'Nothing yet. The first company stands here after its texts went to lemlist or out by hand.'));
+else $('tables').append(...Object.entries(R.groups).map(([name, rows]) => el('div', {class: 'scroll', style: 'margin-top:28px'}, el('table', {}, el('thead', {}, el('tr', {}, el('th', {style: 'width:34%'}, name), ...C.map(([, n]) => el('th', {class: 'r'}, n)))), el('tbody', {}, ...(rows.length ? rows.map(r => el('tr', {}, el('td', {}, el('b', {}, r.name)), ...C.map(([k]) => el('td', {class: 'r'}, fmt(r[k]), k !== 'sent' && r[k] ? el('small', {}, `${pc(r[k], r.sent)}%`) : '')))) : [el('tr', {}, el('td', {colspan: '6'}, 'Nothing yet.'))]))))));
+const bad = D.sending.filter(s => s.over.length).length;
+$('health').textContent = `The last ${D.days} days in lemlist. The stop line is ${D.lines.bounced}% bounced or ${D.lines.stopped}% asked to stop, from ${D.min_sent} emails on. ` + (D.sending.length ? `${bad ? `${fmt(bad)} crossed it.` : 'Nobody crossed it.'} Counted on ${day(D.sending[0].at)}.` : 'Not counted yet.') + ' The warm-up score is only in lemlist: use mailboxes with 90 or more.';
+$('sending').append(...D.sending.filter(s => s.value !== '-').sort((a, b) => b.over.length - a.over.length).map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, s.kind === 'campaign' ? `Campaign${s.status ? ', ' + s.status : ''}` : 'Mailbox')), ...['sent', 'bounced', 'stopped', 'replied'].map(k => el('td', {class: 'r'}, fmt(s[k]))), el('td', {}, s.over.length ? [chip('look', s.kind === 'campaign' && s.status !== 'running' ? 'Don’t start it again' : 'Pause it in lemlist')].concat(el('small', {}, s.over.join('. '))).reduce((a, x) => (a.append(x), a), el('div', {})) : s.sent < D.min_sent ? 'Too few to say' : 'Fine'))));
+if (!D.sending.length) $('sending').append(el('tr', {}, el('td', {colspan: '6'}, 'Nothing yet.')));
+}
+</script>

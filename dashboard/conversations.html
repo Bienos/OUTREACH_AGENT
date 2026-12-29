@@ -1,0 +1,45 @@
+<style>
+.talk textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;font:16px/1.5 var(--body);color:var(--navy);background:var(--white);border:2px solid var(--line);border-radius:0;resize:vertical;field-sizing:content;min-height:80px}
+.talk label{display:block;font-size:14px;font-weight:700;color:var(--navy)}.line form.talk{display:flex;align-items:end;gap:14px}.line form.talk label{flex:1 1 180px}.line form.talk label.wide{flex:1 1 100%}.line form.talk label input,.line form.talk label select{width:100%;margin-top:6px}
+.copy{white-space:pre-wrap;background:var(--blue-tint);padding:14px 18px;margin-top:8px;color:var(--navy);overflow-wrap:anywhere}.said{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--navy);margin-top:12px}
+.more.go{background:var(--pink-hover);color:var(--white)}.fix{background:var(--peach);padding:14px 18px;color:var(--navy);margin-top:14px}.fix ul,.plainlist{margin:6px 0 0;padding-left:18px}
+.go2{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:18px}details{margin-top:14px}summary{cursor:pointer;color:var(--navy);font-weight:700;padding-block:8px}.small2 form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.small2 input,.small2 select{width:auto;margin:0;height:44px}.small2 .more{margin:0;padding:10px 14px}
+</style>
+<section id="list"><div class="in"><h2>Answers</h2><p id="lead"></p><ul class="lines" id="answers"></ul><details id="olddone"><summary>Done</summary><ul class="plainlist" id="done"></ul></details></div></section>
+<section id="meetings"><div class="in"><h2>Meetings</h2><p>Write down a meeting when they chose a time. The page before the call is made from what we have.</p>
+  <form class="filters" method="post" action="/do" id="new"></form><ul class="lines" id="meets"></ul></div></section>
+<section id="dates"><div class="in"><h2>Every company has one next date</h2><p id="due"></p><div class="scroll"><table class="cards small2"><thead><tr><th style="width:24%">Company</th><th>State</th><th style="width:16%">Next date</th><th style="width:42%">Change it</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <h3 style="margin-top:36px">Add a company by hand</h3><form class="filters" method="post" action="/do" id="put"></form></div></section>
+<script>
+{
+head('Conversations', 'Who answered, what to say next, and when to come back. The answers are drafts for you to copy. Nothing is sent from here.');
+const K = D.kinds, hid = o => Object.entries(o).map(([name, value]) => el('input', {type: 'hidden', name, value})), form = (cls, o, ...kids) => el('form', {method: 'post', action: '/do', class: cls}, ...hid(o), ...kids);
+const pick = (name, list, now, label) => { const s = el('select', {name, 'aria-label': label}, ...list.map(([v, t]) => el('option', {value: v}, t))); s.value = now; return s; };
+const area = (name, value, ph = '') => { const t = el('textarea', {name, placeholder: ph, rows: '3'}); t.value = value; return t; };
+const copyable = t => { const b = el('button', {class: 'more', type: 'button', style: 'margin-top:8px'}, 'Copy'); b.addEventListener('click', () => navigator.clipboard.writeText(t).then(() => b.textContent = 'Copied')); return el('div', {}, el('div', {class: 'copy'}, t), b); };
+const firm = r => r.known === false ? r.company : el('a', {href: '/companies/' + encodeURIComponent(r.account_id)}, r.company);
+$('lead').textContent = D.open ? `${fmt(D.open)} open. Answer the same day, the question first.` : 'No open answers. New ones come in every hour.';
+$('answers').append(...D.replies.map(r => { const [name, say] = K[r.kind];
+  return el('li', {class: 'card line'}, el('div', {}, el('h3', {}, `${r.first} ${r.last}`.trim() || r.email, ', ', firm(r)), el('small', {}, `${r.channel}, ${day(r.at)}, ${r.campaign}`), el('p', {style: 'margin-top:12px'}, chip(r.kind === 'read' || r.kind === 'stop' ? 'look' : 'good', name)), el('p', {class: 'said'}, r.text || r.preview || 'No text came with it.'),
+      r.inside.length ? el('div', {class: 'fix'}, el('b', {}, r.kind === 'stop' ? 'Do this in lemlist now: block this person, and pause everyone there' : 'Pause these people in lemlist'), el('ul', {}, ...r.inside.map(x => el('li', {}, x)))) : r.kind === 'stop' ? el('div', {class: 'fix'}, 'Block this person in lemlist too. This tool may not change lemlist.') : '', r.known ? '' : el('div', {class: 'fix'}, 'We don’t know this company, so no state was saved.')),
+    el('div', {}, el('b', {style: 'color:var(--navy)'}, 'What to do'), el('p', {}, say), r.answer ? copyable(r.answer) : ''),
+    form('talk', {do: 'reply', id: r.id}, el('label', {class: 'wide'}, 'The whole answer', area('text', r.text, 'lemlist gives only the first words. Paste the rest here, then the kind is worked out again.')), el('label', {}, 'Kind', pick('kind', Object.entries(K).map(([k, v]) => [k, v[0]]), r.kind, 'Kind')), el('label', {}, 'Note', el('input', {name: 'note', value: r.note, maxlength: '1000'})), el('button', {class: 'more'}, 'Save'), el('button', {class: 'more go', name: 'done', value: '1'}, 'Answered, done')));
+}));
+D.done.length ? $('done').append(...D.done.map(r => el('li', {}, `${r.first} ${r.last}, ${r.company}: ${K[r.kind][0]}, ${short(r.at)}`))) : $('olddone').remove();
+const firms = [['', 'Choose a company'], ...D.firms], L = (t, x) => el('label', {}, t, x);
+$('new').append(...hid({do: 'meet'}), L('Company', pick('account', firms, '', 'Company')), L('With', el('input', {name: 'name', maxlength: '200', required: ''})), L('Day', el('input', {name: 'day', type: 'date', required: ''})), L('Time and time zone', el('input', {name: 'clock', maxlength: '40', placeholder: '14:00 London'})), el('button', {class: 'more'}, 'Add the meeting'));
+const S = {booked: 'Planned', held: 'We met', missed: 'Nobody came', cancelled: 'Cancelled'};
+$('meets').append(...D.meetings.map(m => { const p = m.prep, li = (t, xs) => xs.length ? [el('dt', {}, t), el('dd', {}, el('ul', {class: 'plainlist'}, ...xs.map(x => el('li', {}, x))))] : [];
+  return el('li', {class: 'card line'}, el('div', {}, el('h3', {}, firm(m)), el('small', {}, `${day(m.day)}${m.clock ? ', ' + m.clock : ''}, with ${m.name || 'nobody named'}`), el('p', {style: 'margin-top:12px'}, chip(m.state === 'booked' ? 'good' : 'off', S[m.state])),
+      p ? el('dl', {}, ...(p.signal ? [el('dt', {}, 'Why we talk'), el('dd', {}, link(p.link, p.signal), el('small', {}, day(p.signal_date)))] : []), ...li('What we wrote', p.wrote.map(x => `${short(x.at)}: ${x.text}`)), ...li('What they said', p.said.map(x => `${x.name}: ${x.text}`)), ...(p.offer ? [el('dt', {}, 'One piece of work to offer'), el('dd', {}, p.offer)] : []), ...li('Three questions', p.questions), el('dt', {}, 'Careful'), el('dd', {}, p.careful)) : ''),
+    el('div', {}, p ? [['Same hour: confirm', p.agenda], ['The day before', p.reminder], ['Nobody joins', p.missed]].map(([t, x]) => el('details', {}, el('summary', {}, t), copyable(x))).reduce((a, x) => (a.append(x), a), el('div', {})) : '', el('details', {}, el('summary', {}, 'Text for Pipedrive'), copyable(m.log), el('small', {}, m.crm ? `Pipedrive: ${m.crm}` : ''))),
+    form('talk', {do: 'met', id: m.id}, el('label', {class: 'wide'}, 'Notes', area('notes', m.notes, 'Their problem in their words, and what you agreed')), L('What happened', pick('state', Object.entries(S), m.state, 'What happened')), L('Next date', el('input', {name: 'next_at', type: 'date'})), el('button', {class: 'more go'}, 'Save'), D.logging && (!m.crm || m.crm.startsWith('failed')) ? el('button', {class: 'more', name: 'log', value: '1'}, 'Log in Pipedrive') : ''));
+}));
+if (!D.meetings.length) $('meets').append(el('li', {}, 'No meetings yet.'));
+$('due').textContent = D.talks.length ? `${fmt(D.due)} of ${fmt(D.talks.length)} dates are here. The first ones stand on top.` : 'Nothing yet. The first message or answer puts a company here.';
+const states = Object.keys(D.states).map(s => [s, s]);
+$('rows').append(...D.talks.map(t => el('tr', {}, el('td', {}, el('b', {}, firm(t))), el('td', {'data-l': 'State'}, t.state, el('small', {}, t.why)), el('td', {'data-l': 'Next date'}, t.due ? chip('look', short(t.next_at)) : t.next_at ? short(t.next_at) : 'None'),
+  el('td', {}, form('', {do: 'talk', account: t.account_id, why: t.why}, pick('state', [...states, ['free', 'Back to the normal list']], t.state, 'State'), el('input', {name: 'next_at', type: 'date', value: t.next_at, 'aria-label': 'Next date'}), el('button', {class: 'more'}, 'Save'))))));
+$('put').append(...hid({do: 'talk'}), L('Company', pick('account', firms, '', 'Company')), L('State', pick('state', states, 'Talking', 'State')), L('Next date', el('input', {name: 'next_at', type: 'date'})), L('Why', el('input', {name: 'why', maxlength: '500'})), el('button', {class: 'more'}, 'Save'));
+}
+</script>

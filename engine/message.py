@@ -1,0 +1,119 @@
+"""The messages for one person: what the writer may know, and the rules that every text has to pass. The same rules count for the writer and for what Pat changes."""
+import datetime as dt
+import json
+import pathlib
+import re
+
+from . import enrich, outreach, people, score
+from .text import plain
+
+CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "messages.json").read_text())
+FIELDS = CFG["email_fields"] + CFG["linkedin_fields"]
+NEVER, AVOID = ([(re.compile(p, re.I), say) for p, say in CFG[k]] for k in ("never", "avoid"))
+GREETING = re.compile(r"^\s*(hi|hello|dear|hej|hallo|dzień dobry|guten tag)\b", re.I)
+GOODBYE = re.compile(r"(best|best regards|kind regards|regards|thanks|cheers|pozdrawiam|z poważaniem),?\s*(pat\w*)?\s*$", re.I)
+
+
+def route(person: dict, country: str) -> str:
+    """-> email | linkedin | '' . The person's own country decides, and without one there is no email."""
+    where = person.get("country") or ""
+    if person.get("email") and person.get("email_state") == "Verified" and where in enrich.CFG["email_first"]:
+        return "email"
+    return "linkedin" if person.get("linkedin") else ""
+
+
+def _fact(s: dict) -> dict:
+    d = score.day(s["date"])
+    return {"kind": s["short"], "text": s["text"], "exact_words": s["words"], "more": s["body"][:1200], "reported_on": f"{d.day} {d:%B %Y}" if d else "", "link": s["link"]}
+
+
+def case(w: dict) -> dict | None:
+    """Everything the writer may use. w: from company.work_out. None when the line is not Ready or nobody can be reached."""
+    line, best = w["line"], w["best"]
+    if not line or line["state"] != "Ready" or not line["person"] or not best:
+        return None
+    p, a = line["person"], w["account"]
+    way = route(p, line["country"])
+    if not way:
+        return None
+    main, support = outreach.usable(w["now"])
+    more = [s for s in sorted(main + support, key=lambda s: s["date"], reverse=True) if s["id"] != best["id"] and s["proof"] == "Page opened" and s["text"] != best["text"]]
+    first, _, last = p["name"].partition(" ")
+    return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": p["team"] or people.team(p["title"]), "route": way, "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
+            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "position": CFG["positions"].get(p["team"] or people.team(p["title"]), ""),
+            "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "proof": CFG["proof"]}
+
+
+def _all_words(c: dict) -> str:
+    f = " ".join(" ".join(x[k] for k in ("text", "exact_words", "more", "reported_on")) for x in c["facts"])
+    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], *c["proof"], CFG["known_words"]])
+
+
+def words(text: str) -> int:
+    return len(re.findall(r"[\w'’&/-]+", text))
+
+
+def unknown_names(text: str, known: str) -> list[str]:
+    """Names and numbers in a text that the facts do not hold."""
+    have = plain(known)
+    out = [n for n in re.findall(r"\d[\d.,]*", text) if not re.search(rf"(?<!\d){re.escape(n.rstrip('.,'))}(?!\d)", known)]
+    for sentence in re.split(r"(?<=[.?!:])\s+|\n+", text):
+        for w in re.findall(r"(?<=\s)[^\W\d_][\w&-]*", sentence):                     # the first word of a sentence always has a capital
+            bare = plain(re.sub(r"['’]s$", "", w))
+            if w[0].isupper() and len(w) > 1 and bare not in have and not (len(bare) > 5 and bare[:-2] in have):      # Polish changes the end of a name
+                out.append(w)
+    return list(dict.fromkeys(out))
+
+
+def check(fields: dict, c: dict) -> dict:
+    """-> {'stop': [...], 'look': [...]}. stop: may not be approved. look: Pat should read it."""
+    stop, look, known = [], [], _all_words(c)
+    need = FIELDS if c["route"] == "email" else CFG["linkedin_fields"]
+    for f in FIELDS:
+        t, name = (fields.get(f) or "").strip(), CFG["names"][f]
+        if f not in need:
+            if t:
+                stop.append(f"{name}: no email to this person, so it has to stay empty")
+            continue
+        if not t:
+            stop.append(f"{name}: is empty")
+            continue
+        stop += [f"{name}: {say}" for p, say in NEVER if p.search(t)]
+        look += [f"{name}: {say}" for p, say in AVOID if p.search(t)]
+        low, high = CFG["words"].get(f, (0, 999))
+        n = words(t)
+        if not low <= n <= high:
+            look.append(f"{name}: {n} words, it should have {low} to {high}")
+        if f == "liConnect" and len(t) > CFG["note_letters"]:
+            stop.append(f"{name}: {len(t)} letters, LinkedIn takes {CFG['note_letters']}")
+        if t.count("?") > 1:
+            look.append(f"{name}: more than one question")
+        if f in ("sigBody1", "sigBody2", "sigBody3"):
+            if GREETING.search(t) or GOODBYE.search(t):
+                look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
+            if "?" not in t:
+                look.append(f"{name}: no question")
+        if strange := unknown_names(t, known):
+            look.append(f"{name}: not in our facts: {', '.join(strange[:5])}")
+    if c["route"] == "email" and "codest" not in (fields.get("sigBody1") or "").lower():
+        look.append("Email 1: does not say who we are")
+    return {"stop": stop, "look": look}
+
+
+def copied(uses: list[dict], c: dict) -> list[str]:
+    """What the texts rest on. Words that are not really in the facts are a problem."""
+    squash = lambda s: "".join(x for x in plain(s) if x.isalnum())
+    have = squash(" ".join(" ".join(x[k] for k in ("text", "exact_words", "more")) for x in c["facts"]))
+    bad = [u["words"] for u in uses if len(squash(u["words"])) < 8 or squash(u["words"]) not in have]
+    return (["The writer named no fact"] if not uses else []) + [f"Not in the source: “{b[:120]}”" for b in bad]
+
+
+def html(text: str) -> str:
+    """The form that the lemlist template expects."""
+    t = text.strip().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return re.sub(r"\n", "<br>", re.sub(r"\n\s*\n", "<br><br>", t))
+
+
+def too_old(made_at: str, today: dt.date) -> bool:
+    d = score.day(str(made_at)[:10])
+    return not d or (today - d).days > CFG["expires_days"]

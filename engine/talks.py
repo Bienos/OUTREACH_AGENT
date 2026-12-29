@@ -1,0 +1,90 @@
+"""What happens after the first message: which kind of answer it was, the state of the company with its next date, the ready answers and the page for a meeting. Rules only, no AI, and nothing is sent."""
+import datetime as dt
+import json
+import pathlib
+import re
+
+from .text import day
+
+CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "talks.json").read_text())
+KINDS = {k: {**v, "find": re.compile(v["words"], re.I) if v["words"] else None} for k, v in CFG["kinds"].items()}
+WANTS = {"meeting", "rates", "question", "colleague"}                                  # an answer that opens a door
+QUOTED = re.compile(r"^\s*(>|on .{5,120} wrote:|am .{5,120} schrieb|w dniu .{5,120} napisał|den .{5,120} skrev|-{2,} ?original|from:|von:|od:|från:)", re.I)
+
+
+def own_words(text: str) -> str:
+    """Only what they wrote. Our own message below it holds 'unsubscribe' and would look like a stop."""
+    out = []
+    for line in (text or "").splitlines():
+        if QUOTED.match(line):
+            break
+        out.append(line)
+    return "\n".join(out).strip()
+
+
+def sort(text: str, whole: bool = False) -> str:
+    """-> the kind of answer. whole: the complete answer and not only its first words. Without a clear word it stays 'read'."""
+    t = own_words(text)
+    hit = next((k for k, v in KINDS.items() if v["find"] and v["find"].search(t)), "read")
+    if not whole and hit not in ("stop", "away") and len(t) < CFG["short_reply"]:      # 'Hi,' or 'No' cut off after the first line says nothing
+        return "read"
+    return hit
+
+
+def next_day(state: str, today: dt.date, days: int | None = None) -> str:
+    n = CFG["states"][state]["days"] if days is None else days
+    return (today + dt.timedelta(days=n)).isoformat() if n else ""
+
+
+def put(db, account: str, state: str, today: dt.date, why: str = "", next_at: str = "", who: str = "rules", days: int | None = None) -> bool:
+    """Saves the state of one company. The rules never undo 'Never again', a meeting, or a rest that Pat chose."""
+    old = db.execute("select state, by_who, next_at from talks where account_id = ?", (account,)).fetchone()
+    if who == "rules" and old and (old["state"] == "Never again" or (old["state"] in ("Meeting set", "After the meeting") and state != "Never again")):
+        return False
+    if state not in CFG["states"] or not db.execute("select 1 from accounts where id = ?", (account,)).fetchone():
+        return False
+    db.execute("insert into talks(account_id, state, next_at, why, by_who) values (?,?,?,?,?) on conflict (account_id) do update set state = excluded.state, next_at = excluded.next_at, why = excluded.why, by_who = excluded.by_who, at = current_timestamp",
+               (account, state, next_at or next_day(state, today, days), why[:500], who))
+    return True
+
+
+def holds(talk: dict | None, today: dt.date) -> tuple[str, str] | None:
+    """-> (state on the Outreach page, why) as long as nobody there may get a cold message"""
+    h = talk and CFG["states"].get(talk["state"], {}).get("holds")
+    if not h:
+        return None
+    if talk["state"] == "Resting":
+        d = day(talk["next_at"])
+        if not d or d <= today:
+            return None                                                                # their date is here
+        return h[0], f"{h[1]} until {d:%-d %B %Y}" + (f": {talk['why']}" if talk["why"] else "") + "."
+    return h[0], h[1]
+
+
+def tick(db, today: dt.date) -> int:
+    """No answer until the date: the company rests."""
+    late = [r[0] for r in db.execute("select account_id from talks where state = 'In sequence' and next_at < ?", (today.isoformat(),))]
+    for a in late:
+        put(db, a, "Resting", today, "No answer to our messages")
+    return len(late)
+
+
+def fill(text: str, **words) -> str:
+    """Known words go in, unknown ones stay in [brackets] for Pat."""
+    for k, v in words.items():
+        text = text.replace("{" + k + "}", v or f"[{k}]")
+    return text
+
+
+def answer(kind: str, first: str, country: str = "", offer: str = "") -> str:
+    a = CFG["answers"].get(kind)
+    return fill(a["pl" if country == "Poland" else "en"], first=first, offer=offer[:1].lower() + offer[1:]) if a else ""
+
+
+def prepare(meeting: dict, line: dict | None, replies: list[dict], texts: list[dict]) -> dict:
+    """One page before the call. Only what we have, nothing is made up."""
+    line, m, first = line or {}, CFG["meeting"], (meeting["name"].split() or [""])[0]
+    return {"signal": line.get("happened", ""), "signal_date": line.get("date", ""), "link": line.get("link", ""), "offer": line.get("offer", ""), "ask": line.get("ask", ""),
+            "said": [{"at": r["at"][:10], "name": f"{r['first']} {r['last']}".strip(), "text": own_words(r["text"] or r["preview"])} for r in replies],
+            "wrote": [{"at": t["sent_at"][:10], "text": json.loads(t["fields"]).get("sigBody1") or json.loads(t["fields"]).get("liMessage", "")} for t in texts if t["sent_at"]],
+            "questions": m["questions"], "careful": m["careful"], **{k: fill(m[k], first=first, time=meeting["clock"]) for k in ("agenda", "reminder", "missed", "after")}}

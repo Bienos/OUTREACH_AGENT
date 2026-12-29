@@ -1,0 +1,165 @@
+"""What the buttons on the pages Messages and Conversations do. Everything is saved in our own database. Nothing here talks to lemlist, Pipedrive or anyone else."""
+import datetime as dt
+import json
+
+from engine import company, message, talks
+from engine.text import day, slug
+
+from . import lemlist, store
+
+MAX = 3000
+
+
+def _message(db, f) -> dict | None:
+    m = db.execute("select * from messages where id = ?", (int(f["id"]) if f.get("id", "").isascii() and f.get("id", "").isdigit() else 0,)).fetchone()
+    return m and dict(m)
+
+
+def _changed(f, m) -> bool:
+    """Somebody else changed the texts after this page was opened."""
+    return f.get("made_at") != str(m["made_at"]) or f.get("state") != m["state"]
+
+
+def save(db, f, today, approve=False) -> str:
+    m = _message(db, f)
+    if not m or m["state"] not in ("draft", "needs pat", "approved") or _changed(f, m):
+        return "These texts have changed in the meantime."
+    given, old = json.loads(m["given"]), json.loads(m["fields"])
+    fields = {k: f.get(k, "" if k in f else old.get(k, "")).replace("\r\n", "\n").strip()[:MAX] for k in message.FIELDS}
+    r = message.check(fields, given)
+    if approve and message.too_old(m["made_at"], today):
+        return "Not approved. The texts are too old, let them be written again."
+    if approve:
+        d = db.execute("select d.decision, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.account_id = ?", (m["account_id"],)).fetchone()
+        if not d or d["decision"] != "approve" or d["person"] != m["person"]:
+            return "Not approved. First approve this person on the Outreach page."
+    say, approve = ("Saved, but not approved. " + ". ".join(r["stop"][:4]) + ".", False) if approve and r["stop"] else ("", approve)
+    problems = r["stop"] + r["look"] + ([p for p in json.loads(m["problems"]) if p.startswith("Not ")] if fields == old else [])
+    with db:
+        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp" if approve else "''") + " where id = ?",
+                   (json.dumps(fields, ensure_ascii=False), json.dumps(problems, ensure_ascii=False), "approved" if approve else "needs pat" if problems else "draft", m["id"]))
+    return say
+
+
+def approve(db, f, today) -> str:
+    return save(db, f, today, True)
+
+
+def again(db, f, today) -> str:
+    m = _message(db, f)
+    if not m or m["state"] not in ("draft", "needs pat", "approved", "old") or m["sent_at"]:
+        return "These texts can’t be written again."
+    with db:
+        db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = ? where id = ?", (f.get("note", "")[:500], m["id"]))
+    return ""
+
+
+def back(db, f, today) -> str:
+    """Takes an approval back, as long as nobody was added."""
+    with db:
+        n = db.execute("update messages set state = 'draft', approved_at = '' where id = ? and state = 'approved'", ((_message(db, f) or {}).get("id", 0),)).rowcount
+    return "" if n else "Too late, this one is already on its way."
+
+
+def linkedin(db, f, today) -> str:
+    """Pat did a LinkedIn step by hand and tells us."""
+    m, step = _message(db, f), f.get("step", "")
+    order = {"": 0, "invited": 1, "written": 2, "left": 3}
+    if not m or step not in ("invited", "written", "left") or order[step] <= order[m["linkedin"]] or m["state"] not in ("approved", "in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "email"):
+        return "This step is not possible now."
+    with db:
+        db.execute("update messages set linkedin = ? where id = ?", (step, m["id"]))
+        if step != "left":
+            db.execute("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", (m["account_id"], m["person"], "written", today.isoformat(), "LinkedIn, by hand", "Messages page"))
+        if m["state"] == "approved":
+            db.execute("update messages set state = 'by hand', sent_at = ? where id = ?", (today.isoformat(), m["id"]))
+            if step != "left":
+                talks.put(db, m["account_id"], "In sequence", today, "Written to on LinkedIn")
+    company.refresh(db, m["account_id"], today)
+    return ""
+
+
+def settle(db, f, today) -> str:
+    """lemlist gave no clear answer. Pat looked and says whether the person is there."""
+    m = _message(db, f)
+    if not m or m["state"] != "sending" or f.get("there") not in ("yes", "no"):
+        return "Nothing to settle here."
+    with db:
+        if f["there"] == "yes":
+            db.execute("update messages set state = 'in lemlist', note = '' where id = ?", (m["id"],))
+            talks.put(db, m["account_id"], "In sequence", today, "Added to lemlist")
+        else:
+            db.execute("update messages set state = 'draft', approved_at = '', sent_at = '', note = '' where id = ?", (m["id"],))
+    return ""
+
+
+def reply(db, f, today) -> str:
+    """Pat pasted the whole answer, corrected its kind, or is done with it."""
+    r = db.execute("select * from replies where id = ?", (f.get("id", ""),)).fetchone()
+    if not r:
+        return "This answer is not here any more."
+    text, kind = f.get("text", r["text"])[:20000], f.get("kind", "")
+    if kind and kind not in talks.KINDS:
+        return "This kind does not exist."
+    by = "Pat" if kind and (kind != r["kind"] or r["kind_by"] == "Pat") else "rules"
+    if by == "rules" and text.strip() and text != r["text"]:
+        kind = talks.sort(text, True)
+    kind = kind or r["kind"]
+    with db:
+        db.execute("update replies set text = ?, kind = ?, kind_by = ?, note = ?, state = ? where id = ?", (text, kind, by, f.get("note", r["note"])[:1000], "done" if f.get("done") else "open", r["id"]))
+        if kind != r["kind"]:
+            if r["kind"] == "stop":                                                    # the rules read it wrong: only our own block goes, never one from lemlist or a file
+                db.execute("delete from blocks where source = 'Answer in lemlist' and value in (?, ?)", ((r["email"] or "-").lower(), slug(r["linkedin"]) or "-"))
+            lemlist.took(db, r["account_id"], {**dict(r), "kind": kind}, today)
+    if r["account_id"] and kind != r["kind"]:
+        company.refresh(db, r["account_id"], today)
+    return ""
+
+
+def talk(db, f, today) -> str:
+    a, state, at = f.get("account", ""), f.get("state", ""), f.get("next_at", "")
+    if state == "free":                                                                # the date is here and Pat wants the company back in the normal list
+        with db:
+            db.execute("delete from talks where account_id = ?", (a,))
+    elif at and not day(at):
+        return "This is not a date."
+    else:
+        with db:
+            if not talks.put(db, a, state, today, f.get("why", ""), at, "Pat"):
+                return "This company or state does not exist."
+    company.refresh(db, a, today)
+    return ""
+
+
+def meet(db, f, today) -> str:
+    a, d = f.get("account", ""), f.get("day", "")
+    if not day(d) or not db.execute("select 1 from accounts where id = ?", (a,)).fetchone():
+        return "A meeting needs a company and a date."
+    with db:
+        db.execute("insert into meetings(account_id, person, name, day, clock) values (?,?,?,?,?)", (a, f.get("person", "")[:300], f.get("name", "")[:200], d, f.get("clock", "")[:40]))
+        talks.put(db, a, "Meeting set", today, f.get("name", ""), d, "Pat")
+    company.refresh(db, a, today)
+    return ""
+
+
+def met(db, f, today) -> str:
+    m = db.execute("select * from meetings where id = ?", (int(f["id"]) if f.get("id", "").isascii() and f.get("id", "").isdigit() else 0,)).fetchone()
+    state, nxt = f.get("state", ""), f.get("next_at", "")
+    if not m or state not in ("booked", "held", "missed", "cancelled") or (nxt and not day(nxt)):
+        return "This is not possible."
+    with db:
+        db.execute("update meetings set state = ?, notes = ?" + (", crm = 'asked'" if f.get("log") and (m["crm"] in ("", "asked") or m["crm"].startswith("failed")) else "") + " where id = ?", (state, f.get("notes", m["notes"])[:8000], m["id"]))
+        if state != m["state"] or nxt:
+            after = {"held": "After the meeting", "missed": "Talking", "cancelled": "Talking", "booked": "Meeting set"}[state]
+            talks.put(db, m["account_id"], after, today, {"held": "Do what you agreed", "missed": "Nobody joined. Offer two new times", "cancelled": "Cancelled. Ask for a new time", "booked": m["name"]}[state], nxt or (m["day"] if state == "booked" else ""), "Pat", {"missed": 1, "cancelled": 1}.get(state))
+    company.refresh(db, m["account_id"], today)
+    return ""
+
+
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+
+
+def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
+    """-> (what went wrong or '', the page to go back to)"""
+    do, page = DO.get(form.get("do", ""), (None, "/messages"))
+    return (do(db, form, today or dt.date.today()) if do else "This button does not exist.", page)

@@ -1,5 +1,8 @@
 """python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, once a day look in Pipedrive and lemlist, then write one line per company (close)
 python3 run.py search|match|check|guard|close|status
+python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to one campaign that is not running (off in config/lemlist.json)
+python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
+python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
@@ -15,7 +18,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import checker, closer, guard, matcher, reader_ai, searcher, store
+from agents import checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
 from engine import company, example, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -35,7 +38,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db = store.connect(server or str(file))
-    if server and what in ("search", "match", "check", "guard", "close", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "match", "check", "guard", "close", "lemlist", "write", "log", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -72,6 +75,12 @@ if __name__ == "__main__":
         raise SystemExit
     if what in ("close", "once"):
         print("Closer  ", closer.run(db), flush=True)
+    if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
+        print("Lemlist ", lemlist.run(db), flush=True)
+    if what in ("write", "once"):
+        print("Writer  ", writer.run(db, int(os.environ.get("WRITER_LIMIT") or 0)), dict(writer.USED), flush=True)
+    if what in ("log", "once"):
+        print("Log     ", crm.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)

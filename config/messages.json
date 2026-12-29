@@ -1,0 +1,42 @@
+{
+  "about": "How the messages are written and checked. Lengths are words, liConnect is characters. 'never' stops an approval, 'avoid' is only pointed out. The writer runs only for people Pat approved on the Outreach page.",
+  "sender": "Pat from The Codest",
+  "expires_days": 7,
+  "tries": 2,
+  "facts": 2,
+  "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3"],
+  "linkedin_fields": ["liConnect", "liMessage", "callLine"],
+  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "liConnect": "LinkedIn note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
+  "words": {"sigSubject": [3, 7], "sigBody1": [50, 80], "sigBody2": [40, 70], "sigBody3": [25, 45], "liMessage": [8, 50], "callLine": [10, 60]},
+  "note_letters": 200,
+  "about_positions": "The same signal, seen from the reader's chair. The writer uses the line of the reader's team to choose what the offer and the question are about. It is a direction, never a fact about them.",
+  "positions": {
+    "C-Level Technology": "Decides on technology for the whole company. Talk about the result and what stays under their control. Ask what comes first or who decides.",
+    "Engineering Leadership": "Leads the engineers who would work next to us. Talk about one piece of work and how it is handed over. Ask which part waits.",
+    "Engineering Management": "Leads one team. Talk about one feature or one backlog of that team. Ask about the work, not about budgets.",
+    "Digital Transformation": "Runs the change programme. Talk about one phase or one move with a date. Ask which step is hardest to staff.",
+    "IT Delivery & Operations": "Has to keep systems running during the change. Talk about links between systems, moving data and testing. Ask who covers that part.",
+    "Procurement & Vendor Management": "Chooses and adds suppliers. Do not explain technology. Say which kind of work we offer and ask how suppliers for this project are chosen or added.",
+    "Product Leadership": "Decides what gets built. Talk about what users get and when. Ask what has to be ready first.",
+    "AI, Data & Cloud": "Leads data and AI work. Talk about one use case from test to daily use, or one data move. Ask which process comes first.",
+    "Security, Risk & Compliance": "Owns the rules the systems must meet. Talk about one change built and tested before the date. Ask if that work is staffed."
+  },
+  "polish_in": ["Poland"],
+  "proof": [],
+  "about_proof": "Client names and results that may be written, each one cleared by sales leadership. Empty: the writer names no client and no result.",
+  "never": [
+    ["\\b(MUFG|Allegro)\\b", "This client may never be named"],
+    ["https?://|www\\.", "No links in a first message"],
+    ["[{}]", "Curly brackets would break the text in lemlist"],
+    ["ISO ?27001|certificate|certified", "We may not claim a certificate"],
+    ["\\b(our|a) (clients?|customers?) (tell|told|say|said|saw|got|cut)|we['’]ve seen|we have seen", "Experience that nobody cleared"]
+  ],
+  "avoid": [
+    ["—", "Long dash"], ["!", "Exclamation mark"],
+    ["\\b(seamless|robust|leverage|unlock|empower|streamline|cutting-edge|innovative|world-class|top-notch|trusted partner|digital transformation|journey|guaranteed?|always)\\b", "Sales word"],
+    ["hope this finds you|came across|following up|quick question|circling back|reaching out", "Standard phrase"],
+    ["\\bnot (just|only)\\b.{0,60}\\bbut\\b", "“Not just, but”"],
+    ["you are struggling|you're struggling|struggling to", "A guess about their problem"]
+  ],
+  "known_words": "The Codest Pat LinkedIn AI IT CTO CIO CEO VP EU UK English Polish Pan Pani Pana Panem Panie Panią Państwo Państwa Państwem Państwu Dzień Monday Tuesday Wednesday Thursday Friday January February March April May June July August September October November December"
+}

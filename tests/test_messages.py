@@ -1,0 +1,302 @@
+import datetime as dt
+import json
+import unittest
+from unittest import mock
+
+import requests
+
+from agents import closer, desk, lemlist, store, writer
+from engine import company, dashboard, message, talks
+
+from .test_agents import DAY, db, feed, go
+
+FACT = "We are replacing our core banking system"
+GOOD = {
+    "sigSubject": "The new core banking system",
+    "sigBody1": "Northmoor Bank is replacing its core banking system, and a move like that usually comes with a lot of careful checking next to the daily work.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work next to your engineers.\n\nWhich system still has to move?",
+    "sigBody2": "One part we could take is the account check. We would move a sample of accounts, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nIs that work already covered?",
+    "sigBody3": "If the move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
+    "liConnect": "Hi Anna, I read about the new core banking system and would like to follow how it goes.",
+    "liMessage": "Thanks for connecting. Is your own team moving the accounts, or do you bring people in for that part?",
+    "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
+USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.d = db()
+        go(self.d, own=feed(FACT))
+        self.person()
+        self.d.execute("insert into company_checks values ('A1', ?)", (DAY.isoformat(),))
+        closer.run(self.d, DAY)
+        self.assertTrue(closer.decide(self.d, "A1", "C1", "approve", ""))
+
+    def person(self, i="C1", country="United Kingdom", title="Chief Technology Officer", state="Verified"):
+        self.d.execute("insert into people(id, account_id, first, last, title, country, linkedin, email, email_state) values (?,'A1','Anna','Reed',?,?,?,?,?)", (i, title, country, f"https://www.linkedin.com/in/{i.lower()}", f"{i.lower()}@northmoor.example", state))
+
+    def write(self, fields=GOOD, uses=USES, wrong=(), limit=5, today=DAY):
+        self.asked = []
+        def ask(system, content, form, key):
+            self.asked.append((system, content))
+            return {"wrong": list(wrong)} if form is writer.LOOK else {**fields, "uses": uses}
+        return writer.run(self.d, limit, today, ask, "key")
+
+    def m(self): return dict(self.d.execute("select * from messages order by id desc").fetchone())
+    def form(self, do, **k): m = self.m(); return {"do": do, "id": str(m["id"]), "made_at": str(m["made_at"]), "state": m["state"], **json.loads(m["fields"]), **k}
+    def act(self, do, **k): return desk.act(self.d, self.form(do, **k), DAY)[0]
+
+
+class Writing(Base):
+    def test_only_approved_people_get_texts_and_only_when_it_is_switched_on(self):
+        self.assertEqual(self.write(limit=0)["writer"], "off"); self.assertEqual(self.asked, [])
+        closer.decide(self.d, "A1", "C1", "later", ""); self.assertEqual(self.write()["written"], 0); self.assertEqual(self.asked, [])
+        closer.decide(self.d, "A1", "C1", "approve", ""); self.assertEqual(self.write()["written"], 1)
+        self.assertEqual((self.m()["state"], self.m()["route"], self.m()["approved_at"]), ("draft", "email", ""))
+        self.assertEqual(self.write()["written"], 0); self.assertEqual(self.asked, [])                 # never paid for twice
+
+    def test_the_writer_gets_the_signal_the_position_and_no_ids(self):
+        self.write()
+        for word in (FACT, "Chief Technology Officer", message.CFG["positions"]["C-Level Technology"][:40]): self.assertIn(word, self.asked[0][1])
+        self.assertNotIn("person_id", self.asked[0][1]); self.assertNotIn("@northmoor", self.asked[0][1])
+
+    def test_positions_get_their_own_angle(self):
+        self.assertEqual(set(message.CFG["positions"]) - set(company.people.CFG["why_team"]), set())
+        self.assertEqual(len(set(message.CFG["positions"].values())), len(message.CFG["positions"]))
+
+    def test_what_is_not_proven_goes_to_pat_after_two_tries(self):
+        r = self.write(wrong=[{"sentence": "It ends in May.", "why": "No date in the facts"}])
+        self.assertEqual((r["for Pat to read"], len(self.asked), self.m()["state"]), (1, 4, "needs pat")); self.assertIn("It ends in May", self.m()["problems"])
+        self.assertIn("It ends in May", self.asked[2][1])
+
+    def test_words_that_are_not_in_the_source(self):
+        self.write(uses=[{"sentence": "x", "words": "replacing the payment engine"}]); self.assertIn("Not in the source", self.m()["problems"])
+
+    def test_no_email_outside_the_uk_and_sweden_or_without_a_country(self):
+        for country in ("Germany", ""):
+            self.assertEqual(message.route({"country": country, "email": "a@b.example", "email_state": "Verified", "linkedin": "x"}, "United Kingdom"), "linkedin")
+        self.assertEqual(message.route({"country": "Sweden", "email": "a@b.example", "email_state": "Unverified", "linkedin": ""}, "Sweden"), "")
+
+    def test_the_rules(self):
+        c = message.case(company._open(self.d, "A1", DAY))
+        self.assertEqual(message.check(GOOD, c), {"stop": [], "look": []})
+        def bad(kind, f, text): return " ".join(message.check({**GOOD, f: text}, c)[kind])
+        self.assertIn("never be named", bad("stop", "sigBody2", GOOD["sigBody2"] + " We did it for MUFG."))
+        self.assertIn("No links", bad("stop", "sigBody2", "See https://thecodest.example")); self.assertIn("Curly", bad("stop", "sigBody1", "{{firstName}}"))
+        self.assertIn("empty", bad("stop", "sigBody3", "")); self.assertIn("LinkedIn takes", bad("stop", "liConnect", "a" * 201))
+        self.assertIn("40", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "40 pairs"))); self.assertIn("Klarna", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "what Klarna holds")))
+        self.assertIn("Long dash", bad("look", "liMessage", "One thing — is it covered?")); self.assertIn("greeting", bad("look", "sigBody1", "Hi Anna, " + GOOD["sigBody1"]))
+        self.assertIn("stay empty", " ".join(message.check(GOOD, {**c, "route": "linkedin"})["stop"]))
+
+    def test_a_wrong_key_stops_and_a_busy_service_waits(self):
+        calls = []
+        def no(*a): calls.append(1); raise writer.Refused("answered 401")
+        self.assertIn("401", writer.run(self.d, 5, DAY, no, "key")["stopped"]); self.assertEqual(len(calls), 1)
+        def busy(*a): raise requests.ConnectionError()
+        self.assertEqual(writer.run(self.d, 5, DAY, busy, "key")["no answer"], 1); self.assertEqual(self.d.execute("select count(*) from messages").fetchone()[0], 0)
+
+    def test_an_answer_that_was_cut_off_is_not_used(self):
+        r = mock.Mock(status_code=200, json=lambda: {"stop_reason": "max_tokens", "content": [{"type": "text", "text": "{}"}]})
+        with mock.patch.object(writer.requests, "post", return_value=r), self.assertRaises(ValueError): writer.ask("s", "c", {}, "k")
+
+
+class Approving(Base):
+    def test_change_and_approve(self):
+        self.write()
+        self.assertEqual(self.act("save", sigSubject="Your new core system"), "")
+        m = self.m(); self.assertEqual((json.loads(m["fields"])["sigSubject"], json.loads(m["first"])["sigSubject"], m["state"]), ("Your new core system", GOOD["sigSubject"], "draft"))
+        self.assertEqual(self.act("approve"), ""); m = self.m(); self.assertEqual(m["state"], "approved"); self.assertTrue(m["approved_at"])
+        self.assertEqual(self.act("save", sigSubject="Changed after the yes"), ""); self.assertEqual((self.m()["state"], self.m()["approved_at"]), ("draft", ""))      # a change takes the yes back
+
+    def test_a_forbidden_claim_is_saved_but_never_approved(self):
+        self.write(); self.assertIn("Not named".split()[0].lower(), self.act("approve", sigBody2="We did this for Allegro. Is it covered?").lower())
+        self.assertEqual((self.m()["state"], self.m()["approved_at"]), ("needs pat", "")); self.assertIn("Allegro", self.m()["fields"])
+
+    def test_an_old_page_can_not_overwrite(self):
+        self.write(); old = self.form("save", sigSubject="From the old page"); self.act("approve")
+        self.assertIn("changed", desk.act(self.d, old, DAY)[0]); self.assertEqual(self.m()["state"], "approved")
+
+    def test_the_person_must_still_be_approved(self):
+        self.write(); closer.decide(self.d, "A1", "C1", "skip", ""); self.assertIn("Outreach page", self.act("approve")); self.assertEqual(self.m()["approved_at"], "")
+
+    def test_texts_get_old_and_can_be_written_again(self):
+        self.write(); self.d.execute("update messages set made_at = '2026-12-01 10:00:00'"); self.write(limit=0); self.assertEqual(self.m()["state"], "old")
+        self.assertEqual(self.act("again", note="shorter"), ""); self.write(); self.assertIn("shorter", self.asked[0][1]); self.assertEqual(self.m()["state"], "draft")
+
+    def test_nonsense_does_nothing(self):
+        self.assertTrue(desk.act(self.d, {}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "approve", "id": "x"}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "back", "id": "9"}, DAY)[0])
+
+
+class Fake:
+    """lemlist. It has one way in, 'add', and counts it."""
+    def __init__(self, status="paused", steps=None, **data):
+        self.status, self.data, self.added = status, data, []
+        self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{unsubscribeUrl}}"
+    def get(self, path, **k):
+        x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
+        if isinstance(x, Exception): raise x
+        return x[k["offset"]:k["offset"] + k["limit"]] if "offset" in k else x
+    def add(self, campaign, person):
+        self.added.append(person)
+        if e := self.data.get("error"): raise e
+        return {"_id": "lea_1", "campaignName": "One", **person}
+
+
+def said(i, text, mail="c1@northmoor.example", **k):
+    return {"_id": i, "createdAt": "2026-12-28T09:00:00.000Z", "messagePreview": text, "leadEmail": mail, "leadFirstName": "Anna", "leadLastName": "Reed", "leadCompanyName": "Northmoor Bank", "campaignName": "One", "lead": {"variables": {"linkedinUrl": "https://www.linkedin.com/in/c1"}}, **k}
+
+
+class Adding(Base):
+    ENV = {"LEMLIST_CAMPAIGNS": "modernise=cam_1"}
+    def setUp(self):
+        super().setUp(); self.write(); self.act("approve")
+        on = mock.patch.dict(lemlist.CFG, on=True); on.start(); self.addCleanup(on.stop)
+
+    def go(self, api=None, today=DAY, env=None):
+        self.api = api or Fake(); return lemlist.run(self.d, today, self.api, self.ENV if env is None else env)
+
+    def test_off_means_off(self):
+        with mock.patch.dict(lemlist.CFG, on=False): self.assertEqual(self.go()["adding people"], "off")
+        self.assertEqual(self.go(env={})["adding people"], "off"); self.assertEqual(self.api.added, [])
+        self.assertFalse(json.loads((store.ROOT / "config" / "lemlist.json").read_text())["on"]); self.assertFalse(json.loads((store.ROOT / "config" / "pipedrive.json").read_text())["on"])
+
+    def test_the_signal_chooses_the_campaign(self):
+        self.assertEqual(set(lemlist.GROUP), set(company.score.CFG["kinds"]))
+        self.assertEqual(lemlist.numbers("Capacity = cam_2, ai=cam_4,other=x,leader="), {"capacity": "cam_2", "ai": "cam_4"})
+        r = self.go(env={"LEMLIST_CAMPAIGNS": "ai=cam_4"}); self.assertEqual((self.api.added, self.m()["state"]), ([], "approved")); self.assertIn("Modernise", r["not adding"][0])
+
+    def test_an_approved_person_goes_in_once(self):
+        self.assertEqual(self.go()["added"], 1); p = self.api.added[0]
+        self.assertEqual((p["email"], p["firstName"]), ("c1@northmoor.example", "Anna")); self.assertIn("work.<br><br>I'm Pat", p["sigBody1"])
+        self.assertEqual((self.m()["state"], self.m()["lead_id"]), ("in lemlist", "lea_1"))
+        self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "In lemlist"); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "In sequence")
+        self.assertEqual(self.go()["added"], 0); self.assertEqual(self.api.added, [])
+
+    def test_not_into_a_running_campaign_or_one_without_our_fields(self):
+        for api, why in ((Fake("running"), "running"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}"), "unsubscribe")):
+            self.assertIn(why, self.go(api)["not adding"][0]); self.assertEqual(api.added, [])
+        self.assertEqual(self.m()["state"], "approved")
+
+    def test_everything_is_looked_at_once_more(self):
+        self.go(Fake(**{"v2/unsubscribes/exports/variables": [{"value": "C1@northmoor.example"}]})); self.assertEqual(self.api.added, []); self.assertIn("block list", self.m()["problems"])
+
+    def test_an_old_check_waits(self):
+        self.d.execute("update company_checks set checked_at = '2026-12-26'"); self.assertEqual(self.go()["not ready"], 1); self.assertEqual((self.api.added, self.m()["state"]), ([], "approved"))
+
+    def test_an_answer_comes_before_a_new_message(self):
+        self.go(Fake(emailsReplied=[said("a1", "Thanks, we have our own team for this kind of work")])); self.assertEqual(self.api.added, [])
+        self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "Wait")
+
+    def test_no_clear_answer_is_never_tried_again(self):
+        self.go(Fake(error=lemlist.Unsure("ReadTimeout"))); self.assertEqual((len(self.api.added), self.m()["state"]), (1, "sending"))
+        self.go(); self.assertEqual(self.api.added, []); self.assertEqual(self.act("settle", there="yes"), ""); self.assertEqual(self.m()["state"], "in lemlist")
+
+    def test_a_no_goes_back_to_pat(self):
+        self.go(Fake(error=ValueError("lemlist said no (409): Lead already in other campaign"))); self.assertEqual((self.m()["state"], self.m()["approved_at"]), ("needs pat", "")); self.assertIn("other campaign", self.m()["problems"])
+
+    def test_the_stop_line(self):
+        sent = [{"_id": f"s{n}", "campaignId": "cam_1", "sendUserEmail": "pat@mail.example"} for n in range(60)]
+        r = self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]])); self.assertIn("stop line", r["not adding"][0]); self.assertEqual(self.api.added, [])
+
+    def test_no_more_than_the_week_allows(self):
+        with mock.patch.dict(lemlist.CFG, per_week=0): self.assertEqual(self.go()["added"], 0)
+
+    def test_when_lemlist_does_not_answer_nobody_is_added(self):
+        self.assertIn("failed", self.go(Fake(emailsReplied=RuntimeError("activities answered 500")))["lemlist"]); self.assertEqual(self.api.added, [])
+
+    def test_the_door_can_only_add(self):
+        door, seen = lemlist.Door("https://x.example/"), []
+        door.s.request = lambda how, url, **k: seen.append((how, url, k["params"])) or mock.Mock(status_code=200, json=lambda: {})
+        door.add("cam_1", {}); self.assertEqual(seen, [("POST", "https://x.example/campaigns/cam_1/leads/", {"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"})])
+        door.s.request = lambda *a, **k: mock.Mock(status_code=502)
+        with self.assertRaises(lemlist.Unsure): door.add("cam_1", {})
+
+
+class Answering(Base):
+    def go(self, *replies): return lemlist.run(self.d, DAY, Fake(emailsReplied=list(replies)), {})
+    def state(self): r = self.d.execute("select state, next_at from talks").fetchone(); return tuple(r) if r else None
+
+    def test_kinds_in_several_languages(self):
+        for text, kind in {"Please remove me from this list": "stop", "Bitte entfernen Sie mich": "stop", "Proszę o usunięcie moich danych z bazy": "stop", "I am out of office until 4 January": "away", "Happy to talk next week, does Tuesday work?": "meeting", "Can you share your rates by role please": "rates",
+                           "Please register on our supplier portal first": "way in", "I'm not the right person, please contact Bo": "colleague", "We already have preferred suppliers for this": "covered", "Not now, maybe next year when budgets open": "later", "Thanks but we are not interested": "no", "What exactly do you offer to banks?": "question", "Mamy już dostawców w tym obszarze": "covered"}.items():
+            self.assertEqual(talks.sort(text), kind, text)
+
+    def test_a_few_words_are_not_an_answer(self):
+        for t in ("Hi,", "", "Hello Pat,", "No thanks"): self.assertEqual(talks.sort(t), "read", t)
+        self.assertEqual(talks.sort("No thanks", True), "no")
+
+    def test_our_own_words_below_do_not_count(self):
+        self.assertEqual(talks.sort("What do you charge for a senior developer? What rates?\n\nOn Mon, 28 Dec 2026 at 09:00 Pat wrote:\n> unsubscribe", True), "rates")
+
+    def test_any_answer_stops_the_whole_company(self):
+        self.assertEqual(self.go(said("a1", "Hi,"))["answers"], 1); self.assertEqual(self.state()[0], "Talking"); company.refresh(self.d, "A1", DAY)
+        self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "Ask first"); self.assertNotIn("answers", self.go(said("a1", "Hi,")))
+
+    def test_stop_blocks_the_person(self):
+        self.go(said("a1", "Please remove me from your list")); self.assertEqual({tuple(r) for r in self.d.execute("select kind, value from blocks")}, {("email", "c1@northmoor.example"), ("linkedin", "c1")})
+        desk.act(self.d, {"do": "reply", "id": "a1", "kind": "question"}, DAY); self.assertEqual(self.d.execute("select count(*) from blocks").fetchone()[0], 0); self.assertEqual(self.state()[0], "Talking")
+
+    def test_out_of_office_changes_nothing(self):
+        self.go(said("a1", "Automatic reply: I am out of office")); self.assertIsNone(self.state())
+
+    def test_the_whole_text_is_sorted_again(self):
+        self.go(said("a1", "Hi,")); desk.act(self.d, {"do": "reply", "id": "a1", "kind": "read", "text": "Hi,\nwe have an own team for that."}, DAY)
+        self.assertEqual(self.d.execute("select kind from replies").fetchone()[0], "covered"); self.assertEqual(self.state(), ("Resting", (DAY + dt.timedelta(days=180)).isoformat()))
+
+    def test_a_rest_ends_on_its_date(self):
+        t = {"state": "Resting", "next_at": "2027-01-10", "why": ""}
+        self.assertEqual(talks.holds(t, DAY)[0], "Wait"); self.assertIsNone(talks.holds(t, dt.date(2027, 1, 10)))
+
+    def test_silence_becomes_a_rest(self):
+        talks.put(self.d, "A1", "In sequence", DAY); self.go(); self.assertEqual(self.state()[0], "In sequence")
+        talks.tick(self.d, DAY + dt.timedelta(days=31)); self.assertEqual(self.state()[0], "Resting")
+
+    def test_never_again_stays(self):
+        desk.act(self.d, {"do": "talk", "account": "A1", "state": "Never again"}, DAY); self.go(said("a1", "What exactly do you offer to banks?")); self.assertEqual(self.state()[0], "Never again")
+
+
+class Meeting(Base):
+    def test_from_the_answer_to_the_result(self):
+        self.write(); self.act("approve")
+        with mock.patch.dict(lemlist.CFG, on=True): lemlist.run(self.d, DAY, Fake(), Adding.ENV)
+        lemlist.run(self.d, DAY, Fake(emailsReplied=[said("a1", "Happy to talk, does Tuesday work for you?", createdAt="2026-12-30T09:00:00.000Z")]), {})
+        self.assertEqual(desk.act(self.d, {"do": "meet", "account": "A1", "name": "Anna Reed", "day": "2027-01-05", "clock": "14:00 London"}, DAY)[0], "")
+        d = dashboard.view("conversations", dashboard.collect(self.d, DAY, {}), {}); p = d["meetings"][0]["prep"]
+        self.assertEqual((p["signal"], p["said"][0]["text"][:13]), (FACT, "Happy to talk")); self.assertIn("Hi Anna, see you tomorrow at 14:00 London", p["reminder"]); self.assertIn("Tuesday", d["meetings"][0]["log"])
+        self.assertEqual(desk.act(self.d, {"do": "met", "id": "1", "state": "held", "notes": "Wants a scope", "next_at": "2027-01-12"}, DAY)[0], "")
+        self.assertEqual(tuple(self.d.execute("select state, next_at from talks").fetchone()), ("After the meeting", "2027-01-12"))
+        r = dashboard.work(self.d, DAY)["results"]; self.assertEqual(r["total"], {"sent": 1, "answered": 1, "open door": 1, "meeting": 1, "held": 1}); self.assertEqual(r["groups"]["Position"][0]["name"], "C-Level Technology")
+
+    def test_no_date_no_meeting(self):
+        self.assertTrue(desk.act(self.d, {"do": "meet", "account": "A1", "day": "soon"}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "meet", "account": "A9", "day": "2027-01-05"}, DAY)[0])
+
+
+class ByHand(Base):
+    def test_linkedin_steps(self):
+        self.d.execute("update people set country = 'Germany'"); closer.run(self.d, DAY); closer.decide(self.d, "A1", "C1", "approve", "")
+        self.write({**GOOD, **{f: "" for f in message.CFG["email_fields"]}}); self.assertEqual(self.m()["route"], "linkedin")
+        self.assertTrue(self.act("linkedin", step="invited")); self.assertEqual(self.act("approve"), "")
+        with mock.patch.dict(lemlist.CFG, on=True): api = Fake(); lemlist.run(self.d, DAY, api, Adding.ENV); self.assertEqual(api.added, [])
+        v = lambda: dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {})["tabs"]["LinkedIn by hand"]
+        self.assertEqual(v(), 1); self.assertEqual(self.act("linkedin", step="invited"), ""); self.assertEqual((self.m()["state"], v()), ("by hand", 1))
+        self.assertTrue(self.act("linkedin", step="invited")); self.assertEqual(self.act("linkedin", step="written"), ""); self.assertEqual(v(), 0)
+        self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "Wait")
+
+
+class Logging(Base):
+    def go(self, api):
+        from agents import crm
+        with mock.patch.dict(crm.CFG, on=True): return crm.run(self.d, api, {})
+
+    def test_one_lead_for_one_press(self):
+        desk.act(self.d, {"do": "meet", "account": "A1", "name": "Anna Reed", "person": "C1", "day": "2027-01-05"}, DAY)
+        api = mock.Mock(); api.find.side_effect = lambda what, *a: [{"id": 7}] if what == "organizations" else []; api.new.return_value = {"id": 9}
+        self.assertEqual(self.go(api)["logged"], 0); desk.act(self.d, {"do": "met", "id": "1", "state": "booked", "log": "1"}, DAY)
+        self.assertEqual(self.go(api)["logged"], 1); self.assertEqual([c.args[0] for c in api.new.call_args_list], ["api/v2/persons", "api/v1/leads", "api/v1/notes"]); self.assertEqual(self.go(api)["logged"], 0)
+
+    def test_two_companies_with_one_name_stop_it(self):
+        desk.act(self.d, {"do": "meet", "account": "A1", "name": "Anna Reed", "day": "2027-01-05"}, DAY); desk.act(self.d, {"do": "met", "id": "1", "state": "booked", "log": "1"}, DAY)
+        api = mock.Mock(); api.find.return_value = [{"id": 1}, {"id": 2}]; self.assertEqual(self.go(api)["failed"], 1); api.new.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

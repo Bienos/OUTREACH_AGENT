@@ -61,3 +61,20 @@ create table if not exists outreach (account_id text primary key, state text not
 create table if not exists decisions (account_id text primary key, person text not null, decision text not null default '', note text not null default '', at text not null default current_timestamp);
 -- when somebody last looked in Pipedrive and lemlist for this company. Without a fresh look it is never Ready
 create table if not exists company_checks (account_id text primary key references accounts(id), checked_at text not null);
+-- one set of texts for one person and one signal, written after Pat approved the person. fields: the texts now, first: as they were written. Nothing leaves without approved_at
+create table if not exists messages (
+  id integer primary key, account_id text not null references accounts(id), person text not null, signal_id text not null default '', kind text not null default '', country text not null default '', route text not null default '',
+  given text not null default '{}', fields text not null default '{}', first text not null default '{}', uses text not null default '[]', problems text not null default '[]',
+  state text not null default 'draft', note text not null default '', tries integer not null default 0, made_at text not null default current_timestamp, approved_at text not null default '', sent_at text not null default '', lead_id text not null default '', team text not null default '', linkedin text not null default '',
+  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin, done by hand: '' | invited | written | left
+-- answers that came in through lemlist. preview: the first words, that is all lemlist gives. text: what Pat pasted
+create table if not exists replies (
+  id text primary key, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', campaign text not null default '', channel text not null default '',
+  at text not null, preview text not null default '', text text not null default '', kind text not null default 'read', kind_by text not null default 'rules', state text not null default 'open', note text not null default '');   -- state: open | done
+-- one state and one next date per company we are in touch with
+create table if not exists talks (account_id text primary key references accounts(id), state text not null, next_at text not null default '', why text not null default '', by_who text not null default 'rules', at text not null default current_timestamp);
+create table if not exists meetings (
+  id integer primary key, account_id text not null references accounts(id), person text not null default '', name text not null default '', day text not null, clock text not null default '', state text not null default 'booked', notes text not null default '', crm text not null default '',
+  at text not null default current_timestamp);                                      -- state: booked | held | missed | cancelled. crm: '' | asked | writing | logged | failed
+-- what lemlist sent in the last days, per campaign and per mailbox. Counted again every day
+create table if not exists sending (kind text not null, value text not null, name text not null default '', status text not null default '', sent integer not null default 0, bounced integer not null default 0, stopped integer not null default 0, replied integer not null default 0, at text not null default current_timestamp, primary key (kind, value));

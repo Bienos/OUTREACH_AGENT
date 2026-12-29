@@ -1,0 +1,4 @@
+{
+  "about": "Logging a meeting as a lead in Pipedrive. on: false means nothing is ever written. true also needs PIPEDRIVE_API_TOKEN. It writes only what Pat pressed 'Log in Pipedrive' for: one lead with one note, and the company or the person when they are not there yet.",
+  "on": false
+}

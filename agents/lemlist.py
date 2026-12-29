@@ -1,0 +1,221 @@
+"""Agent 5, lemlist. Three jobs: count what was sent, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, as long as it is not running.
+The class Door can add one person to one campaign. It cannot start, pause, change or delete anything, so whatever has to stop in lemlist is shown to Pat on the website.
+Adding is off until "on" is true in config/lemlist.json and LEMLIST_CAMPAIGNS is set."""
+import collections
+import datetime as dt
+import json
+import os
+
+import requests
+
+from engine import company, message, talks
+from engine.text import slug
+
+from . import guard, store
+
+CFG = json.loads((store.ROOT / "config" / "lemlist.json").read_text())
+GROUP = {k: g for g, c in CFG["campaigns"].items() for k in c["kinds"]}                 # kind of signal -> campaign
+ANSWERS = {"emailsReplied": "Email", "linkedinReplied": "LinkedIn"}
+
+
+class Unsure(Exception):
+    """Nobody knows whether the person was added. A second try could write to them twice."""
+
+
+class Door(guard.Api):
+    def add(self, campaign: str, person: dict) -> dict:
+        """One person into one campaign. lemlist refuses someone who is in any other campaign. Never tried twice."""
+        try:
+            r = self.s.request("POST", f"{self.base}campaigns/{campaign}/leads/", params={"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"}, json=person, timeout=90, allow_redirects=False)
+        except requests.RequestException as e:
+            raise Unsure(type(e).__name__)
+        if r.status_code >= 500:
+            raise Unsure(f"lemlist answered {r.status_code}")
+        if r.status_code != 200:
+            raise ValueError(f"lemlist said no ({r.status_code}): {r.text[:160]}")
+        return r.json()
+
+
+def numbers(text: str) -> dict:
+    """'capacity=cam_2,ai=cam_4' -> {'capacity': 'cam_2', 'ai': 'cam_4'}. A name we don't know is left out."""
+    pairs = [p.strip().split("=", 1) for p in (text or "").split(",") if "=" in p]
+    return {g.strip().lower(): c.strip() for g, c in pairs if g.strip().lower() in CFG["campaigns"] and c.strip()}
+
+
+def _all(api, path: str, **k) -> list[dict]:
+    out, seen = [], set()
+    while True:
+        a = api.get(path, version="v2", limit=100, offset=len(out), **k)
+        a = a.get("campaigns", []) if isinstance(a, dict) else a
+        new = [x for x in a if x["_id"] not in seen]
+        seen |= {x["_id"] for x in new}
+        out += new
+        if len(a) < 100 or not new:
+            return out
+
+
+def count(db, api, today: dt.date) -> int:
+    """What went out in the last days, per campaign and per mailbox."""
+    last = db.execute("select max(at) from sending").fetchone()[0]
+    if last and str(last)[:10] >= today.isoformat():
+        return 0
+    since, n = (today - dt.timedelta(days=CFG["days"])).isoformat() + "T00:00:00Z", collections.defaultdict(collections.Counter)
+    names = {c["_id"]: (c["name"], c.get("status", "")) for c in _all(api, "campaigns")}
+    for kind, word in (("emailsSent", "sent"), ("emailsBounced", "bounced"), ("emailsUnsubscribed", "stopped"), ("emailsReplied", "replied")):
+        for x in _all(api, "activities", type=kind, minDate=since):
+            for k in (("campaign", x.get("campaignId") or ""), ("mailbox", (x.get("sendUserEmail") or "").lower())):
+                if k[1]:
+                    n[k][word] += 1
+    at = dt.datetime.combine(today, dt.datetime.now(dt.timezone.utc).time()).strftime("%Y-%m-%d %H:%M:%S")
+    with db:
+        db.execute("delete from sending")
+        db.executemany("insert into sending(kind, value, name, status, sent, bounced, stopped, replied, at) values (?,?,?,?,?,?,?,?,?)",
+                       [(k, v, *(names.get(v, ("A campaign that is gone", "")) if k == "campaign" else (v, "")), c["sent"], c["bounced"], c["stopped"], c["replied"], at) for (k, v), c in n.items()] or [("mailbox", "-", "Nothing was sent", "", 0, 0, 0, 0, at)])
+    return len(n)
+
+
+def over(row) -> list[str]:
+    """Which stop lines a campaign or a mailbox has crossed."""
+    names = {"bounced": "bounced", "stopped": "asked to stop"}
+    return [f"{100 * row[k] / row['sent']:.1f}% {names[k]}, the line is {v}%" for k, v in CFG["stop_at"].items() if row["sent"] >= CFG["min_sent"] and 100 * row[k] >= v * row["sent"]]
+
+
+def took(db, account: str, reply: dict, today: dt.date) -> None:
+    """What an answer changes for the company and the person. Also used when Pat corrects the kind."""
+    k = talks.KINDS[reply["kind"]]
+    if reply["kind"] == "stop":
+        for kind, value in (("email", (reply["email"] or "").lower()), ("linkedin", slug(reply["linkedin"]))):
+            if value:
+                db.execute("insert or ignore into blocks(kind, value, note, source) values (?,?,?,?)", (kind, value, "Asked us to stop", "Answer in lemlist"))
+    if k["state"] and account:
+        talks.put(db, account, k["state"], today, k["name"], days=k["days"], who=reply.get("who", "rules"))
+
+
+def answers(db, api, today: dt.date) -> dict:
+    since, n = (today - dt.timedelta(days=CFG["reply_days"])).isoformat() + "T00:00:00Z", collections.Counter()
+    known, find = {r[0] for r in db.execute("select id from replies")}, guard.Finder(db)
+    new = [(x, way) for t, way in ANSWERS.items() for x in _all(api, "activities", type=t, minDate=since) if x["_id"] not in known and not x.get("bot")]
+    for x, way in sorted(new, key=lambda p: p[0]["createdAt"]):
+        v = (x.get("lead") or {}).get("variables") or {}
+        mail, link, preview = (x.get("leadEmail") or v.get("email") or "").lower(), v.get("linkedinUrl") or "", x.get("messagePreview") or x.get("text") or ""
+        ids = sorted(find.find(x.get("leadCompanyName") or v.get("companyName") or "", v.get("companyDomain") or "", mail, link))
+        r = {"kind": talks.sort(preview), "email": mail, "linkedin": link}
+        n["answers"] += 1
+        with db:
+            db.execute("insert into replies(id, account_id, first, last, email, linkedin, company, campaign, channel, at, preview, kind) values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (x["_id"], ids[0] if ids else "", x.get("leadFirstName") or v.get("firstName") or "", x.get("leadLastName") or v.get("lastName") or "", mail, link, x.get("leadCompanyName") or v.get("companyName") or "", x.get("campaignName") or x.get("name") or "", way, x["createdAt"][:19].replace("T", " "), preview[:2000], r["kind"]))
+            for a in ids or [""]:                                                      # when in doubt all of them, a wrong pause costs less than a wrong message
+                took(db, a, r, today)
+    return dict(n)
+
+
+def not_now(db, api, campaign: str, today: dt.date) -> str:
+    """'' when people may be added, else why not. Everything that can't be read counts as no."""
+    c = api.get(f"campaigns/{campaign}")
+    if c.get("status") not in CFG["not_running"]:
+        return f"The campaign is {c.get('status') or 'in an unknown state'}. People go only into one that is not running"
+    steps = json.dumps(api.get(f"campaigns/{campaign}/sequences"))
+    if lost := [f for f in message.CFG["email_fields"] if "{{" + f + "}}" not in steps]:
+        return "The campaign does not use " + ", ".join(lost)
+    if "unsubscribeUrl" not in steps:
+        return "The campaign has no unsubscribe link"
+    rows = db.execute("select * from sending").fetchall()
+    if not rows or (today - dt.date.fromisoformat(str(rows[0]["at"])[:10])).days > 1:
+        return "Nobody counted lately what bounced"
+    if bad := next((over(r) for r in rows if r["value"] == campaign and over(r)), None):
+        return "The campaign crossed a stop line: " + bad[0]
+    return ""
+
+
+def ready(db, m, stopped: set, today: dt.date) -> tuple[dict | None, str]:
+    """Everything is looked at once more just before the person is added. -> (what goes to lemlist, why not)"""
+    w = company._open(db, m["account_id"], today)
+    c = message.case(w) if w else None
+    if not c or c["person_id"] != m["person"] or c["signal_id"] != m["signal_id"]:
+        return None, "The company, the person or the reason is not ready any more"
+    d = db.execute("select decision, person from decisions where account_id = ?", (m["account_id"],)).fetchone()
+    if not d or d["decision"] != "approve" or d["person"] != m["person"]:
+        return None, "The person is not approved any more"
+    looked = db.execute("select checked_at from company_checks where account_id = ?", (m["account_id"],)).fetchone()
+    if not looked or (today - dt.date.fromisoformat(looked[0][:10])).days > CFG["check_days"]:
+        return None, "wait: the daily check is too old"
+    p, fields = w["line"]["person"], json.loads(m["fields"])
+    if c["route"] != "email":
+        return None, "This person gets no email"
+    if p["email"].lower() in stopped or "@" + p["email"].lower().split("@")[-1] in stopped or (slug(p["linkedin"]) or "-") in {slug(s) for s in stopped if "linkedin.com/in/" in s}:
+        return None, "This person is on the block list in lemlist"
+    if stop := message.check(fields, c)["stop"]:
+        return None, stop[0]
+    return {"email": p["email"], "firstName": c["person"]["first"], "lastName": c["person"]["last"], "companyName": c["company"], "jobTitle": p["title"], **({"linkedinUrl": p["linkedin"]} if p["linkedin"] else {}),
+            **{f: message.html(fields[f]) if f.startswith("sigBody") else fields[f] for f in message.FIELDS}, "signalId": str(m["signal_id"])}, ""
+
+
+def add(db, api, campaigns: dict, today: dt.date) -> dict:
+    n, shut = collections.Counter({"added": 0}), {}
+    week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
+    todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' order by approved_at, id").fetchall()
+    room = max(0, min(CFG["per_run"], CFG["per_week"] - week))
+    if not todo or not room:
+        return dict(n)
+    stopped = {x["value"].strip().lower() for x in api.get("v2/unsubscribes/exports/variables", format="json")}
+    for m in todo:
+        group = GROUP.get(m["kind"], "")
+        campaign = campaigns.get(group)
+        if n["added"] >= room:
+            break
+        if group in shut:
+            continue
+        why = not_now(db, api, campaign, today) if campaign else "It has no number in LEMLIST_CAMPAIGNS"      # asked again for each person: Pat may start the campaign at any moment
+        if why:
+            shut[group] = f"{CFG['campaigns'].get(group, {}).get('name', 'No campaign for this signal')}: {why}"
+            continue
+        person, why = ready(db, m, stopped, today)
+        if not person:
+            n["not ready"] += 1
+            if not why.startswith("wait: "):
+                with db:
+                    db.execute("update messages set state = 'needs pat', approved_at = '', problems = ? where id = ?", (json.dumps([why], ensure_ascii=False), m["id"]))
+            continue
+        with db:                                                                       # written down first: if this run dies, nobody is added a second time
+            db.execute("update messages set state = 'sending', sent_at = ? where id = ?", (today.isoformat(), m["id"]))
+        try:
+            a = api.add(campaign, person)
+        except Unsure as e:
+            with db:
+                db.execute("update messages set note = ? where id = ?", (f"Look in lemlist if this person is there. No clear answer: {e}", m["id"]))
+            return {**n, "not adding": ["no clear answer from lemlist"]}
+        except ValueError as e:
+            n["refused"] += 1
+            with db:
+                db.execute("update messages set state = 'needs pat', approved_at = '', sent_at = '', problems = ? where id = ?", (json.dumps([str(e)], ensure_ascii=False), m["id"]))
+            continue
+        n["added"] += 1
+        kept = [f for f in message.CFG["email_fields"] if f in a and a[f] != person[f]]
+        with db:
+            db.execute("update messages set state = 'in lemlist', lead_id = ?, note = ? where id = ?", (a.get("_id", ""), "Read this one in lemlist before you start the campaign, the text there is different." if kept else "", m["id"]))
+            db.execute("insert or ignore into contacts(account_id, person, kind, what, source) values (?,?,?,?,?)", (m["account_id"], person["email"].lower(), "campaign", a.get("campaignName") or "Our campaign", guard.SOURCE))
+            talks.put(db, m["account_id"], "In sequence", today, "Added to lemlist")
+            company.refresh(db, m["account_id"], today)
+    return {**n, **({"not adding": list(shut.values())} if shut else {})}
+
+
+def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
+    today, key = today or dt.date.today(), env.get("LEMLIST_API_KEY", "").strip()
+    with db:
+        rest = talks.tick(db, today)
+    if not (api or key):
+        return {"lemlist": "off, missing: LEMLIST_API_KEY", "now resting": rest}
+    api, run_id, out = api or Door(guard.LEMLIST, auth=("", key)), store.start(db, "lemlist"), {"now resting": rest}
+    try:
+        out.update(answers(db, api, today))
+        count(db, api, today)
+        campaigns = numbers(env.get("LEMLIST_CAMPAIGNS", ""))
+        if CFG["on"] and campaigns:
+            company.refresh(db, today=today)                                           # an answer from a minute ago counts
+            out.update(add(db, api, campaigns, today))
+        else:
+            out["adding people"] = "off"
+    except Exception as e:                                                             # the run stays open, so the website shows that it did not finish
+        return {**out, "lemlist": f"failed: {str(e)[:160] if isinstance(e, RuntimeError) else type(e).__name__}"}
+    store.finish(db, run_id, out)
+    return out

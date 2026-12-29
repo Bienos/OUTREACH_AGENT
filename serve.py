@@ -1,9 +1,11 @@
-"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the Outreach page and the company pages.
+"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the pages Outreach, Messages, Conversations and Companies.
 DASHBOARD_PASSWORD (12 characters or more) and DATABASE_URL (or SIGNAL_DB for a file) come from the server's own settings."""
 import base64
 import collections
+import datetime as dt
 import hashlib
 import hmac
+import html
 import http.cookies
 import http.server
 import os
@@ -13,7 +15,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, store
+from agents import closer, desk, store
 from engine import dashboard
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
@@ -22,10 +24,10 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
-        self.password, self.build, self.draw, self.decide, self.companies = password.encode(), build, draw, decide, companies
+        self.password, self.build, self.draw, self.decide, self.companies, self.act = password.encode(), build, draw, decide, companies, act
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
         self.lock, self.data, self.at, self.wrong = threading.Lock(), None, 0.0, collections.defaultdict(list)
@@ -127,12 +129,14 @@ def make(site: Site):
             url, origin = up.urlparse(self.path), self.headers.get("Origin", "")
             path = url.path
             company = bool(site.companies) and path.startswith("/companies/")
-            if not (path in ("/login", "/decide") or company) or not size.isdigit() or int(size) > 8000 or (path != "/login" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
+            if not (path in ("/login", "/decide", "/do") or company) or not size.isdigit() or int(size) > (120000 if path == "/do" else 8000) or (path != "/login" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
                 self.close_connection = True
                 return self.send(400)
             if company:
                 return self.company(path, url.query, self.rfile.read(int(size))) if self.inside() else self.send(303, Location="/")
-            form = {k: v[0] for k, v in up.parse_qs(self.rfile.read(int(size)).decode("utf8", "replace")).items()}
+            form = {k: v[0] for k, v in up.parse_qs(self.rfile.read(int(size)).decode("utf8", "replace"), keep_blank_values=True).items()}        # an emptied field has to arrive as empty
+            if path == "/do":
+                return self.acted(form) if self.inside() else self.send(303, Location="/")
             if path == "/decide":
                 return self.decided(form) if self.inside() else self.send(303, Location="/")
             given = form.get("password", "")
@@ -154,6 +158,21 @@ def make(site: Site):
                 site.at = 0.0                                                                    # the other pages count again, so that they say the same
             headers.pop("Content-Length", None)
             self.send(code, data, **headers)
+
+        def acted(self, form):
+            """A button on Messages or Conversations."""
+            try:
+                wrong, page, new = site.act(form)
+            except Exception as e:
+                print("button failed:", type(e).__name__, str(e)[:200], flush=True)
+                return self.send(503, "<p>Not saved. The database did not answer. Please go back and try again.</p>")
+            if site.data:
+                site.data.update(new)
+            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page")])
+            here = page + ("?" + back if back else "")
+            if wrong:                                                                         # going back in the browser keeps what was typed
+                return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
+            self.send(303, Location=here + "#list")
 
         def decided(self, form):
             get = lambda k: form.get(k, "")
@@ -193,6 +212,15 @@ def decide(*what) -> bool:
         db.close()
 
 
+def act(form: dict):
+    server = os.environ.get("DATABASE_URL", "")
+    db = store.connect(server or os.environ.get("SIGNAL_DB", "data/signals.db"))
+    try:
+        return *desk.act(db, form), dashboard.work(db, dt.date.today())
+    finally:
+        db.close()
+
+
 def companies():
     """The company pages, on the same database as the other pages."""
     from web import app
@@ -211,7 +239,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies())
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

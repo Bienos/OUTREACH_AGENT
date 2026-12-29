@@ -6,7 +6,7 @@ import pathlib
 import re
 import urllib.parse as up
 
-from . import committee, enrich, import_sheets, outreach, people, score
+from . import committee, enrich, import_sheets, outreach, people, score, talks
 from .dashboard import trust
 from .text import brand, day, first_link, key, plain, slug
 
@@ -65,6 +65,7 @@ def load(db, account_id: str | None = None) -> dict:
             "contacts": _by_account(db.execute("select * from contacts" + where.format("") + " order by date desc, id", args)),
             "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if account_id else " where") + " chosen_by = 'Pat' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
+            "talks": {r["account_id"]: dict(r) for r in db.execute("select * from talks" + where.format(""), args)},
             "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
 
@@ -104,10 +105,13 @@ def _blocks(account_id: str, contacts: list[dict], d: dict) -> dict:
             "contacted": {account_id: max(wrote)} if wrote else {}, "suppressed": d["blocked"], "groups": d["groups"]}
 
 
-def _apart(line: dict, contacts: list[dict], checked: str | None, today: dt.date) -> dict:
+def _apart(line: dict, contacts: list[dict], checked: str | None, today: dt.date, talk: dict | None = None) -> dict:
     """What outreach.build cannot know: a reason to ask that fits no other kind, and that somebody has to look in Pipedrive and lemlist first."""
+    hold = talks.holds(talk, today)
     if line["state"] == "Not now":
         return line
+    if hold:                                                                                                         # we are in touch with them, so nobody there gets a cold message
+        return {**line, "state": hold[0], "state_why": hold[1]}
     ask = next((c["what"] for c in contacts if c["kind"] == "ask first"), None)
     if ask and line["state"] != "Ask first":
         line = {**line, "state": "Ask first", "state_why": ask}
@@ -130,7 +134,7 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     may = [{**p, "by_pat": True} if p["id"] in mine else p for p in who if not p["stop"] and p["id"] not in gone]        # who has the problem is the one we write to, so Pat's choice counts here too
     now = [s for s in good if s["date"] <= today.isoformat()]                                                        # a date in the future is not news yet, and often a mistake
     line = outreach.build(account, now, may, _blocks(i, contacts, d), today) if now else None
-    line = line and _apart(line, contacts, d["checks"].get(i), today)
+    line = line and _apart(line, contacts, d["checks"].get(i), today, d["talks"].get(i))
     best = next((s for s in good if line and s["id"] == line["signal_id"]), None)
     kind, country = score.kind(best)[0] if best else "", (best or {}).get("country") or account["country"] or ""
     first = None
