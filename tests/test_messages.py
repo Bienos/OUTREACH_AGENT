@@ -247,6 +247,10 @@ class Campaigns(Base):
     def test_a_person_who_stops_counts_once_for_the_stop_line(self):
         self.assertEqual(self.d.execute("select sent, stopped from sending where kind = 'campaign' and value = 'run'").fetchone()[1], 1)
 
+    def test_it_is_read_every_few_hours_and_at_once_when_the_page_is_empty(self):
+        self.assertNotIn("people in campaigns", lemlist.run(self.d, DAY, self.api, {}))
+        self.d.execute("delete from campaign_people"); self.d.execute("delete from campaigns"); self.assertEqual(lemlist.run(self.d, DAY, self.api, {})["people in campaigns"], 4)
+
     def test_when_lemlist_breaks_off_the_old_numbers_stay(self):
         self.d.execute("update sending set at = '2026-12-28 01:00:00'"); self.api.data["v2/campaigns/end/export/leads"] = RuntimeError("answered 500")
         self.assertIn("failed", lemlist.run(self.d, DAY, self.api, {})["lemlist"]); self.assertEqual(len(self.view()["campaigns"]), 2)

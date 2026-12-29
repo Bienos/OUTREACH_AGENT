@@ -71,7 +71,7 @@ def result(kinds) -> str:
 def read_campaigns(db, api, now: dt.datetime) -> int:
     """Everyone in the campaigns that run or were stopped, with each step that happened, and the numbers for the stop lines. All or nothing."""
     last = db.execute("select max(at) from sending").fetchone()[0]
-    if last and str(last)[:19] > (now - dt.timedelta(hours=CFG["read_hours"])).strftime("%Y-%m-%d %H:%M:%S"):
+    if last and db.execute("select 1 from campaigns limit 1").fetchone() and str(last)[:19] > (now - dt.timedelta(hours=CFG["read_hours"])).strftime("%Y-%m-%d %H:%M:%S"):
         return 0
     at, since = now.strftime("%Y-%m-%d %H:%M:%S"), (now - dt.timedelta(days=CFG["days"])).strftime("%Y-%m-%d %H:%M:%S")
     all_, find, n = {c["_id"]: c for c in _all(api, "campaigns")}, guard.Finder(db), collections.defaultdict(lambda: collections.defaultdict(set))
