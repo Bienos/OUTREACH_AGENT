@@ -2,31 +2,24 @@
 
 Works today: Searcher, Matcher, database (SQLite), company check, person choice, score, outreach lines, 46 tests. First full run on 29 December 2026: 5,322 sources, about 143,000 items, 303 useful signals.
 
-## 1. The last link
-`engine/outreach.py` can build an outreach line, but nothing in this repository calls it with fresh signals yet.
-- Add tables `people`, `blocks` (clients, open deals, people who must not be contacted, companies already written to) and `outreach`.
-- Add an import for the lead database, a sheet with companies and people. `engine/import_sheets.py` has the parts.
-- Add `agents/closer.py`: takes new signals, picks the person, scores, writes one row per company into `outreach`.
-- **Done when** `run.py once` ends with outreach rows, and a test shows one invented company going from a news item to Ready.
+## 1. The last link: built
+The Closer picks the person and writes the lines, the Outreach page takes the decisions, and a test shows one invented company going from a news item to Ready. Still to do:
+- Refresh `contacts` and `blocks` from Pipedrive and lemlist every day. It needs a read-only key for each, from Pat. Until then a check counts for 7 days.
+- Find people for companies without a contact. Ask Pat first, it costs money.
+- Fill in size, sector and website of new companies.
 
-## 2. Database in Supabase
-- Move `store.sql` to Postgres. Keep SQLite for tests.
-- Several workers may run at once: take finds with `for update skip locked`.
-- Row level security on for every table. The server key stays on the server.
-- Ask Pat before creating the project, and tell him the price.
-- **Done when** the data from `data/signals.db` is in Supabase and `run.py once` works against it.
+## 2. Own database: done
+Postgres on Render, not Supabase: the free Supabase plan was already full, and here it stands next to the engine. All rows were copied and counted on 29 December 2026.
 
-## 3. Server with a timer
-- Search and match twice a day. Google News and Workable in small shares every hour (`per_run` in `config/look_for.json`).
-- One run at a time. A run that dies is picked up by the next one.
-- Tell Pat when a source that gave signals before stops working.
-- Ask Pat before creating the service, and tell him the price.
+## 3. Server with a timer: running, still to be watched
+- Runs every hour and reads only what is due. One run at a time. A run that dies is picked up by the next one.
+- Still to do: tell Pat when a source that gave signals before stops working.
 - **Done when** it ran for 3 days by itself and the table `runs` shows it.
+- Look at the first days of the Checker: how many links from the sheet are gone or do not name the company.
 
 ## 4. The Reader
-- Needs an Anthropic key from Pat, set on the server only.
-- Try it on 50 waiting finds first. Show Pat the answers and the cost before it runs on all.
-- **Done when** at least 9 of 10 answers in that try are right.
+- On since 29 December 2026. Pat added the key and chose to start without a trial.
+- Still to do: check a part of its answers by hand. **Done when** at least 9 of 10 are right.
 
 ## 5. More company pages
 - Readers for Workday and SuccessFactors job pages, then npm and similar sites as a second reason, never as a reason alone (`engine/devsites.py`).
@@ -34,8 +27,10 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 
 ## 6. Screens
 - Outreach list with the reason, the person, the question, and Approve, Later or Skip.
-- Status of both agents: last run, sources read, finds waiting, sources that stopped.
-- One page per company: signals over time, buying committee as a tree, campaign step.
+- Status of both agents: last run, sources read, finds waiting, sources that stopped. Done: `serve.py`, behind one password. Later: one login per person.
+- Done: Right, Wrong company and Not a real reason on every signal in the company pages. The dashboard counts them.
+- Done: separate pages, all signals from the sheet and the engine in one list, the plan of the next batches, patterns over time and a how-to.
+- Done: the list of companies and one page per company, `python3 run.py web`. Still to do: the login, and the campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
 ## 7. lemlist

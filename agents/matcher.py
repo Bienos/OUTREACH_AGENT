@@ -13,6 +13,7 @@ from . import store
 
 BOTH = {"Takeover done", "Takeover planned", "Many systems become one", "Part of the company sold"}      # two companies in one headline both have the signal
 SAME_FACT_DAYS = 30
+AI = "Read by AI"                                      # the Reader leaves this note. Its word is never certain
 WORD = re.compile(r"[^\W_][\w&.'’+/-]*", re.U)
 PUBLIC = re.compile(r"minister|council|kommun|kommune|stadt|gemeinde|landkreis|bundes|landes|kanton|universit|hochschule|NHS|hospital|klinikum|region|agency|amt\b|urząd|miasto|gmina|szpital|police|authority|department|college|sairaala|kaupunki|hyvinvointialue|sykehus|direktorat|verket|styrelsen", re.I)
 EVERYDAY = set("one next blue green smart first star box dash wise tide monday notion slack zoom square stripe circle block chime plaid ramp brex shell boots target gap apple orange three sky virgin king hero spring summer flow pulse signal vision focus atlas apollo orbit nova alpha beta delta omega sigma prime core base cloud data digital global united national express direct active advance bridge compass horizon summit peak pioneer liberty phoenix eagle lion tiger falcon london berlin paris europe europa deutschland polska sverige norge danmark suomi finland germany poland sweden norway denmark austria switzerland munich hamburg wien zurich warsaw january february march april may june july august september october november december january monday tuesday wednesday thursday friday saturday sunday bank banken versicherung insurance group fintech tech software payments media news reuters bloomberg google microsoft amazon openai anthropic linkedin expert experts wind insights blink norwegian swedish danish finnish german polish british zero advent meta union european capital energy power norddeutschland expert:innen customers klient".split())
@@ -97,7 +98,7 @@ class Matcher:
             if f["link"] and f["link"] != old["link"]:
                 self.db.execute("insert or ignore into proofs(signal_id, link, source_id) values (?,?,?)", (old["id"], f["link"], f["source_id"]))
             return "second proof"
-        p = score.points({"short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or f["company"] else "Not opened yet"}, self.today)
+        p = score.points({"short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or (f["company"] and f["note"] != AI) else "Not opened yet"}, self.today)
         fits, why = enrich.target(a, p["base"], f["company_country"] or "")
         self.db.execute("insert into signals(account_id, signal, title, body, proof, link, published, source_id, find_id, how, sure, fits, fits_why, points) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (a["id"], f["signal"], f["title"], f["body"], f["proof"], f["link"], f["published"], f["source_id"], f["id"] if not self.db.execute("select 1 from signals where find_id = ?", (f["id"],)).fetchone() else None, how, sure, fits, why, p["points"]))
@@ -105,14 +106,18 @@ class Matcher:
 
     def run(self, limit=100000) -> dict:
         n, run_id = collections.Counter(), store.start(self.db, "matcher")
+        with self.db:                                                                                  # one time: the first Reader run on 29 December 2026 saved its answers as certain
+            self.db.execute("update signals set sure = case when sure = 'certain' then 'likely' else sure end, how = 'Named by the AI Reader', points = points * 0.65 where saved_at > '2026-12-29 19:45' and saved_at < '2026-12-29 20:05' and how <> 'Named by the AI Reader' and find_id in (select id from finds where tries = 2 and note = '' and company <> '')")
         with self.db:                                                                                  # work that a crashed run left behind goes back in the line
             self.db.execute("update finds set state = 'waiting' where state = 'taken' and taken_at < datetime('now', '-15 minutes')")
-            ids = [r[0] for r in self.db.execute("select id from finds where state = 'waiting' order by id limit ?", (limit,))]
+            ids = [r[0] for r in self.db.execute("select id from finds where state = 'waiting' order by id limit ?" + getattr(self.db, "skip_locked", ""), (limit,))]
             self.db.executemany("update finds set state = 'taken', taken_at = current_timestamp, tries = tries + 1 where id = ? and state = 'waiting'", [(i,) for i in ids])
         for i in ids:
             f = dict(self.db.execute("select f.*, s.account_id, s.reader from finds f join sources s on s.id = f.source_id where f.id = ?", (i,)).fetchone())
             with self.db:
                 hits, state = self.companies(f)
+                if f["note"] == AI:
+                    hits = [(a, "Named by the AI Reader" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, how, sure in hits]
                 for a, how, sure in hits:
                     r = self.save(f, a, how, sure, bool(f["account_id"]))
                     n["signals saved" if r == "new" else "second proof added"] += 1

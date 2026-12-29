@@ -1,0 +1,266 @@
+"""What the website shows. 'collect' counts everything from the database once, 'view' picks what one page needs, 'page' writes it.
+The pages hold company data, so they are only shown behind the password and never saved in Git."""
+import collections
+import datetime as dt
+import itertools
+import json
+import os
+import pathlib
+import statistics
+import urllib.parse as up
+
+from . import enrich, outreach, score
+from .text import first_link
+
+HERE = pathlib.Path(__file__).parent.parent / "dashboard"
+PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
+PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 20}
+READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
+BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
+
+
+def source_state(state: str, last_at) -> tuple[str, str]:
+    """-> (read | no | failed | never, the reason in plain words)"""
+    s = state or ""
+    if not last_at:
+        return "never", "Not read yet, waiting for its turn"
+    if s == "read":
+        return "read", ""
+    if "slow down" in s or "429" in s:
+        return "no", "Asked us to slow down"
+    if "robots.txt" in s:
+        return "no", "Its rules (robots.txt) say no"
+    if s.startswith("said no"):
+        return "no", "Refused to answer"
+    if " 404 " in s or " 410 " in s:
+        return "failed", "The page is gone, needs a new address"
+    return "failed", "No connection or an error on their side"
+
+
+def trust(own: bool, sure: str, check: str) -> str:
+    """One answer for every signal, wherever it came from: ok | read | gone | closed | waiting"""
+    if own:
+        return "read" if sure in BY_HEADLINE else "ok"
+    return {"named": "ok", "not named": "read", "gone": "gone", "waiting": "waiting"}.get(check, "closed")
+
+
+def _stage(run) -> dict:
+    if not run:
+        return {"tone": "off", "say": "Has not run yet"}
+    if run["ended"]:
+        return {"tone": "good", "say": "Finished its last run"}
+    return {"tone": "look", "say": "Did not finish its last run"}
+
+
+def patterns(db, today: dt.date) -> dict:
+    """What all signals say together, the ones from the sheet too. The many signal names are put into the reasons of config/scoring.json, and weak ones do not count.
+    Everything counts companies, not signals: ten headlines about one company are one."""
+    cfg = score.CFG["patterns"]
+    since, names = (today - dt.timedelta(days=cfg["days"])).isoformat(), {k: v["name"] for k, v in score.CFG["kinds"].items()}
+    firms, used = {}, collections.Counter()
+    now, before, weeks = (collections.defaultdict(set) for _ in range(3))
+    for r in db.execute("select s.account_id, s.signal, s.title, s.link, s.published, s.source_id, a.name, a.country, a.sector, a.people from signals s join accounts a on a.id = s.account_id where s.published >= ? and s.published <= ? order by s.id", (since, today.isoformat())):
+        day = score.day(r["published"])
+        if not day:
+            continue
+        f = firms.setdefault(r["account_id"], {"company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "why": {}, "first": {}})
+        p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened"}, today)
+        if p["base"] < score.CFG["min_reason_points"]:
+            used["weak"] += 1
+            continue
+        used["signals"] += 1
+        k, age = p["kind"], (today - day).days
+        if age < 2 * cfg["compare_days"]:
+            (now if age < cfg["compare_days"] else before)[k].add(r["account_id"])
+        if age < 7 * cfg["weeks"]:
+            weeks[k, cfg["weeks"] - 1 - age // 7].add(r["account_id"])
+        f["first"][k] = min(f["first"].get(k, "9999"), day.isoformat())
+        old = f["why"].get(k)
+        if not old or p["points"] > old["points"]:
+            f["why"][k] = {"points": p["points"], "base": p["base"], "signal": r["signal"], "title": r["title"], "link": r["link"] or "", "date": r["published"]}
+    ours = []
+    for f in firms.values():
+        if f["why"]:
+            f["fits"] = enrich.target(f, max(w["base"] for w in f["why"].values()))[0]
+            if f["fits"] in ("yes", "check"):
+                ours.append(f)
+    both = collections.Counter(p for f in ours for p in itertools.combinations(sorted(f["why"]), 2))
+    several = sorted((f for f in ours if len(f["why"]) >= cfg["several"]), key=lambda f: (-len(f["why"]), f["fits"] != "yes", -sum(w["points"] for w in f["why"].values()), f["company"]))
+
+    def share(field):
+        groups = collections.defaultdict(list)
+        for f in firms.values():
+            groups[f[field] or "Not known"].append(f)
+        return [{"name": g, "n": len(fs), "share": {k: round(100 * sum(k in f["why"] for f in fs) / len(fs)) for k in names}} for g, fs in sorted(groups.items(), key=lambda x: -len(x[1])) if len(fs) >= cfg["sector_companies"] and g not in ("Other", "Not known")][:12]
+
+    order = []
+    for (a, b), _ in both.items():                                      # which reason tends to come first at the same company
+        gaps = [(dt.date.fromisoformat(f["first"][b]) - dt.date.fromisoformat(f["first"][a])).days for f in ours if a in f["first"] and b in f["first"] and f["first"][a] != f["first"][b]]
+        if len(gaps) >= cfg["order_companies"]:
+            ahead = sum(g > 0 for g in gaps)
+            if ahead * 2 < len(gaps):
+                a, b, ahead, gaps = b, a, len(gaps) - ahead, [-g for g in gaps]
+            order.append({"first": a, "then": b, "share": round(100 * ahead / len(gaps)), "n": len(gaps), "days": round(statistics.median(g for g in gaps if g > 0))})
+    return {
+        "days": cfg["days"], "several": cfg["several"], "compare": cfg["compare_days"], "names": names, "used": {"signals": used["signals"], "weak": used["weak"]}, "firms": len(ours),
+        "moves": sorted(({"kind": k, "now": len(now[k]), "before": len(before[k]), "weeks": [len(weeks[k, w]) for w in range(cfg["weeks"])]} for k in names if now[k] or before[k]), key=lambda m: -m["now"]),
+        "top": [{**{k: f[k] for k in ("company", "country", "sector", "people", "fits")}, "why": [{"kind": k, **{x: w[x] for x in ("signal", "title", "link", "date")}} for k, w in sorted(f["why"].items(), key=lambda x: -x[1]["points"])]} for f in several],
+        "pairs": [{"a": a, "b": b, "n": n} for (a, b), n in both.most_common(8)],
+        "order": sorted(order, key=lambda o: (-o["share"], -o["n"]))[:6], "order_companies": cfg["order_companies"],
+        "sectors": share("sector"), "countries": share("country"),
+    }
+
+
+def plan(sources: list[dict], now: dt.datetime, hours=24) -> list[dict]:
+    """The next batches as the Searcher will take them, one per hour. A source that is read in one of them is not counted again."""
+    from agents import searcher
+    b = searcher.CFG["batch"]
+    start = now.replace(minute=b["minute"], second=0, microsecond=0)
+    start += dt.timedelta(hours=start <= now)
+    line, out = sorted((s for s in sources if s["active"]), key=lambda s: (s["next_at"], s["every_hours"])), []
+    for h in range(hours):
+        at = start + dt.timedelta(hours=h)
+        batch = searcher.pick((s for s in line if s["next_at"] <= at.isoformat(timespec="seconds")), b["sources"])
+        gone = {s["id"] for s in batch}
+        line = [s for s in line if s["id"] not in gone]
+        out.append({"at": at.isoformat(sep=" ", timespec="seconds"), "n": len(batch), "kinds": dict(collections.Counter(s["group"] for s in batch).most_common(4))})
+    return out
+
+
+def collect(db, today=None, env=os.environ, now=None) -> dict:
+    from agents import searcher
+    date = today or dt.date.today()
+    now = now or dt.datetime.combine(date, dt.datetime.now().time())
+    today, day_ago = date.isoformat(), (now - dt.timedelta(hours=24)).isoformat(timespec="seconds")
+    one = lambda q: db.execute(q).fetchone()[0] or 0
+
+    second = {r[0] for r in db.execute("select distinct signal_id from proofs")}
+    seen = {r["signal_id"]: r for r in db.execute("select signal_id, state, note, words, at from checks")}
+    rows, by_source, reviewed = [], collections.Counter(), one("select count(*) from signal_reviews")
+    for r in db.execute("select s.id, a.name, a.country, a.sector, a.people, s.signal, s.title, s.proof, s.link, s.published, s.sure, s.how, s.fits, s.fits_why, s.points, s.state, s.source_id, s.saved_at from signals s join accounts a on a.id = s.account_id"):
+        own, c = r["source_id"] is not None, seen.get(r["id"])
+        p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened" if c and c["state"] == "named" else ""}, date)
+        fits, why = (r["fits"] or "unknown", r["fits_why"] or "") if own else enrich.target({"country": r["country"], "sector": r["sector"], "people": r["people"]}, p["base"])
+        link = r["link"] or ""
+        link = link if link.startswith("http") and " " not in link else first_link(link)
+        by_source[r["source_id"]] += own
+        rows.append({"company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": r["title"], "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
+                     "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet",
+                     "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
+    rows.sort(key=lambda r: (-r["points"], r["future"], r["date"] == "", [-ord(x) for x in r["date"]], r["id"]))
+
+    sources, states, why = [], collections.Counter(), collections.Counter()
+    for s in db.execute("select id, name, reader, address, account_id, country, kind, every_hours, active, next_at, last_at, last_state, read_count, find_count from sources"):
+        state, reason = source_state(s["last_state"], s["last_at"])
+        states[state] += 1
+        if reason:
+            why[state, reason] += 1
+        found = by_source[s["id"]]
+        group = s["kind"] or ("Company pages" if s["account_id"] else READER_NAMES.get(s["reader"], "Job pages"))
+        sources.append({"id": s["id"], "name": s["name"], "reader": s["reader"], "address": s["address"], "group": group, "country": s["country"] or "", "every_hours": s["every_hours"], "hours": searcher.pause(s, False), "active": bool(s["active"]), "next_at": s["next_at"], "last_at": s["last_at"] or "",
+                        "state": state if s["active"] else "off", "why": reason, "items": int(s["read_count"] or 0), "finds": int(s["find_count"] or 0), "signals": found})
+    sources.sort(key=lambda s: (-s["signals"], -s["finds"], -s["items"], s["name"]))
+    groups = {}
+    for s in sources:
+        g = groups.setdefault(s["group"], collections.Counter())
+        g.update(all=1, day=s["last_at"] >= day_ago, items=s["items"], finds=s["finds"], signals=s["signals"], read=s["state"] == "read")
+    rhythm = collections.Counter(s["hours"] for s in sources if s["active"])
+
+    finds = {r["state"]: int(r["n"]) for r in db.execute("select state, count(*) n from finds group by state")}
+    runs = [{"id": r["id"], "agent": r["agent"], "started": str(r["started"])[:19], "ended": str(r["ended"] or "")[:19], "numbers": json.loads(r["numbers"] or "{}")} for r in db.execute("select * from runs order by id desc limit 40")]
+    last = {a: next((r for r in runs if r["agent"] == a), None) for a in ("searcher", "matcher", "reader", "checker", "closer")}
+    decided = {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}
+    lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
+    return {
+        "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
+        "stages": {**{a: _stage(r) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
+        "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
+        "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
+        "plan": plan(sources, now), "batch": searcher.CFG["batch"], "checker": searcher.CFG["checker"], "items": sum(s["items"] for s in sources),
+        "finds": {"matched": finds.get("matched", 0), "new": finds.get("new company", 0), "reader": finds.get("needs reader", 0), "line": finds.get("waiting", 0) + finds.get("taken", 0), "dropped": finds.get("dropped", 0)},
+        "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
+        "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
+        "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
+        "patterns": patterns(db, date), "lines": lines, "decided": decided, "contacts": one("select count(*) from people"),
+    }
+
+
+def decision(d: dict, line: dict) -> str:
+    """A decision counts only for the person who was shown when it was made."""
+    x = d["decided"].get(line["account_id"])
+    return x["decision"] or "none" if x and x["person"] == (line["person"] or {}).get("contact_id", "") else "none"
+
+
+SIGNAL_FILTERS = {"fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust"}
+SOURCE_FILTERS = {"group": "group", "state": "state"}
+
+
+def _filter(rows: list[dict], q: dict, filters: dict, text: tuple) -> tuple[list[dict], dict]:
+    """-> (what is left, for every filter its choices with a count). The counts follow the other filters, so no choice leads to an empty list."""
+    find = q.get("q", "").lower().split()
+    rows = [r for r in rows if all(any(w in str(r[t]).lower() for t in text) for w in find)] if find else rows
+    on = {name: q[name] for name in filters if q.get(name)}
+    fits = lambda r, but=None: all((r[filters[n]] or "Not known") == v for n, v in on.items() if n != but)
+    return [r for r in rows if fits(r)], {n: collections.Counter(r[f] or "Not known" for r in rows if fits(r, n)).most_common() for n, f in filters.items()}
+
+
+def _cut(rows: list, q: dict, name: str) -> dict:
+    size = PER_PAGE[name]
+    pages = max(1, -(-len(rows) // size))
+    n = min(max(1, int(q["page"]) if q.get("page", "").isascii() and q.get("page", "").isdigit() and len(q["page"]) < 7 else 1), pages)
+    return {"rows": rows[(n - 1) * size:n * size], "found": len(rows), "page": n, "pages": pages, "size": size}
+
+
+def view(name: str, d: dict, q: dict) -> dict:
+    """Only what this page shows. 9,000 signals would be too much for one page, so the server filters and cuts."""
+    has = lambda *k: {x: d[x] for x in k}
+    out = {**has("as_of", "today"), "q": q}
+    if name == "overview":
+        p = d["patterns"]
+        fresh = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)[:8]
+        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+    if name == "outreach":
+        lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
+        tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
+        rows, choices = _filter([{**x, "who": " ".join((x[p] or {}).get("name", "") for p in ("person", "second"))} for x in lines if x["state"] == tab], q, {"kind": "kind", "country": "country", "decision": "decision"}, ("company", "who"))
+        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "choices": choices, "list": _cut(rows, q, "lines")}
+    if name == "searches":
+        rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
+        if q.get("gave"):
+            rows = [r for r in rows if r["signals"]]
+        return {**out, **has("sources", "source_why", "groups", "rhythm", "plan", "batch", "runs", "items"), "choices": choices, "list": _cut(rows, q, "sources")}
+    if name == "signals":
+        rows, choices = _filter(d["rows"], q, SIGNAL_FILTERS, ("company", "title", "words", "signal"))
+        if q.get("sort") == "new":
+            rows = sorted(rows, key=lambda r: (not r["future"], r["date"]), reverse=True)
+        return {**out, **has("total"), "names": d["patterns"]["names"], "choices": choices, "list": _cut(rows, q, "signals")}
+    if name == "patterns":
+        p, pair = d["patterns"], [k for k in q.get("pair", "").split("+") if k in d["patterns"]["names"]]
+        top = [f for f in p["top"] if all(any(w["kind"] == k for w in f["why"]) for k in pair)]
+        return {**out, **{k: v for k, v in p.items() if k != "top"}, "pair": pair, "all": len(p["top"]), "list": _cut(top, q, "companies")}
+    if name == "checks":
+        doubt = sorted((r for r in d["rows"] if r["trust"] == "read"), key=lambda r: (r["fits"] != "yes", r["sure"] != "check"))
+        return {**out, **has("trust", "states", "future", "total", "checker"), "doubt": doubt[:50], "doubts": len(doubt)}
+    from agents import searcher
+    looks = collections.defaultdict(list)
+    for s, (k, _) in score.CFG["signals"].items():
+        looks[k].append(s)
+    return {**out, **has("batch", "checker", "total", "sources"), "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
+
+
+def page(path: str, d: dict, query: str = "") -> str:
+    name, title = PAGES[path]
+    q = {k: v[0][:200].strip() for k, v in up.parse_qs(query).items()}
+    if "pair" in q:
+        q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
+    nav = "".join(f'<a href="{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, (_, t) in PAGES.items())
+    data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
+    html = (HERE / "base.html").read_text()
+    for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": nav, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
+        html = html.replace(mark, text, 1)
+    return html
+
+
+def assets() -> dict[str, tuple[bytes, str]]:
+    kinds = {".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
+    return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds}

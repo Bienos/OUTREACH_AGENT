@@ -1,0 +1,42 @@
+<section id="list"><div class="in">
+  <form class="filters" style="margin-top:0" id="filters"></form>
+  <p class="count" id="count"></p>
+  <table class="cards" id="rows"><thead><tr><th>Company</th><th>Signal</th><th>What the page says</th><th>Fits us</th><th>Can we trust it</th><th class="r">Points</th></tr></thead><tbody></tbody></table>
+  <div class="pages" id="pages"></div>
+</div></section>
+<section><div class="in">
+  <h2>What is in this list</h2>
+  <p>Choose a bar to see only those signals. Choose it again to see them all.</p>
+  <div class="two">
+    <div class="card"><h3>By signal</h3><ul class="bars" id="by-signal"></ul></div>
+    <div class="card"><h3>By country</h3><ul class="bars" id="by-country"></ul></div>
+  </div>
+</div></section>
+<script>
+{
+const T = D.total, L = D.list, C = D.choices;
+head(`${fmt(T.all)} signals, the strongest first`, `${fmt(T.fits)} are at companies that fit us. Points go up to 50 and count the kind of signal, its age and its proof.`);
+search('filters', 'Company or words');
+choose('filters', 'fits', 'Fits us', 'All', C.fits, v => FITS[v]);
+choose('filters', 'reason', 'Reason', 'All', C.reason, v => D.names[v] || v);
+choose('filters', 'signal', 'Signal', 'All', C.signal);
+choose('filters', 'country', 'Country', 'All', C.country);
+choose('filters', 'trust', 'Can we trust it', 'All', C.trust, v => TRUST[v]);
+choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Newest first');
+$('count').append(L.found ? `${fmt(L.found)} of ${fmt(T.all)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => k !== 'page' && k !== 'sort') ? [el('a', {href: '/signals'}, 'Clear all filters')] : []));
+const trust = s => [chip(sure[s.trust], TRUST[s.trust]), s.second ? el('small', {}, 'Second source') : ''];
+$('rows').tBodies[0].append(...L.rows.map(s => el('tr', {},
+  el('td', {}, ...who(s)),
+  el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}${s.future ? ', in the future' : ''}`)),
+  el('td', {}, link(s.link, cut(s.title, 200)), s.words && s.words !== s.title ? el('small', {}, cut(s.words, 220)) : ''),
+  el('td', {}, chip(tone[s.fits], FITS[s.fits]), el('small', {}, s.fits === 'yes' ? '' : s.why)),
+  el('td', {}, ...trust(s)),
+  el('td', {class: 'r', 'data-l': 'Points'}, el('b', {}, String(s.points))))));
+pager('pages', L, 'signals', '');
+for (const [key, box] of [['signal', 'by-signal'], ['country', 'by-country']]) {
+  const t = C[key], top = t[0]?.[1] || 1;
+  $(box).append(...t.slice(0, 12).map(([v, n]) => el('li', {}, el('a', {class: 'bar1', href: to({[key]: D.q[key] === v ? '' : v}), ...(D.q[key] === v ? {'aria-current': 'true'} : {})}, el('span', {}, v), el('i', {style: `--w:${100 * n / top}%`}), el('b', {}, fmt(n))))));
+  if (t.length > 12) $(box).append(el('li', {style: 'font-size:14px;margin-top:10px'}, `And ${fmt(t.slice(12).reduce((a, x) => a + x[1], 0))} more in ${t.length - 12} smaller groups. Use the filter above.`));
+}
+}
+</script>

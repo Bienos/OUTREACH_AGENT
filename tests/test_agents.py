@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 import unittest
 
 from agents import matcher, reader_ai, readers, searcher, store
@@ -15,7 +16,10 @@ class FakeWeb:
 
 
 def db():
-    d = store.connect(":memory:")
+    """Every test runs on SQLite, and on Postgres too when TEST_DATABASE_URL is set. That database is emptied each time, so never use a real one."""
+    d = store.connect(os.environ.get("TEST_DATABASE_URL") or ":memory:")
+    if os.environ.get("TEST_DATABASE_URL"):
+        d.execute("truncate " + ", ".join(store.TABLES) + " restart identity")
     d.executemany("insert into accounts(id, name, country, sector, people) values (?,?,?,?,?)", [("A1", "Northmoor Bank plc", "United Kingdom", "Banking", 9000), ("A2", "Fjordkraft Pay AS", "Norway", "Payments", 700), ("A3", "Tide", "United Kingdom", "Fintech", 1500)])
     d.executemany("insert into sources(id, name, reader, address, account_id, country) values (?,?,?,?,?,?)", [("news", "Paper", "rss", "https://paper.example/feed", None, "United Kingdom"), ("own", "Own page", "rss", "https://northmoor.example/feed", "A1", "United Kingdom")])
     d.commit()
@@ -102,7 +106,60 @@ class Matching(unittest.TestCase):
         d = db(); go(d, feed("Quillfeather replaces its core banking system"))
         reader_ai.run(d, ask=lambda t, k: dict(useful=True, company="Quillfeather", country="United Kingdom", signal="Replacing an old system", exact_words="replaces its core banking system"), key="test")
         matcher.Matcher(d, DAY).run()
-        self.assertEqual(d.execute("select a.name from signals s join accounts a on a.id = s.account_id").fetchone()[0], "Quillfeather")
+        self.assertEqual(tuple(d.execute("select a.name, s.sure, s.how from signals s join accounts a on a.id = s.account_id").fetchone()), ("Quillfeather", "likely", "Named by the AI Reader, not in the database yet"))
+
+    def test_first_ai_answers_are_corrected_once(self):
+        d = db()
+        d.execute("insert into finds(id, source_id, item, title, company, signal, state, tries) values (1,'news','x','t','Quillfeather','Open tender','matched',2), (2,'news','y','t','Quillfeather','Open tender','matched',1)")
+        d.execute("insert into signals(account_id, signal, title, find_id, sure, points, saved_at) values ('A1','Open tender','t',1,'certain',40,'2026-12-29 19:52:10'), ('A1','Open tender','t',2,'certain',40,'2026-12-29 19:52:10')"); d.commit()
+        for _ in range(2): matcher.Matcher(d, DAY).run()
+        self.assertEqual([(r[0], round(r[1])) for r in d.execute("select sure, points from signals order by id")], [("likely", 26), ("certain", 40)])
+
+    def answers(self, d, **k):
+        a = dict(useful=True, company="Quillfeather", country="", signal="Replacing an old system", exact_words="replaces its core banking system")
+        return reader_ai.run(d, ask=lambda t, key: {**a, **k}, key="test")
+
+    def test_a_fact_that_is_already_there_is_not_paid_for_twice(self):
+        d = db(); go(d, feed("Quillfeather replaces its core banking system"))
+        d.execute("insert into finds(source_id, item, title, signal, state) select source_id, item, title, 'Move to the cloud', 'matched' from finds")
+        self.assertEqual(self.answers(d, signal="Move to the cloud")["dropped"], 1)
+        self.assertEqual(self.answers(d)["read"], 0)
+
+    def test_a_trial_shows_answers_and_saves_nothing(self):
+        d = db(); go(d, feed("Quillfeather replaces its core banking system"))
+        before = [tuple(r) for r in d.execute("select * from finds")]
+        a = dict(useful=True, company="Quillfeather", country="", signal="Replacing an old system", exact_words="replaces its core banking system")
+        got = list(reader_ai.trial(d, 5, ask=lambda t, key: a, key="test"))
+        self.assertEqual([(g["company"], g["verdict"]) for g in got], [("Quillfeather", "to the Matcher")])
+        self.assertEqual([tuple(r) for r in d.execute("select * from finds")], before)
+
+    def test_a_broken_answer_is_tried_three_times(self):
+        d = db(); go(d, feed("Quillfeather replaces its core banking system"))
+        def broken(t, key): raise ValueError("not the form")
+        got = [reader_ai.run(d, ask=broken, key="test")["no answer"] for _ in range(4)]
+        self.assertEqual((sum(got), got[-1]), (2, 0))                                                  # the Matcher's own look counts as the first try
+
+
+class Storing(unittest.TestCase):
+    def test_words_that_postgres_says_differently(self):
+        self.assertEqual(store.for_postgres("insert or ignore into seen(source_id, item) values (?, ?)"), "insert into seen(source_id, item) values (%s, %s) on conflict do nothing")
+        self.assertIn("like 'N%%'", store.for_postgres("select 1 from accounts where id like 'N%'"))
+        self.assertIn("interval '15 minutes'", store.for_postgres("select datetime('now', '-15 minutes')"))
+
+    @unittest.skipUnless(os.environ.get("TEST_DATABASE_URL"), "needs a Postgres database for tests")
+    def test_moving_keeps_every_row_and_new_rows_get_new_numbers(self):
+        new = db(); new.execute("truncate " + ", ".join(store.TABLES) + " restart identity"); old = store.connect(":memory:")
+        old.execute("insert into accounts(id, name) values ('A1', ?)", ("Northmoor\x00 Bank",)); old.execute("insert into sources(id, name, reader, address) values ('s', 'Paper', 'rss', 'x')")
+        old.execute("insert into finds(id, source_id, item, title, signal) values (7, 's', 'i', 't', 'Open tender')"); old.commit()
+        self.assertEqual({k: v for k, v in store.move(old, new).items() if v}, {"accounts": 1, "sources": 1, "finds": 1})
+        self.assertEqual(new.execute("insert into finds(source_id, item, title, signal) values ('s', 'j', 't', 'Open tender') returning id").fetchone()["id"], 8)
+        with self.assertRaises(SystemExit): store.move(old, new)
+
+    @unittest.skipUnless(os.environ.get("TEST_DATABASE_URL"), "needs a Postgres database for tests")
+    def test_two_runs_do_not_work_at_the_same_time(self):
+        a, b = db(), store.connect(os.environ["TEST_DATABASE_URL"])
+        self.assertEqual((a.only_run(), b.only_run()), (True, False))
+        a.close(); b.close()
 
 
 if __name__ == "__main__":

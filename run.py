@@ -1,33 +1,81 @@
-"""python3 run.py once      search what is due, then match it, read the unclear ones, match again
-python3 run.py search|match|status
-python3 run.py seed      puts the general sources from config/sources.json into the database"""
+"""python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, then write one line per company (close)
+python3 run.py search|match|check|close|status
+python3 run.py seed      puts the general sources from config/sources.json into the database
+python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
+python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
+python3 run.py people data/   imports people.csv, contact_history.csv, do_not_contact.csv and signal_details.csv from that folder
+                         A third word is the day they were taken from Pipedrive and lemlist, such as 2026-12-29. Without it the date of contact_history.csv counts
+python3 run.py web      shows the companies on http://127.0.0.1:8000, only on this computer (WEB_PORT)
+python3 run.py example  fills data/example.db with 12 invented companies. See them with SIGNAL_DB=data/example.db python3 run.py web
+python3 run.py move      copies data/signals.db (or SIGNAL_DB) into the empty Postgres database in DATABASE_URL"""
 import json
 import os
 import pathlib
+import sqlite3
 import sys
 
-from agents import matcher, reader_ai, searcher, store
+from agents import checker, closer, matcher, reader_ai, searcher, store
+from engine import company, example, import_people
 
 if __name__ == "__main__":
-    path = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db"))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = store.connect(str(path))
+    file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
     what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if what == "example":                                             # always its own file, never the real database
+        file, server = file.parent / "example.db", ""
+        if file.exists():
+            raise SystemExit(f"{file} is already there. Delete it to make a new one.")
+    if os.environ.get("RENDER") and not server:                       # a file on the server is gone after each run
+        raise SystemExit("DATABASE_URL is missing. Add it in Render, signal-engine, Environment.")
+    if not server:
+        file.parent.mkdir(parents=True, exist_ok=True)
+    if what == "move" and not (server and file.exists()):
+        raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
+    db = store.connect(server or str(file))
+    if server and what in ("search", "match", "check", "close", "once", "move", "people") and not db.only_run():
+        raise SystemExit("Another run is still busy. This one stops here.")
+    if what == "move":
+        store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
+        old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
+        print("Copied  ", store.move(old, db))
     if what == "seed":
         rows = json.loads((store.ROOT / "config" / "sources.json").read_text())["sources"]
         with db:
             n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
         print(n, "sources added")
     if what in ("search", "once"):
-        print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT", 5000)), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None))
+        print("Searcher starts", flush=True)
+        print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
     if what in ("match", "once"):
         print("Matcher ", matcher.Matcher(db).run())
-        r = reader_ai.run(db)
+        r = reader_ai.run(db, limit=int(os.environ.get("READER_LIMIT", 200)))
         print("Reader  ", r)
         if r.get("sent back to the Matcher"):
             print("Matcher ", matcher.Matcher(db).run())
+    if what in ("check", "once"):
+        print("Checker ", checker.run(db), flush=True)
+    if what == "people":
+        import_people.run(db, sys.argv[2] if len(sys.argv) > 2 else "data/", sys.argv[3] if len(sys.argv) > 3 else "")
+    if what in ("match", "check", "people"):
+        print("Lines   ", company.refresh(db), "companies changed", flush=True)
+    if what == "example":
+        print(example.fill(db), f"invented companies in {file}. See them with: SIGNAL_DB={file} python3 run.py web")
+    if what == "web":
+        import web.app
+        db.close()
+        web.app.serve(server or str(file), int(os.environ.get("WEB_PORT", 8000)))
+        raise SystemExit
+    if what in ("close", "once"):
+        print("Closer  ", closer.run(db), flush=True)
+    if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
+        for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
+            print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)
+    if what in ("match", "once", "try") and reader_ai.USED:
+        print("Tokens  ", dict(reader_ai.USED))
+    if what in ("search", "match", "once"):                             # proof that the run was kept
+        n = lambda q: db.execute(q).fetchone()[0]
+        print("Saved in the database:", n("select count(*) from signals where source_id is not null"), "signals found by the engine,", n("select count(*) from finds"), "finds,", n("select count(*) from finds where state = 'needs reader'"), "waiting for the Reader,", n("select count(*) from seen"), "items seen,", n("select count(*) from accounts"), "companies")
     if what == "status":
-        for q in ("select reader, count(*) n, sum(last_state = 'read') works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
+        for q in ("select reader, count(*) n, sum(case when last_state = 'read' then 1 else 0 end) works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
             for r in db.execute(q):
                 print(*[str(x) for x in r], sep="\t")
             print()
