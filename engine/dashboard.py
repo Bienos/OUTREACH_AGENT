@@ -37,6 +37,13 @@ def source_state(state: str, last_at) -> tuple[str, str]:
     return "failed", "No connection or an error on their side"
 
 
+def trust(own: bool, sure: str, check: str) -> str:
+    """One answer for every signal, wherever it came from: ok | read | gone | closed | waiting"""
+    if own:
+        return "read" if sure in BY_HEADLINE else "ok"
+    return {"named": "ok", "not named": "read", "gone": "gone", "waiting": "waiting"}.get(check, "closed")
+
+
 def _stage(run) -> dict:
     if not run:
         return {"tone": "off", "say": "Has not run yet"}
@@ -61,7 +68,7 @@ def patterns(db, today: dt.date) -> dict:
         if p["base"] < score.CFG["min_reason_points"]:
             used["weak"] += 1
             continue
-        used["engine" if r["source_id"] else "sheet"] += 1
+        used["signals"] += 1
         k, age = p["kind"], (today - day).days
         if age < 2 * cfg["compare_days"]:
             (now if age < cfg["compare_days"] else before)[k].add(r["account_id"])
@@ -95,7 +102,7 @@ def patterns(db, today: dt.date) -> dict:
                 a, b, ahead, gaps = b, a, len(gaps) - ahead, [-g for g in gaps]
             order.append({"first": a, "then": b, "share": round(100 * ahead / len(gaps)), "n": len(gaps), "days": round(statistics.median(g for g in gaps if g > 0))})
     return {
-        "days": cfg["days"], "several": cfg["several"], "compare": cfg["compare_days"], "names": names, "used": {k: used[k] for k in ("sheet", "engine", "weak")}, "firms": len(ours),
+        "days": cfg["days"], "several": cfg["several"], "compare": cfg["compare_days"], "names": names, "used": {"signals": used["signals"], "weak": used["weak"]}, "firms": len(ours),
         "moves": sorted(({"kind": k, "now": len(now[k]), "before": len(before[k]), "weeks": [len(weeks[k, w]) for w in range(cfg["weeks"])]} for k in names if now[k] or before[k]), key=lambda m: -m["now"]),
         "top": [{**{k: f[k] for k in ("company", "country", "sector", "people", "fits")}, "why": [{"kind": k, **{x: w[x] for x in ("signal", "title", "link", "date")}} for k, w in sorted(f["why"].items(), key=lambda x: -x[1]["points"])]} for f in several],
         "pairs": [{"a": a, "b": b, "n": n} for (a, b), n in both.most_common(8)],
@@ -140,9 +147,8 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         reviewed += own and r["state"] != "new"
         rows.append({"company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": r["title"], "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
                      "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet",
-                     "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
+                     "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
     rows.sort(key=lambda r: (-r["points"], r["future"], r["date"] == "", [-ord(x) for x in r["date"]], r["id"]))
-    own = [r for r in rows if r["from"] == "engine"]
 
     sources, states, why = [], collections.Counter(), collections.Counter()
     for s in db.execute("select id, name, reader, address, account_id, country, kind, every_hours, active, next_at, last_at, last_state, read_count, find_count from sources"):
@@ -171,16 +177,14 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
         "plan": plan(sources, now), "batch": searcher.CFG["batch"], "checker": searcher.CFG["checker"], "items": sum(s["items"] for s in sources),
         "finds": {"matched": finds.get("matched", 0), "new": finds.get("new company", 0), "reader": finds.get("needs reader", 0), "line": finds.get("waiting", 0) + finds.get("taken", 0), "dropped": finds.get("dropped", 0)},
-        "total": {"all": len(rows), "engine": len(own), "sheet": len(rows) - len(own), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows), "engine_fits": sum(r["fits"] == "yes" for r in own)},
-        "trust": {"link": sum(r["link"].startswith("http") for r in own), "date": sum(bool(r["date"]) for r in own), "words": sum(bool(r["words"]) for r in own), "company": sum(r["sure"] not in BY_HEADLINE for r in own),
-                  "size": sum(r["fits"] != "unknown" for r in own), "second": sum(r["second"] for r in own), "reviewed": reviewed},
-        "sheet": {**{k: 0 for k in ("waiting", "named", "not named", "gone", "said no", "no answer", "no link")}, **collections.Counter(r["check"] for r in rows if r["from"] == "sheet")},
-        "sheet_dates": {"none": sum(r["from"] == "sheet" and not r["date"] for r in rows), "future": sum(r["from"] == "sheet" and r["future"] for r in rows)},
+        "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
+        "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
+        "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
         "patterns": patterns(db, date),
     }
 
 
-SIGNAL_FILTERS = {"from": "from", "fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "check": "check"}
+SIGNAL_FILTERS = {"fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust"}
 SOURCE_FILTERS = {"group": "group", "state": "state"}
 
 
@@ -207,7 +211,7 @@ def view(name: str, d: dict, q: dict) -> dict:
     if name == "overview":
         p = d["patterns"]
         fresh = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)[:8]
-        return {**out, **has("total", "stages", "sources", "items", "finds", "sheet", "batch"), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch"), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
     if name == "searches":
         rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
         if q.get("gave"):
@@ -223,8 +227,8 @@ def view(name: str, d: dict, q: dict) -> dict:
         top = [f for f in p["top"] if all(any(w["kind"] == k for w in f["why"]) for k in pair)]
         return {**out, **{k: v for k, v in p.items() if k != "top"}, "pair": pair, "all": len(p["top"]), "list": _cut(top, q, "companies")}
     if name == "checks":
-        doubt = sorted((r for r in d["rows"] if r["from"] == "engine" and r["sure"] in BY_HEADLINE), key=lambda r: r["sure"] != "check")
-        return {**out, **has("trust", "sheet", "sheet_dates", "total", "checker"), "doubt": doubt}
+        doubt = sorted((r for r in d["rows"] if r["trust"] == "read"), key=lambda r: (r["fits"] != "yes", r["sure"] != "check"))
+        return {**out, **has("trust", "states", "future", "total", "checker"), "doubt": doubt[:50], "doubts": len(doubt)}
     from agents import searcher
     looks = collections.defaultdict(list)
     for s, (k, _) in score.CFG["signals"].items():

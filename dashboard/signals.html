@@ -15,17 +15,16 @@
 <script>
 {
 const T = D.total, L = D.list, C = D.choices;
-head(`${fmt(T.all)} signals, the strongest first`, `${fmt(T.sheet)} from your sheet and ${fmt(T.engine)} from the engine. Points go up to 50 and count the kind of signal, its age and its proof.`);
+head(`${fmt(T.all)} signals, the strongest first`, `${fmt(T.fits)} are at companies that fit us. Points go up to 50 and count the kind of signal, its age and its proof.`);
 search('filters', 'Company or words');
-choose('filters', 'from', 'Found by', 'All', C.from, v => ({engine: 'The engine', sheet: 'Your sheet'})[v]);
 choose('filters', 'fits', 'Fits us', 'All', C.fits, v => FITS[v]);
 choose('filters', 'reason', 'Reason', 'All', C.reason, v => D.names[v] || v);
 choose('filters', 'signal', 'Signal', 'All', C.signal);
 choose('filters', 'country', 'Country', 'All', C.country);
-choose('filters', 'check', 'Link from the sheet', 'All', C.check.filter(c => CHECK[c[0]]), v => CHECK[v]);
+choose('filters', 'trust', 'Can we trust it', 'All', C.trust, v => TRUST[v]);
 choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Newest first');
 $('count').append(L.found ? `${fmt(L.found)} of ${fmt(T.all)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => k !== 'page' && k !== 'sort') ? [el('a', {href: '/signals'}, 'Clear all filters')] : []));
-const trust = s => s.from === 'engine' ? [s.sure === 'certain' ? chip('good', 'Certain') : chip('look', 'Read first'), s.second ? el('small', {}, 'Second source') : ''] : [chip({named: 'good', 'not named': 'look', gone: 'look'}[s.check] || 'off', CHECK[s.check]), el('small', {}, 'From your sheet')];
+const trust = s => [chip(sure[s.trust], TRUST[s.trust]), s.second ? el('small', {}, 'Second source') : ''];
 $('rows').tBodies[0].append(...L.rows.map(s => el('tr', {},
   el('td', {}, ...who(s)),
   el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}${s.future ? ', in the future' : ''}`)),

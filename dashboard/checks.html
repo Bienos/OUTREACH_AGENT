@@ -5,36 +5,36 @@
   <p class="note" id="note"></p>
 </div></section>
 <section><div class="in">
-  <h2>Signals from the engine</h2>
+  <h2>What we know about them</h2>
   <p id="eng-lead"></p>
   <ul class="checks" id="checks"></ul>
 </div></section>
 <section id="doubt"><div class="in">
   <h2 id="doubt-title"></h2>
-  <p>Here the company was found by its name in a headline, or the AI Reader named it. Both can be wrong, so read it before you use it.</p>
+  <p>The company was found by its name in a headline, the AI Reader named it, or its name is not on the page. Companies that fit come first.</p>
   <table class="cards"><thead><tr><th style="width:24%">Filed under</th><th>Headline</th><th style="width:20%">Signal</th></tr></thead><tbody id="rows"></tbody></table>
   <button class="more" id="more" type="button"></button>
+  <p style="margin-top:14px"><a href="/signals?trust=read">See all of them in Signals</a></p>
 </div></section>
 <script>
 {
-const S = D.sheet, T = D.trust, all = D.total.sheet, own = D.total.engine, done = all - S.waiting - S['no link'];
-head('What you can trust, and what to check first', T.reviewed ? `${fmt(T.reviewed)} engine signals were judged by a person.` : 'No person has judged a signal yet. These checks were made by the engine itself.');
-$('sheet-title').textContent = done ? `${fmt(done)} of ${fmt(all)} links from your sheet were tried` : `${fmt(all)} signals from your sheet wait for their check`;
+const S = D.states, T = D.trust, all = D.total.all;
+head('What you can trust, and what to check first', T.reviewed ? `${fmt(T.reviewed)} signals were judged by a person.` : 'No person has judged a signal yet. These checks were made by the engine itself.');
+$('sheet-title').textContent = `${fmt(S.ok)} of ${fmt(all)} signals have a confirmed company`;
 $('sheet-lead').textContent = `The Checker opens up to ${fmt(D.checker.per_run)} links an hour, the strongest and newest signals first, and looks for the company’s name on the page.`;
-stacked('bar', 'key', all, [[S.named, 'name the company', 'The page opens and the name is there.', 'navy'], [S['not named'] + S.gone, 'to look at', `${fmt(S.gone)} pages are gone, ${fmt(S['not named'])} do not name the company.`, 'orange'], [S['said no'] + S['no answer'] + S['no link'], 'could not be opened', `${fmt(S['said no'])} sites said no, ${fmt(S['no answer'])} did not answer, ${fmt(S['no link'])} have no link.`, 'purple'], [S.waiting, 'wait', 'Opened in the next batches.', 'grey']]);
-$('note').textContent = `A page that names the company does not prove the signal yet: read it before you write. ${fmt(D.sheet_dates.none)} signals from your sheet have no date and ${fmt(D.sheet_dates.future)} have a date in the future.`;
-$('eng-lead').textContent = `Counted over the ${fmt(own)} signals the engine found itself. A full bar means that every signal has it.`;
+states('bar', 'key', S);
+$('note').textContent = `A confirmed company does not prove the signal yet: read the page before you write. ${fmt(all - T.date)} signals have no date and ${fmt(D.future)} have a date in the future.`;
+$('eng-lead').textContent = `Counted over all ${fmt(all)} signals. A full bar means that every signal has it.`;
 for (const [name, say, n, look] of [
   ['Has a link to the source', 'You can open the page and see for yourself.', T.link, 'Look first'],
   ['Has a date', 'We know how old the news is.', T.date, 'Look first'],
-  ['The source itself names the company', 'It is the company’s own page, or the tender or advert names it.', T.company, 'Look first'],
-  ['Has the exact words', 'The rest are counts of open jobs, with links to the adverts.', T.words, 'Partly'],
+  ['Has the exact words', 'A sentence copied from the page.', T.words, 'Partly'],
   ['Size and sector are known', 'Without them we cannot say if the company fits us.', T.size, 'Fill in'],
   ['Confirmed by a second source', 'Nice to have. One good source is enough to write.', T.second, 'Extra'],
-  ['Checked by a person', 'Nobody has judged the engine’s work until this bar grows.', T.reviewed, T.reviewed ? 'Under way' : 'Not started']])
-  $('checks').append(el('li', {}, el('div', {}, el('b', {}, name), el('p', {}, say)), el('div', {}, el('div', {class: 'v'}, `${fmt(n)} `, el('small', {}, `of ${fmt(own)}, ${pc(n, own)}%`)), el('div', {class: 'meter'}, el('span', {style: `width:${own ? 100 * n / own : 0}%`}))), n === own && own ? chip('good', 'Good') : chip(look === 'Extra' || look === 'Not started' ? 'off' : 'look', look)));
+  ['Checked by a person', 'A person has read it and said if it is right.', T.reviewed, T.reviewed ? 'Under way' : 'Not started']])
+  $('checks').append(el('li', {}, el('div', {}, el('b', {}, name), el('p', {}, say)), el('div', {}, el('div', {class: 'v'}, `${fmt(n)} `, el('small', {}, `of ${fmt(all)}, ${pc(n, all)}%`)), el('div', {class: 'meter'}, el('span', {style: `width:${all ? 100 * n / all : 0}%`}))), n === all && all ? chip('good', 'Good') : chip(look === 'Extra' || look === 'Not started' ? 'off' : 'look', look)));
 const X = D.doubt, draw = n => $('rows').replaceChildren(...X.slice(0, n).map(s => el('tr', {}, el('td', {}, ...who(s)), el('td', {}, link(s.link, s.title)), el('td', {'data-l': 'Signal'}, s.signal))));
-$('doubt').hidden = !X.length; $('doubt-title').textContent = `Read these ${fmt(X.length)} first`; $('more').textContent = `Show all ${fmt(X.length)}`;
+$('doubt').hidden = !X.length; $('doubt-title').textContent = `${fmt(D.doubts)} to read first`; $('more').textContent = `Show ${fmt(X.length)}`;
 draw(10); $('more').hidden = X.length <= 10;
 $('more').addEventListener('click', () => { draw(1e9); $('more').hidden = true; });
 }

@@ -2,7 +2,7 @@
   <h2>What grows and what slows down</h2>
   <p id="moves-lead"></p>
   <div class="scroll"><table><thead><tr><th>Reason</th><th class="r" id="h-now"></th><th class="r" id="h-before"></th><th>Change</th><th id="h-weeks"></th></tr></thead><tbody id="moves"></tbody></table></div>
-  <p class="note">Read a change with care. Part of it comes from when signals were collected for your sheet, and the engine only started on 29 December 2026. After a month of its own runs the comparison is fair.</p>
+  <p class="note">Read a change with care. The hourly search only started on 29 December 2026, so part of a change comes from when signals were collected. After a month the comparison is fair.</p>
 </div></section>
 <section id="companies"><div class="in">
   <h2>Start with these companies</h2>
@@ -23,7 +23,7 @@
 <script>
 {
 const N = D.names, L = D.list, two = (a, b) => `${N[a]} + ${N[b].toLowerCase().replace('ai ', 'AI ')}`;
-head(`${fmt(D.all)} companies that fit show ${D.several} or more reasons at once`, `From the last ${D.days} days: ${fmt(D.used.sheet)} signals from your sheet and ${fmt(D.used.engine)} from the engine, put into ${Object.keys(N).length} reasons. ${fmt(D.used.weak)} weak ones, such as a single open job, do not count.`);
+head(`${fmt(D.all)} companies that fit show ${D.several} or more reasons at once`, `From the last ${D.days} days: ${fmt(D.used.signals)} signals, put into ${Object.keys(N).length} reasons. ${fmt(D.used.weak)} weak ones, such as a single open job, do not count.`);
 $('moves-lead').textContent = `How many companies show each reason. Ten headlines about one company count once.`;
 $('h-now').textContent = `Last ${D.compare} days`; $('h-before').textContent = `The ${D.compare} days before`; $('h-weeks').textContent = `Last ${D.moves[0]?.weeks.length || 0} weeks`;
 $('moves').append(...D.moves.map(m => { const top = Math.max(1, ...m.weeks), d = m.now - m.before; return el('tr', {}, el('td', {}, el('a', {href: '/signals?reason=' + m.kind}, el('b', {}, N[m.kind]))), el('td', {class: 'r'}, el('b', {}, fmt(m.now))), el('td', {class: 'r'}, fmt(m.before)), el('td', {}, m.before < 10 ? 'Too few to compare' : d === 0 ? 'Same' : `${d > 0 ? '▲ +' : '▼ −'}${Math.round(100 * Math.abs(d) / m.before)}%`), el('td', {}, el('div', {class: 'spark', role: 'img', 'aria-label': m.weeks.join(', ')}, ...m.weeks.map((n, i) => el('i', {style: `--h:${100 * n / top}%`, title: `${i === m.weeks.length - 1 ? 'This week' : m.weeks.length - 1 - i + ' weeks ago'}: ${fmt(n)} companies`}))))); }));

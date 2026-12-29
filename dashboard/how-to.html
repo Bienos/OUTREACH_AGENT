@@ -31,9 +31,9 @@
   <dl class="terms">
     <dt>Fits</dt><dd>Country, sector and size match our target. “Check first” means the size is right but it is not a main sector.</dd>
     <dt>Not known yet</dt><dd>We miss the country, the sector or the number of people. The engine never guesses them.</dd>
-    <dt>Certain</dt><dd>The company’s own page, the tender or the advert names it.</dd>
-    <dt>Read first</dt><dd>The name was found in a headline, or the AI Reader named it. It can be the wrong company.</dd>
-    <dt>Page names the company</dt><dd>For signals from your sheet: the link opens and the name is on the page. It does not prove the signal.</dd>
+    <dt>Company confirmed</dt><dd>The company’s own page, the tender or the advert names it, or we opened the link and the name is there. It does not prove the signal.</dd>
+    <dt>Read first</dt><dd>The name was found in a headline, the AI Reader named it, or it is not on the page. It can be the wrong company.</dd>
+    <dt>Not opened yet</dt><dd>The Checker has not opened the link so far. Its turn comes in one of the next batches.</dd>
     <dt>Points</dt><dd>Up to 50. The kind of signal, its age and its proof. They do not count the company or the person.</dd>
   </dl>
 </div></section>
@@ -49,7 +49,7 @@
 {
 const all = Object.values(D.sources).reduce((a, b) => a + b, 0), B = D.batch;
 head('How to use it', 'The tool finds companies that are about to buy software work and shows you why. You decide who to write to.');
-for (const [b, s] of [['The Searcher reads', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['The Matcher decides which company it is', 'It joins the same news from two places and adds companies we did not have.'], ['The AI Reader helps with unclear headlines', 'It must copy the exact words from the text, or its answer is thrown away.'], ['The Checker opens the links from your sheet', `Up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], ['Every signal gets points', 'Fresh and strong signals go to the top. Old ones sink by themselves.']])
+for (const [b, s] of [['The Searcher reads', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['The Matcher decides which company it is', 'It joins the same news from two places and adds companies we did not have.'], ['The AI Reader helps with unclear headlines', 'It must copy the exact words from the text, or its answer is thrown away.'], ['The Checker opens the links', `Up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], ['Every signal gets points', 'Fresh and strong signals go to the top. Old ones sink by themselves.']])
   $('work').append(el('li', {}, el('b', {}, b), el('span', {}, s)));
 $('kinds').append(...D.kinds.map(k => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, k.signals.slice(0, 5).join(', ')), el('td', {'data-l': 'Ask'}, k.ask))));
 }

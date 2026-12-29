@@ -21,23 +21,27 @@ class Page(unittest.TestCase):
         n = dashboard.collect(self.d, DAY, {})
         saved = self.d.execute("select count(*) from signals where source_id is not null").fetchone()[0]
         self.assertGreater(saved, 0)
-        self.assertEqual((n["total"]["engine"], n["total"]["all"], n["trust"]["link"]), (saved, saved, saved))
+        self.assertEqual((n["total"]["all"], n["trust"]["link"]), (saved, saved))
         self.assertEqual((n["finds"]["reader"], n["sources"]["read"], n["trust"]["reviewed"]), (1, 2, 0))
 
     def test_signals_from_the_sheet_are_in_the_list(self):
+        before = dashboard.collect(self.d, DAY, {})["total"]["all"]
         self.sheet()
         d = dashboard.collect(self.d, DAY, {})
-        self.assertEqual(d["total"]["all"], d["total"]["engine"] + 1)
-        got = dashboard.view("signals", d, {"from": "sheet"})["list"]["rows"]
-        self.assertEqual([(r["title"], r["fits"], r["check"]) for r in got], [("From the sheet", "yes", "waiting")])
+        self.assertEqual(d["total"]["all"], before + 1)
+        got = dashboard.view("signals", d, {"trust": "waiting"})["list"]["rows"]
+        self.assertEqual([(r["title"], r["fits"], r["trust"]) for r in got], [("From the sheet", "yes", "waiting")])
         self.assertGreater(got[0]["points"], 0)
+
+    def test_every_signal_is_trusted_by_the_same_words(self):
+        self.assertEqual([dashboard.trust(*a) for a in ((True, "certain", ""), (True, "likely", ""), (False, "certain", "named"), (False, "certain", "not named"), (False, "certain", "waiting"), (False, "certain", "said no"))], ["ok", "read", "ok", "read", "waiting", "closed"])
 
     def test_filters_pages_and_nonsense_in_the_address(self):
         for n in range(120):
             self.sheet(title=f"Item {n}", day=f"2026-11-{n % 28 + 1:02d}")
         d = dashboard.collect(self.d, DAY, {})
         see = lambda **q: dashboard.view("signals", d, q)["list"]
-        self.assertEqual((see(**{"from": "sheet"})["found"], see(**{"from": "sheet"})["pages"], len(see(**{"from": "sheet"}, page="3")["rows"])), (120, 3, 20))
+        self.assertEqual((see(**{"trust": "waiting"})["found"], see(**{"trust": "waiting"})["pages"], len(see(**{"trust": "waiting"}, page="3")["rows"])), (120, 3, 20))
         self.assertEqual([see(page=p)["page"] for p in ("0", "-1", "x", "²", "999999")], [1, 1, 1, 1, 3])
         self.assertEqual((see(q="item 119")["found"], see(country="Atlantis")["found"]), (1, 0))
         days = [r["date"] for r in see(sort="new")["rows"]]
@@ -90,7 +94,7 @@ class Page(unittest.TestCase):
         add("A2", "Open tender", "2026-01-01"); add("A2", "New technology chief", "2027-02-01")
         p = dashboard.patterns(self.d, DAY)
         self.assertEqual([(f["company"], sorted(w["kind"] for w in f["why"])) for f in p["top"]], [("Northmoor Bank plc", ["hands", "leader", "system"])])
-        self.assertEqual(p["used"], {"sheet": 3, "engine": 0, "weak": 1})
+        self.assertEqual(p["used"], {"signals": 3, "weak": 1})
 
     def test_why_a_source_was_not_read(self):
         for state, want in {"read": "read", "said no: robots.txt says no": "no", "said no: news.example asked us to slow down": "no", "failed: HTTPError 404 Client Error": "failed"}.items():
