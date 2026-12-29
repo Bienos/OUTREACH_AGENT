@@ -1,23 +1,53 @@
-# The engine on Render. Every hour it reads only the sources that are due, so most runs are short.
-# The two secrets are typed into Render's own form. They are never in this file, in Git or in a chat.
+# The engine and its own database on Render. Every hour the engine reads only the sources that are due, so most runs are short.
+# The AI Reader is off until ANTHROPIC_API_KEY is added by hand: Render, signal-engine, Environment. Never put a key in this file.
+databases:
+  - name: signal-engine-db
+    region: frankfurt
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    postgresMajorVersion: "17"
+    databaseName: signals
+    user: signal_engine
+    ipAllowList: []           # closed to the internet, only services in this Render workspace reach it
+
 services:
   - type: cron
     name: signal-engine
     runtime: python
     region: frankfurt
-    plan: standard          # 2 GB. The busiest sources need about 450 MB with 8 readers at a time
+    plan: 1c-2g               # 2 GB. The busiest sources need about 450 MB with 8 readers at a time
     schedule: "10 * * * *"
     autoDeployTrigger: "off"  # new code goes live only when someone presses Deploy
     buildCommand: pip install -r requirements.txt
     startCommand: python run.py once
     envVars:
-      - key: DATABASE_URL        # Supabase, Connect, Session pooler
-        sync: false
-      - key: ANTHROPIC_API_KEY   # platform.claude.com, API keys
-        sync: false
-      - key: READER_LIMIT        # 0 keeps the Reader off. First try it on 50, then decide
+      - key: DATABASE_URL     # Render fills this in, nobody has to copy a password
+        fromDatabase:
+          name: signal-engine-db
+          property: connectionString
+      - key: READER_LIMIT     # 0 keeps the Reader off. First try it on 50, then decide
         value: "0"
       - key: WORKERS
         value: "12"
+      - key: PYTHON_VERSION
+        value: 3.13.5
+
+  # Temporary: takes the first copy of the data, see tools/receive.py. Goes away when the copy is done.
+  - type: web
+    name: signal-engine-import
+    runtime: python
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python tools/receive.py
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: signal-engine-db
+          property: connectionString
+      - key: IMPORT_TOKEN_SHA256   # a fingerprint, the token itself is not here
+        value: 9855c759857684b8a867f74bba58306c43d7b575c96b9c811d01a0fe0513a579
       - key: PYTHON_VERSION
         value: 3.13.5
