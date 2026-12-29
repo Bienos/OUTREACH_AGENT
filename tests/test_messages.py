@@ -157,7 +157,7 @@ class Adding(Base):
     def test_off_means_off(self):
         with mock.patch.dict(lemlist.CFG, on=False): self.assertEqual(self.go()["adding people"], "off")
         self.assertEqual(self.go(env={})["adding people"], "off"); self.assertEqual(self.api.added, [])
-        self.assertFalse(json.loads((store.ROOT / "config" / "lemlist.json").read_text())["on"]); self.assertFalse(json.loads((store.ROOT / "config" / "pipedrive.json").read_text())["on"])
+        self.assertFalse(json.loads((store.ROOT / "config" / "pipedrive.json").read_text())["on"])
 
     def test_the_signal_chooses_the_campaign(self):
         self.assertEqual(set(lemlist.GROUP), set(company.score.CFG["kinds"]))
@@ -165,7 +165,7 @@ class Adding(Base):
         r = self.go(env={"LEMLIST_CAMPAIGNS": "ai=cam_4"}); self.assertEqual((self.api.added, self.m()["state"]), ([], "approved")); self.assertIn("Modernise", r["not adding"][0])
 
     def test_an_approved_person_goes_in_once(self):
-        self.assertEqual(self.go()["added"], 1); p = self.api.added[0]
+        r = self.go(); self.assertEqual((r["added"], r["campaigns"]), (1, {"modernise": "ready"})); p = self.api.added[0]
         self.assertEqual((p["email"], p["firstName"]), ("c1@northmoor.example", "Anna")); self.assertIn("work.<br><br>I'm Pat", p["sigBody1"])
         self.assertEqual((self.m()["state"], self.m()["lead_id"]), ("in lemlist", "lea_1"))
         self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "In lemlist"); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "In sequence")

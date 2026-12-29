@@ -13,14 +13,14 @@ Finds companies that are about to buy software work, and turns each one into a l
 8. **Closer** (`agents/closer.py`, the work is in `engine/company.py` and `engine/outreach.py`): one line per company in the table `outreach`: Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now. A company that was not checked in Pipedrive and lemlist in the last 7 days (`blocks_valid_days`) is never Ready.
 9. **Decisions** (table `decisions`): what someone chose on the Outreach page. It counts only for the person who was shown. Nothing is sent.
 10. **Writer** (`agents/writer.py`, rules in `config/messages.json`): for every person approved on the Outreach page it writes three emails, a LinkedIn note and message, and a call line. The signal gives the reason, the position gives the angle. The rules check every text, then a second look compares each sentence with the source. What is not proven goes to Pat. It writes for `WRITER_LIMIT` people per run at most, 5 on the server. 0 turns it off.
-11. **lemlist** (`agents/lemlist.py`, `config/lemlist.json`): counts what was sent, fetches the answers, and adds people whose texts were approved to the campaign of their signal. It can add one person and nothing else, and only into a campaign that is not running. Adding is off.
+11. **lemlist** (`agents/lemlist.py`, `config/lemlist.json`): counts what was sent, fetches the answers, and adds people whose texts were approved to the campaign of their signal. It can add one person and nothing else, and only into a campaign that is not running.
 12. **Desk** (`agents/desk.py`): what the buttons on Messages and Conversations do, only in our own database.
 13. **Pipedrive log** (`agents/crm.py`, `config/pipedrive.json`): one lead with one note for a meeting where someone pressed the button. Off.
 
 ## Switch on writing and sending
-Each step works alone. Only the texts are on.
+Each step works alone. The texts and adding to lemlist are on, the Pipedrive log is off.
 - **Texts:** set `WRITER_LIMIT` in Render to the most people per run, for example 5. It uses `ANTHROPIC_API_KEY` and costs money for each person. The model is `WRITER_MODEL`.
-- **Adding to lemlist:** four campaigns, paused or drafts, that use `{{sigSubject}}`, `{{sigBody1}}`, `{{sigBody2}}`, `{{sigBody3}}` and `{{unsubscribeUrl}}`. Put their numbers into `LEMLIST_CAMPAIGNS` in Render: `modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4`. Then set `on` to true in `config/lemlist.json`. A campaign that is running gets nobody.
+- **Adding to lemlist:** four campaigns, paused or drafts, that use `{{sigSubject}}`, `{{sigBody1}}`, `{{sigBody2}}`, `{{sigBody3}}` and `{{unsubscribeUrl}}`. Put their numbers into `LEMLIST_CAMPAIGNS` in Render: `modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4`. `on` in `config/lemlist.json` switches it all off or on. The log of each run says which campaign is ready. A campaign that is running gets nobody.
 - **Pipedrive:** `PIPEDRIVE_API_TOKEN` in Render and `on` in `config/pipedrive.json`.
 
 An answer stops the company here at once: nobody there is Ready any more. In lemlist the code may not pause anyone, so the page lists who Pat has to pause there.

@@ -1,6 +1,6 @@
 {
   "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Every campaign must be paused or a draft, and Pat starts it. The code adds one person and can do nothing else.",
-  "on": false,
+  "on": true,
   "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. A campaign without a number gets nobody.",
   "campaigns": {
     "modernise": {"name": "Modernise and join systems", "kinds": ["system", "join", "rule", "trouble"]},

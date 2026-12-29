@@ -1,6 +1,6 @@
 """Agent 5, lemlist. Three jobs: count what was sent, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, as long as it is not running.
 The class Door can add one person to one campaign. It cannot start, pause, change or delete anything, so whatever has to stop in lemlist is shown to Pat on the website.
-Adding is off until "on" is true in config/lemlist.json and LEMLIST_CAMPAIGNS is set."""
+Adding needs "on": true in config/lemlist.json and LEMLIST_CAMPAIGNS. Pat switched it on on 29 December 2026."""
 import collections
 import datetime as dt
 import json
@@ -211,6 +211,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
         count(db, api, today)
         campaigns = numbers(env.get("LEMLIST_CAMPAIGNS", ""))
         if CFG["on"] and campaigns:
+            out["campaigns"] = {g: not_now(db, api, c, today) or "ready" for g, c in campaigns.items()}
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
         else:
