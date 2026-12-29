@@ -198,7 +198,7 @@ class Adding(Base):
         self.go(Fake(error=ValueError("lemlist said no (409): Lead already in other campaign"))); self.assertEqual((self.m()["state"], self.m()["approved_at"]), ("needs pat", "")); self.assertIn("other campaign", self.m()["problems"])
 
     def test_the_stop_line(self):
-        sent = [{"_id": f"s{n}", "campaignId": "cam_1", "sendUserEmail": "pat@mail.example"} for n in range(60)]
+        sent = [{"_id": f"s{n}", "campaignId": "cam_1", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "pat@mail.example"} for n in range(60)]
         r = self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]])); self.assertIn("stop line", r["not adding"][0]); self.assertEqual(self.api.added, [])
 
     def test_no_more_than_the_week_allows(self):
@@ -213,6 +213,47 @@ class Adding(Base):
         door.add("cam_1", {}); self.assertEqual(seen, [("POST", "https://x.example/campaigns/cam_1/leads/", {"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"})])
         door.s.request = lambda *a, **k: mock.Mock(status_code=502)
         with self.assertRaises(lemlist.Unsure): door.add("cam_1", {})
+
+
+class Campaigns(Base):
+    def setUp(self):
+        super().setUp()
+        ev = lambda i, lead, day, **k: {"_id": i, "campaignId": k.pop("c", "run"), "leadId": lead, "createdAt": f"2026-12-{day}T09:00:00.000Z", "sendUserEmail": "pat@mail.example", **k}
+        lead = lambda i, name, **k: {"_id": i, "firstName": name, "lastName": "Reed", "email": f"{name.lower()}@northmoor.example", "companyName": "Northmoor Bank", "jobTitle": "CTO", **k}
+        camp = lambda i, status, name="": {"_id": i, "name": name or i, "status": status, "createdAt": "2026-12-01T00:00:00Z"}
+        self.api = Fake(**{"v2/campaigns/run/export/leads": [lead("l1", "Anna"), lead("l2", "Bo"), lead("l3", "Cy")], "v2/campaigns/end/export/leads": [lead("l4", "Di")],
+            "emailsSent": [ev("s1", "l1", 10, sequenceStep=0, subject="Your core system"), ev("s2", "l1", 14, sequenceStep=1, subject=""), ev("s3", "l2", 10, sequenceStep=0, subject="Your core system")], "emailsOpened": [ev("o1", "l1", 11, sequenceStep=0), ev("o2", "l1", 11, sequenceStep=0)],
+            "emailsReplied": [ev("r1", "l1", 15, sequenceStep=1, messagePreview="Hi Pat,")], "emailsUnsubscribed": [ev("u1", "l2", 12)], "entityUnsubscribed": [ev("u2", "l2", 12)]})
+        real = self.api.get
+        self.api.get = lambda path, **k: ([camp("run", "running"), camp("end", "ended"), camp("draft", "draft"), camp("test", "ended", "TEST ONLY x")] if k["offset"] == 0 else []) if path == "campaigns" else real(path, **k)
+        self.r = lemlist.run(self.d, DAY, self.api, {})
+
+    def view(self, **q): return dashboard.view("campaigns", dashboard.collect(self.d, DAY, {}), q)
+
+    def test_running_and_stopped_only(self):
+        v = self.view(); self.assertEqual(([c["id"] for c in v["campaigns"]], self.r["people in campaigns"]), (["run", "end"], 4))
+        self.assertEqual({k: v["campaigns"][0][k] for k in ("people", "sent", "mails", "opened", "answered", "stopped", "bounced")}, {"people": 3, "sent": 2, "mails": 3, "opened": 1, "answered": 1, "stopped": 1, "bounced": 0})
+
+    def test_one_campaign_email_by_email_and_every_person(self):
+        v = self.view(id="run"); self.assertEqual([(s["step"], s["subject"], s["sent"], s["opened"], s["answered"]) for s in v["steps"]], [(1, "Your core system", 2, 1, 0), (2, "", 1, 0, 1)])
+        self.assertEqual({p["name"]: p["result"] for p in v["list"]["rows"]}, {"Anna Reed": "answered", "Bo Reed": "stopped", "Cy Reed": "waiting"})
+        self.assertEqual([e["what"] for e in v["list"]["rows"][0]["events"]], ["sent", "opened", "opened", "sent", "answered"]); self.assertEqual(v["list"]["rows"][0]["account"], "A1")
+        self.assertEqual([p["name"] for p in self.view(id="run", result="stopped")["list"]["rows"]], ["Bo Reed"]); self.assertEqual(self.view(id="nothing")["list"]["found"], 4)
+
+    def test_the_whole_answer_when_pat_pasted_it(self):
+        desk.act(self.d, {"do": "reply", "id": "r1", "text": "Hi Pat, call me on Monday please."}, DAY)
+        self.assertEqual(self.view(id="run")["list"]["rows"][0]["events"][-1]["words"], "Hi Pat, call me on Monday please.")
+
+    def test_a_person_who_stops_counts_once_for_the_stop_line(self):
+        self.assertEqual(self.d.execute("select sent, stopped from sending where kind = 'campaign' and value = 'run'").fetchone()[1], 1)
+
+    def test_it_is_read_every_few_hours_and_at_once_when_the_page_is_empty(self):
+        self.assertNotIn("people in campaigns", lemlist.run(self.d, DAY, self.api, {}))
+        self.d.execute("delete from campaign_people"); self.d.execute("delete from campaigns"); self.assertEqual(lemlist.run(self.d, DAY, self.api, {})["people in campaigns"], 4)
+
+    def test_when_lemlist_breaks_off_the_old_numbers_stay(self):
+        self.d.execute("update sending set at = '2026-12-28 01:00:00'"); self.api.data["v2/campaigns/end/export/leads"] = RuntimeError("answered 500")
+        self.assertIn("failed", lemlist.run(self.d, DAY, self.api, {})["lemlist"]); self.assertEqual(len(self.view()["campaigns"]), 2)
 
 
 class Answering(Base):

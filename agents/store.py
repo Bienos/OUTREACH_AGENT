@@ -7,7 +7,7 @@ import sqlite3
 from engine import old_tables
 
 ROOT = pathlib.Path(__file__).parent.parent
-TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "signal_details", "committee", "signal_reviews", "lines", "outreach", "decisions", "ways", "company_checks", "messages", "replies", "talks", "meetings", "sending"]                         # in this order, so that every link points at a row that is there
+TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "signal_details", "committee", "signal_reviews", "lines", "outreach", "decisions", "ways", "company_checks", "messages", "replies", "talks", "meetings", "campaigns", "campaign_people", "sending"]                         # in this order, so that every link points at a row that is there
 NUMBERED = ["finds", "signals", "runs", "contacts", "messages", "meetings"]
 NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')"
 ONE_RUN = 4815162342                                                                                   # any number, as long as every run uses the same one
@@ -74,8 +74,8 @@ class Postgres:
     def __init__(self, where: str):
         import psycopg
         self.pg = psycopg.connect(where, autocommit=True, row_factory=_rows, prepare_threshold=None, connect_timeout=20)
-        # 'ways' is the newest table: an older database gets what it does not have yet, and nothing else changes
-        if not self.pg.execute("select to_regclass('ways')").fetchone()[0]:
+        # an older database gets the tables it does not have yet, and nothing else changes
+        if self.pg.execute("select count(*) from unnest(%s::text[]) t where to_regclass(t) is null", (TABLES,)).fetchone()[0]:
             with self:                                                                                 # all or nothing, and one at a time: the site and the engine may start together
                 self.pg.execute("select pg_advisory_xact_lock(%s)", (ONE_RUN + 1,))
                 old = old_tables.set_aside(self)

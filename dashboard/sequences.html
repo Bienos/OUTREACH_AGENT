@@ -1,0 +1,32 @@
+<style>
+.pick{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.camp{margin-top:16px;background:var(--white);box-shadow:4px 4px 30px #00000014}.camp header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding:16px 18px}.camp header>div:first-child{margin-right:auto}.camp .n{text-align:center;font-size:14px;line-height:1.3;min-width:62px}.camp .n .num{font-size:22px}.camp table{margin:0}.camp th,.camp td{padding:8px 12px}.camp th:first-child,.camp td:first-child{padding-left:18px}.camp tr:last-child td{border:0}
+@media(max-width:700px){.camp td,.camp td:first-child{padding:2px 16px}.camp .n{min-width:46px}}
+</style>
+<section><div class="in">
+  <div class="pick"><h2>How one person is written to</h2><div class="tabs" id="pick" role="group" aria-label="Way to write"></div></div>
+  <div id="show"></div>
+  <p style="font-size:14px;margin-top:12px;max-width:none">You choose the way for each person on Outreach. An answer stops everything for that company here. In lemlist and Linked Helper you stop it yourself.</p>
+</div></section>
+<section id="list"><div class="in"><h2>People by campaign</h2><p id="say"></p><div id="camps"></div></div></section>
+<script>
+{
+const P = D.plan, C = D.campaigns, sum = k => C.reduce((a, c) => a + c.count[k], 0);
+head('What each person gets, step by step', `${fmt(sum('all'))} people in ${fmt(C.length)} campaigns. ${fmt(sum('out'))} are being written to, ${fmt(sum('answered'))} answered.`);
+const keys = Object.keys(P.ways), btn = keys.map(k => el('a', {href: '#', role: 'button'}, P.ways[k].name));
+const open = k => { btn.forEach((b, i) => keys[i] === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); $('show').replaceChildren(track(k, P, D.fields)); };
+btn.forEach((b, i) => b.addEventListener('click', e => { e.preventDefault(); open(keys[i]); })); $('pick').append(...btn); open('both');
+$('say').textContent = `The kind of signal chooses the campaign. ${D.adding ? 'People whose texts you approved are added every hour, as long as the campaign is not running. You start it in lemlist.' : 'Adding people to lemlist is switched off.'}`;
+const state = c => c.state === 'ready' ? chip('good', 'Takes new people, not started') : c.state ? chip('look', 'Takes nobody now') : chip('off', c.id ? 'Not looked at yet' : 'Not in lemlist');
+const text = p => p.state === 'again' ? chip('off', 'Being written again') : p.state === 'sending' ? chip('look', 'Look in lemlist') : p.state === 'draft' || p.state === 'needs pat' ? chip('look', 'For you to read') : p.approved_at ? chip('good', `Approved ${short(p.approved_at)}`) : chip('good', 'Approved');
+const mail = p => p.way === 'linkedin' ? 'Not used' : p.state === 'in lemlist' ? chip('good', `In lemlist ${short(p.sent_at)}`) : p.state === 'approved' ? chip('off', 'Next hourly run') : chip('off', 'Waits for the texts');
+const li = p => p.way === 'email' ? 'Not used' : p.answered && !['invited', 'written'].includes(p.linkedin) ? 'Stopped, they answered' : {helper: chip('good', 'With Linked Helper'), invited: chip('good', 'Invited'), written: chip('good', 'Message sent'), left: 'Skipped'}[p.linkedin] || (p.state === 'in lemlist' || p.state === 'by hand' || (p.state === 'approved' && p.way === 'linkedin') ? chip('look', 'Your step') : chip('off', p.state === 'approved' ? 'After lemlist' : 'Waits for the texts'));
+const back = p => p.meeting ? chip('good', {booked: 'Meeting planned', held: 'We met', missed: 'Nobody came'}[p.meeting] || 'Meeting') : p.answered ? chip('good', `Answered ${short(p.answered)}`) : p.sent_at ? 'Nothing yet' : '';
+$('camps').append(...C.map(c => el('article', {class: 'camp'}, el('header', {}, el('div', {}, el('h3', {}, c.name), el('small', {style: 'font-size:14px'}, state(c), c.state && c.state !== 'ready' ? ` ${c.state}.` : '')),
+    ...[['read', 'to read'], ['approved', 'approved'], ['out', 'written to'], ['answered', 'answered'], ['met', 'meetings']].map(([k, w]) => el('div', {class: 'n'}, el('div', {class: 'num'}, fmt(c.count[k])), w))),
+  c.people.length ? el('table', {class: 'cards'}, el('thead', {}, el('tr', {}, ...[['Person', '28%'], ['Way', '12%'], ['Texts', '16%'], ['Email', '16%'], ['LinkedIn', '14%'], ['Answer', '14%']].map(([w, s]) => el('th', {style: 'width:' + s}, w)))), el('tbody', {}, ...c.people.map(p => el('tr', {}, el('td', {}, el('b', {}, p.who), el('small', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, p.company), `, ${p.title}`)),
+    el('td', {'data-l': 'Way'}, P.ways[p.way].name), el('td', {'data-l': 'Texts'}, text(p)), el('td', {'data-l': 'Email'}, mail(p)), el('td', {'data-l': 'LinkedIn'}, li(p)), el('td', {'data-l': 'Answer'}, back(p))))))
+  : el('p', {style: 'padding:0 18px 16px;font-size:15px'}, 'Nobody here yet. Approve a company with this kind of signal on Outreach.'),
+  c.count.all > c.people.length ? el('p', {style: 'padding:0 18px 16px;font-size:14px'}, `The newest ${fmt(c.people.length)} of ${fmt(c.count.all)}.`) : '')));
+}
+</script>

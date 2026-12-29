@@ -49,7 +49,7 @@ $('board').append(...S.map((s, i) => { const [n, words, go, press] = WAIT[s.id];
   return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('p', {}, words), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
 $('agents').append(...S.flatMap(s => s.agents.map(a => agent(a, s.name))));
 const C = D.chain;
-$('chain').append(...[[D.items, 'items read', '/searches'], [D.total.all, 'signals', '/signals'], [D.total.companies, 'companies with a signal', '/companies'], [C.ready, 'ready now', '/outreach?state=Ready'], [C.approved, 'approved by you', '/campaigns'], [C.sent, 'written to', '/campaigns'], [C.answered, 'answered', '/conversations'], [C.meeting, 'meetings', '/results']].map(([n, words, go]) => el('li', {}, el('div', {class: 'num'}, fmt(n)), el('a', {href: go}, words))));
+$('chain').append(...[[D.items, 'items read', '/searches'], [D.total.all, 'signals', '/signals'], [D.total.companies, 'companies with a signal', '/companies'], [C.ready, 'ready now', '/outreach?state=Ready'], [C.approved, 'approved by you', '/sequences'], [C.sent, 'written to', '/sequences'], [C.answered, 'answered', '/conversations'], [C.meeting, 'meetings', '/results']].map(([n, words, go]) => el('li', {}, el('div', {class: 'num'}, fmt(n)), el('a', {href: go}, words))));
 $('fresh').append(...D.fresh.map(s => el('tr', {}, el('td', {}, ...who(s)), el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}`)), el('td', {}, el('div', {class: 'clip', title: s.title}, link(s.link, s.title))), el('td', {}, chip(tone[s.fits], FITS[s.fits])))));
 if (!D.fresh.length) $('fresh').append(el('tr', {}, el('td', {colspan: '4'}, 'Nothing found yet.')));
 }

@@ -1,4 +1,4 @@
-"""Email, LinkedIn or both for one person, the campaigns page, the file for Linked Helper, and numbers that stay fresh."""
+"""Email, LinkedIn or both for one person, the page Sequences, the file for Linked Helper, and numbers that stay fresh."""
 import csv
 import datetime as dt
 import io
@@ -72,8 +72,8 @@ class Ways(Base):
         line = json.loads(self.d.execute("select line from outreach").fetchone()[0]); line["person"].update(contact_id="C9", linkedin="https://www.linkedin.com/in/c9")
         self.d.execute("update outreach set line = ?", (json.dumps(line),)); self.assertEqual(self.rows()[0]["profile_url"], "https://www.linkedin.com/in/c1")
 
-    def test_the_campaigns_show_how_far_everyone_is(self):
-        see = lambda: next(c for c in dashboard.view("campaigns", dashboard.collect(self.d, DAY, {}), {})["campaigns"] if c["people"])
+    def test_the_sequences_show_how_far_everyone_is(self):
+        see = lambda: next(c for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"] if c["people"])
         self.write(); self.assertEqual((see()["count"]["read"], see()["people"][0]["way"], see()["state"]), (1, "both", ""))
         self.act("approve"); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["out"], see()["state"]), (0, 1, "ready"))
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(see()["count"]["answered"], 1)
