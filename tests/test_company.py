@@ -92,16 +92,28 @@ class Example(unittest.TestCase):
         self.assertEqual({s["short"]: (s["date"], s["standing"]) for s in c["newest"]}, {"New platform planned": ("2027-02-27", "Check the date"), "Open supplier list": ("", "")})
         self.assertEqual(company.companies(self.d, {"q": "zolta"}, DAY)["rows"][0]["new_at"], "")
 
+    def test_a_date_in_the_future_does_not_count_yet(self):
+        c = self.see("E05")
+        self.assertEqual((c["why"]["short"], {s["short"]: s["points"] for s in c["newest"]}["New platform planned"]), ("Open supplier list", None))
+        self.assertTrue(any("date in the future" in x for x in c["watch"]))
+
+    def test_both_screens_say_the_same(self):
+        self.choose("E01", self.id_of("mira oakwell"), "problem", "in"); company.review(self.d, "E09", str(self.d.execute("select id from signals where account_id = 'E09'").fetchone()[0]), "wrong company", DAY)
+        a = {r["account_id"]: (r["state"], r["score"]) for r in self.d.execute("select account_id, state, score from lines where score is not null")}
+        b = {r["account_id"]: (r["state"], int(r["score"])) for r in self.d.execute("select account_id, state, score from outreach")}
+        self.assertEqual(a, b); self.assertNotIn("E09", b)
+        self.assertEqual(self.d.execute("select person from outreach where account_id = 'E01'").fetchone()[0], self.id_of("mira oakwell"))
+
     def test_the_list(self):
         see = lambda **q: company.companies(self.d, q, DAY)
         ids = lambda **q: {r["account_id"] for r in see(**q)["rows"]}
         first = see()
-        self.assertEqual((first["found"], first["ready"]), (11, 4))
+        self.assertEqual((first["found"], first["ready"]), (11, 3))
         self.assertEqual([r["score"] for r in first["rows"]], sorted((r["score"] for r in first["rows"]), reverse=True))
         self.assertEqual((ids(q="skovlund"), ids(q="LODZ"), ids(q="strassen"), ids(q="vsh")), ({"E04"}, {"E05"}, {"E12"}, {"E12"}))
         self.assertEqual(ids(q="Edda Fennimore") & {"E01"}, {"E01"})
         self.assertEqual((ids(q="%"), ids(q="_"), ids(q="' or 1=1 --")), (set(), set(), set()))
-        self.assertEqual((ids(committee="nobody"), ids(state="Tender"), ids(kind="join"), ids(committee="complete")), ({"E03"}, {"E12"}, {"E08"}, {"E01", "E02"}))
+        self.assertEqual((ids(committee="nobody"), ids(state="Tender"), ids(kind="join"), ids(committee="complete")), ({"E03"}, {"E05", "E12"}, {"E08"}, {"E01", "E02"}))
         self.assertNotIn("E05", ids(new="1")); self.assertIn("E01", ids(new="1"))
         self.assertEqual([see(page=p)["page"] for p in ("0", "-1", "²", "999")], [1] * 4)
         self.assertEqual(see(sort="nonsense; drop table lines")["sort"], "score")
@@ -268,7 +280,7 @@ class Import(unittest.TestCase):
         with open(self.dir / f"{name}.csv", "w", encoding="utf-8-sig", newline="") as f:
             csv.writer(f).writerows(rows)
 
-    def run_it(self): return import_people.run(self.d, str(self.dir), say=lambda *a: None)
+    def run_it(self): return import_people.run(self.d, str(self.dir), "2026-12-28", say=lambda *a: None)
 
     def test_what_comes_in_and_what_is_skipped(self):
         r = self.run_it()
@@ -278,6 +290,19 @@ class Import(unittest.TestCase):
         p = dict(self.d.execute("select * from people").fetchone())
         self.assertEqual((p["linkedin"], p["email"], p["email_state"], p["may_write"], p["search"]), ("https://linkedin.com/in/x-reed", "l@a.example", "Verified", "no", "lucja reed"))
         self.assertEqual({x[0] for x in self.d.execute("select value from blocks")}, {"stop@a.example", "stop-me"})
+
+    def test_the_check_counts_for_every_company_and_an_old_file_does_not_turn_it_back(self):
+        self.run_it()
+        checks = lambda: [tuple(r) for r in self.d.execute("select account_id, checked_at from company_checks order by 1")]
+        self.assertEqual(checks(), [("A1", "2026-12-28"), ("A2", "2026-12-28")])
+        import_people.run(self.d, str(self.dir), "2026-12-01", say=lambda *a: None)
+        self.assertEqual(checks()[0][1], "2026-12-28")
+        for bad in ("yesterday", "2099-01-01"):
+            with self.assertRaises(SystemExit): import_people.run(self.d, str(self.dir), bad, say=lambda *a: None)
+
+    def test_an_invalid_address_is_left_out(self):
+        self.write("people", [["account_id", "name", "title", "email", "email_state", "may_write"], ["A1", "Anna Reed", "CTO", "a@a.example", "Invalid", "yes"]]); self.run_it()
+        self.assertEqual(self.d.execute("select email from people").fetchone()[0], "")
 
     def test_twice_makes_no_doubles_and_keeps_what_pat_chose(self):
         self.run_it()
@@ -312,7 +337,7 @@ class Pages(unittest.TestCase):
         self.web = TestClient(site.make(where, lambda: DAY), base_url="http://127.0.0.1")
 
     def test_every_page_opens(self):
-        self.assertIn("4 companies are ready to write to", self.web.get("/").text)
+        self.assertIn("3 companies are ready to write to", self.web.get("/").text)
         for i in range(1, 13):
             for tab in ("", "/committee", "/signals"):
                 r = self.web.get(f"/companies/E{i:02d}{tab}")

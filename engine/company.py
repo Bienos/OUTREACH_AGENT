@@ -7,12 +7,13 @@ import re
 import urllib.parse as up
 
 from . import committee, enrich, import_sheets, outreach, people, score
+from .dashboard import trust
 from .text import brand, day, first_link, key, plain, slug
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "company.json").read_text())
 STATES = [*outreach.ORDER, *CFG["no_line"]]
 WRONG = {"wrong company", "not a real reason"}
-NOT_OPENED = re.compile(r"^(Name in the headline|Two companies in the headline|Named by the AI Reader)")            # the Matcher saw a headline or an AI answer, not the company's own word
+NOT_CHECKED = "Check Pipedrive and lemlist: client, open deal or already written to"
 TECH = [(t, re.compile(rf"(?<![\w.]){re.escape(t)}(?![\w#+])", 0 if re.fullmatch(r"[A-Z][A-Za-z]+|[A-Z/0-9]+", t) else re.I)) for t in CFG["technologies"]]
 SIGNALS = """select s.id, s.account_id, s.signal, s.title, s.body, s.proof, s.link, s.published, s.source_id, s.how, s.sure as matched, s.fits as own_fits, s.saved_at,
   d.category, d.text, d.means, d.proof as checked, d.can_use, d.fits, d.country, d.person, d.title as person_title, d.sure as person_sure, d.why, d.linkedin, d.email, d.ask, d.offer, d.watch,
@@ -32,11 +33,14 @@ def signal(r) -> dict:
     r, own = dict(r), r["source_id"] is not None
     t = lambda f: r[f] or ""
     if own:
-        proof, use, fits = "Not opened yet" if NOT_OPENED.match(t("how")) else "Page opened", "Check the company first" if r["matched"] == "check" else "Yes", t("own_fits").capitalize()
+        proof, use, fits = "Page opened", "Yes", t("own_fits").capitalize()
     else:
         proof, use, fits = t("checked") or "Not opened yet", t("can_use"), t("fits")
-    if r["page"] == "named":                                                                                         # the Checker opened the page and it names the company
-        proof = "Page opened"
+    sure = trust(own, r["matched"], r["page"] or "waiting")                                                          # the same words as on the dashboard
+    if sure == "ok" or t("answer") == "right":                                                                       # the source or the page names the company, or a person has read it
+        proof, use = "Page opened", "Yes" if use.startswith(("Check the company", "Open the link")) else use
+    elif sure == "read":
+        proof, use = "Not opened yet", "Check the company first" if use in ("", "Yes") else use
     date = day(t("published"))
     return {"id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
             "country": t("country") or t("company_country"), "link": web(t("link")), "ask": t("ask"), "offer": t("offer"), "watch": t("watch"),
@@ -61,6 +65,7 @@ def load(db, account_id: str | None = None) -> dict:
             "contacts": _by_account(db.execute("select * from contacts" + where.format("") + " order by date desc, id", args)),
             "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if account_id else " where") + " chosen_by = 'Pat' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
+            "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
 
 
@@ -99,6 +104,20 @@ def _blocks(account_id: str, contacts: list[dict], d: dict) -> dict:
             "contacted": {account_id: max(wrote)} if wrote else {}, "suppressed": d["blocked"], "groups": d["groups"]}
 
 
+def _apart(line: dict, contacts: list[dict], checked: str | None, today: dt.date) -> dict:
+    """What outreach.build cannot know: a reason to ask that fits no other kind, and that somebody has to look in Pipedrive and lemlist first."""
+    if line["state"] == "Not now":
+        return line
+    ask = next((c["what"] for c in contacts if c["kind"] == "ask first"), None)
+    if ask and line["state"] != "Ask first":
+        line = {**line, "state": "Ask first", "state_why": ask}
+    if not checked or (today - day(checked)).days > score.CFG["blocks_valid_days"]:
+        line = {**line, "steps": [NOT_CHECKED] + line["steps"]}
+        if line["state"] in ("Ready", "One step missing"):
+            line.update(state="One step missing", state_why=NOT_CHECKED + ".")
+    return line
+
+
 def work_out(account: dict, d: dict, today: dt.date) -> dict:
     """The outreach line, the five roles and the few facts that the list needs."""
     i = account["id"]
@@ -109,7 +128,9 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     gone = {p["person"] for p in picks if p["state"] == "left"} | {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "out"}
     mine = {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "in"}
     may = [{**p, "by_pat": True} if p["id"] in mine else p for p in who if not p["stop"] and p["id"] not in gone]        # who has the problem is the one we write to, so Pat's choice counts here too
-    line = outreach.build(account, good, may, _blocks(i, contacts, d), today) if good else None
+    now = [s for s in good if s["date"] <= today.isoformat()]                                                        # a date in the future is not news yet, and often a mistake
+    line = outreach.build(account, now, may, _blocks(i, contacts, d), today) if now else None
+    line = line and _apart(line, contacts, d["checks"].get(i), today)
     best = next((s for s in good if line and s["id"] == line["signal_id"]), None)
     kind, country = score.kind(best)[0] if best else "", (best or {}).get("country") or account["country"] or ""
     first = None
@@ -120,7 +141,7 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     if best and best["fits"] == "Yes" and verdict[0] == "check":                                                      # as in outreach.build
         verdict = ("yes", verdict[1])
     state = line["state"] if line else "No good reason now" if good else "No signal yet"
-    return {"account": account, "signals": signals, "good": good, "everyone": who, "contacts": contacts, "line": line, "best": best, "kind": kind, "state": state, "state_why": line["state_why"] if line else CFG["no_line"][state],
+    return {"account": account, "signals": signals, "good": good, "now": now, "everyone": who, "contacts": contacts, "line": line, "best": best, "kind": kind, "state": state, "state_why": line["state_why"] if line else CFG["no_line"][state],
             "fits": verdict[0], "fits_why": verdict[1], "picks": picks, "seats": committee.seats(who, first, picks, country, account["sector"] or "", kind)}
 
 
@@ -128,7 +149,7 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
 
 def _row(w: dict, today: dt.date) -> dict:
     a, line, t = w["account"], w["line"], today.isoformat()
-    main, support = outreach.usable(w["good"])
+    main, support = outreach.usable(w["now"])
     fresh = [x for s in w["good"] for x in (s["date"], s["saved"]) if x and x <= t]
     return {"account_id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "search": plain(" ".join([a["name"], *json.loads(a["aliases"] or "[]"), a["website"] or ""])),
             "signals": len(w["good"]), "state": w["state"], "state_why": w["state_why"], "score": line["score"] if line else None, "fits": w["fits"], "kinds": "|" + "|".join(sorted({score.kind(s)[0] for s in main + support})) + "|",
@@ -142,11 +163,23 @@ def refresh(db, account_id: str | None = None, today: dt.date | None = None) -> 
     d = load(db, account_id)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     old = {r["account_id"]: {k: r[k] for k in r.keys() if k != "at"} for r in db.execute("select * from lines" + (" where account_id = ?" if account_id else ""), (account_id,) if account_id else ())}
-    rows = [r for a in d["accounts"].values() for r in [_row(work_out(a, d, today), today)] if old.get(a["id"]) != r]
+    was = {r[0]: r[1] for r in db.execute("select account_id, line from outreach" + (" where account_id = ?" if account_id else ""), (account_id,) if account_id else ())}
+    rows, lines = [], {}
+    for a in d["accounts"].values():                                                                                 # the list here and the Outreach page come from the same work, so they never disagree
+        w = work_out(a, d, today)
+        r = _row(w, today)
+        if old.get(a["id"]) != r:
+            rows.append(r)
+        if w["line"]:
+            lines[a["id"]] = (a["id"], w["state"], w["line"]["score"], (w["line"]["person"] or {}).get("contact_id", ""), json.dumps(w["line"], ensure_ascii=False))
+    changed = [x for i, x in lines.items() if was.get(i) != x[-1]]
     with db:
         if rows:
             names = list(rows[0])
             db.executemany(f"insert into lines({', '.join(names)}) values ({', '.join('?' * len(names))}) on conflict (account_id) do update set {', '.join(f'{n} = excluded.{n}' for n in names[1:])}", [tuple(r.values()) for r in rows])
+        db.executemany("delete from outreach where account_id = ?", [(i,) for i in was if i not in lines])
+        if changed:
+            db.executemany("insert into outreach(account_id, state, score, person, line) values (?,?,?,?,?) on conflict (account_id) do update set state = excluded.state, score = excluded.score, person = excluded.person, line = excluded.line, made_at = current_timestamp", changed)
         db.execute("update lines set at = ?" + (" where account_id = ?" if account_id else ""), (now, account_id) if account_id else (now,))
     return len(rows)
 
@@ -218,6 +251,11 @@ def standing(s: dict, today: dt.date) -> str:
     return "Link not opened yet" if s["proof"] == "Not opened yet" else ""
 
 
+def _points(s: dict, today: dt.date) -> float | None:
+    """None: does not count"""
+    return None if s["answer"] in WRONG or s["date"] > today.isoformat() else score.points(s, today)["points"]
+
+
 def _find(title: str, company: str) -> str:
     return "https://www.linkedin.com/search/results/people/?" + up.urlencode({"keywords": f"{title} {company}"})
 
@@ -274,7 +312,7 @@ def known(signals: list[dict], today: dt.date) -> list[dict]:
     return out
 
 
-CONTACT = {"written": "We wrote to them", "campaign": "In a campaign", "open deal": "Open deal in Pipedrive", "client": "Client", "in talks": "In talks", "colleague": "Owner in Pipedrive"}
+CONTACT = {"written": "We wrote to them", "campaign": "In a campaign", "open deal": "Open deal in Pipedrive", "client": "Client", "in talks": "In talks", "colleague": "Owner in Pipedrive", "ask first": "Ask first"}
 
 
 def _watch(w: dict, today: dt.date) -> list[str]:
@@ -282,8 +320,6 @@ def _watch(w: dict, today: dt.date) -> list[str]:
     if w["best"]:
         s = w["best"]
         out += [s["watch"]] if s["watch"] and s["watch"] != w["state_why"] else []
-        if s["date"] > today.isoformat():
-            out.append("The date of the best signal is in the future. Check the date.")
         if s["page"] == "gone":
             out.append("The page behind the best signal is gone.")
         if s["matched"] == "check" and s["own"] and "right company" not in w["state_why"]:
@@ -293,6 +329,8 @@ def _watch(w: dict, today: dt.date) -> list[str]:
     stop = [f"{p['first']} {p['last']}".strip() for s in w["seats"] for p in s["people"] if p["stop"]]
     stop += [n for p in w["everyone"] if p["stop"] and p.get("from_signal") for n in [f"{p['first']} {p['last']}".strip()]]
     out += [f"Don’t write to {n}." for n in dict.fromkeys(stop)]
+    if any(s["date"] > today.isoformat() for s in w["good"]):
+        out.append("A signal has a date in the future. Check the date, it does not count yet.")
     if any(c["kind"] == "written" and not c["date"] for c in w["contacts"]):
         out.append("We wrote to them before, but the date is not known.")
     return list(dict.fromkeys(out))
@@ -350,7 +388,7 @@ def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
     origin = (a["origin"] or "").strip()
     origin = origin[:1].upper() + origin[1:]
     why = line and {"text": best["text"], "short": best["short"], "kind": line["kind"], "date": best["date"], "link": best["link"], "means": line["means"], "offer": line["offer"], "ask": line["ask"], "standing": standing(best, today)}
-    newest = [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"], "link": s["link"], "standing": standing(s, today), "points": 0 if s["answer"] in WRONG else score.points(s, today)["points"], "wrong": s["answer"] in WRONG} for s in _newest(w["signals"], today)[:5]]
+    newest = [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"], "link": s["link"], "standing": standing(s, today), "points": _points(s, today), "wrong": s["answer"] in WRONG} for s in _newest(w["signals"], today)[:5]]
     roles = [{**s, "people": [_show(p) for p in s["people"]]} for s in w["seats"]]
     return {**_head(w),
             "answer": CFG["answers"][w["state"]], "state_why": w["state_why"], "score": line["score"] if line else None, "parts": parts, "step": next_step(w), "why": why, "newest": newest,
@@ -531,7 +569,7 @@ def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict 
     links = collections.defaultdict(list)
     for r in db.execute("select p.signal_id, p.link from proofs p join signals s on s.id = p.signal_id where s.account_id = ? order by p.link", (account_id,)):
         links[str(r[0])].append(r[1])
-    main = {s["id"] for s in outreach.usable(w["good"])[0]}
+    main = {s["id"] for s in outreach.usable(w["now"])[0]}
     out, groups = [], []
     for s in _newest(w["signals"], today):
         k = score.kind(s)[0]
@@ -539,7 +577,7 @@ def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict 
             continue
         urls = [u for u in dict.fromkeys(web(x) for x in [s["link"], *links[s["id"]]]) if u]
         out.append({"id": s["id"], "date": s["date"], "short": s["short"], "kind": score.CFG["kinds"][k]["name"], "text": s["text"], "means": s["means"], "words": s["words"], "links": [{"link": u, "say": up.urlparse(u).hostname.removeprefix("www.")} for u in urls], "how": _how(s), "found": s["saved"],
-                    "points": score.points(s, today)["points"], "standing": standing(s, today), "answer": s["answer"], "wrong": s["answer"] in WRONG, "month": "No date" if not s["date"] else "Date in the future" if s["date"] > t else s["date"][:7]})
+                    "points": _points(s, today), "standing": standing(s, today), "answer": s["answer"], "wrong": s["answer"] in WRONG, "month": "No date" if not s["date"] else "Date in the future" if s["date"] > t else s["date"][:7]})
     for s in out:
         if not groups or groups[-1]["name"] != s["month"]:
             groups.append({"name": s["month"], "signals": []})

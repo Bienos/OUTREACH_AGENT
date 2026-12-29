@@ -1,4 +1,4 @@
-"""The website: one page per question, behind one password. It only reads the database.
+"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the Outreach page.
 DASHBOARD_PASSWORD (12 characters or more) and DATABASE_URL (or SIGNAL_DB for a file) come from the server's own settings."""
 import base64
 import collections
@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import store
+from agents import closer, store
 from engine import dashboard
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
@@ -22,10 +22,10 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
-        self.password, self.build, self.draw = password.encode(), build, draw
+        self.password, self.build, self.draw, self.decide = password.encode(), build, draw, decide
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
         self.lock, self.data, self.at, self.wrong = threading.Lock(), None, 0.0, collections.defaultdict(list)
@@ -78,7 +78,7 @@ def make(site: Site):
             html = "" if isinstance(html, bytes) else html
             self.send_response(code)
             for k, v in {"Content-Type": "text/html; charset=utf-8", "Content-Length": str(len(data)), "Cache-Control": "no-store", "Content-Security-Policy": only_this_script(html), "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
-                         "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow", "Strict-Transport-Security": "max-age=31536000", **{k.replace("_", "-"): v for k, v in headers.items()}}.items():
+                         "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex, nofollow", "Strict-Transport-Security": "max-age=31536000", **{k.replace("_", "-"): v for k, v in headers.items()}}.items():
                 self.send_header(k, v)
             self.end_headers()
             if self.command != "HEAD":
@@ -118,16 +118,35 @@ def make(site: Site):
 
         def do_POST(self):
             size = self.headers.get("Content-Length", "")
-            if up.urlparse(self.path).path != "/login" or not size.isdigit() or int(size) > 2000:
+            path, origin = up.urlparse(self.path).path, self.headers.get("Origin", "")
+            if path not in ("/login", "/decide") or not size.isdigit() or int(size) > 8000 or (path == "/decide" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
                 self.close_connection = True
                 return self.send(400)
-            given = up.parse_qs(self.rfile.read(int(size)).decode("utf8", "replace")).get("password", [""])[0]
+            form = {k: v[0] for k, v in up.parse_qs(self.rfile.read(int(size)).decode("utf8", "replace")).items()}
+            if path == "/decide":
+                return self.decided(form) if self.inside() else self.send(303, Location="/")
+            given = form.get("password", "")
             who = self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0]
             r = site.enter(who, given)
             if r == "in":
                 return self.send(303, Location="/", Set_Cookie=f"ticket={site.ticket()}; Path=/; Max-Age={DAYS * 86400}; HttpOnly; Secure; SameSite=Lax")
             time.sleep(0.5)
             self.login(*((429, "Too many tries. Wait 15 minutes.") if r == "wait" else (401, "That password is not right.")))
+
+        def decided(self, form):
+            get = lambda k: form.get(k, "")
+            try:
+                ok = site.decide(get("account"), get("person"), get("decision"), get("note"))
+            except Exception as e:
+                print("decision failed:", type(e).__name__, str(e)[:200], flush=True)
+                return self.send(503, "<p>Not saved. The database did not answer. Please go back and try again.</p>")
+            if not ok:
+                site.at = 0.0                                                                    # the line changed since the page was made: count again and show the new one
+                return self.send(409, '<p>Not saved. This line has changed in the meantime. <a href="/outreach">Open the list again</a></p>')
+            if site.data:
+                site.data["decided"][get("account")] = {"account_id": get("account"), "person": get("person"), "decision": get("decision"), "note": get("note")}
+            back = up.urlencode([(k, v) for k, v in up.parse_qsl(get("back")) if k in ("state", "q", "kind", "country", "decision", "page")])
+            self.send(303, Location="/outreach" + ("?" + back if back else "") + "#list")
 
         def log_message(self, *a): pass
     return Handler
@@ -143,6 +162,15 @@ def build() -> dict:
         db.close()
 
 
+def decide(*what) -> bool:
+    server = os.environ.get("DATABASE_URL", "")
+    db = store.connect(server or os.environ.get("SIGNAL_DB", "data/signals.db"))
+    try:
+        return closer.decide(db, *what)
+    finally:
+        db.close()
+
+
 def first_look(site: Site):
     """Counts everything once at the start: the first visitor waits less, and the log shows whether the database answers."""
     t = time.time()
@@ -154,7 +182,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build)
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

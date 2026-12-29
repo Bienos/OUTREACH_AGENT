@@ -2,6 +2,7 @@
 It never touches 'committee' and 'signal_reviews': what Pat chose or marked stays."""
 import collections
 import csv
+import datetime as dt
 import json
 import pathlib
 import re
@@ -62,7 +63,7 @@ def people(rows: list[dict], accounts: set) -> tuple[list[dict], collections.Cou
             if write == "no":                                                                                               # a no in one of two rows counts
                 out[i].update(may_write="no", why_not=out[i]["why_not"] or r["why_not"])
             continue
-        out[i] = {**{f: r[f] for f in ("account_id", "title", "team", "level", "country", "since", "why_not")}, "id": i, "first": first, "last": last, "linkedin": url, "email": r["email"].lower(), "email_state": r["email_state"].capitalize(), "may_write": write, "search": plain(f"{first} {last}")}
+        out[i] = {**{f: r[f] for f in ("account_id", "title", "team", "level", "country", "since", "why_not")}, "id": i, "first": first, "last": last, "linkedin": url, "email": "" if r["email_state"].lower().startswith("invalid") else r["email"].lower(), "email_state": r["email_state"].capitalize(), "may_write": write, "search": plain(f"{first} {last}")}
     return list(out.values()), skipped
 
 
@@ -128,8 +129,8 @@ def save(db, table: str, rows: list[dict]) -> None:
     db.executemany(f"insert {'' if end else 'or ignore '}into {table}({', '.join(names)}) values ({', '.join('?' * len(names))}){end}", [tuple(r[n] for n in names) for r in rows])
 
 
-def load(db, given: dict[str, list[dict]]) -> dict:
-    """given: rows per file, with our field names. Saves them together. -> what came in and what was skipped"""
+def load(db, given: dict[str, list[dict]], checked: str = "") -> dict:
+    """given: rows per file, with our field names. checked: the day the contact history was taken from Pipedrive and lemlist. It is about all companies, also the ones without a line in it. Saves them together. -> what came in and what was skipped"""
     accounts = {r[0] for r in db.execute("select id from accounts")}
     signals = {r[0]: r[1] for r in db.execute("select id, account_id from signals")}
     make = {"people": lambda r: people(r, accounts), "blocks": blocks, "contacts": lambda r: contacts(r, accounts), "signal_details": lambda r: signal_details(r, signals)}
@@ -139,11 +140,17 @@ def load(db, given: dict[str, list[dict]]) -> dict:
             if t == "contacts":                                                                                             # a deal that is closed since the last file must go. What we wrote stays
                 db.execute("delete from contacts where kind <> 'written'")
             save(db, t, rows)
+        if "contacts" in given and day(checked):
+            db.executemany("insert into company_checks(account_id, checked_at) values (?,?) on conflict (account_id) do update set checked_at = excluded.checked_at where excluded.checked_at > company_checks.checked_at", [(a, checked) for a in accounts])
     return {t: {"read": len(given[t]), "saved": len(rows), "skipped": dict(skipped)} for t, (rows, skipped) in done.items()}
 
 
-def run(db, folder: str, say=print) -> dict:
-    given = {}
+def run(db, folder: str, checked: str = "", say=print) -> dict:
+    given, history, today = {}, pathlib.Path(folder) / CFG["contacts"]["file"], dt.date.today().isoformat()
+    if checked and (not day(checked) or checked > today):
+        raise SystemExit(f"{checked} is not a day in the past, such as 2026-12-29. Nothing was saved.")
+    if not checked and history.exists():
+        checked = min(dt.date.fromtimestamp(history.stat().st_mtime).isoformat(), today)
     for t in FILES:
         path = pathlib.Path(folder) / CFG[t]["file"]
         if not path.exists():
@@ -158,7 +165,9 @@ def run(db, folder: str, say=print) -> dict:
         new = collections.Counter(r[field] for r in given.get("signal_details", []) if r[field] and not any(r[field].startswith(k) for k in known))
         if new:
             say(f"signal_details.csv: words in '{field}' that the score does not know, please check: {', '.join(f'{w} ({n})' for w, n in new.most_common(8))}")
-    out = load(db, given)
+    out = load(db, given, checked)
+    if "contacts" in given:
+        say(f"Pipedrive and lemlist count as checked on {checked}, for all companies in the database")
     for t, r in out.items():
         say(f"{CFG[t]['file']}: {r['read']:,} rows read, {r['saved']:,} saved" + "".join(f"; {n:,} × {why}" for why, n in r["skipped"].items()))
     return out

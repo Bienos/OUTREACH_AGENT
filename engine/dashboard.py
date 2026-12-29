@@ -9,12 +9,12 @@ import pathlib
 import statistics
 import urllib.parse as up
 
-from . import enrich, score
+from . import enrich, outreach, score
 from .text import first_link
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
-PAGES = {"/": ("overview", "Overview"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
-PER_PAGE = {"signals": 50, "sources": 50, "companies": 15}
+PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to")}
+PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 20}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
 BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
 
@@ -168,10 +168,12 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
 
     finds = {r["state"]: int(r["n"]) for r in db.execute("select state, count(*) n from finds group by state")}
     runs = [{"id": r["id"], "agent": r["agent"], "started": str(r["started"])[:19], "ended": str(r["ended"] or "")[:19], "numbers": json.loads(r["numbers"] or "{}")} for r in db.execute("select * from runs order by id desc limit 40")]
-    last = {a: next((r for r in runs if r["agent"] == a), None) for a in ("searcher", "matcher", "reader", "checker")}
+    last = {a: next((r for r in runs if r["agent"] == a), None) for a in ("searcher", "matcher", "reader", "checker", "closer")}
+    decided = {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}
+    lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
-        "stages": {**{a: _stage(r) for a, r in last.items()}, "outreach": {"tone": "off", "say": "Not connected yet"}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
+        "stages": {**{a: _stage(r) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
         "plan": plan(sources, now), "batch": searcher.CFG["batch"], "checker": searcher.CFG["checker"], "items": sum(s["items"] for s in sources),
@@ -179,8 +181,14 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
-        "patterns": patterns(db, date),
+        "patterns": patterns(db, date), "lines": lines, "decided": decided, "contacts": one("select count(*) from people"),
     }
+
+
+def decision(d: dict, line: dict) -> str:
+    """A decision counts only for the person who was shown when it was made."""
+    x = d["decided"].get(line["account_id"])
+    return x["decision"] or "none" if x and x["person"] == (line["person"] or {}).get("contact_id", "") else "none"
 
 
 SIGNAL_FILTERS = {"fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust"}
@@ -210,7 +218,12 @@ def view(name: str, d: dict, q: dict) -> dict:
     if name == "overview":
         p = d["patterns"]
         fresh = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)[:8]
-        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch"), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+    if name == "outreach":
+        lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
+        tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
+        rows, choices = _filter([{**x, "who": " ".join((x[p] or {}).get("name", "") for p in ("person", "second"))} for x in lines if x["state"] == tab], q, {"kind": "kind", "country": "country", "decision": "decision"}, ("company", "who"))
+        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "searches":
         rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
         if q.get("gave"):

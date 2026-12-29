@@ -98,6 +98,6 @@ def fill(db, today: dt.date | None = None) -> int:
     contact = lambda account, kind, date="", what="", source="": {"account_id": account, "person": "", "kind": kind, "date": date, "what": what, "source": source}
     history = [contact("E01", "written", ago(200), "New year campaign", "lemlist"), contact("E02", "written", ago(140), "Cloud, wave 1", "lemlist"), contact("E06", "open deal", ago(30), "Mobile team, 4 people", "Pipedrive"), contact("E07", "client", ago(400), "Client since last year", "Pipedrive"),
                contact("E08", "colleague", "", "Robin Example", "Pipedrive"), contact("E09", "campaign", ago(3), "Data platforms, wave 2", "https://app.lemlist.example/campaigns/1"), contact("E10", "written", ago(20), "Open jobs, wave 1", "lemlist")]
-    import_people.load(db, {"people": rows, "contacts": history, "signal_details": details, "blocks": [{"email": "gone@hvidsten.example", "linkedin": "", "kind": "", "value": "", "note": "Asked us not to write", "source": "Example"}]})
+    import_people.load(db, {"people": rows, "contacts": history, "signal_details": details, "blocks": [{"email": "gone@hvidsten.example", "linkedin": "", "kind": "", "value": "", "note": "Asked us not to write", "source": "Example"}]}, today.isoformat())
     company.refresh(db, today=today)
     return len(accounts)

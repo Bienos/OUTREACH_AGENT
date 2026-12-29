@@ -1,0 +1,41 @@
+<section id="list"><div class="in">
+  <nav class="tabs" id="tabs" aria-label="State"></nav>
+  <p style="margin-top:16px" id="say"></p>
+  <form class="filters" id="filters" action="/outreach#list"></form>
+  <ul class="lines" id="lines"></ul>
+  <div class="pages" id="pages"></div>
+</div></section>
+<script>
+{
+const L = D.list, C = D.choices, SAY = {
+  Ready: 'Complete, and nothing stands in the way. Best first. Approve saves your choice and sends nothing.', Tender: 'Purchases with their own rules. Answer the notice or decide to bid, and don’t send a cold message.',
+  'One step missing': 'A good reason, but something is still open. The missing step stands at the top of each line.', 'Ask first': 'A colleague, an open deal or a sister company. Ask before you write.', 'In lemlist': 'Already in one of the campaigns. The reason is here so that you can answer well.',
+  Wait: 'Someone there got an email from us less than 90 days ago.', 'Not now': 'Too small, outside our markets, not a main sector, or already a client.'};
+const DEC = {approve: 'Approve', later: 'Later', skip: 'Skip'}, DONE = {approve: 'Approved', later: 'Later', skip: 'Skipped', none: 'Not decided'};
+head(D.tabs.Ready ? `${fmt(D.tabs.Ready)} companies are ready for you` : 'Who to write to, and why', `One line per company, with the person and the question to ask. Picked from ${fmt(D.contacts)} contacts. You approved ${fmt(D.approved)} so far.`);
+$('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
+$('say').textContent = SAY[D.tab];
+$('filters').append(el('input', {type: 'hidden', name: 'state', value: D.tab}));
+search('filters', 'Company or person');
+choose('filters', 'kind', 'Reason', 'All', C.kind);
+choose('filters', 'country', 'Country', 'All', C.country);
+choose('filters', 'decision', 'Your decision', 'All', C.decision, v => DONE[v]);
+const person = (p, title) => p ? el('div', {class: 'who'}, el('small', {}, title), el('b', {style: 'color:var(--navy)'}, p.name), el('div', {}, [p.title, p.country].filter(Boolean).join(', ')), el('small', {}, p.why), el('small', {}, link(p.linkedin, 'LinkedIn profile') === 'LinkedIn profile' ? '' : link(p.linkedin, 'LinkedIn profile'), p.linkedin && p.email ? ' · ' : '', p.email ? `${p.email} (${(p.email_state || 'not checked').toLowerCase()})` : '')) : '';
+const row = (dt, dd, cls = '') => dd ? [el('dt', {}, dt), el('dd', cls ? {class: cls} : {}, dd)] : [];
+$('lines').append(...L.rows.map(x => {
+  const p = x.person, form = el('form', {method: 'post', action: '/decide'}, ...Object.entries({account: x.account_id, person: p?.contact_id || '', back: location.search.slice(1)}).map(([name, value]) => el('input', {type: 'hidden', name, value})),
+    el('button', {name: 'decision', value: x.decision === 'none' ? '' : x.decision, tabindex: '-1', 'aria-hidden': 'true', style: 'position:absolute;width:1px;height:1px;opacity:0;padding:0;border:0'}, 'Save the note'),      // Enter in the note presses the first button, and that must never be Approve
+    ...Object.entries(DEC).filter(([k]) => p || k !== 'approve').map(([k, say]) => el('button', {class: 'more' + (x.decision === k ? ' on' : ''), name: 'decision', value: x.decision === k ? '' : k, 'aria-pressed': String(x.decision === k)}, x.decision === k ? DONE[k] : say)),
+    el('input', {name: 'note', placeholder: 'Your note, saved with the choice', 'aria-label': 'Your note', maxlength: '1000', value: x.note}));
+  return el('li', {class: 'card line'},
+    el('div', {}, el('h3', {}, x.company), el('small', {}, [x.country, x.sector, x.people ? `${fmt(x.people)} people` : '', `${x.score} of 100 points`].filter(Boolean).join(', ')),
+      D.tab === 'One step missing' ? el('ul', {class: 'why', style: 'margin-top:12px'}, ...x.steps.map(s => el('li', {}, chip('look', s)))) : D.tab === 'Ready' || D.tab === 'Tender' ? '' : el('p', {style: 'margin-top:12px'}, chip('look', x.state_why)),
+      el('dl', {}, ...row(`${x.signal}, ${short(x.date)}`, link(x.link, cut(x.happened, 260))), ...row('What to ask', x.ask, 'ask'), ...row('What to offer', x.offer),
+        ...row('More reasons here', x.more.length ? el('ul', {class: 'why'}, ...x.more.slice(0, 3).map(m => el('li', {}, `${m.short}, ${short(m.date)}: `, link(m.link, cut(m.text, 110))))) : ''))),
+    el('div', {}, person(p, 'Write to') || el('div', {class: 'who'}, el('b', {style: 'color:var(--navy)'}, 'Nobody found yet'), el('div', {}, 'No contact in the lead database has the right job.')), person(x.second, 'If the first is quiet'), x.start ? el('small', {style: 'margin-top:12px'}, `Start with: ${x.start}. ${x.start_note}`) : ''),
+    form);
+}));
+if (!L.found) $('lines').append(el('li', {}, 'Nothing here. Choose another tab or clear a filter.'));
+pager('pages', L, 'companies', '#list');
+}
+</script>

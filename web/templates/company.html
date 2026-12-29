@@ -49,7 +49,7 @@
     <h2>Newest signals</h2>
     <ol class="signals">
     {% for s in c.newest %}
-      <li{% if s.wrong %} class="wrong"{% endif %}><time>{{ s.date|date(true) }}</time><div><b>{{ s.short }}</b><p>{{ s.text }}</p><p class="meta">{% if s.link %}{{ out(s.link, "Open the source") }}{% endif %}{% if s.standing %} <span class="chip look">{{ s.standing }}</span>{% endif %}</p></div><span class="pts">{% if s.wrong %}Not counted{% else %}{{ s.points|points }} points{% endif %}</span></li>
+      <li{% if s.wrong %} class="wrong"{% endif %}><time>{{ s.date|date(true) }}</time><div><b>{{ s.short }}</b><p>{{ s.text }}</p><p class="meta">{% if s.link %}{{ out(s.link, "Open the source") }}{% endif %}{% if s.standing %} <span class="chip look">{{ s.standing }}</span>{% endif %}</p></div><span class="pts">{% if s.points is none %}Not counted{% else %}{{ s.points|points }} points{% endif %}</span></li>
     {% endfor %}
     </ol>
     <p class="meta"><a href="/companies/{{ c.id|urlencode }}/signals">{% if c.signals > c.newest|length %}See all {{ c.signals|number }} signals{% else %}See the full history{% endif %}</a></p>

@@ -9,7 +9,8 @@ Finds companies that are about to buy software work, and turns each one into a l
 4. **Reader** (`agents/reader_ai.py`): Claude Haiku, only for news where no company was found by rule. It must copy the exact words, or the answer is thrown away. Off without a key.
 5. **Checker** (`agents/checker.py`): opens the links of the signals that came from the sheet, in small batches, and notes in the table `checks` whether the page still opens and names the company. It changes no signal and uses no AI.
 6. **Enrich, person, score** (`engine/`): fills in the company, picks the person, gives 0 to 100 points and says why.
-7. **Outreach line** (`engine/outreach.py`): Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now.
+7. **Closer** (`agents/closer.py`, the work is in `engine/company.py` and `engine/outreach.py`): one line per company in the table `outreach`: Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now. A company that was not checked in Pipedrive and lemlist in the last 7 days (`blocks_valid_days`) is never Ready.
+8. **Decisions** (table `decisions`): what someone chose on the Outreach page. It counts only for the person who was shown. Nothing is sent.
 
 ## Run it
 First time: `pip install -r requirements.txt`, then `python3 run.py seed` for the general sources, or put `signals.db` with the companies into `data/`.
@@ -40,13 +41,18 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 - The Checker opens 150 links per run, 15 per site at most (`checker`).
 
 ## The website
-One page per question, in `dashboard/`: Overview, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+One page per question, in `dashboard/`: Overview, Outreach, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+
+## People, contacts and blocks
+One set of tables for the Outreach page and the company pages: `people`, `contacts` (written, campaign, open deal, client, in talks, colleague), `blocks` (emails and profiles that must never be contacted), `signal_details`, and `company_checks` (the day somebody last looked in Pipedrive and lemlist).
+They come from the four private CSV files: `python3 run.py people data/ 2026-12-29`, with the day the contact history was taken. For a computer that cannot reach the database, `tools/receive.py` takes the same files: put the SHA-256 of a one-time token into `IMPORT_TOKEN_SHA256` of the service `signal-engine-import`, resume it, send the files, suspend it again. The engine waits while it runs.
+A database from the first Closer is moved to these tables by itself at the next start (`engine/old_tables.py`). Its old tables stay as `people_old` and `blocks_old`.
 
 ## The company pages
 `python3 run.py web` shows them on http://127.0.0.1:8000, only on this computer, because they have no login yet. They send nothing. They save two things in our own database: who Pat puts in the buying committee, and if a signal is right.
 Every company has three tabs: Overview, Buying committee and Signal history. Pictures with invented companies are in `docs/screens/`.
 - `python3 run.py people data/` imports `people.csv`, `contact_history.csv`, `do_not_contact.csv` and `signal_details.csv`. The column names it accepts are in `config/import.json`. All or nothing: a column or word it does not know stops it. Running it again makes no doubles and keeps what Pat chose.
-- `engine/company.py` works out every number on the pages. The list reads one saved line per company (table `lines`), made again after each import, match and check, and once a day. `python3 run.py lines` does it by hand.
+- `engine/company.py` works out every number on the pages. The list reads one saved line per company (table `lines`), written together with the Outreach line, so both screens always say the same. It is made again after each import, match and check, and once a day. `python3 run.py close` does it by hand.
 - `python3 run.py example` makes `data/example.db` with 12 invented companies: `SIGNAL_DB=data/example.db python3 run.py web`.
 - `config/committee.json`: who holds which role. `config/company.json`: the words and questions on the page.
 - `dashboard/assets/` holds the fonts, the logo and `brand.css` for the dashboard and the company pages.
@@ -66,4 +72,4 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 With `TEST_DATABASE_URL` set they run on Postgres too. That database is emptied, so use one that is only for tests.
 
 ## Not built yet
-Readers for Workday and SuccessFactors job pages and for job sites that need a key, and sending approved people to lemlist.
+Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding people who are not in the lead database, a daily check of Pipedrive and lemlist, and sending approved people to lemlist.

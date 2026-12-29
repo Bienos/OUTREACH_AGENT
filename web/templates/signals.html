@@ -35,7 +35,7 @@
 <ol class="history">
 {% for s in g.signals %}
 <li id="s{{ s.id }}" class="{{ 'wrong' if s.wrong }}">
-  <div class="when"><time>{{ s.date|date(true) }}</time><span>{% if s.wrong %}Not counted{% else %}{{ s.points|points }} points today{% endif %}</span>{% if s.standing %}<span class="chip look">{{ s.standing }}</span>{% endif %}</div>
+  <div class="when"><time>{{ s.date|date(true) }}</time><span>{% if s.points is none %}Not counted{% else %}{{ s.points|points }} points today{% endif %}</span>{% if s.standing %}<span class="chip look">{{ s.standing }}</span>{% endif %}</div>
   <div class="what">
     <h4><span class="gone">{{ s.short }}</span> <small>{{ s.kind }}</small></h4>
     <p class="gone">{{ s.text }}</p>
