@@ -9,7 +9,8 @@ Finds companies that are about to buy software work, and turns each one into a l
 4. **Reader** (`agents/reader_ai.py`): Claude Haiku, only for news where no company was found by rule. It must copy the exact words, or the answer is thrown away. Off without a key.
 5. **Checker** (`agents/checker.py`): opens the links of the signals that came from the sheet, in small batches, and notes in the table `checks` whether the page still opens and names the company. It changes no signal and uses no AI.
 6. **Enrich, person, score** (`engine/`): fills in the company, picks the person, gives 0 to 100 points and says why.
-7. **Outreach line** (`engine/outreach.py`): Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now.
+7. **Closer** (`agents/closer.py` with `engine/outreach.py`): one line per company in the table `outreach`: Ready, Tender, One step missing, Ask first, In lemlist, Wait or Not now. A company that was not checked in Pipedrive and lemlist in the last 7 days (`blocks_valid_days`) is never Ready.
+8. **Decisions** (table `decisions`): what someone chose on the Outreach page. It counts only for the person who was shown. Nothing is sent.
 
 ## Run it
 First time: `pip install -r requirements.txt`, then `python3 run.py seed` for the general sources, or put `signals.db` with the companies into `data/`.
@@ -40,7 +41,11 @@ The engine starts every hour and takes one batch, 400 sources at most, those tha
 - The Checker opens 150 links per run, 15 per site at most (`checker`).
 
 ## The website
-One page per question, in `dashboard/`: Overview, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+One page per question, in `dashboard/`: Overview, Outreach, Searches, Signals, Patterns, Checks and How to. `base.html` is the frame, `engine/dashboard.py` counts, filters and cuts the lists, `serve.py` shows them behind the password. The numbers are counted again every 5 minutes.
+
+## People and blocks
+`people` comes from the lead database (tab LEADS) and from the people named in the signal table. `engine/import_sheets.py` keeps only those we could write to, and leaves out addresses marked invalid or "do not send". `blocks` holds clients, open deals, campaigns and earlier emails.
+Both are brought in with `tools/receive.py`: put the SHA-256 of a one-time token into `IMPORT_TOKEN_SHA256` of the service `signal-engine-import`, resume it, send the rows, suspend it again. The engine waits while it runs.
 
 ## What it can read
 News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed, EU tenders (TED) and Find a Tender. A new kind of source is one function in `agents/readers.py`.
@@ -57,4 +62,4 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 With `TEST_DATABASE_URL` set they run on Postgres too. That database is emptied, so use one that is only for tests.
 
 ## Not built yet
-Readers for Workday and SuccessFactors job pages and for job sites that need a key, and sending approved people to lemlist.
+Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding people who are not in the lead database, a daily check of Pipedrive and lemlist, and sending approved people to lemlist.

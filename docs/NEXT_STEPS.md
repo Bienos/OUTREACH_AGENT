@@ -2,12 +2,11 @@
 
 Works today: Searcher, Matcher, database (SQLite), company check, person choice, score, outreach lines, 46 tests. First full run on 29 December 2026: 5,322 sources, about 143,000 items, 303 useful signals.
 
-## 1. The last link
-`engine/outreach.py` can build an outreach line, but nothing in this repository calls it with fresh signals yet.
-- Add tables `people`, `blocks` (clients, open deals, people who must not be contacted, companies already written to) and `outreach`.
-- Add an import for the lead database, a sheet with companies and people. `engine/import_sheets.py` has the parts.
-- Add `agents/closer.py`: takes new signals, picks the person, scores, writes one row per company into `outreach`.
-- **Done when** `run.py once` ends with outreach rows, and a test shows one invented company going from a news item to Ready.
+## 1. The last link: built
+The Closer picks the person and writes the lines, the Outreach page takes the decisions, and a test shows one invented company going from a news item to Ready. Still to do:
+- Refresh `blocks` from Pipedrive and lemlist every day. It needs a read-only key for each, from Pat. Until then a check counts for 7 days.
+- Find people for companies without a contact. Ask Pat first, it costs money.
+- Fill in size, sector and website of new companies.
 
 ## 2. Own database: done
 Postgres on Render, not Supabase: the free Supabase plan was already full, and here it stands next to the engine. All rows were copied and counted on 29 December 2026.
