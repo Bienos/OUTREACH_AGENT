@@ -76,5 +76,10 @@ create table if not exists talks (account_id text primary key references account
 create table if not exists meetings (
   id integer primary key, account_id text not null references accounts(id), person text not null default '', name text not null default '', day text not null, clock text not null default '', state text not null default 'booked', notes text not null default '', crm text not null default '',
   at text not null default current_timestamp);                                      -- state: booked | held | missed | cancelled. crm: '' | asked | writing | logged | failed
+-- every lemlist campaign that runs or was stopped, with everyone in it and what happened to them. Read from lemlist every few hours, it can always be read again
+create table if not exists campaigns (id text primary key, name text not null, status text not null default '', created_at text not null default '', at text not null default current_timestamp);
+create table if not exists campaign_people (
+  campaign_id text not null references campaigns(id), lead_id text not null, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', title text not null default '',
+  result text not null default 'waiting', events text not null default '[]', last_at text not null default '', primary key (campaign_id, lead_id));
 -- what lemlist sent in the last days, per campaign and per mailbox. Counted again every day
 create table if not exists sending (kind text not null, value text not null, name text not null default '', status text not null default '', sent integer not null default 0, bounced integer not null default 0, stopped integer not null default 0, replied integer not null default 0, at text not null default current_timestamp, primary key (kind, value));

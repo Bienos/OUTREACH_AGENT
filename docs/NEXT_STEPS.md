@@ -40,4 +40,5 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Look at the first people in lemlist before starting a campaign. **Done when** 5 approved test people are in a campaign that is not running, with the right texts.
 - Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
+- The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026.
 - Compare signals and positions only after 100 companies.

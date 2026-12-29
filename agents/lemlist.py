@@ -1,10 +1,11 @@
-"""Agent 5, lemlist. Three jobs: count what was sent, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, as long as it is not running.
+"""Agent 5, lemlist. Three jobs: read what happened to everyone in the campaigns, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, as long as it is not running.
 The class Door can add one person to one campaign. It cannot start, pause, change or delete anything, so whatever has to stop in lemlist is shown to Pat on the website.
 Adding needs "on": true in config/lemlist.json and LEMLIST_CAMPAIGNS. Pat switched it on on 29 December 2026."""
 import collections
 import datetime as dt
 import json
 import os
+import re
 
 import requests
 
@@ -42,36 +43,63 @@ def numbers(text: str) -> dict:
     return {g.strip().lower(): c.strip() for g, c in pairs if g.strip().lower() in CFG["campaigns"] and c.strip()}
 
 
-def _all(api, path: str, **k) -> list[dict]:
+def _all(api, path: str, slim=lambda x: x, **k) -> list[dict]:
     out, seen = [], set()
     while True:
         a = api.get(path, version="v2", limit=100, offset=len(out), **k)
         a = a.get("campaigns", []) if isinstance(a, dict) else a
         new = [x for x in a if x["_id"] not in seen]
         seen |= {x["_id"] for x in new}
-        out += new
+        out += map(slim, new)
         if len(a) < 100 or not new:
             return out
 
 
-def count(db, api, today: dt.date) -> int:
-    """What went out in the last days, per campaign and per mailbox."""
+def _slim(x: dict) -> dict:
+    """Only what the pages need. lemlist sends the whole person with every step."""
+    return {"_id": x["_id"], "campaign": x.get("campaignId") or "", "lead": x.get("leadId") or "", "mailbox": (x.get("sendUserEmail") or "").lower(), "at": (x.get("createdAt") or "")[:19].replace("T", " "),
+            "step": x["sequenceStep"] + 1 if isinstance(x.get("sequenceStep"), int) else 0, "subject": (x.get("subject") or "")[:200], "words": (x.get("messagePreview") or "")[:500]}
+
+
+ORDER = ["stopped", "meeting", "answered", "bounced", "failed", "clicked", "opened", "accepted", "sent", "invited", "away", "waiting"]       # what counts most for one person stands first
+
+
+def result(kinds) -> str:
+    return next(k for k in ORDER if k in kinds or k == "waiting")
+
+
+def read_campaigns(db, api, now: dt.datetime) -> int:
+    """Everyone in the campaigns that run or were stopped, with each step that happened, and the numbers for the stop lines. All or nothing."""
     last = db.execute("select max(at) from sending").fetchone()[0]
-    if last and str(last)[:10] >= today.isoformat():
+    if last and str(last)[:19] > (now - dt.timedelta(hours=CFG["read_hours"])).strftime("%Y-%m-%d %H:%M:%S"):
         return 0
-    since, n = (today - dt.timedelta(days=CFG["days"])).isoformat() + "T00:00:00Z", collections.defaultdict(collections.Counter)
-    names = {c["_id"]: (c["name"], c.get("status", "")) for c in _all(api, "campaigns")}
-    for kind, word in (("emailsSent", "sent"), ("emailsBounced", "bounced"), ("emailsUnsubscribed", "stopped"), ("emailsReplied", "replied")):
-        for x in _all(api, "activities", type=kind, minDate=since):
-            for k in (("campaign", x.get("campaignId") or ""), ("mailbox", (x.get("sendUserEmail") or "").lower())):
-                if k[1]:
-                    n[k][word] += 1
-    at = dt.datetime.combine(today, dt.datetime.now(dt.timezone.utc).time()).strftime("%Y-%m-%d %H:%M:%S")
+    at, since = now.strftime("%Y-%m-%d %H:%M:%S"), (now - dt.timedelta(days=CFG["days"])).strftime("%Y-%m-%d %H:%M:%S")
+    all_, find, n = {c["_id"]: c for c in _all(api, "campaigns")}, guard.Finder(db), collections.defaultdict(lambda: collections.defaultdict(set))
+    shown = {i: c for i, c in all_.items() if c.get("status") in CFG["shown"] and not re.search(CFG["hide"], c["name"])}
+    did = collections.defaultdict(list)
+    for kind, what in CFG["events"].items():
+        for x in _all(api, "activities", _slim, type=kind):
+            did[x["campaign"], x["lead"]].append({"what": what, "way": "LinkedIn" if kind.startswith("linkedin") else "", **{k: x[k] for k in ("_id", "at", "step", "subject", "words")}})
+            word = {"sent": "sent", "bounced": "bounced", "stopped": "stopped", "answered": "replied"}.get(what)
+            if word and x["at"] >= since and not kind.startswith("linkedin"):
+                for k in (("campaign", x["campaign"]), ("mailbox", x["mailbox"])):
+                    if k[1]:
+                        n[k][word].add(x["_id"] if word == "sent" else x["lead"] or x["_id"])      # one person who stops counts once, also when lemlist notes it twice
+    people = []
+    for i in shown:
+        for p in api.get(f"v2/campaigns/{i}/export/leads", state="all", format="json"):
+            t = lambda f: str(p.get(f) or "").strip()
+            events = sorted(did.get((i, p.get("_id")), []), key=lambda e: e["at"])
+            ids = sorted(find.find(t("companyName"), t("companyDomain"), t("email"), t("linkedinUrl")))
+            people.append((i, p.get("_id") or t("email"), ids[0] if ids else "", t("firstName"), t("lastName"), t("email").lower(), t("linkedinUrl"), t("companyName"), t("jobTitle"), result({e["what"] for e in events}), json.dumps(events, ensure_ascii=False), events[-1]["at"] if events else ""))
     with db:
-        db.execute("delete from sending")
+        for t in ("campaign_people", "campaigns", "sending"):
+            db.execute(f"delete from {t}")
+        db.executemany("insert into campaigns(id, name, status, created_at, at) values (?,?,?,?,?)", [(i, c["name"], c["status"], (c.get("createdAt") or "")[:10], at) for i, c in shown.items()])
+        db.executemany("insert or ignore into campaign_people(campaign_id, lead_id, account_id, first, last, email, linkedin, company, title, result, events, last_at) values (?,?,?,?,?,?,?,?,?,?,?,?)", people)
         db.executemany("insert into sending(kind, value, name, status, sent, bounced, stopped, replied, at) values (?,?,?,?,?,?,?,?,?)",
-                       [(k, v, *(names.get(v, ("A campaign that is gone", "")) if k == "campaign" else (v, "")), c["sent"], c["bounced"], c["stopped"], c["replied"], at) for (k, v), c in n.items()] or [("mailbox", "-", "Nothing was sent", "", 0, 0, 0, 0, at)])
-    return len(n)
+                       [(k, v, *((all_.get(v, {}).get("name", "A campaign that is gone"), all_.get(v, {}).get("status", "")) if k == "campaign" else (v, "")), *(len(c[w]) for w in ("sent", "bounced", "stopped", "replied")), at) for (k, v), c in n.items()] or [("mailbox", "-", "Nothing was sent", "", 0, 0, 0, 0, at)])
+    return len(people)
 
 
 def over(row) -> list[str]:
@@ -215,7 +243,8 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
     api, run_id, out = api or Door(guard.LEMLIST, auth=("", key)), store.start(db, "lemlist"), {"now resting": rest}
     try:
         out.update(answers(db, api, today))
-        count(db, api, today)
+        if people := read_campaigns(db, api, dt.datetime.combine(today, dt.datetime.now(dt.timezone.utc).time())):
+            out["people in campaigns"] = people
         campaigns = numbers(env.get("LEMLIST_CAMPAIGNS", ""))
         if CFG["on"] and campaigns:
             out["campaigns"] = {g: not_now(db, api, c, today) or "ready" for g, c in campaigns.items()}

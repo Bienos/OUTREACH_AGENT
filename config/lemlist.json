@@ -12,6 +12,15 @@
   "per_run": 10,
   "per_week": 35,
   "check_days": 1,
+  "about_shown": "The page Campaigns shows campaigns with these states and everyone in them. hide: names that are not shown, such as tests. read_hours: how often it is read again.",
+  "shown": ["running", "paused", "ended", "errors"],
+  "hide": "^TEST ONLY",
+  "read_hours": 3,
+  "events": {
+    "emailsSent": "sent", "emailsOpened": "opened", "emailsClicked": "clicked", "emailsReplied": "answered", "emailsBounced": "bounced", "emailsFailed": "failed",
+    "emailsUnsubscribed": "stopped", "entityUnsubscribed": "stopped", "variableUnsubscribed": "stopped", "outOfOffice": "away", "meetingBooked": "meeting",
+    "linkedinInviteDone": "invited", "linkedinInviteAccepted": "accepted", "linkedinSent": "sent", "linkedinReplied": "answered"
+  },
   "about_stop_lines": "When one is crossed, no new people are added. The code cannot pause a campaign, so the Results page says which one Pat has to pause. Percent of the messages sent in the last days, counted only from min_sent messages.",
   "days": 30,
   "min_sent": 50,

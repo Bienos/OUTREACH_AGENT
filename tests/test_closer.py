@@ -106,7 +106,7 @@ class Moving(unittest.TestCase):
         else:
             t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); self.where = t.name + "/x.db"
         d = store.connect(self.where)
-        for t in ("lines", "committee", "signal_reviews", "signal_details", "contacts", "blocks", "people", "company_checks", "messages", "replies", "talks", "meetings", "sending"):
+        for t in ("lines", "committee", "signal_reviews", "signal_details", "contacts", "blocks", "people", "company_checks", "messages", "replies", "talks", "meetings", "campaign_people", "campaigns", "sending"):
             d.execute(f"drop table {t}")
         for q in OLD.split(";"):
             d.execute(q)
