@@ -10,6 +10,7 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 - **Done when** `run.py once` ends with outreach rows, and a test shows one invented company going from a news item to Ready.
 
 ## 2. Database in Supabase
+Ready in the code: `agents/store.py` speaks Postgres, `run.py move` copies the data, row level security is on. Still to do: the project itself.
 - Move `store.sql` to Postgres. Keep SQLite for tests.
 - Several workers may run at once: take finds with `for update skip locked`.
 - Row level security on for every table. The server key stays on the server.
@@ -17,6 +18,7 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 - **Done when** the data from `data/signals.db` is in Supabase and `run.py once` works against it.
 
 ## 3. Server with a timer
+Ready in the code: `render.yaml`, one run at a time. Still to do: the service itself, and telling Pat when a source stops.
 - Search and match twice a day. Google News and Workable in small shares every hour (`per_run` in `config/look_for.json`).
 - One run at a time. A run that dies is picked up by the next one.
 - Tell Pat when a source that gave signals before stops working.
@@ -34,7 +36,8 @@ Works today: Searcher, Matcher, database (SQLite), company check, person choice,
 
 ## 6. Screens
 - Outreach list with the reason, the person, the question, and Approve, Later or Skip.
-- Status of both agents: last run, sources read, finds waiting, sources that stopped.
+- Status of both agents: last run, sources read, finds waiting, sources that stopped. First version done: `run.py dashboard`. Still to do: a login, so that it can be on the server.
+- A way to mark a signal right or wrong. Until then nobody has checked how often the Matcher is right.
 - One page per company: signals over time, buying committee as a tree, campaign step.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 

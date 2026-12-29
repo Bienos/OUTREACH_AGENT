@@ -15,7 +15,16 @@ First time: `pip install -r requirements.txt`, then `python3 run.py seed` for th
 
 `python3 run.py once` searches, matches, reads the unclear ones and matches again.
 `python3 run.py status` shows what was read and found.
-Settings: `SIGNAL_DB` (path of the database), `ANTHROPIC_API_KEY` (for the Reader), `LIMIT`, `READERS`.
+`python3 run.py dashboard` writes `data/dashboard.html`: how far everything has come, what to trust, what to check first, and all signals. Open it in a browser. It holds company data, so it stays out of Git.
+Settings: `SIGNAL_DB` (path of the database), `DATABASE_URL` (Postgres, used in place of the file), `ANTHROPIC_API_KEY` and `READER_LIMIT` (for the Reader, 0 is off), `LIMIT`, `READERS`, `WORKERS`.
+
+## Where the keys go
+Never in Git, in a file that is shared, or in a chat. On the server they are typed into Render: open the service `signal-engine`, then Environment. The two secrets are `DATABASE_URL` and `ANTHROPIC_API_KEY`. On a laptop they go into `.env`, which Git ignores.
+
+## Put it on the server
+1. Make an empty Supabase project of its own, in Frankfurt. Copy the Session pooler address from Connect.
+2. `DATABASE_URL=... python3 run.py move` copies `data/signals.db` and counts both sides. It stops when the new database is not empty.
+3. In Render: New, Blueprint, this repository. `render.yaml` holds the settings, and Render asks for the two secrets.
 
 ## What it can read
 News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed, EU tenders (TED) and Find a Tender. A new kind of source is one function in `agents/readers.py`.
@@ -29,6 +38,7 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 
 ## Tests
 `python3 -m unittest discover -s tests -t .`
+With `TEST_DATABASE_URL` set they run on Postgres too. That database is emptied, so use one that is only for tests.
 
 ## Not built yet
-A server with a timer, readers for Workday and SuccessFactors job pages and for job sites that need a key, and sending approved people to lemlist.
+Readers for Workday and SuccessFactors job pages and for job sites that need a key, and sending approved people to lemlist.
