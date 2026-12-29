@@ -47,14 +47,20 @@ def run(db, limit=200, ask=ask, key=None) -> dict:
     key = key or os.environ.get("ANTHROPIC_API_KEY")
     if not key:
         return {"reader": "off, no key"}
-    n = {"read": 0, "sent back to the Matcher": 0, "dropped": 0}
+    n = {"read": 0, "sent back to the Matcher": 0, "dropped": 0, "no answer": 0}
     for f in db.execute("select id, title, body from finds where state = 'needs reader' and tries < 3 order by id desc limit ?", (limit,)).fetchall():
         text = f"{f['title']}. {f['body']}"
         try:
             a = ask(text, key)
-        except requests.HTTPError as e:
-            if e.response is not None and e.response.status_code in (401, 403):
+        except requests.RequestException as e:                                                         # busy or down: the find waits for the next run, and the count shows it
+            if getattr(e.response, "status_code", 0) in (401, 403):
                 return {**n, "reader": "stopped, the key was refused"}
+            n["no answer"] += 1
+            continue
+        except (ValueError, KeyError, StopIteration):                                                  # an answer that is not the form: three tries, then a person has to look
+            n["no answer"] += 1
+            with db:
+                db.execute("update finds set tries = tries + 1 where id = ?", (f["id"],))
             continue
         n["read"] += 1
         why = check(a, text)
@@ -63,6 +69,11 @@ def run(db, limit=200, ask=ask, key=None) -> dict:
                 n["dropped"] += 1
                 db.execute("update finds set state = 'dropped', note = ? where id = ?", (why, f["id"]))
             else:
+                same = db.execute("select 1 from finds g join finds f on f.source_id = g.source_id and f.item = g.item where f.id = ? and g.id <> f.id and g.signal = ?", (f["id"], a["signal"])).fetchone()
+                if same:                                                                              # without this it would wait and be paid for again in every run
+                    n["dropped"] += 1
+                    db.execute("update finds set state = 'dropped', note = 'Already found under this signal' where id = ?", (f["id"],))
+                    continue
                 n["sent back to the Matcher"] += 1
-                db.execute("update or ignore finds set state = 'waiting', company = ?, company_country = coalesce(nullif(?, ''), company_country), signal = ?, proof = ? where id = ?", (a["company"], a["country"], a["signal"], a["exact_words"], f["id"]))
+                db.execute("update finds set state = 'waiting', company = ?, company_country = coalesce(nullif(?, ''), company_country), signal = ?, proof = ? where id = ?", (a["company"], a["country"], a["signal"], a["exact_words"], f["id"]))
     return n

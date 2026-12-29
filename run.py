@@ -1,33 +1,50 @@
 """python3 run.py once      search what is due, then match it, read the unclear ones, match again
 python3 run.py search|match|status
-python3 run.py seed      puts the general sources from config/sources.json into the database"""
+python3 run.py seed      puts the general sources from config/sources.json into the database
+python3 run.py dashboard writes the dashboard to data/dashboard.html
+python3 run.py move      copies data/signals.db (or SIGNAL_DB) into the empty Postgres database in DATABASE_URL"""
 import json
 import os
 import pathlib
+import sqlite3
 import sys
 
 from agents import matcher, reader_ai, searcher, store
 
 if __name__ == "__main__":
-    path = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db"))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = store.connect(str(path))
+    file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
     what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if not server:
+        file.parent.mkdir(parents=True, exist_ok=True)
+    if what == "move" and not (server and file.exists()):
+        raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
+    db = store.connect(server or str(file))
+    if server and what in ("search", "match", "once", "move") and not db.only_run():
+        raise SystemExit("Another run is still busy. This one stops here.")
+    if what == "move":
+        old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
+        print("Copied  ", store.move(old, db))
     if what == "seed":
         rows = json.loads((store.ROOT / "config" / "sources.json").read_text())["sources"]
         with db:
             n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
         print(n, "sources added")
     if what in ("search", "once"):
-        print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT", 5000)), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None))
+        print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT", 5000)), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
     if what in ("match", "once"):
         print("Matcher ", matcher.Matcher(db).run())
-        r = reader_ai.run(db)
+        r = reader_ai.run(db, limit=int(os.environ.get("READER_LIMIT", 200)))
         print("Reader  ", r)
         if r.get("sent back to the Matcher"):
             print("Matcher ", matcher.Matcher(db).run())
+    if what == "dashboard":
+        from engine import dashboard
+        out = pathlib.Path(os.environ.get("DASHBOARD", "data/dashboard.html"))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(dashboard.page(db))
+        print("Written ", out)
     if what == "status":
-        for q in ("select reader, count(*) n, sum(last_state = 'read') works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
+        for q in ("select reader, count(*) n, sum(case when last_state = 'read' then 1 else 0 end) works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
             for r in db.execute(q):
                 print(*[str(x) for x in r], sep="\t")
             print()

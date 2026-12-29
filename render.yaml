@@ -1,0 +1,22 @@
+# The engine on Render. Every hour it reads only the sources that are due, so most runs are short.
+# The two secrets are typed into Render's own form. They are never in this file, in Git or in a chat.
+services:
+  - type: cron
+    name: signal-engine
+    runtime: python
+    region: frankfurt
+    plan: standard          # 2 GB. The busiest sources need about 450 MB with 8 readers at a time
+    schedule: "10 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py once
+    envVars:
+      - key: DATABASE_URL        # Supabase, Connect, Session pooler
+        sync: false
+      - key: ANTHROPIC_API_KEY   # platform.claude.com, API keys
+        sync: false
+      - key: READER_LIMIT        # 0 keeps the Reader off. First try it on 50, then decide
+        value: "0"
+      - key: WORKERS
+        value: "12"
+      - key: PYTHON_VERSION
+        value: 3.13.5

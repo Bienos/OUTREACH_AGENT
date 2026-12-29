@@ -3,6 +3,7 @@ It never decides which company something belongs to, unless the source is the co
 import collections
 import concurrent.futures as cf
 import datetime as dt
+import itertools
 import json
 import re
 
@@ -136,9 +137,14 @@ def run(db, limit=5000, readers=None, web=None, today=None, workers=40, say=prin
         return READERS[s["reader"]](web, s)
 
     with cf.ThreadPoolExecutor(workers) as ex:
-        jobs_ = {ex.submit(one, s): s for s in todo}
-        for k, f in enumerate(cf.as_completed(jobs_), 1):
-            s, state, finds, new, items = jobs_[f], "read", [], [], []
+        line, jobs_, k = iter(todo), {}, 0
+        while True:                                                                                    # only a few sources in hand at a time, so that a small server does not run out of memory
+            for s in itertools.islice(line, workers * 2 - len(jobs_)):
+                jobs_[ex.submit(one, s)] = s
+            if not jobs_:
+                break
+            f = next(iter(cf.wait(jobs_, return_when=cf.FIRST_COMPLETED).done))
+            s, state, finds, new, items, k = jobs_.pop(f), "read", [], [], [], k + 1
             try:
                 items = f.result()
                 finds, new = look(s, items, known[s["id"]], today)

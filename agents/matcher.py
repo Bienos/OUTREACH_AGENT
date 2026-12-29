@@ -107,7 +107,7 @@ class Matcher:
         n, run_id = collections.Counter(), store.start(self.db, "matcher")
         with self.db:                                                                                  # work that a crashed run left behind goes back in the line
             self.db.execute("update finds set state = 'waiting' where state = 'taken' and taken_at < datetime('now', '-15 minutes')")
-            ids = [r[0] for r in self.db.execute("select id from finds where state = 'waiting' order by id limit ?", (limit,))]
+            ids = [r[0] for r in self.db.execute("select id from finds where state = 'waiting' order by id limit ?" + getattr(self.db, "skip_locked", ""), (limit,))]
             self.db.executemany("update finds set state = 'taken', taken_at = current_timestamp, tries = tries + 1 where id = ? and state = 'waiting'", [(i,) for i in ids])
         for i in ids:
             f = dict(self.db.execute("select f.*, s.account_id, s.reader from finds f join sources s on s.id = f.source_id where f.id = ?", (i,)).fetchone())
