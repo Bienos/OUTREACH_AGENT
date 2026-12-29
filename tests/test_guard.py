@@ -1,0 +1,108 @@
+import datetime as dt
+import json
+import pathlib
+import re
+import types
+import unittest
+from unittest import mock
+
+from agents import closer, guard
+
+from .test_agents import DAY, db
+
+KEYS = {"PIPEDRIVE_API_TOKEN": "a", "LEMLIST_API_KEY": "b"}
+
+
+class Fake:
+    """Answers like the real services, in pages."""
+    def __init__(self, **data): self.data, self.asked = data, []
+    def get(self, path, **k):
+        self.asked.append((path, k))
+        x = self.data.get(path, [])
+        if isinstance(x, Exception): raise x
+        if path in ("organizations", "deals", "persons"):
+            n = int(k.get("cursor") or 0)
+            return {"success": True, "data": x[n:n + 1], "additional_data": {"next_cursor": str(n + 1) if n + 1 < len(x) else None}}
+        return x[k["offset"]:k["offset"] + k["limit"]] if "offset" in k else x
+
+
+def org(i, name, **k): return {"id": i, "name": name, "website": None, "won_deals_count": 0, "label_ids": [], "custom_fields": {}, **k}
+def deal(**k): return {"org_id": None, "person_id": None, "pipeline_id": 2, "title": "", **k}
+
+
+class Guarding(unittest.TestCase):
+    def setUp(self):
+        self.d = db()
+        for i, a in (("C1", "A1"), ("C2", "A2")):
+            self.d.execute("insert into people(id, account_id, first, last, title, email, linkedin) values (?,?,?,?,?,?,?)", (i, a, "Anna", "Reed", "CTO", f"{i}@people.example".lower(), f"https://www.linkedin.com/in/{i}"))
+
+    def go(self, pipe=None, lem=None, **k):
+        p = Fake(**{"organizations": [org(99, "Some other firm")], **(pipe or {})})
+        l = Fake(**{"campaigns": [{"_id": "c0", "name": "Old", "status": "ended", "createdAt": "2026-01-01"}], **(lem or {})})
+        out = guard.run(self.d, True, DAY, p, l, KEYS, **k)
+        return out, {r["account_id"]: (r["state"], r["why"], r["until"]) for r in self.d.execute("select * from blocks")}
+
+    def test_every_company_is_checked_and_most_are_free(self):
+        out, b = self.go()
+        self.assertEqual((out["companies checked"], out["free"], b["A1"]), (3, 3, ("", "", "")))
+
+    def test_pipedrive_says_client_deal_and_worked_before(self):
+        _, b = self.go({"organizations": [org(1, "Northmoor Bank"), org(2, "Fjordkraft Pay", custom_fields={guard.CFG["client_field"]: 132}), org(3, "Tide", won_deals_count=2)], "deals": [deal(org_id=1)]})
+        self.assertEqual([b[a][0] for a in ("A1", "A2", "A3")], ["Ask first", "Not now", "Ask first"])
+        self.assertIn("open deal", b["A1"][1]); self.assertIn("client", b["A2"][1]); self.assertIn("before", b["A3"][1])
+
+    def test_a_deal_without_a_company_is_found_through_its_person(self):
+        _, b = self.go({"deals": [deal(person_id=7)], "persons": [{"id": 7, "org_id": None, "emails": [{"value": "C1@people.example"}]}]})
+        self.assertEqual((b["A1"][0], b["A2"][0]), ("Ask first", ""))
+
+    def test_lemlist_says_in_a_campaign_answered_or_written_to(self):
+        camp = lambda i, s, day="2026-12-01": {"_id": i, "name": i, "status": s, "createdAt": day}
+        lead = lambda **k: {"email": "", "state": "emailsSent", **k}
+        _, b = self.go(lem={"campaigns": [camp("run", "running"), camp("new", "draft", "2026-12-28"), camp("old", "draft"), camp("end", "ended")],
+                            "v2/campaigns/run/export/leads": [lead(email="c1@people.example", state="emailsReplied")], "v2/campaigns/new/export/leads": [lead(linkedinUrl="https://no.linkedin.com/in/c2/")],
+                            "v2/campaigns/old/export/leads": [lead(companyName="Tide")], "v2/campaigns/end/export/leads": [lead(companyName="Tide")]})
+        self.assertEqual([b[a][0] for a in ("A1", "A2", "A3")], ["Ask first", "In lemlist", ""])
+
+    def test_the_last_message_counts_for_90_days_over_many_pages(self):
+        sent = [{"_id": f"x{n}", "leadCompanyName": "Tide", "createdAt": f"2026-{10 + n % 3}-0{1 + n % 9}T08:00:00Z"} for n in range(250)]
+        out, b = self.go(lem={"activities": sent})
+        self.assertEqual((b["A3"][0], b["A3"][2]), ("Wait", "2027-03-09")); self.assertGreaterEqual(out["messages sent"], 250)
+
+    def test_who_asked_us_to_stop_is_never_picked_again(self):
+        self.go(lem={"v2/unsubscribes/exports/variables": [{"value": "C1@people.example", "source": "lead"}, {"value": "c2@people.example", "source": "bounced"}, {"value": "@tide.example", "source": "api"}]})
+        self.assertEqual([(r["id"], r["suppressed"], r["email"]) for r in self.d.execute("select * from people order by id")], [("C1", 1, "c1@people.example"), ("C2", 0, "")])
+
+    def test_one_service_down_changes_nothing(self):
+        self.d.execute("insert into blocks values ('A1', 'Northmoor Bank plc', 'Not now', 'Already a client.', '', '2026-12-28')")
+        for k in (dict(pipe={"deals": RuntimeError("deals answered 401")}), dict(lem={"activities": RuntimeError("x")}), dict(pipe={"organizations": []}), dict(lem={"campaigns": []}), dict(lem={"activities": ValueError("secret")})):
+            out, b = self.go(**k)
+            self.assertIn("failed", out["guard"]); self.assertNotIn("secret", out["guard"]); self.assertEqual(b, {"A1": ("Not now", "Already a client.", "")})
+        self.assertTrue(guard.due(self.d, dt.datetime.now(dt.timezone.utc)))
+
+    def test_once_a_day_and_off_without_keys(self):
+        self.assertIn("LEMLIST_API_KEY", guard.run(self.d, env={"PIPEDRIVE_API_TOKEN": "a"})["guard"])
+        now = dt.datetime.now(dt.timezone.utc)
+        self.assertTrue(guard.due(self.d, now)); self.go(); self.assertFalse(guard.due(self.d, now)); self.assertTrue(guard.due(self.d, now + dt.timedelta(hours=21)))
+
+    def test_the_closer_uses_it(self):
+        self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', 'https://a.example/1', '2026-12-20')"); self.d.execute("insert into checks(signal_id, state) select id, 'named' from signals")
+        state = lambda: (closer.run(self.d, DAY), self.d.execute("select state from outreach").fetchone()[0])[1]
+        self.assertEqual(state(), "One step missing"); self.go(); self.assertEqual(state(), "Ready")
+
+    def test_it_can_only_read(self):
+        code = pathlib.Path(guard.__file__).read_text()
+        self.assertEqual(re.findall(r'\.request\("(\w+)"', code), ["GET"])
+        self.assertNotRegex(code, r"\.(post|put|patch|delete)\(|urlopen|allow_redirects=True")
+        api, said = guard.Api("https://x.example/", auth=("", "key")), []
+        api.s.request = lambda method, url, **k: said.append((method, k["allow_redirects"])) or types.SimpleNamespace(status_code=302, headers={}, json=dict)
+        with mock.patch.object(guard.time, "sleep"), self.assertRaises(RuntimeError): api.get("campaigns")
+        self.assertEqual(said, [("GET", False)])
+
+    def test_a_busy_service_is_asked_again(self):
+        api, codes = guard.Api("https://x.example/"), [429, 503, 200]
+        api.s.request = lambda *a, **k: types.SimpleNamespace(status_code=codes.pop(0), headers={"Retry-After": "1"}, json=lambda: json.loads("[1]"))
+        with mock.patch.object(guard.time, "sleep"): self.assertEqual(api.get("campaigns"), [1])
+
+
+if __name__ == "__main__":
+    unittest.main()

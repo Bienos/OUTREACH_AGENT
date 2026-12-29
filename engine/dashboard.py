@@ -127,6 +127,10 @@ def plan(sources: list[dict], now: dt.datetime, hours=24) -> list[dict]:
     return out
 
 
+def runs_of(db, agent: str, limit: int) -> list[dict]:
+    return [{"id": r["id"], "agent": r["agent"], "started": str(r["started"])[:19], "ended": str(r["ended"] or "")[:19], "numbers": json.loads(r["numbers"] or "{}")} for r in db.execute("select * from runs where agent = ? or ? = '' order by id desc limit ?", (agent, agent, limit))]
+
+
 def collect(db, today=None, env=os.environ, now=None) -> dict:
     from agents import searcher
     date = today or dt.date.today()
@@ -168,8 +172,10 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     rhythm = collections.Counter(s["hours"] for s in sources if s["active"])
 
     finds = {r["state"]: int(r["n"]) for r in db.execute("select state, count(*) n from finds group by state")}
-    runs = [{"id": r["id"], "agent": r["agent"], "started": str(r["started"])[:19], "ended": str(r["ended"] or "")[:19], "numbers": json.loads(r["numbers"] or "{}")} for r in db.execute("select * from runs order by id desc limit 40")]
-    last = {a: next((r for r in runs if r["agent"] == a), None) for a in ("searcher", "matcher", "reader", "checker", "closer")}
+    runs = runs_of(db, "", 40)
+    newest = lambda a: next(iter(runs_of(db, a, 1)), None)
+    last = {a: newest(a) for a in ("searcher", "matcher", "reader", "checker", "closer", "guard")}
+    checked = one("select min(checked_at) from blocks") or ""
     decided = {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}
     lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
     return {
@@ -182,7 +188,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
-        "patterns": patterns(db, date), "lines": lines, "decided": decided, "contacts": one("select count(*) from people"),
+        "patterns": patterns(db, date), "lines": lines, "decided": decided, "contacts": one("select count(*) from people"), "blocks_at": checked,
     }
 
 
@@ -219,12 +225,12 @@ def view(name: str, d: dict, q: dict) -> dict:
     if name == "overview":
         p = d["patterns"]
         fresh = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)[:8]
-        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
+        return {**out, **has("total", "stages", "sources", "items", "finds", "states", "batch", "contacts", "blocks_at"), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "fresh": fresh, "next": d["plan"][0], "names": p["names"], "moves": p["moves"], "compare": p["compare"], "several": [len(p["top"]), p["several"]]}
     if name == "outreach":
         lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
         tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
         rows, choices = _filter([{**x, "who": " ".join((x[p] or {}).get("name", "") for p in ("person", "second"))} for x in lines if x["state"] == tab], q, {"kind": "kind", "country": "country", "decision": "decision"}, ("company", "who"))
-        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "choices": choices, "list": _cut(rows, q, "lines")}
+        return {**out, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "searches":
         rows, choices = _filter(d["source_rows"], q, SOURCE_FILTERS, ("name", "address", "country"))
         if q.get("gave"):
