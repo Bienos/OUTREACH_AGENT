@@ -33,6 +33,7 @@
   },
   "words": [["already chosen", "outside", 14], ["cyber|attack|outage|breach|problem|delay|late project", "trouble", 26], ["award|shortlist|winner|prize", "product", 4], ["tender|rfp|framework", "outside", 30], ["supplier|vendor|purchas|procure", "outside", 28], ["contractor|freelanc|outside team|nearshore", "outside", 34], ["replac|old system|legacy|rebuild", "system", 34], ["cloud|migrat", "system", 30], ["programme|transformation", "system", 30], ["itself|in-house", "system", 24], ["regulat|rule|dora|fine", "rule", 26], ["saving|cut", "money", 20]],
   "category_default": {"Supplier review / RFP": ["outside", 26], "Platform modernisation": ["system", 24], "Hiring": ["hands", 18], "Leadership change": ["leader", 18], "M&A": ["join", 20], "AI initiative": ["ai", 16], "Funding": ["money", 18], "Product launch": ["product", 14], "Expansion": ["product", 16], "Partnership": ["product", 10], "Contract win": ["product", 12]},
+  "patterns": {"days": 90, "several": 3, "sector_companies": 40},
   "min_reason_points": 18,
   "advert_recheck_days": 14,
   "contacted_wait_days": 90

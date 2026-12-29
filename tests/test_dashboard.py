@@ -31,6 +31,16 @@ class Page(unittest.TestCase):
         self.assertNotIn("assets/", re.sub(r"base64,[A-Za-z0-9+/=]+", "", html))
         self.assertIn("alert(1)", json.loads(re.search(r"const D = (.*);\n", html)[1])["signals"][0]["title"])
 
+    def test_patterns_count_reasons_and_not_weak_or_old_signals(self):
+        add = lambda a, s, day: self.d.execute("insert into signals(account_id, signal, title, published) values (?, ?, 'x', ?)", (a, s, day))
+        self.d.execute("delete from signals")
+        for s in ("Replacing an old system", "New technology chief", "Several open jobs", "One open job"):
+            add("A1", s, "2026-12-01")
+        add("A2", "Open tender", "2026-01-01"); add("A2", "New technology chief", "2027-02-01")
+        p = dashboard.patterns(self.d, DAY)
+        self.assertEqual([(f["company"], sorted(w["kind"] for w in f["why"])) for f in p["top"]], [("Northmoor Bank plc", ["hands", "leader", "system"])])
+        self.assertEqual(p["used"], {"sheet": 3, "engine": 0, "weak": 1})
+
     def test_why_a_source_was_not_read(self):
         for state, want in {"read": "read", "said no: robots.txt says no": "no", "said no: news.example asked us to slow down": "no", "failed: HTTPError 404 Client Error": "failed"}.items():
             self.assertEqual(dashboard.source_state(state, "2026-12-29")[0], want)

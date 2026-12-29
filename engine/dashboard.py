@@ -3,9 +3,12 @@ Every number is counted from the database at the moment the page is written. The
 import base64
 import collections
 import datetime as dt
+import itertools
 import json
 import os
 import pathlib
+
+from . import enrich, score
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
@@ -38,8 +41,43 @@ def _stage(run) -> dict:
     return {"tone": "look", "say": "Did not finish its last run"}
 
 
+def patterns(db, today: dt.date) -> dict:
+    """What all signals say together, the ones from the sheet too. The many signal names are put into the reasons of config/scoring.json, and weak ones do not count."""
+    cfg = score.CFG["patterns"]
+    since, names = (today - dt.timedelta(days=cfg["days"])).isoformat(), {k: v["name"] for k, v in score.CFG["kinds"].items()}
+    firms, used = {}, collections.Counter()
+    for r in db.execute("select s.account_id, s.signal, s.title, s.link, s.published, s.source_id, a.name, a.country, a.sector, a.people from signals s join accounts a on a.id = s.account_id where s.published >= ? and s.published <= ? order by s.id", (since, today.isoformat())):
+        f = firms.setdefault(r["account_id"], {"company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "why": {}})
+        p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened"}, today)
+        if p["base"] < score.CFG["min_reason_points"]:
+            used["weak"] += 1
+            continue
+        used["engine" if r["source_id"] else "sheet"] += 1
+        old = f["why"].get(p["kind"])
+        if not old or p["points"] > old["points"]:
+            f["why"][p["kind"]] = {"points": p["points"], "base": p["base"], "signal": r["signal"], "title": r["title"], "link": r["link"] or "", "date": r["published"]}
+    ours = []
+    for f in firms.values():
+        if f["why"]:
+            f["fits"] = enrich.target(f, max(w["base"] for w in f["why"].values()))[0]
+            if f["fits"] in ("yes", "check"):
+                ours.append(f)
+    both = collections.Counter(p for f in ours for p in itertools.combinations(sorted(f["why"]), 2))
+    sectors = collections.defaultdict(list)
+    for f in firms.values():
+        sectors[f["sector"] or "Not known"].append(f)
+    several = sorted((f for f in ours if len(f["why"]) >= cfg["several"]), key=lambda f: (-len(f["why"]), f["fits"] != "yes", -sum(w["points"] for w in f["why"].values()), f["company"]))
+    return {
+        "days": cfg["days"], "several": cfg["several"], "names": names, "used": {k: used[k] for k in ("sheet", "engine", "weak")}, "firms": len(ours),
+        "top": [{**{k: f[k] for k in ("company", "country", "sector", "people", "fits")}, "why": [{"kind": k, **{x: w[x] for x in ("signal", "title", "link", "date")}} for k, w in sorted(f["why"].items(), key=lambda x: -x[1]["points"])]} for f in several],
+        "pairs": [{"a": a, "b": b, "n": n} for (a, b), n in both.most_common(8)],
+        "sectors": [{"name": s, "n": len(fs), "share": {k: round(100 * sum(k in f["why"] for f in fs) / len(fs)) for k in names}} for s, fs in sorted(sectors.items(), key=lambda x: -len(x[1])) if len(fs) >= cfg["sector_companies"] and s not in ("Other", "Not known")][:12],
+    }
+
+
 def numbers(db, today=None, env=os.environ) -> dict:
-    today = (today or dt.date.today()).isoformat()
+    date = today or dt.date.today()
+    today = date.isoformat()
     one = lambda q: db.execute(q).fetchone()[0] or 0
 
     sources, why, kinds = collections.Counter(), collections.Counter(), {}
@@ -78,7 +116,7 @@ def numbers(db, today=None, env=os.environ) -> dict:
                   "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "sheet": {"all": one("select count(*) from signals where source_id is null"), "no_date": one("select count(*) from signals where source_id is null and coalesce(published, '') = ''"),
                   "future": one(f"select count(*) from signals where source_id is null and published > '{today}'")},
-        "accounts": one("select count(*) from accounts"), "runs": runs,
+        "accounts": one("select count(*) from accounts"), "runs": runs, "patterns": patterns(db, date),
     }
 
 

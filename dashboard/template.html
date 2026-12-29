@@ -83,6 +83,10 @@ a{color:var(--navy);text-underline-offset:3px}
 .bars button:hover i,.bars [aria-pressed=true] i{background:var(--purple)}.bars [aria-pressed=true]{font-weight:700}
 .bars b{text-align:right}
 
+.pairs button{grid-template-columns:minmax(0,11fr) minmax(0,8fr) 60px}
+.why{margin:0;padding:0;list-style:none}.why li{padding-block:3px}.why li+li{margin-top:4px}
+.heat{font-size:14px}.heat th{vertical-align:bottom;padding:8px 6px;line-height:1.25;min-width:84px;text-align:center}.heat th:first-child{text-align:left;min-width:170px;padding-left:0}
+.heat td{padding:0;border:2px solid var(--white);text-align:center;height:42px;vertical-align:middle;color:var(--navy)}.heat td:first-child{text-align:left;border-left:0;padding-right:10px}.heat td.dark{color:var(--white)}
 .filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:16px;margin-top:30px}
 .filters label{font-size:14px;color:var(--navy);font-weight:700}
 input,select{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;font:16px var(--body);color:var(--navy);background:var(--white);border:2px solid var(--line);border-radius:0}
@@ -108,7 +112,9 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
 .checks li{grid-template-columns:minmax(0,1fr)}.card{padding:22px 20px}.stages{padding-inline:18px}
 .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:first-child{grid-column:1/-1}
 .cards thead{display:none}.cards tr{display:block;padding-block:14px;border-bottom:1px solid var(--line)}.cards td{display:block;border:0;padding:2px 0;text-align:left}.cards td[data-l]::before{content:attr(data-l) ": ";color:var(--navy);font-weight:700}.cards td[data-l] small{display:inline}
-.bars button{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 36px;font-size:14px}}
+.bars button{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 36px;font-size:14px}
+.pairs button{grid-template-columns:minmax(0,1fr);gap:4px;padding-block:8px}.pairs b{text-align:left}
+.heat td:first-child,.heat th:first-child{position:sticky;left:0;background:var(--white);min-width:120px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -116,7 +122,7 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
 <header class="top">
   <div class="in bar">
     <img src="assets/logo-white.svg" alt="The Codest. In code we trust">
-    <nav aria-label="On this page"><a href="#now">Progress</a><a href="#trust">Trust</a><a href="#sources">Sources</a><a href="#found">Signals</a><a href="#runs">Runs</a></nav>
+    <nav aria-label="On this page"><a href="#now">Progress</a><a href="#patterns">Patterns</a><a href="#trust">Trust</a><a href="#sources">Sources</a><a href="#found">Signals</a><a href="#runs">Runs</a></nav>
   </div>
   <div class="in hero">
     <div><h1 id="title"></h1><p id="lead"></p><span class="wrap"><a class="btn" id="see" href="#list"></a></span></div>
@@ -132,7 +138,29 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
   <div class="card" style="margin-top:48px"><h3 id="finds-title"></h3><div class="stack" id="finds-bar" role="img"></div><ul class="key" id="finds-key"></ul></div>
 </div></section>
 
-<section id="trust" class="tint"><div class="in">
+<section id="patterns" class="pinkish"><div class="in">
+  <h2 id="pat-title"></h2>
+  <p id="pat-lead"></p>
+  <div class="card" style="margin-top:36px">
+    <h3>Start with these companies</h3>
+    <p id="top-lead" style="margin-top:8px"></p>
+    <button class="more" id="pair-clear" type="button" hidden>Show all pairs</button>
+    <table class="cards" id="top"><thead><tr><th style="width:26%">Company</th><th>Reasons to talk now</th></tr></thead><tbody></tbody></table>
+    <button class="more" id="top-more" type="button">Show 10 more</button>
+  </div>
+  <div class="card" style="margin-top:30px">
+    <h3>Most common pairs of reasons</h3>
+    <p style="margin-top:8px">How many companies that fit show both. Choose a pair to see which of the companies above have it.</p>
+    <ul class="bars pairs" id="pairs"></ul>
+  </div>
+  <div class="card" style="margin-top:30px">
+    <h3>What stands out in each sector</h3>
+    <p style="margin-top:8px">Out of 100 companies with a signal, how many show this reason. The darker, the more.</p>
+    <div class="scroll"><table class="heat" id="heat"><thead></thead><tbody></tbody></table></div>
+  </div>
+</div></section>
+
+<section id="trust"><div class="in">
   <h2 id="trust-title"></h2>
   <p>These checks are counted from the saved signals. A full bar means that every signal has it.</p>
   <ul class="checks" id="checks"></ul>
@@ -145,7 +173,7 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
   </div>
 </div></section>
 
-<section id="sources"><div class="in">
+<section id="sources" class="tint"><div class="in">
   <h2 id="sources-title"></h2>
   <p>When a site says no or asks us to slow down, the engine stops there and does not look for a way around it.</p>
   <div class="stack" id="sources-bar" role="img"></div><ul class="key" id="sources-key"></ul>
@@ -155,7 +183,7 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
   </div>
 </div></section>
 
-<section id="found" class="pinkish"><div class="in">
+<section id="found"><div class="in">
   <h2>What the engine found</h2>
   <p>Choose a bar to see only those signals in the list below. Choose it again to see them all.</p>
   <div class="two">
@@ -164,7 +192,7 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
   </div>
 </div></section>
 
-<section id="list"><div class="in">
+<section id="list" class="tint"><div class="in">
   <h2>All signals</h2>
   <p>The strongest reason to talk comes first. Points go up to 50 and count the kind of signal, its age and its proof, not the company or the person.</p>
   <div class="filters">
@@ -178,7 +206,7 @@ section{padding-block:52px}h1{font-size:32px}h2{font-size:26px}h3{font-size:18px
   <button class="more" id="more" type="button">Show 25 more</button>
 </div></section>
 
-<section id="runs" class="tint"><div class="in">
+<section id="runs"><div class="in">
   <h2>Last runs</h2>
   <p>A run can read the same source again, so do not add the runs up.</p>
   <div class="scroll"><table><thead><tr><th>Started</th><th>Agent</th><th class="r">Took</th><th>What it did</th></tr></thead><tbody id="run-rows"></tbody></table></div>
@@ -220,6 +248,29 @@ stacked('finds-bar', 'finds-key', findsAll, [[D.finds.matched, 'matched', 'The c
 $('sources-title').textContent = `${pc(D.sources.read, srcAll)}% of the sources were read`;
 stacked('sources-bar', 'sources-key', srcAll, [[D.sources.read, 'read', 'Worked the last time.', 'navy'], [D.sources.no, 'said no', 'We stopped there.', 'purple'], [D.sources.failed, 'failed', 'Tried again later, with longer waits.', 'orange'], [D.sources.never, 'not read yet', 'These sites get a small share per run.', 'grey']]);
 
+const P = D.patterns, two = P.several;
+$('pat-title').textContent = `${fmt(P.top.length)} companies that fit show ${two} or more reasons at once`;
+$('pat-lead').textContent = `From the last ${P.days} days: ${fmt(P.used.sheet)} signals from your sheet and ${fmt(P.used.engine)} from the engine, put into ${Object.keys(P.names).length} reasons. ${fmt(P.used.weak)} weak ones, such as a single open job, do not count.`;
+let pair = null, topN = 8;
+const drawTop = () => {
+  const list = P.top.filter(f => !pair || pair.every(k => f.why.some(w => w.kind === k)));
+  $('top-lead').textContent = pair ? `${fmt(list.length)} of the ${fmt(P.top.length)} show both “${P.names[pair[0]]}” and “${P.names[pair[1]]}”.` : 'Most reasons first. Big companies are in the news more, so they lead the list. Open the link before you write: the signals from your sheet were not checked.';
+  $('pair-clear').hidden = !pair;
+  $('top').tBodies[0].replaceChildren(...list.slice(0, topN).map(f => el('tr', {},
+    el('td', {}, el('b', {}, f.company), el('small', {}, [f.country, f.sector, f.people ? `${fmt(f.people)} people` : ''].filter(Boolean).join(', ')), chip(tone[f.fits], FITS[f.fits])),
+    el('td', {}, el('ul', {class: 'why'}, ...f.why.map(w => el('li', {}, el('b', {}, P.names[w.kind]), `: `, link(w.link, w.title.length > 130 ? w.title.slice(0, 127) + '…' : w.title), ` (${short(w.date)})`)))))));
+  $('top-more').hidden = list.length <= topN;
+  document.querySelectorAll('.pairs button').forEach(b => b.setAttribute('aria-pressed', String(!!pair && b.dataset.v === pair.join('+'))));
+};
+$('top-more').addEventListener('click', () => { topN += 10; drawTop(); });
+$('pair-clear').addEventListener('click', () => { pair = null; topN = 8; drawTop(); });
+const most = Math.max(1, ...P.pairs.map(p => p.n));
+$('pairs').append(...P.pairs.map(p => { const v = `${p.a}+${p.b}`, b = el('button', {type: 'button', 'aria-pressed': 'false', 'data-v': v}, el('span', {}, `${P.names[p.a]} + ${P.names[p.b].toLowerCase().replace('ai ', 'AI ')}`), el('i', {style: `--w:${100 * p.n / most}%`}), el('b', {}, fmt(p.n))); b.addEventListener('click', () => { pair = pair && pair.join('+') === v ? null : [p.a, p.b]; topN = 8; drawTop(); $('top-lead').scrollIntoView({block: 'center'}); }); return el('li', {}, b); }));
+const kinds = Object.keys(P.names).filter(k => P.sectors.some(s => s.share[k] >= 5)), dark = Math.max(1, ...P.sectors.flatMap(s => kinds.map(k => s.share[k])));
+$('heat').tHead.append(el('tr', {}, el('th', {}, 'Sector'), ...kinds.map(k => el('th', {}, P.names[k]))));
+$('heat').tBodies[0].append(...P.sectors.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .6 ? 'dark' : '', style: `background:rgba(13,18,76,${(0.04 + 0.9 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${P.names[k]}”`}, String(s.share[k]))))));
+drawTop();
+
 const T = D.trust, doubt = S.filter(s => s.sure === 'likely' || s.sure === 'check');
 $('trust-title').textContent = T.reviewed ? `${fmt(T.reviewed)} of ${fmt(all)} signals were checked by a person` : 'What you can trust, and what to check first';
 for (const [name, say, n, look] of [
@@ -231,7 +282,7 @@ for (const [name, say, n, look] of [
   ['Confirmed by a second source', 'Nice to have. One good source is enough to write.', T.second, 'Extra'],
   ['Checked by a person', 'The engine marks its own work here. Nobody has judged it until this bar grows.', T.reviewed, T.reviewed ? 'Under way' : 'Not started']])
   $('checks').append(el('li', {}, el('div', {}, el('b', {}, name), el('p', {}, say)), el('div', {}, el('div', {class: 'v'}, `${fmt(n)} `, el('small', {}, `of ${fmt(all)}, ${pc(n, all)}%`)), el('div', {class: 'meter'}, el('span', {style: `width:${all ? 100 * n / all : 0}%`}))), n === all && all ? chip('good', 'Good') : chip(look === 'Extra' || look === 'Not started' ? 'off' : 'look', look)));
-$('sheet').textContent = `Not counted above: ${fmt(D.sheet.all)} older signals that came from your sheet. The engine has not checked them. They have no exact words saved, ${fmt(D.sheet.no_date)} have no date and ${fmt(D.sheet.future)} have a date in the future.`;
+$('sheet').textContent = `Not counted above: ${fmt(D.sheet.all)} older signals that came from your sheet. The engine has not checked them, but Patterns uses the ones with a date. They have no exact words saved, ${fmt(D.sheet.no_date)} have no date and ${fmt(D.sheet.future)} have a date in the future.`;
 $('sheet').hidden = !D.sheet.all;
 
 $('doubt').hidden = !doubt.length;
@@ -267,7 +318,7 @@ const draw = () => {
     el('td', {}, s.sure === 'certain' ? chip('good', 'Certain') : chip('look', 'Read first'), s.second ? el('small', {}, 'Second source') : ''),
     el('td', {class: 'r', 'data-l': 'Points'}, el('b', {}, String(s.points))))));
   $('more').hidden = list.length <= shown;
-  document.querySelectorAll('.bars button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (b.closest('#by-signal') ? sig : c))));
+  document.querySelectorAll('#found .bars button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (b.closest('#by-signal') ? sig : c))));
 };
 for (const id of ['q', 'f-fits', 'f-signal', 'f-country']) $(id).addEventListener('input', () => { shown = 25; draw(); });
 $('more').addEventListener('click', () => { shown += 25; draw(); });
