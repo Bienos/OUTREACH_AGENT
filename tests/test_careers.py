@@ -70,9 +70,39 @@ class Careers(unittest.TestCase):
         web = FakeWeb({f"{B}/jobs": '<a href="/jobs/java-developer-7">x</a><a href="/about">y</a>', f"{B}/jobs/java-developer-7": advert("Java Developer")})
         self.assertEqual([i["title"] for i in self.read(web, B + "/jobs")[0]], ["Java Developer"])
 
+    def test_marks_inside_the_page_are_read_too(self):
+        page = '<div itemscope itemtype="http://schema.org/JobPosting"><h1><span itemprop="title">Java Developer</span></h1><meta itemprop="datePosted" content="Wed Sep 23 02:00:00 UTC 2026"><span itemprop="jobLocation">London, GB</span><span itemprop="description"><p>We replace our legacy platform.</p></span></div>'
+        i = careers.adverts(page, "https://jobs.northmoor.example/job/x/1/")[0]
+        self.assertEqual((i["title"], i["published"], i["place"]), ("Java Developer", "2026-09-23", "London, GB")); self.assertIn("legacy platform", i["body"])
+
+    def test_a_job_page_can_lead_to_the_real_system(self):
+        rss = "<rss><channel><item><title>Java Developer</title><link>https://x/1</link><guid>1</guid><pubDate>Tue, 01 Sep 2026 09:00:00 GMT</pubDate></item></channel></rss>"
+        got, how = self.read(FakeWeb({B + "/jobs": '<link href="/jobs.rss">', B + "/jobs.rss": rss}), B + "/jobs")
+        self.assertEqual((got[0]["title"], got[0]["published"], how["way"]), ("Java Developer", "2026-09-01", "feed"))
+        self.assertEqual(careers.leads_to('<a href="https://nm.wd3.myworkdayjobs.com/en-US/Jobs/introduceYourself">', B), "https://nm.wd3.myworkdayjobs.com/en-US/Jobs")
+        self.assertEqual(careers.leads_to('<script src="https://assets-aws.teamtailor-cdn.com/x.js"></script><a href="https://app.teamtailor.com/companies/1">', B), "")
+
+    def test_a_shared_server_gives_only_the_adverts_under_our_name(self):
+        web = FakeWeb({f"{B}/sitemap.xml": sitemap(f"{B}/Other/job/Berlin-Java-Developer/1", f"{B}/Northmoor/job/London-Java-Developer/2"), f"{B}/Northmoor/job/London-Java-Developer/2": advert("Java Developer")})
+        self.assertEqual([i["link"] for i in self.read(web, B + "/Northmoor/")[0]], [f"{B}/Northmoor/job/London-Java-Developer/2"])
+
+    def test_a_site_that_said_no_is_not_asked_again_that_day(self):
+        db, rows = trial.connect(":memory:"), [{"name": "Northmoor", "jobs": B}]
+        trial.run(db, rows, DAY, FakeWeb({}, no=[B])); web = FakeWeb(SITE)
+        self.assertEqual((trial.run(db, rows, DAY, web)["said no earlier today"], web.asked), (1, []))
+
     def test_a_missing_date_stays_empty_and_broken_data_is_skipped(self):
         self.assertEqual(careers.adverts(advert("Java Developer", day=None), "u")[0]["published"], "")
         self.assertEqual(careers.adverts('<script type="application/ld+json">{broken</script>', "u"), [])
+
+    def test_the_same_advert_under_two_addresses_counts_once(self):
+        a, b = f"{B}/de-ch/stellenangebote/7-en/java-developer/", f"{B}/pl/oferty-pracy/7-en/java-developer/"
+        got, _ = self.read(FakeWeb({f"{B}/sitemap.xml": sitemap(a, b), a: advert("Java Developer"), b: advert("Java Developer")}))
+        self.assertEqual(len(got), 1)
+
+    def test_a_list_of_addresses_is_read_as_places(self):
+        page = advert("Java Developer", jobLocation={"@type": "Place", "address": [{"addressLocality": "Zürich", "addressCountry": "Switzerland"}, {"addressLocality": "Paris", "addressCountry": "France"}]})
+        self.assertEqual(careers.adverts(page, "u")[0]["place"], "Zürich Switzerland Paris France")
 
     def test_a_contract_is_seen(self):
         self.assertIn("(contract)", careers.adverts(advert("Java Developer", employmentType=["CONTRACTOR"]), "u")[0]["title"])

@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 import requests
 
 AGENT = "codest-signal-engine/0.1"
-PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2, "myworkdayjobs.com": 0.4}
+PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2, "myworkdayjobs.com": 0.1}
 SHARED = ("myworkdayjobs.com",)                        # many employers on one server: together they get one slow line
 BIGGEST = 60_000_000
 

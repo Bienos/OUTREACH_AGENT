@@ -1,5 +1,6 @@
 """The trial of the job site reader (agents/careers.py): a few companies, one week, in its own file. It never opens the real database, the sheet or lemlist.
 python3 -m agents.trial data/trial_companies.csv     columns: name, country, sector, people, jobs (the address of the job site)
+A site that said no today is not asked again on the same day.
 Run it once a day. The report counts what each day added."""
 import collections
 import concurrent.futures as cf
@@ -42,8 +43,9 @@ def run(db, companies: list[dict], today: dt.date, web=None, workers=12) -> dict
     have = collections.defaultdict(dict)
     for r in db.execute("select company, item, data from adverts"):
         have[r["company"]][r["item"]] = json.loads(r["data"])
+    no = {r[0] for r in db.execute("select company from visits where day = ? and state like 'said no%'", (day,))}
     with cf.ThreadPoolExecutor(workers) as ex:
-        work = {ex.submit(visit, web, c, have[c["name"]]): c for c in companies if c["jobs"]}
+        work = {ex.submit(visit, web, c, have[c["name"]]): c for c in companies if c["jobs"] and c["name"] not in no}
         for f in cf.as_completed(work):
             c, (state, got, how) = work[f]["name"], f.result()
             n[state.split(":")[0]] += 1
@@ -57,6 +59,7 @@ def run(db, companies: list[dict], today: dt.date, web=None, workers=12) -> dict
                     old = db.execute("select 1 from signals where company = ? and signal = ?", (c, s["signal"])).fetchone()
                     n["signals seen again" if old else "new signals"] += 1
                     db.execute("insert into signals values (?,?,?,?,?,?,?,?,?) on conflict(company, signal) do update set last_day = excluded.last_day", (c, s["signal"], s["title"], s["body"], s["proof"], s["link"], s["published"] or "", day, day))
+    n["said no earlier today"] = len(no)
     n["no job site known"] = sum(not c["jobs"] for c in companies)
     return dict(n)
 
