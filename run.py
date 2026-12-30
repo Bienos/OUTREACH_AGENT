@@ -50,16 +50,19 @@ if __name__ == "__main__":
         old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
         print("Copied  ", store.move(old, db))
     if what in ("seed", "once"):                                      # a source that is new in the file is read from the next run on
-        rows = json.loads((store.ROOT / "config" / "sources.json").read_text())["sources"]
+        file_ = json.loads((store.ROOT / "config" / "sources.json").read_text())
+        rows, gone = file_["sources"], file_.get("retired", [])
         rows = rows if what == "seed" or db.execute("select 1 from sources where id = ?", (rows[-1][0],)).fetchone() else []      # a database that was never filled stays as it is
         with db:
             n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
         if n > 0 or what == "seed":
             print(n, "sources added")
         with db:
-            n = searcher.rhythm(db, rows)
+            n, off = searcher.rhythm(db, rows), searcher.retire(db, gone)
         if n:
             print(n, "sources got the rhythm of config/sources.json")
+        if off:
+            print(off, "sources are retired")
     if what in ("leads-in", "once"):                                  # first, so that this run already works with the new people
         print("Leads   ", leads.run(db), flush=True)
     if what in ("search", "once"):

@@ -133,9 +133,9 @@ class Batches(unittest.TestCase):
     def test_a_company_page_that_never_gave_a_signal_is_read_less_often(self):
         hours = lambda d, i: round((dt.datetime.fromisoformat(d.execute("select next_at from sources where id = ?", (i,)).fetchone()[0]) - dt.datetime.now()).total_seconds() / 3600)
         d = db(); go(d)
-        self.assertEqual((hours(d, "own"), hours(d, "news")), (searcher.CFG["batch"]["quiet_hours"], 24))
+        self.assertAlmostEqual(hours(d, "own"), searcher.CFG["batch"]["quiet_hours"], delta=12); self.assertAlmostEqual(hours(d, "news"), 24, delta=12)          # each source has its own hour of the day
         d = db(); go(d, own=feed("We are replacing our core banking system"))
-        self.assertEqual(hours(d, "own"), 24)
+        self.assertAlmostEqual(hours(d, "own"), 24, delta=12)
 
 
 if __name__ == "__main__":
