@@ -1,5 +1,6 @@
 import http.client
 import http.server
+import json
 import tempfile
 import threading
 import unittest
@@ -38,6 +39,12 @@ class Door(unittest.TestCase):
         code, headers, html = self.ask("GET", "/", Cookie=headers["Set-Cookie"].split(";")[0])
         self.assertIn("secret numbers", html)
         self.assertIn("script-src 'sha256-", headers["Content-Security-Policy"]); self.assertEqual(headers["Cache-Control"], "no-store")
+
+    def test_the_lead_database_comes_only_from_our_own_page_behind_the_password(self):
+        got, ticket, ours = [], f"ticket={self.site.ticket()}", f"http://127.0.0.1:{self.server.server_port}"; self.site.leads = lambda data: got.append(data) or ("Not the right tab" if data == b"bad" else "")
+        for k in ({"Origin": ours}, {"Cookie": ticket}, {"Cookie": ticket, "Origin": "https://other.example"}): self.assertIn(self.ask("POST", "/leads", b"x", **k)[0], (400, 401))
+        self.assertEqual(got, []); self.assertEqual(self.ask("POST", "/leads", b"", Cookie=ticket, Origin=ours)[0], 413)
+        self.assertEqual(json.loads(self.ask("POST", "/leads", b"file", Cookie=ticket, Origin=ours)[2]), {"ok": True}); self.assertEqual(json.loads(self.ask("POST", "/leads", b"bad", Cookie=ticket, Origin=ours)[2]), {"wrong": "Not the right tab"}); self.assertEqual(got, [b"file", b"bad"])
 
     def test_pages_have_their_own_address_and_the_logo_is_open(self):
         ticket = f"ticket={self.site.ticket()}"

@@ -7,6 +7,7 @@ import json
 import pathlib
 import re
 
+from .lead_sheet import DOUBT
 from .text import day, key, plain, slug
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "import.json").read_text())
@@ -66,6 +67,24 @@ def people(rows: list[dict], accounts: set) -> tuple[list[dict], collections.Cou
             continue
         out[i] = {**{f: r[f] for f in ("account_id", "title", "team", "level", "country", "since", "why_not")}, "id": i, "first": first, "last": last, "linkedin": url, "email": "" if r["email_state"].lower().startswith("invalid") else r["email"].lower(), "email_state": r["email_state"].capitalize(), "may_write": write, "search": plain(f"{first} {last}")}
     return list(out.values()), skipped
+
+
+def keep(db, rows: list[dict], skipped: collections.Counter) -> list[dict]:
+    """A newer file must not undo what we learned: a person who must not be written to stays that way, and an address that bounced does not come back. Only people who changed are given back."""
+    names, out = UPDATE["people"][1], []
+    was = {r["id"]: tuple(r[n] for n in names) for r in db.execute(f"select id, {', '.join(names)} from people")}
+    for r in rows:
+        if old := dict(zip(names, was.get(r["id"], ()))):
+            if old["may_write"] == "no" and r["may_write"] == "yes" and old["why_not"] != DOUBT:
+                r.update(may_write="no", why_not=old["why_not"])
+                skipped["still not to be written to, as before"] += 1
+            if old["email_state"] == "Bounced" and r["email"]:
+                r.update(email="", email_state="Bounced")
+                skipped["address left out, it bounced"] += 1
+            if tuple(r[n] for n in names) == was[r["id"]]:
+                continue
+        out.append(r)
+    return out
 
 
 def blocks(rows: list[dict]) -> tuple[list[dict], collections.Counter]:
@@ -137,6 +156,8 @@ def _same_person(db, rows: list[dict]) -> int:
     for new, old in pairs:
         for t in ("decisions", "ways", "messages", "committee", "meetings", "contacts"):
             db.execute(f"update {t} set person = ? where person = ?", (new, old))
+        if no := db.execute("select why_not from people where id = ? and may_write = 'no'", (old,)).fetchone():           # a no stays a no
+            db.execute("update people set may_write = 'no', why_not = ? where id = ?", (no[0], new))
         db.execute("delete from found_people where person_id = ?", (old,))
         db.execute("delete from people where id = ?", (old,))
     return len(pairs)
@@ -152,7 +173,7 @@ def load(db, given: dict[str, list[dict]], checked: str = "") -> dict:
         for t, (rows, _) in done.items():
             if t == "contacts":                                                                                             # a deal that is closed since the last file must go. What we wrote stays
                 db.execute("delete from contacts where kind <> 'written' and source <> ?", (DAILY,))
-            save(db, t, rows)
+            save(db, t, keep(db, rows, done[t][1]) if t == "people" else rows)
             if t == "people":
                 _same_person(db, rows)
         if "contacts" in given and day(checked):

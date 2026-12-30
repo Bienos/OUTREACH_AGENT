@@ -7,8 +7,8 @@ import sqlite3
 from engine import old_tables
 
 ROOT = pathlib.Path(__file__).parent.parent
-TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "signal_details", "committee", "signal_reviews", "lines", "same_company", "outreach", "decisions", "ways", "company_checks", "messages", "replies", "mails", "pages", "boxes", "outbox", "drafts", "talks", "meetings", "campaigns", "campaign_people", "sending", "facts", "texts", "settings", "logos", "faces", "found_people", "lookups"]                         # in this order, so that every link points at a row that is there
-NUMBERED = ["finds", "signals", "runs", "contacts", "messages", "meetings", "drafts", "lookups"]
+TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "signal_details", "committee", "signal_reviews", "lines", "same_company", "outreach", "decisions", "ways", "company_checks", "messages", "replies", "mails", "pages", "boxes", "outbox", "drafts", "talks", "meetings", "campaigns", "campaign_people", "sending", "facts", "texts", "settings", "logos", "faces", "found_people", "lookups", "uploads"]                         # in this order, so that every link points at a row that is there
+NUMBERED = ["finds", "signals", "runs", "contacts", "messages", "meetings", "drafts", "lookups", "uploads"]
 NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')"
 ONE_RUN = 4815162342                                                                                   # any number, as long as every run uses the same one
 

@@ -1,0 +1,29 @@
+<style>
+.big{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0;padding:0;list-style:none}.big .num{font-size:40px;line-height:1.1}.big b{color:var(--navy)}.big p{font-size:14px;margin-top:4px}
+.put{display:block;margin-top:18px;padding:34px 24px;border:2px dashed var(--navy);background:var(--white);text-align:center;color:var(--navy);cursor:pointer}.put:hover,.put.over{background:var(--pink-tint)}.put:focus-within{outline:3px solid var(--navy);outline-offset:3px}.put b{display:block;font-size:18px}.put input{position:absolute;opacity:0;width:1px;height:1px}
+#said{margin-top:14px;padding:12px 16px;background:var(--peach);color:var(--navy)}#said:empty{display:none}
+@media(max-width:900px){.big{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section><div class="in"><ul class="big" id="big"></ul></div></section>
+<section><div class="in"><h2>Bring in a newer one</h2>
+  <p>In Google Sheets open the tab LEADS, then File, Download, Comma-separated values (.csv). Drop that file here. New people are added and the others are brought up to date. Nobody is deleted.</p>
+  <label class="put" id="put"><b>Drop the file here, or press to choose it</b>CSV or Excel, 40 MB at most<input type="file" id="file" accept=".csv,.xlsx"></label>
+  <p id="said" role="status"></p>
+  <p style="margin-top:14px;font-size:15px">Who asked us to stop, or must not be written to, stays that way. Addresses that bounced don’t come back.</p></div></section>
+<section><div class="in"><h2>The last files</h2><div id="files"></div></div></section>
+<script>
+{
+const A = D.leads, S = {waiting: ['look', 'Waits for the engine'], done: ['good', 'Loaded'], failed: ['look', 'Not loaded'], replaced: ['off', 'Replaced by a newer one']};
+head('Lead database', 'The people that the engine chooses from.');
+$('big').append(...[[A.people, 'People', `At ${fmt(A.companies)} companies.`], [A.linkedin, 'With a LinkedIn profile', `${pc(A.linkedin, A.people)}% of them.`], [A.emails, 'With an email address', `${fmt(A.emails - A.verified)} are not verified. They get no email from the engine.`], [A.verified, 'With a verified email', 'Only these can get an email.']].map(([n, name, say]) => el('li', {}, el('div', {class: 'num'}, fmt(n)), el('b', {}, name), el('p', {}, say))));
+$('files').append(A.files.length ? el('table', {class: 'cards'}, el('tbody', {}, ...A.files.map(f => el('tr', {}, el('td', {}, el('b', {}, stamp(f.at))), el('td', {}, chip(...S[f.state])), el('td', {}, f.say || (f.state === 'waiting' ? 'The engine loads it at the start of its next hourly run, 10 minutes past the hour.' : '')))))) : el('p', {}, 'No file was brought in here yet.'));
+const tell = t => $('said').textContent = t, put = $('put'), pick = $('file');
+const send = async file => {
+  if (!file) return; if (!/\.(csv|xlsx)$/i.test(file.name)) return tell('Only a CSV or an Excel file.');
+  pick.disabled = true; tell(`Sending ${file.name}. Keep this page open.`); let a;
+  try { const small = /csv$/i.test(file.name) && self.CompressionStream ? await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob() : file; a = await (await fetch('/leads', {method: 'POST', body: small})).json(); } catch { a = {wrong: 'It did not arrive. Try again.'}; }
+  pick.disabled = false; pick.value = ''; tell(a.ok ? 'The file is here. The engine loads it at the start of its next hourly run.' : a.wrong); if (a.ok) setTimeout(() => location.reload(), 2500); };
+pick.addEventListener('change', () => send(pick.files[0]));
+for (const k of ['dragover', 'dragleave', 'drop']) put.addEventListener(k, e => { e.preventDefault(); put.classList.toggle('over', k === 'dragover'); if (k === 'drop' && !pick.disabled) send(e.dataTransfer.files[0]); });
+}
+</script>

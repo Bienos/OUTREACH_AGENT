@@ -114,3 +114,5 @@ create table if not exists found_people (person_id text primary key, source text
 -- each time somebody pressed that button. what: people (lemlist, free) | web (AI). company_id: which company it is in lemlist. note: what the page shows, numbers: searches and cost. state: busy | done | choose | no company | failed
 create table if not exists lookups (id integer primary key, account_id text not null references accounts(id), what text not null, state text not null, company_id text not null default '', note text not null default '{}', numbers text not null default '{}', at text not null default current_timestamp);
 create index if not exists lookups_account on lookups(account_id, id);
+-- the lead database as Pat dropped it on the website, packed, until the engine has loaded it (agents/leads.py)
+create table if not exists uploads (id integer primary key, kind text not null, data text not null, state text not null default 'waiting', say text not null default '', at text not null default current_timestamp, done_at text not null default '');   -- state: waiting | done | failed | replaced

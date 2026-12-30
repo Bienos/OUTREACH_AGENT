@@ -16,7 +16,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, inbox, picture, replier, store
+from agents import closer, desk, inbox, leads, picture, replier, store
 from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
@@ -26,11 +26,11 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None, leads=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
         self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
-        self.reply, self.picture = reply, picture
+        self.reply, self.picture, self.leads = reply, picture, leads
         self.finds, self.finds_token = finds, finds_token.strip().lower()                    # the SHA-256 of the token, never the token
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
@@ -183,6 +183,8 @@ def make(site: Site):
             path = url.path
             if path == "/finds":
                 return self.found(size)
+            if path == "/leads":
+                return self.brought(size, origin)
             company = bool(site.companies) and path.startswith("/companies/")
             if not (path in ("/login", "/decide", "/do", "/reply") or company) or not size.isdigit() or int(size) > (120000 if path in ("/do", "/reply") else 8000) or (path != "/login" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
                 self.close_connection = True
@@ -203,6 +205,23 @@ def make(site: Site):
                 return self.send(303, Location="/", Set_Cookie=f"ticket={site.ticket()}; Path=/; Max-Age={DAYS * 86400}; HttpOnly; Secure; SameSite=Lax")
             time.sleep(0.5)
             self.login(*((429, "Too many tries. Wait 15 minutes.") if r == "wait" else (401, "That password is not right.")))
+
+        def brought(self, size: str, origin: str):
+            """The lead database as one file, from the page Lead database. Only behind the password and only from our own page."""
+            say = lambda code, what: self.send(code, json.dumps(what).encode(), Content_Type="application/json; charset=utf-8")
+            no = (401, "You are logged out. Log in again.") if not self.inside() else (400, "Not from our own page.") if not site.leads or up.urlparse(origin).netloc != self.headers.get("Host") else (413, "The file is too big or empty.") if not size.isdigit() or not 0 < int(size) <= leads.BIGGEST else None
+            if no:
+                self.close_connection = True
+                return say(no[0], {"wrong": no[1]})
+            try:
+                self.connection.settimeout(120)
+                data = self.rfile.read(int(size))
+                wrong = site.leads(data) if len(data) == int(size) else "The file did not arrive whole. Try again."
+            except Exception as e:
+                print("lead database failed:", type(e).__name__, str(e)[:200], flush=True)
+                return say(503, {"wrong": "Not saved. Try again in a minute."})
+            site.at = 0.0
+            say(200, {"wrong": wrong} if wrong else {"ok": True})
 
         def found(self, size: str):
             """Finds of the hourly AI search, from tools/send_finds.py. Its token opens only this door, and only to bring something in."""
@@ -367,7 +386,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured)
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured, leads=lambda data: ask(lambda db: leads.take(db, data)))
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()
