@@ -17,7 +17,7 @@ import time
 import urllib.parse as up
 
 from agents import closer, desk, inbox, replier, store
-from engine import dashboard, linkedin
+from engine import dashboard, letter, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
 LOOK, REST = 15, 45                                                            # an open page asks for news: seconds between two looks into the database, and between two counts
@@ -68,6 +68,11 @@ class Site:
             data = self.data
         return self.draw(path, data, query)
 
+    def pictures(self, path: str) -> list[str]:
+        """Which pictures from other sites this page may load: those in Pat's signature, on the two pages that show it."""
+        data = self.data if isinstance(self.data, dict) else {}
+        return letter.pictures(data.get({"/messages": "footer", "/conversations": "signature"}.get(path, ""), ""))
+
     def count(self):
         """Counts everything. When someone pressed a button in the meantime it counts again, or the page would show the choice as lost."""
         for _ in range(3):
@@ -105,10 +110,10 @@ class Site:
             self.behind = False
 
 
-def only_this_script(html: str) -> str:
-    """The browser may run the scripts of this page and no others, not even one that slips in through a headline."""
+def only_this_script(html: str, pictures=()) -> str:
+    """The browser may run the scripts of this page and no others, not even one that slips in through a headline. pictures: the logo in Pat's own signature. No other picture from another site loads."""
     marks = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'" for s in re.findall(r"<script>(.*?)</script>", html, re.S)) or "'none'"
-    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src {' '.join(["'self'", *pictures])}; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
 def of_companies(path: str) -> bool:
@@ -168,7 +173,8 @@ def make(site: Site):
             if not self.inside():
                 return self.login()
             try:
-                self.send(200, site.show(path, url.query))
+                page = site.show(path, url.query)
+                self.send(200, page, Content_Security_Policy=only_this_script(page, site.pictures(path)))
             except Exception as e:
                 print("page failed:", type(e).__name__, str(e)[:200], flush=True)
                 self.send(503, "<p>The database did not answer. Please try again in a minute.</p>")

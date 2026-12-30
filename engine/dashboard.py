@@ -3,6 +3,7 @@ The pages hold company data, so they are only shown behind the password and neve
 import collections
 import datetime as dt
 import hashlib
+import html
 import itertools
 import json
 import os
@@ -309,12 +310,15 @@ def work(db, today: dt.date) -> dict:
         if m["sent_at"]:
             t = json.loads(m["fields"])
             wrote_to[m["account_id"]].append({"at": m["sent_at"][:10], "subject": t.get("sigSubject", ""), "text": t.get("sigBody1") or t.get("liMessage", "")})
-    whole, talk_of = collections.defaultdict(list), {}
+    whole, talk_of, pages = collections.defaultdict(list), {}, {r["mail_id"]: r["page"] for r in db.execute("select mail_id, page from pages")}
     for r in db.execute("select id, contact_id, side, way, at, subject, text from mails order by at, id"):
-        whole[r["contact_id"]].append({**{k: r[k] for k in ("side", "way", "at", "subject", "text")}, "said": talks.body(r["text"])})
+        whole[r["contact_id"]].append({**{k: r[k] for k in ("side", "way", "at", "subject", "text")}, "said": talks.body(r["text"]), "page": pages.get(r["id"], "")})
         talk_of[r["id"]] = r["contact_id"]
+    titles = {k: t for q in ("select lower(email), title from people where email <> '' and title <> ''", "select lower(email), title from campaign_people where email <> '' and title <> '' order by last_at") for k, t in db.execute(q)}
+    lands, state = {r[0]: r[1] for r in db.execute("select id, country from accounts")}, {r["account_id"]: (r["state"], r["next_at"]) for r in db.execute("select account_id, state, next_at from talks")}
     boxes = {r["reply_id"]: r["email"] for r in db.execute("select * from boxes")}
-    answers = [{"box": boxes.get(r["id"], ""), "contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]), "gist": talks.gist(r["text"] or r["preview"]),
+    answers = [{"box": boxes.get(r["id"], ""), "contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]), "linkedin": r["linkedin"], "title": titles.get((r["email"] or "").lower(), ""), "country": lands.get(r["account_id"]) or "", "talk": state.get(r["account_id"], ("", ""))[0], "next_at": state.get(r["account_id"], ("", ""))[1],
+                "signal": {k: (lines.get(r["account_id"]) or {}).get(k, "") for k in ("happened", "link", "date")}, "gist": talks.gist(r["text"] or r["preview"]),
                 "answer": talks.answer(r["kind"], r["first"], enrich_country(db, r), (lines.get(r["account_id"]) or {}).get("offer", "")), "inside": inside[r["account_id"]][:12] if r["account_id"] and r["kind"] != "away" else []} for r in replies]
     said, wrote = (collections.defaultdict(list) for _ in range(2))
     for r in reversed(replies):
@@ -324,7 +328,12 @@ def work(db, today: dt.date) -> dict:
     prepared = [{**{k: m[k] for k in ("id", "account_id", "person", "name", "day", "clock", "state", "notes", "crm")}, "company": firms.get(m["account_id"], ""), "log": crm.note(db, m), "prep": talks.prepare(m, lines.get(m["account_id"]), said[m["account_id"]], wrote[m["account_id"]]) if m["state"] == "booked" else None} for m in meetings]
     states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": bool(r["next_at"]) and r["next_at"] <= today.isoformat()} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
-    return {"decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **{k: next((r[0] for r in db.execute("select value from settings where name = ?", (k,))), "") for k in ("footer", "signature", "footer_from", "signature_from")}, "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+    own = {k: next((r[0] for r in db.execute("select value from settings where name = ?", (k,))), "") for k in ("footer", "signature", "footer_from", "signature_from")}
+    if own["footer_from"] == own["signature_from"] == "lemlist":                         # one signature. An older footer was kept as plain text, until the engine reads lemlist again
+        own["footer"] = own["signature"]
+    if own["footer"] and not re.search(r"<\w", own["footer"]):                          # saved as plain text before 30 December 2026
+        own["footer"] = html.escape(own["footer"], quote=False).replace("\n", "<br>")
+    return {"decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **own, "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
 
 
 def _can(c: dict, profile: str) -> list[str]:
