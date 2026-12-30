@@ -36,6 +36,22 @@ Answers come back by themselves once a campaign is connected (`agents/linkedhelp
 - Only answers to campaigns arrive, from the inbox the campaign wrote from: LinkedIn or Sales Navigator. Chats that Pat started by hand don't come. Linked Helper has to run, and it looks only as long as its last step “Check for replies” says.
 - Pat answers in LinkedIn or Sales Navigator himself. Nothing is sent from here.
 
+## Finding email addresses with your own tool
+Outreach (Ready) and Lead database have the button Download the file. In it is everyone who is Ready and has no checked address (`agents/emails.py`, `config/emails.json`). The tool fills in “Found work email” and “Email status”, and the file goes back on Lead database, where it is read at once.
+- Only a clear yes such as Verified or valid counts as checked. Everything else is saved as Unverified and gets no email. The words are in `config/emails.json`.
+- Left out: addresses that bounced, people who must not be written to, and people who have a verified address already.
+- What came back stays (table `found_emails`), also when a newer tab LEADS does not have it yet. The sheet wins when it has a verified address, or says that exactly this one does not work.
+- A tool can bring the file itself: `POST /leads` with `x-leads-token`, the same way in as for the lead database.
+
+## The global Google Sheet
+After each run the engine adds what is new to Pat's global lead database (`agents/sheet.py`, `config/sheet.json`): companies to ACCOUNTS, the people it found to LEADS, signals to BUYING SIGNALS. Pat asked for it on 30 December 2026.
+- It only adds rows, 10 companies in each run at most, the best first. It never changes or deletes a row, and never ticks Send to Clay. An address that is found later is therefore not written into a row that is there.
+- Only companies that fit and have a reason that counts today, with the people of their buying committee.
+- A company or person that is there already is not added again. When it could be one that is there under another name, it is left out, and the page Lead database names it.
+- The table `sheet_rows` holds which row is which of ours (our `N00012` can be `A15047` there). With it the people come back to the right company when LEADS is loaded again. Emails that Clay found come back this way too.
+- The sheet fills some columns by formulas that end at a row. Nothing is added below that row, and the page says so.
+- To switch it on: make a service account in Google Cloud with the Google Sheets API on, share the sheet with its address as Editor, and add `GOOGLE_SHEETS_KEY` (the whole key file) and `GLOBAL_SHEET_ID` to `signal-engine` in Render. `"on": false` in `config/sheet.json` stops it.
+
 ## Switch on writing and sending
 Each step works alone. The texts and adding to lemlist are on, the Pipedrive log is off.
 - **Texts:** set `WRITER_LIMIT` in Render to the most people per run, for example 5. It uses `ANTHROPIC_API_KEY` and costs money for each person. Pat chose Haiku for the texts and the replies on 30 December 2026. `WRITER_MODEL` (in `signal-engine`) and `REPLY_MODEL` (in `signal-engine-site`) set another one, for example when too many texts need a change.
@@ -125,4 +141,4 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 With `TEST_DATABASE_URL` set they run on Postgres too. That database is emptied, so use one that is only for tests.
 
 ## Not built yet
-Readers for Workday and SuccessFactors job pages and for job sites that need a key, finding email addresses, free times from a calendar, and answering on LinkedIn from here.
+Readers for Workday and SuccessFactors job pages and for job sites that need a key, free times from a calendar, and answering on LinkedIn from here.

@@ -65,12 +65,21 @@ def people(rows: list[dict], accounts: set) -> tuple[list[dict], collections.Cou
             if write == "no":                                                                                               # a no in one of two rows counts
                 out[i].update(may_write="no", why_not=out[i]["why_not"] or r["why_not"])
             continue
-        out[i] = {**{f: r[f] for f in ("account_id", "title", "team", "level", "country", "since", "why_not")}, "id": i, "first": first, "last": last, "linkedin": url, "email": "" if r["email_state"].lower().startswith("invalid") else r["email"].lower(), "email_state": r["email_state"].capitalize(), "may_write": write, "search": plain(f"{first} {last}")}
+        out[i] = {**{f: r[f] for f in ("account_id", "title", "team", "level", "country", "since", "why_not")}, "id": i, "first": first, "last": last, "linkedin": url, "email": "" if r["email_state"].lower().startswith("invalid") else r["email"].lower(), "email_state": r["email_state"].capitalize(), "may_write": write, "search": plain(f"{first} {last}"),
+                  "refused": r["email"].lower() if r["email_state"].lower().startswith("invalid") else ""}                 # not saved, see ours()
     return list(out.values()), skipped
 
 
+def ours(r: dict, found: dict | None) -> bool:
+    """True when the address that Pat's own tool found is better than what the file says. The file wins when it has a checked one, and when it says that exactly this address does not work."""
+    if not found or r["email"] and r["email_state"] == "Verified" or r["refused"] == found["email"]:
+        return False
+    return not r["email"] or found["state"] == "Verified"
+
+
 def keep(db, rows: list[dict], skipped: collections.Counter) -> list[dict]:
-    """A newer file must not undo what we learned: a person who must not be written to stays that way, and an address that bounced does not come back. Only people who changed are given back."""
+    """A newer file must not undo what we learned: a person who must not be written to stays that way, an address that bounced does not come back, and one that Pat's tool found stays. Only people who changed are given back."""
+    found = {r["person_id"]: r for r in db.execute("select person_id, email, state from found_emails")}
     names, out = UPDATE["people"][1], []
     was = {r["id"]: tuple(r[n] for n in names) for r in db.execute(f"select id, {', '.join(names)} from people")}
     for r in rows:
@@ -81,6 +90,8 @@ def keep(db, rows: list[dict], skipped: collections.Counter) -> list[dict]:
             if old["email_state"] == "Bounced" and r["email"]:
                 r.update(email="", email_state="Bounced")
                 skipped["address left out, it bounced"] += 1
+            elif old["email_state"] != "Bounced" and ours(r, found.get(r["id"])):
+                r.update(email=found[r["id"]]["email"], email_state=found[r["id"]]["state"])
             if tuple(r[n] for n in names) == was[r["id"]]:
                 continue
         out.append(r)
@@ -149,13 +160,24 @@ def save(db, table: str, rows: list[dict]) -> None:
     db.executemany(f"insert {'' if end else 'or ignore '}into {table}({', '.join(names)}) values ({', '.join('?' * len(names))}){end}", [tuple(r[n] for n in names) for r in rows])
 
 
+def follow(db, old: str, new: str) -> None:
+    """A person got another id. What was decided and written for them goes along."""
+    for t in ("decisions", "ways", "messages", "committee", "meetings", "contacts"):
+        db.execute(f"update {t} set person = ? where person = ?", (new, old))
+
+
 def _same_person(db, rows: list[dict]) -> int:
     """Someone whom the button Find people brought before is in the file now. The row from the file stays, and what was decided and written for the person goes along."""
+    by_id = {r["id"]: r for r in rows}
     found = {(r["account_id"], slug(r["linkedin"])): r["id"] for r in db.execute("select id, account_id, linkedin from people where id like 'found:%'").fetchall()}
     pairs = [(r["id"], found[k]) for r in rows for k in [(r["account_id"], slug(r["linkedin"]))] if k[1] and k in found and found[k] != r["id"]]
     for new, old in pairs:
-        for t in ("decisions", "ways", "messages", "committee", "meetings", "contacts"):
-            db.execute(f"update {t} set person = ? where person = ?", (new, old))
+        follow(db, old, new)
+        if mail := db.execute("select email, state from found_emails where person_id = ?", (old,)).fetchone():             # the address goes along too
+            if ours(by_id[new], mail):
+                db.execute("update people set email = ?, email_state = ? where id = ?", (mail["email"], mail["state"], new))
+            db.execute("insert or ignore into found_emails(person_id, email, state) values (?,?,?)", (new, mail["email"], mail["state"]))
+            db.execute("delete from found_emails where person_id = ?", (old,))
         if no := db.execute("select why_not from people where id = ? and may_write = 'no'", (old,)).fetchone():           # a no stays a no
             db.execute("update people set may_write = 'no', why_not = ? where id = ?", (no[0], new))
         db.execute("delete from found_people where person_id = ?", (old,))
@@ -167,13 +189,14 @@ def load(db, given: dict[str, list[dict]], checked: str = "") -> dict:
     """given: rows per file, with our field names. checked: the day the contact history was taken from Pipedrive and lemlist. It is about all companies, also the ones without a line in it. Saves them together. -> what came in and what was skipped"""
     accounts = {r[0] for r in db.execute("select id from accounts")}
     signals = {r[0]: r[1] for r in db.execute("select id, account_id from signals")}
-    make = {"people": lambda r: people(r, accounts), "blocks": blocks, "contacts": lambda r: contacts(r, accounts), "signal_details": lambda r: signal_details(r, signals)}
+    known_as = {r["theirs"]: r["ours"] for r in db.execute("select ours, theirs from sheet_rows where tab = 'accounts' and state <> 'writing' order by ours desc") if r["theirs"] not in accounts and r["ours"] in accounts}      # the engine's own companies have another number in the sheet (agents/sheet.py)
+    make = {"people": lambda r: people([{**x, "account_id": known_as.get(x["account_id"], x["account_id"])} for x in r], accounts), "blocks": blocks, "contacts": lambda r: contacts(r, accounts), "signal_details": lambda r: signal_details(r, signals)}
     done = {t: make[t](given[t]) for t in FILES if t in given}
     with db:
         for t, (rows, _) in done.items():
             if t == "contacts":                                                                                             # a deal that is closed since the last file must go. What we wrote stays
                 db.execute("delete from contacts where kind <> 'written' and source <> ?", (DAILY,))
-            save(db, t, keep(db, rows, done[t][1]) if t == "people" else rows)
+            save(db, t, [{f: r[f] for f in ("id", *UPDATE[t][1])} for r in keep(db, rows, done[t][1])] if t == "people" else rows)
             if t == "people":
                 _same_person(db, rows)
         if "contacts" in given and day(checked):

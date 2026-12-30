@@ -8,6 +8,8 @@ import zlib
 
 from engine import import_people, lead_sheet
 
+from . import emails, sheet
+
 BIGGEST, OPENED = 40_000_000, 250_000_000                                                # bytes that may arrive, and bytes when it is unpacked
 KEEP = 10                                                                              # so many results stay on the page
 
@@ -22,8 +24,10 @@ def _open(data: bytes, most: int) -> bytes:
 
 
 def take(db, data: bytes) -> str:
-    """'' when the file is kept for the engine, else what is wrong with it"""
+    """'' when the file is kept for the engine, else what is wrong with it. A file with found email addresses is small and read at once."""
     start = _open(data, 200_000)
+    if len(data) < 5_000_000 and emails.read(start if start[:4] != b"PK\x03\x04" else data) is not None and emails.take(db, _open(data, 20_000_000)) is not None:
+        return ""
     excel = start[:4] == b"PK\x03\x04"
     if not excel and b"Contact ID" not in start:
         return "This is not the tab LEADS: it has no column Contact ID. In Google Sheets open the tab LEADS and choose File, Download, Comma-separated values (.csv)."
@@ -56,4 +60,4 @@ def run(db, say=print) -> dict:
 def about(db) -> dict:
     """For the page: what is in the database, and the last files."""
     n = db.execute("select count(*), sum(case when email <> '' then 1 else 0 end), sum(case when email <> '' and email_state = 'Verified' then 1 else 0 end), sum(case when linkedin <> '' then 1 else 0 end), sum(case when may_write = 'no' then 1 else 0 end), (select count(*) from (select distinct account_id from people) firms) from people").fetchone()
-    return {**dict(zip(("people", "emails", "verified", "linkedin", "no", "companies"), (int(x or 0) for x in n))), "files": [dict(r) for r in db.execute("select state, say, at, done_at from uploads order by id desc limit 5")]}
+    return {**dict(zip(("people", "emails", "verified", "linkedin", "no", "companies"), (int(x or 0) for x in n))), "to_find": len(emails.waiting(db)), "sheet": sheet.about(db), "files": [dict(r) for r in db.execute("select state, say, at, done_at from uploads order by id desc limit 5")]}

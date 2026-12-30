@@ -1,0 +1,23 @@
+{
+  "about": "New finds go into the global lead database in Google Sheets (agents/sheet.py). It only adds rows and never changes or deletes one that is there. It works when GOOGLE_SHEETS_KEY and GLOBAL_SHEET_ID are in the server's settings.",
+  "on": true,
+  "per_run": 10,
+  "about_per_run": "So many companies with something new go in with each hourly run, the best score first. Small, so that a mistake is seen before it is big.",
+  "people_per_company": 6,
+  "signals_per_company": 5,
+  "about_who": "Only companies that fit (country, sector and size) and have a reason that counts today. Of their people only the buying committee, and only those the engine found itself. The others came from the sheet.",
+  "tabs": {
+    "accounts": {"tab": "ACCOUNTS", "id": "Account ID", "letter": "A", "read": ["Account ID", "Company", "Website / domain", "Country"], "reach": "Eligibility (auto)"},
+    "leads": {"tab": "LEADS", "id": "Contact ID", "letter": "C", "read": ["Contact ID", "Account ID", "First name", "Last name", "LinkedIn URL"], "reach": "Company (auto)"},
+    "signals": {"tab": "BUYING SIGNALS", "id": "Signal ID", "letter": "S", "read": ["Signal ID", "Account ID", "Source URL"], "reach": "Company (auto)"}
+  },
+  "about_reach": "A column that the sheet fills by a formula in row 2. The formula ends at some row. Below it a new row would stay half empty and count nowhere, so nothing is added there and the website says so.",
+  "taxonomy": "TAXONOMY",
+  "about_lists": "Columns that take only words from a list. On the right the column of the tab TAXONOMY that holds the list. A word that is not in it is left empty, or becomes what stands in 'else'.",
+  "lists": {"Country": "Country", "Contact country": "Country", "Sector": "Sector", "Persona": "Persona", "Relevant persona": "Persona", "Seniority": "Seniority", "Signal type": "Signal type", "Email status": "Email status"},
+  "else": {"Persona": "Other / Review", "Relevant persona": "Other / Review", "Seniority": "Other / Review", "Signal type": "Other"},
+  "signal_types": {"system": "Platform modernisation", "hands": "Hiring", "leader": "Leadership change", "join": "M&A", "money": "Funding", "ai": "AI initiative", "product": "Product launch"},
+  "signal_types_by_name": {"New country or market": "Expansion", "New site or team": "Expansion", "Open tender": "Supplier review / RFP", "Open supplier list": "Supplier review / RFP", "Purchase in planning": "Supplier review / RFP", "Tender, closing date not known": "Supplier review / RFP", "Changes in purchasing": "Supplier review / RFP", "Works with outside teams": "Partnership"},
+  "about_signal_types": "Our kinds of reason (config/scoring.json) in the words of the sheet. What is not here becomes Other, and our own name always stands in the text.",
+  "more_rows": 500
+}

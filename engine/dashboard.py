@@ -636,7 +636,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         w = next(a for a in d["ai"]["agents"] if a["id"] == "writer")
         out["price"] = round(w["cost"] / w["done"], 3) if w["done"] else 0.05                 # what one set of texts did cost lately
         out["open"] = [f"{x['account_id']}|{x['person']['contact_id']}" for x in rows if x["decision"] == "none" and x["person"]] if tab == "Ready" else []
-        return {**out, "plan": message.PLAN, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "mails": d["mails"], "matched": d["matched"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
+        return {**out, "plan": message.PLAN, "tab": tab, "to_find": d["leads"]["to_find"] if tab == "Ready" else 0, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "mails": d["mails"], "matched": d["matched"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "messages":
         from agents.lemlist import WAITS
         rows = d["messages"]

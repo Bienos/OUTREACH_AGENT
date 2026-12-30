@@ -53,3 +53,8 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Pat's Linked Helper account is in cloud storage since 30 December 2026. The door for its answers is built (`agents/linkedhelper.py`). To do: put it live, add `LINKEDHELPER_TOKEN_SHA256` in Render, and connect each campaign with a webhook for `messageReplied`. **Done when** one answer from LinkedIn and one from Sales Navigator stand in Conversations.
 - Chats on LinkedIn and Sales Navigator that Pat started by hand do not come yet.
 - Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings waits for Pat on Outreach. Then decide with him: `approve_by_itself`, and email addresses, which cost 5 lemlist credits each.
+
+## 8. Email addresses and the global sheet: built, the sheet waits for its key
+- The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
+- Adding to the global Google Sheet is built and tested with a pretend sheet, never yet with the real one. To do: the key and the number of the sheet in Render (see README), then look at the first 10 companies in the sheet.
+- Before that the formulas in the sheet have to be longer. In LEADS they end a few rows below the last person, and in BUYING SIGNALS the company is looked up only in the first rows of ACCOUNTS. Ask Pat first, it is his sheet.

@@ -180,6 +180,7 @@ def stop_people(db, stopped: list[dict]) -> collections.Counter:
     for x in stopped:
         v = x["value"].strip().lower()
         if x.get("source") == "bounced":
+            db.execute("delete from found_emails where email = ?", (v,))
             n["addresses taken off"] += db.execute("update people set email = '', email_state = 'Bounced' where email <> '' and lower(email) = ?", (v,)).rowcount
         elif "linkedin.com/in/" in v or ("@" in v and not v.startswith("@")):
             kind, value = ("linkedin", slug(v)) if "linkedin.com/in/" in v else ("email", v)
