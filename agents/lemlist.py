@@ -17,6 +17,7 @@ from . import guard, store
 CFG = json.loads((store.ROOT / "config" / "lemlist.json").read_text())
 GROUP = {k: g for g, c in CFG["campaigns"].items() for k in c["kinds"]}                 # kind of signal -> campaign
 WAITS = "Ready. Press Add to lemlist."                                                  # approved by the engine: the last step before lemlist is a click
+HERE = "here:"                                                                          # a reply sent from the website, until lemlist shows its own copy
 ANSWERS = {"emailsReplied": "Email", "linkedinReplied": "LinkedIn"}
 
 
@@ -120,8 +121,8 @@ def took(db, account: str, reply: dict, today: dt.date) -> None:
         talks.put(db, account, k["state"], today, k["name"], days=k["days"], who=reply.get("who", "rules"))
 
 
-def conversation(api, contact: str) -> list[dict]:
-    """Every message with one person, both sides, oldest first. Only reads, and marks nothing as read in lemlist."""
+def whole(api, contact: str) -> list[dict]:
+    """Everything that lemlist knows about one conversation. Only reads, and marks nothing as read in lemlist."""
     out, seen = [], set()
     while True:
         a = api.get(f"inbox/{contact}", limit=100, skip=len(out))
@@ -130,13 +131,17 @@ def conversation(api, contact: str) -> list[dict]:
         seen |= {x["_id"] for x in new}
         out += new
         if len(a) < 100 or not new:
-            break
+            return out
+
+
+def conversation(api, contact: str) -> list[dict]:
+    """Every message with one person, both sides, oldest first."""
     mails = []
-    for x in out:
+    for x in whole(api, contact):
         kind = x.get("type") or ""
         side = "them" if kind in ANSWERS else "us" if kind.endswith("Sent") else ""       # opened, clicked and the like are no messages
         if side and x.get("createdAt"):
-            mails.append({"id": x["_id"], "side": side, "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "at": x["createdAt"][:19].replace("T", " "), "subject": (x.get("subject") or "")[:300], "text": (talks.body if side == "us" else str)(talks.letter(x.get("message") or x.get("text") or ""))[:20000]})
+            mails.append({"id": x["_id"], "side": side, "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "at": x["createdAt"][:19].replace("T", " "), "box": x.get("sendUserEmail") or "", "subject": (x.get("subject") or "")[:300], "text": (talks.body if side == "us" else str)(talks.letter(x.get("message") or x.get("text") or ""))[:20000]})
     return sorted(mails, key=lambda m: m["at"])
 
 
@@ -155,6 +160,10 @@ def read_whole(db, api, contacts: dict[str, set], today: dt.date) -> dict:
             db.executemany("insert into mails(id, contact_id, side, way, at, subject, text) values (?,?,?,?,?,?,?) on conflict (id) do update set contact_id = excluded.contact_id, text = excluded.text, subject = excluded.subject", [(m["id"], contact, m["side"], m["way"], m["at"], m["subject"], m["text"]) for m in mails])
             ours = max((m["at"] for m in mails if m["side"] == "us"), default="")
             newest = max((m["at"] for m in mails if m["side"] == "them"), default="")
+            db.executemany("insert into boxes(reply_id, email) values (?,?) on conflict (reply_id) do update set email = excluded.email", [(m["id"], m["box"]) for m in mails if m["side"] == "them" and m["box"] and m["way"] == "Email"])
+            if ours:                                                                   # lemlist has its own copy now. Its clock may differ a little
+                late = (dt.datetime.fromisoformat(ours) + dt.timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+                db.execute("delete from mails where contact_id = ? and id like 'here:%' and at <= ?", (contact, late))
             for r in [dict(x) for x in db.execute(f"select * from replies where id in ({','.join('?' * len(ids))}) order by at", sorted(ids))]:
                 m = next((m for m in mails if m["id"] == r["id"]), None) or next((m for m in mails if m["side"] == "them" and m["at"] == r["at"]), None)
                 if m and m["text"] and r["kind_by"] == "rules" and (m["text"] != r["text"] or r["state"] == "open"):      # an open one is sorted again when the rules got better
@@ -167,8 +176,28 @@ def read_whole(db, api, contacts: dict[str, set], today: dt.date) -> dict:
                 if r["state"] == "open" and (ours > r["at"] or r["at"] < newest):
                     db.execute("update replies set state = 'done', note = case when note = '' then ? else note end where id = ?", ("Answered in lemlist" if ours > r["at"] else "They wrote again later", r["id"]))
                     n["answered in lemlist"] += ours > r["at"]
+        n["names found"] += names(db, api, contact, ids)
         n["conversations read"] += 1
     return dict(n)
+
+
+def names(db, api, contact: str, ids: set) -> int:
+    """Someone who is in no campaign any more comes without a name. lemlist still knows the contact."""
+    empty = [r[0] for r in db.execute(f"select id from replies where first = '' and last = '' and id in ({','.join('?' * len(ids))})", sorted(ids))]
+    if not empty:
+        return 0
+    try:
+        c = api.get(f"contacts/{contact}")
+        have = c.get("fields") or {}
+    except (RuntimeError, AttributeError, requests.RequestException):
+        return 0
+    first, _, last = (c.get("fullName") or "").strip().partition(" ")
+    first, last = have.get("firstName") or first, have.get("lastName") or last
+    if not (first or last):
+        return 0
+    with db:
+        db.executemany("update replies set first = ?, last = ?, email = case when email = '' then ? else email end, company = case when company = '' then ? else company end where id = ?", [(first, last, (c.get("email") or "").lower(), have.get("companyName") or "", i) for i in empty])
+    return len(empty)
 
 
 def answers(db, api, today: dt.date) -> dict:

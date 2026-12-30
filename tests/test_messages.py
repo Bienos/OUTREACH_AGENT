@@ -439,7 +439,7 @@ class Answering(Base):
         desk.act(self.d, {"do": "talk", "account": "A1", "state": "Never again"}, DAY); self.go(said("a1", "What exactly do you offer to banks?")); self.assertEqual(self.state()[0], "Never again")
 
 
-def mail(i, kind, text, at="2026-12-28T09:00:00.000Z"): return {"_id": i, "type": kind, "createdAt": at, "subject": "Re: Core", "message": text}
+def mail(i, kind, text, at="2026-12-28T09:00:00.000Z"): return {"_id": i, "type": kind, "createdAt": at, "subject": "Re: Core", "message": text, "sendUserId": "usr_1", "sendUserEmail": "pat@mail.example", "sendUserMailboxId": "usm_1"}
 
 
 class Conversation(Base):

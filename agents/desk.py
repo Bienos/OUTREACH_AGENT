@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 
-from engine import company, linkedin as waiting, message, talks
+from engine import company, letter, linkedin as waiting, message, talks
 from engine.text import day, slug
 
 from . import closer, lemlist, store
@@ -64,6 +64,13 @@ def push(db, f, today) -> str:
     with db:
         n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).rowcount
     return "" if n else "Nobody is waiting for this step here."
+
+
+def signature(db, f, today) -> str:
+    """The signature under replies from Conversations, pasted once from an email that was sent."""
+    with db:
+        db.execute("insert into settings(name, value) values ('signature', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (letter.signature(f.get("html", "")[:60000]),))
+    return ""
 
 
 def approve_all(db, f, today) -> str:
@@ -199,7 +206,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
