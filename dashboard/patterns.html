@@ -1,9 +1,9 @@
 <style>
-.firms{display:grid;gap:18px;margin:20px 0 0;padding:0;list-style:none}.firms>li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);background:var(--white);box-shadow:4px 4px 30px #00000014;border-top:4px solid var(--navy)}
+.firms{display:grid;gap:18px;margin:20px 0 0;padding:0;list-style:none}.firms>li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p2)}
 .firms .left{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px 22px;background:var(--pink-tint)}.firms h3{font-size:20px;overflow-wrap:anywhere}.firms h3 a{text-decoration-color:var(--line)}.firms .left p{font-size:15px;line-height:1.4}.firms .left .mini{margin-top:auto}
-.reasons{margin:0;padding:6px 24px;list-style:none}.reasons li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:2px 20px;padding:14px 0}.reasons li+li{border-top:1px solid var(--line)}.reasons time{font-weight:700;color:var(--navy);font-size:15px}.reasons time small{display:block;font-weight:400;font-size:14px;color:var(--text)}
-.reasons b{display:block;font-size:17px;color:var(--navy)}.reasons span{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
-@media(max-width:800px){.firms>li{grid-template-columns:minmax(0,1fr)}.reasons{padding-inline:20px}}@media(max-width:460px){.reasons li{grid-template-columns:minmax(0,1fr)}}
+.reasons{margin:0;padding:6px 24px;list-style:none}.reasons li{display:grid;grid-template-columns:38px 104px minmax(0,1fr);gap:2px 18px;align-items:center;padding:14px 0}.reasons li+li{border-top:1px solid var(--line)}.reasons time{font-weight:700;color:var(--navy);font-size:15px}.reasons time small{display:block;font-weight:400;font-size:14px;color:var(--text)}
+.reasons b{display:block;font-size:17px;color:var(--navy)}.reasons div span{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:800px){.firms>li{grid-template-columns:minmax(0,1fr)}.reasons{padding-inline:20px}}@media(max-width:460px){.reasons li{grid-template-columns:38px minmax(0,1fr)}.reasons li>:nth-child(3){grid-column:2}}
 </style>
 <section id="companies"><div class="in">
   <h2>Start with these companies</h2>
@@ -37,7 +37,7 @@ $('moves').append(...D.moves.map(m => { const top = Math.max(1, ...m.weeks), d =
 $('top-lead').append(D.pair.length === 2 ? `${fmt(L.found)} of the ${fmt(D.all)} show both “${N[D.pair[0]]}” and “${N[D.pair[1]]}”. ` : `One signal can be chance. ${D.several} different reasons at the same company within ${D.days} days mean that something is moving there. The companies with the most reasons stand first, and in each one the strongest reason stands on top. Big companies are in the news more, so they lead the list. `, D.pair.length ? el('a', {href: '/patterns#companies'}, 'Show all') : '');
 const S = Object.fromEntries(D.stages.map(s => [s.id, s]));
 $('top').append(...L.rows.map(f => el('li', {}, el('div', {class: 'left'}, el('h3', {}, firm(f.account_id, f.company)), el('p', {}, [f.country, f.sector, f.people ? `${fmt(f.people)} people` : 'size not known'].filter(Boolean).join(', ')), el('p', {}, el('b', {style: 'color:var(--navy)'}, `${f.why.length} reasons`), `, the newest ${ago(f.why.map(w => w.date).sort().pop()).toLowerCase()}`), chip(STAGE[f.stage], S[f.stage].name), f.fits === 'yes' ? '' : chip(tone[f.fits], FITS[f.fits]), el('a', {class: 'mini', href: '/companies/' + encodeURIComponent(f.account_id)}, 'Open the company')),
-  el('ol', {class: 'reasons'}, ...f.why.slice(0, 4).map(w => el('li', {}, el('time', {}, ago(w.date), el('small', {}, short(w.date))), el('div', {}, el('b', {}, N[w.kind]), el('span', {}, link(w.link, cut(w.title, 170)))))), f.why.length > 4 ? el('li', {}, el('time'), el('a', {href: `/companies/${encodeURIComponent(f.account_id)}/signals`}, `${f.why.length - 4} more ${f.why.length === 5 ? 'reason' : 'reasons'}: ${f.why.slice(4).map(w => N[w.kind].toLowerCase().replace('ai ', 'AI ')).join(', ')}`)) : ''))));
+  el('ol', {class: 'reasons'}, ...f.why.slice(0, 4).map(w => el('li', {}, icon(D.box_of[w.kind]), el('time', {}, ago(w.date), el('small', {}, short(w.date))), el('div', {}, el('b', {}, N[w.kind]), el('span', {}, link(w.link, cut(w.title, 170)))))), f.why.length > 4 ? el('li', {}, el('span'), el('time'), el('a', {href: `/companies/${encodeURIComponent(f.account_id)}/signals`}, `${f.why.length - 4} more ${f.why.length === 5 ? 'reason' : 'reasons'}: ${f.why.slice(4).map(w => N[w.kind].toLowerCase().replace('ai ', 'AI ')).join(', ')}`)) : ''))));
 if (!L.found) $('top').append(el('li', {style: 'display:block;padding:18px'}, 'No company shows that many reasons yet.'));
 pager('pages', L, 'companies', '#companies');
 const most = Math.max(1, ...D.pairs.map(p => p.n));
@@ -48,7 +48,7 @@ for (const id of ['sectors', 'countries']) {
   const G = D[id], kinds = Object.keys(N).filter(k => G.some(s => s.share[k] >= 5)), dark = Math.max(1, ...G.flatMap(s => kinds.map(k => s.share[k])));
   if (!G.length) { $(id).tBodies[0].append(el('tr', {}, el('td', {}, 'Not enough companies yet.'))); continue; }
   $(id).tHead.append(el('tr', {}, el('th', {}, id === 'sectors' ? 'Sector' : 'Country'), ...kinds.map(k => el('th', {}, N[k]))));
-  $(id).tBodies[0].append(...G.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .5 ? 'dark' : '', style: `background:rgba(13,18,76,${(0.04 + 0.9 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${N[k]}”`}, String(s.share[k]))))));
+  $(id).tBodies[0].append(...G.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .5 ? 'dark' : '', style: `background:rgba(66,20,119,${(0.05 + 0.87 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${N[k]}”`}, String(s.share[k]))))));
 }
 }
 </script>

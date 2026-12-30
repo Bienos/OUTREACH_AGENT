@@ -524,7 +524,7 @@ def _cut(rows: list, q: dict, name: str) -> dict:
 def view(name: str, d: dict, q: dict) -> dict:
     """Only what this page shows. 9,000 signals would be too much for one page, so the server filters and cuts."""
     has = lambda *k: {x: d[x] for x in k}
-    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
+    out = {**has("as_of", "today"), "q": q, "box_of": message.BOXES, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
     if name == "overview":
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
         chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **{k: d["results"]["total"][k] for k in ("sent", "answered", "meeting", "held")}}

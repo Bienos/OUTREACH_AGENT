@@ -24,13 +24,13 @@ footer :focus-visible{outline-color:var(--white)}
 .steps li{position:relative;padding-right:20px}
 .steps li::before{content:"";position:absolute;top:19px;left:0;right:0;height:2px;background:var(--line)}
 .steps li:last-child::before{right:calc(100% - 40px)}
-.steps i{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--white);font:900 16px/1 var(--display)}
+.steps i{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--p4);color:var(--white);font:900 16px/1 var(--display)}
 .steps .off i{background:var(--white);color:var(--navy);border:2px solid var(--grey)}
 .steps .num{font-size:36px;margin-top:18px}
 .steps b{display:block;color:var(--navy);margin-top:4px}
 .steps p{font-size:14px;line-height:1.45;margin-top:6px}
 
-.card{background:var(--white);box-shadow:4px 4px 30px #00000014;padding:20px 22px}
+.card{background:var(--white);box-shadow:0 0 0 1px var(--edge);padding:20px 22px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;margin-top:36px;align-items:start}
 .stack{display:flex;gap:2px;height:36px;margin-top:20px}
 .stack span{flex:var(--n) 0 0;min-width:4px;background:var(--c)}
@@ -44,13 +44,13 @@ footer :focus-visible{outline-color:var(--white)}
 .checks .agent{grid-template-columns:minmax(0,2fr) minmax(0,5fr) minmax(0,3fr);padding-block:12px}
 .checks b{color:var(--navy)}.checks p{font-size:14px}
 .checks .v{color:var(--navy);font-weight:700}.checks .v small{font-size:14px;font-weight:400;color:var(--text)}
-.meter{height:10px;margin-top:6px;background:var(--grey-light)}.meter span{display:block;height:100%;background:var(--navy)}
+.meter{height:10px;margin-top:6px;background:var(--grey-light)}.meter span{display:block;height:100%;background:var(--p3)}
 .note{margin-top:30px;padding:20px 26px;background:var(--peach);color:var(--navy);max-width:none}
 
 .bars{margin:18px 0 0;padding:0;list-style:none}
 .bars button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 44px;gap:14px;align-items:center;width:100%;min-height:36px;font-size:15px;color:var(--navy)}
 .bars button:focus-visible{outline:2px solid var(--navy)}
-.bars i{display:block;height:16px;width:var(--w);min-width:3px;background:var(--navy);border-radius:0}
+.bars i{display:block;height:14px;width:var(--w);min-width:3px;background:var(--p3);border-radius:0}
 .bars button:hover i,.bars [aria-pressed=true] i{background:var(--purple)}.bars [aria-pressed=true]{font-weight:700}
 .bars b{text-align:right}
 
@@ -63,14 +63,14 @@ footer :focus-visible{outline-color:var(--white)}
 input,select{display:block;width:100%;height:40px;margin-top:3px;padding:0 10px;font:16px var(--body);color:var(--navy);background:var(--white);border:2px solid var(--line);border-radius:0}
 .count{margin-top:12px;color:var(--navy);font-weight:700}
 .scroll{overflow-x:auto}
-table{width:100%;margin-top:14px;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.4;background:var(--white);box-shadow:4px 4px 30px #00000012}
+table{width:100%;margin-top:14px;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.4;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
 th{font-size:14px;text-align:left;color:var(--navy);padding:12px 16px;background:var(--pink-tint);vertical-align:bottom}
 td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 tr:last-child>td{border-bottom:0}tbody tr:hover>td{background:var(--blue-tint)}
 td b{color:var(--navy)}td small{display:block;font-size:14px}
-.card table,.camp table{box-shadow:none}.card{border-top:4px solid var(--navy)}
+.card table,.camp table{box-shadow:none}.card{border-top:4px solid var(--p2)}
 /* a number with its bar */
-.nb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-width:96px}.nb i{height:8px;background:var(--grey-light)}.nb i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c,var(--navy))}.nb b{min-width:3ch;text-align:right}
+.nb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-width:96px}.nb i{height:8px;background:var(--grey-light)}.nb i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c,var(--p3))}.nb b{min-width:3ch;text-align:right}
 /* columns over time: one stack for each day */
 .cols{display:flex;align-items:end;gap:4px;height:190px;margin:20px 0 0;padding:0;list-style:none}.cols li{position:relative;flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;text-align:center;font-size:13px;color:var(--navy)}.cols i{display:block;flex:none;margin-top:2px}.cols b{font-weight:700;line-height:20px}.cols span{height:22px;padding-top:4px;color:var(--text);white-space:nowrap}.cols .tower{flex:1;display:flex;flex-direction:column;justify-content:end}.cols li:hover{background:var(--pink-tint)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 22px;margin:14px 0 0;font-size:14px;color:var(--navy)}.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;background:var(--c)}
@@ -84,11 +84,11 @@ td b{color:var(--navy)}td small{display:block;font-size:14px}
 
 .plan{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;margin-top:14px}
 .plan div{display:grid;grid-template-rows:20px 140px 22px;font-size:14px;line-height:20px;text-align:center;color:var(--navy)}
-.plan i{align-self:end;display:block;width:70%;max-width:24px;margin:0 auto;height:var(--h);min-height:1px;background:var(--navy);border-radius:4px 4px 0 0}
-.plan div:hover i{background:var(--purple)}
-.spark{display:flex;gap:2px;align-items:end;height:32px;width:130px}.spark i{flex:1;height:var(--h);min-height:1px;background:var(--navy)}.spark i:hover{background:var(--purple)}
+.plan i{align-self:end;display:block;width:70%;max-width:24px;margin:0 auto;height:var(--h);min-height:1px;background:var(--p3);border-radius:4px 4px 0 0}
+.plan div:hover i{background:var(--p5)}
+.spark{display:flex;gap:2px;align-items:end;height:32px;width:130px}.spark i{flex:1;height:var(--h);min-height:1px;background:var(--p3)}.spark i:hover{background:var(--p5)}
 .pages{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin-top:24px;color:var(--navy)}.pages .more{margin:0}
-a.more{display:inline-block;text-decoration:none}a.bar1{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 52px;gap:14px;align-items:center;min-height:36px;font-size:15px;color:var(--navy);text-decoration:none}a.bar1:hover i,a.bar1[aria-current] i{background:var(--purple)}a.bar1[aria-current]{font-weight:700}
+a.more{display:inline-block;text-decoration:none}a.bar1{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 52px;gap:14px;align-items:center;min-height:36px;font-size:15px;color:var(--navy);text-decoration:none}a.bar1:hover i,a.bar1[aria-current] i{background:var(--p5)}a.bar1[aria-current]{font-weight:700}
 .bars a:hover span{text-decoration:underline}.steps a{color:inherit}
 .tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs a{padding:10px 16px;border:2px solid var(--line);color:var(--navy);text-decoration:none}.tabs a:hover{border-color:var(--purple)}.tabs a[aria-current]{background:var(--navy);border-color:var(--navy);color:var(--white)}.tabs a.none{color:var(--text);border-style:dashed}
 .lines{display:grid;gap:14px;margin:14px 0 0;padding:0;list-style:none}.line{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px 40px}.line h3{margin-bottom:2px}.line dl{margin:14px 0 0}.line dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:12px}.line dd{margin:0}.line .ask{font-size:19px;line-height:1.35;color:var(--navy)}
@@ -100,7 +100,7 @@ dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 
 
 .hand{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;background:var(--pink-tint);padding:14px 18px;margin-top:14px}.hand p{flex:1 1 420px;font-size:15px;max-width:none}.hand form{margin:0}
 /* one line per company or person. The name opens the rest */
-.rows{margin:10px 0 0;padding:0;list-style:none;background:var(--white);border-top:2px solid var(--navy)}.rows>li{border-bottom:1px solid var(--line)}.rows>li:hover{background:var(--blue-tint)}.rows>li[data-open=yes]{background:var(--white);box-shadow:inset 4px 0 var(--navy),4px 4px 30px #00000014}
+.rows{margin:10px 0 0;padding:0;list-style:none;background:var(--white);border-top:2px solid var(--navy)}.rows>li{border-bottom:1px solid var(--line)}.rows>li:hover{background:var(--blue-tint)}.rows>li[data-open=yes]{background:var(--white);box-shadow:inset 4px 0 var(--p4),0 0 0 1px var(--edge)}
 .row{display:grid;gap:4px 18px;align-items:center;padding:9px 12px;font-size:15px;line-height:1.35}.row small{display:block;font-size:14px}.row b{color:var(--navy)}.row .pt{font:900 20px/1 var(--display);color:var(--navy);text-align:right}
 .open{all:unset;cursor:pointer;font-weight:700;color:var(--navy);display:block}.open::after{content:" ▾";font-weight:400}.open[aria-expanded=true]::after{content:" ▴"}.open:hover{text-decoration:underline}.open:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
 .firm{font-weight:700;color:var(--navy);text-decoration-color:var(--line);text-decoration-thickness:2px}.firm:hover{text-decoration-color:var(--pink)}
@@ -130,7 +130,7 @@ section{padding-block:26px}h2{font-size:22px}
 .heat td:first-child,.heat th:first-child{position:sticky;left:0;background:var(--white);min-width:120px}}
 @media(max-width:900px){.line{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.scroll table{min-width:640px}.two .scroll table{min-width:0}a.bar1{grid-template-columns:minmax(0,12fr) minmax(0,8fr) 44px;font-size:14px}.plan{grid-template-columns:repeat(12,minmax(0,1fr));row-gap:18px}.plan div{grid-template-rows:20px 80px 22px}.terms{grid-template-columns:minmax(0,1fr)!important}.terms dd{border:0!important;padding-top:0!important}}
-.alarm{max-width:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:18px 0 0;padding:12px 16px;background:var(--white);border-left:5px solid var(--orange);box-shadow:4px 4px 30px #00000014}.alarm span:nth-child(2){flex:1 1 260px}
+.alarm{max-width:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:18px 0 0;padding:12px 16px;background:var(--white);border-left:5px solid var(--orange);box-shadow:0 0 0 1px var(--edge)}.alarm span:nth-child(2){flex:1 1 260px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -157,7 +157,7 @@ const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, targ
 const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};
 const TRUST = {ok: 'Company confirmed', read: 'Read first', gone: 'Page is gone', closed: 'Could not open', waiting: 'Not opened yet'}, sure = {ok: 'good', read: 'look', gone: 'look', closed: 'off', waiting: 'off'};
 // how sure we are that the signal belongs to this company, for all signals in the same way
-const states = (bar, key, S) => stacked(bar, key, Object.values(S).reduce((a, b) => a + b, 0), [[S.ok, 'confirmed', 'The source or the page names the company.', 'navy'], [S.read + S.gone, 'to read first', 'The company is not sure, or the page is gone.', 'orange'], [S.closed, 'could not be opened', 'The site said no, did not answer, or there is no link.', 'purple'], [S.waiting, 'not opened yet', 'Their turn comes in the next batches.', 'grey']]);
+const states = (bar, key, S) => stacked(bar, key, Object.values(S).reduce((a, b) => a + b, 0), [[S.ok, 'confirmed', 'The source or the page names the company.', 'p4'], [S.read + S.gone, 'to read first', 'The company is not sure, or the page is gone.', 'orange'], [S.closed, 'could not be opened', 'The site said no, did not answer, or there is no link.', 'p1'], [S.waiting, 'not opened yet', 'Their turn comes in the next batches.', 'grey']]);
 const head = (title, lead) => $('head').append(el('div', {class: 'small'}, el('h1', {}, title), el('p', {}, lead)));
 const cut = (s, n = 150) => s.length > n ? s.slice(0, n - 3) + '…' : s;
 // the same page with other choices. A new choice starts at the first page again
@@ -186,6 +186,9 @@ const did = (agent, n) => { const v = k => fmt(n[k] || 0); return {
 const firm = (id, name) => id ? el('a', {class: 'firm', href: '/companies/' + encodeURIComponent(id)}, name) : el('b', {}, name);
 const ago = s => { const n = Math.round((new Date(D.today) - new Date(s)) / 864e5); return !s ? 'No date' : n < 0 ? 'Date in the future' : n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`; };
 const STAGE = {talk: 'good', sent: 'good', texts: 'good', ready: 'good', missing: 'look', ask: 'look', tender: 'look', rest: 'off', no: 'off'};
+// the sign of each reason, by campaign box. The drawings are ours, nothing from the database goes in here
+const ICONS = {best: '<path d="M4 6h16M4 12h16M4 18h10"/>', outside: '<path d="M4 12h10M10 8l4 4-4 4M14 4h6v16h-6"/>', modernise: '<path d="M5 10a7 7 0 0 1 12-3l2 2M19 4v5h-5M19 14a7 7 0 0 1-12 3l-2-2M5 20v-5h5"/>', capacity: '<circle cx="8" cy="8" r="3.2"/><path d="M2.500 19.500c.4-4 2.400-6 5.500-6s5.100 2 5.500 6M18 8v7M14.500 11.500h7"/>', join: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>', leader: '<circle cx="12" cy="8" r="3.800"/><path d="M4.500 20.500c.7-4.700 3.300-7 7.500-7s6.800 2.300 7.500 7"/>', growth: '<path d="M4 18l6-6 4 4 6-8M15 7.500h5.500V13"/>', ai: '<path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>', rules: '<path d="M12 4l9 16H3zM12 10v4.500M12 17v.3"/>', tender: '<path d="M6 3h8l5 5v13H6zM9 13h7M9 17h7"/>'};
+const icon = k => { const s = el('span', {class: 'ico', 'aria-hidden': 'true'}); s.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[k] || ICONS.best}</svg>`; return s; };
 const who = s => [el('b', {}, s.company), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : ''].filter(Boolean).join(', '))];
 const nb = (n, top, tone) => el('div', {class: 'nb'}, el('i', {style: `--w:${top ? Math.max(n ? 3 : 0, 100 * n / top) : 0}%${tone ? `;--c:var(--${tone})` : ''}`}), el('b', {}, fmt(n)));
 // days: [{day, parts: [[number, colour, name]], say}]
