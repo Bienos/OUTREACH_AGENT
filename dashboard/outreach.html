@@ -14,18 +14,19 @@
 <script>
 {
 const L = D.list, C = D.choices, P = D.plan, SAY = {
-  Ready: 'Complete, and nothing stands in the way. Best first, and the ones you decided stand below. Choose email, LinkedIn or both, then approve. Nothing is sent: the texts come next.', Tender: 'Purchases with their own rules. Answer the notice or decide to bid, and don’t send a cold message.',
+  Ready: 'Complete, and nothing stands in the way. Best first, and the ones you decided stand below. ' + (D.counts.auto ? 'Nothing is sent: the texts come next.' : 'Choose email, LinkedIn or both, then approve. Nothing is sent: the texts come next.'), Tender: 'Purchases with their own rules. Answer the notice or decide to bid, and don’t send a cold message.',
   'One step missing': 'A good reason, but something is still open. The missing step stands in each line.', 'Ask first': 'A colleague, an open deal or a sister company. Ask before you write.', 'In lemlist': 'Already in one of the campaigns. The reason is here so that you can answer well.',
   Wait: 'Someone there got a message from us less than 90 days ago.', 'Not now': 'Too small, outside our markets, not a main sector, or already a client.'};
 const DEC = {approve: 'Approve', later: 'Later', skip: 'Skip'}, DONE = {approve: 'Approved', later: 'Later', skip: 'Skipped', none: 'Not decided'};
 const F = {sigBody1: 'Email 1', sigBody2: 'Email 2', sigBody3: 'Email 3', sigBody4: 'Email 4', sigBody5: 'Email 5', liInvite: 'Invitation without a note', liMessage: 'LinkedIn message', callLine: 'Call'};
-head(D.counts.choose ? `${fmt(D.counts.choose)} ${D.counts.choose === 1 ? 'company waits' : 'companies wait'} for your decision` : 'Who to write to, and why', `Picked from ${fmt(D.contacts)} contacts. You approved ${fmt(D.approved)} so far. Press a name to see everything about the line.`);
+const auto = D.counts.auto, n0 = D.counts.choose;
+head(auto && n0 ? `${fmt(n0)} ${n0 === 1 ? 'company is' : 'companies are'} next in line` : D.counts.choose ? `${fmt(D.counts.choose)} ${D.counts.choose === 1 ? 'company waits' : 'companies wait'} for your decision` : 'Who to write to, and why', `Picked from ${fmt(D.contacts)} contacts. ${fmt(D.approved)} are approved so far.${auto ? ' The engine approves the best ones every week, so nothing here has to wait for you.' : ''} Press a name to see everything about the line.`);
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
 const old = D.blocks_at ? Math.floor((new Date(D.today) - new Date(D.blocks_at)) / 864e5) : 99;
-$('say').textContent = SAY[D.tab] + (old > D.days ? ` We did not look in ${D.looked} lately, so nothing can be Ready.` : ` Checked in ${D.looked} on ${day(D.blocks_at)}.${D.looked === 'lemlist' ? ' New clients and deals in Pipedrive are not checked, so look there before you approve.' : ''}`);
+$('say').textContent = SAY[D.tab] + (old > D.days ? ` We did not look in ${D.looked} lately, so nothing can be Ready.` : ` Checked in ${D.looked} on ${day(D.blocks_at)}.${D.looked === 'lemlist' ? ' New clients and deals in Pipedrive are not checked, so look there first.' : ''}`);
 // one button for everyone who is open. It asks once more, because every person costs a set of texts
 if (D.open.length) {
-  const n = D.open.length, who = n === 1 ? '1 person' : `all ${fmt(n)}`, go = el('button', {class: 'btn', style: 'margin:0', type: 'button'}, `Approve ${who}`), some = ['q', 'kind', 'country'].some(k => D.q[k]);
+  const n = D.open.length, who = n === 1 ? '1 person' : `all ${fmt(n)}`, go = el('button', {class: auto ? 'more' : 'btn', style: 'margin:0', type: 'button'}, `Approve ${who}`), some = ['q', 'kind', 'country'].some(k => D.q[k]);
   const f = el('form', {method: 'post', action: '/do', style: 'margin:0;display:flex;flex-wrap:wrap;gap:12px;align-items:center'}, ...Object.entries({do: 'approve_all', who: D.open.join(','), back: location.search.slice(1)}).map(([name, value]) => el('input', {type: 'hidden', name, value})), go);
   go.addEventListener('click', e => {
     if (go.dataset.sure) return f.requestSubmit();
@@ -34,7 +35,7 @@ if (D.open.length) {
     no.addEventListener('click', () => { delete go.dataset.sure; go.textContent = `Approve ${who}`; no.remove(); });
     f.append(no);
   });
-  $('all').append(el('div', {class: 'hand'}, el('p', {}, el('b', {style: 'color:var(--navy);display:block;font-size:17px'}, n === 1 ? '1 person is open' : `${fmt(n)} people are open`), `The Writer then makes their texts, a few every hour, for about $${(n * D.price).toFixed(2)} in all. Nothing is sent. ${some ? 'Only the people in your filter.' : 'Choose a filter first to approve only some of them.'}`), f));
+  $('all').append(el('div', {class: 'hand'}, el('p', {}, el('b', {style: 'color:var(--navy);display:block;font-size:17px'}, auto ? `Don’t want to wait? ${n === 1 ? '1 person is' : `${fmt(n)} people are`} open` : n === 1 ? '1 person is open' : `${fmt(n)} people are open`), `The Writer then makes their texts, a few every hour, for about $${(n * D.price).toFixed(2)} in all. Nothing is sent. ${some ? 'Only the people in your filter.' : 'Choose a filter first to approve only some of them.'}`), f));
 }
 $('filters').append(el('input', {type: 'hidden', name: 'state', value: D.tab}));
 search('filters', 'Company or person');
@@ -47,7 +48,7 @@ const why = x => D.tab === 'One step missing' ? x.steps.map(s => el('div', {}, c
 $('lines').append(...L.rows.map((x, n) => {
   const p = x.person, id = 'f' + n, save = el('button', {name: 'decision', value: x.decision === 'none' ? '' : x.decision, tabindex: '-1', 'aria-hidden': 'true', style: 'position:absolute;width:1px;height:1px;opacity:0;padding:0;border:0'}, 'Save');      // Enter in the note presses the first button, and that must never be Approve
   const form = el('form', {id, class: 'act', method: 'post', action: '/decide', style: 'position:relative'}, ...Object.entries({account: x.account_id, person: p?.contact_id || '', back: location.search.slice(1)}).map(([name, value]) => el('input', {type: 'hidden', name, value})), save,
-    ...Object.entries(DEC).filter(([k]) => p || k !== 'approve').map(([k, say]) => el('button', {class: x.decision === k ? 'on' : k === 'approve' && D.tab === 'Ready' ? 'yes' : '', name: 'decision', value: x.decision === k ? '' : k, 'aria-pressed': String(x.decision === k), title: x.decision === k ? 'Press again to take it back' : ''}, x.decision === k ? DONE[k] : say)));
+    ...Object.entries(DEC).filter(([k]) => p || k !== 'approve').map(([k, say]) => el('button', {class: x.decision === k ? 'on' : k === 'approve' && D.tab === 'Ready' && !D.counts.auto ? 'yes' : '', name: 'decision', value: x.decision === k ? '' : k, 'aria-pressed': String(x.decision === k), title: x.decision === k ? 'Press again to take it back' : ''}, x.decision === k ? DONE[k] : say)));
   // the note belongs to every button of the line, also while the line is closed
   const note = el('input', {name: 'note', form: id, placeholder: 'Your note, saved with the choice', 'aria-label': 'Your note', maxlength: '1000', value: x.note}), quiet = el('input', {type: 'hidden', name: 'note', value: x.note});
   form.append(quiet);

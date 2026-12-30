@@ -21,6 +21,7 @@ KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["
 PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 25, "messages": 25, "people": 50}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
 TO_READ = ("draft", "needs pat", "sending")            # texts that wait for a person
+APPROVE = json.loads((HERE.parent / "config" / "approve.json").read_text())                                        # when it approves by itself, nobody waits for a person
 FOUND_BY = json.loads((HERE.parent / "config" / "finds.json").read_text())["source"]["id"]                    # the AI web search
 BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
 
@@ -248,7 +249,7 @@ def counts(d: dict) -> dict:
     """What waits in each step. The start page and the marks in the menu show the same numbers."""
     since = (dt.date.fromisoformat(d["today"]) - dt.timedelta(days=1)).isoformat()
     return {"find": sum(r["from"] == "engine" and r["fits"] == "yes" and r["saved"][:10] >= since for r in d["rows"]), "choose": sum(x["state"] == "Ready" and decision(d, x) == "none" for x in d["lines"]), "write": sum(m["state"] in TO_READ for m in d["messages"]),
-            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "learn": d["results"]["total"]["held"]}
+            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "learn": d["results"]["total"]["held"], "auto": APPROVE["people"]}
 
 
 def runs_of(db, agent: str, limit: int) -> list[dict]:

@@ -8,7 +8,7 @@
      "example": {"label": "A signal", "title": "Northmoor Bank replaces its core payment system", "text": "“We will retire the current payment system by the end of next year.”", "foot": "The Example Paper, 6 days ago"}},
     {"id": "choose", "name": "Choose", "agents": [["guard", "Guard"], ["closer", "Closer"]], "question": "Who do we write to, and why?",
      "engine": "Picks the right person at each company, and holds back everyone we should leave alone.",
-     "you": "Press Approve all, or choose one by one. The engine approves 35 people a week by itself. Skip and Later always win.",
+     "you": "Nothing. The engine approves the best 35 people a week by itself. Press Skip or Later when you don't want somebody.",
      "pages": [["/outreach", "Outreach"], ["/companies", "Companies"]],
      "example": {"label": "A person and a question", "title": "Edda Fennimore, Chief Technology Officer", "text": "Ask: which part of the old system has to move first?", "foot": "You press Approve"}},
     {"id": "write", "name": "Write", "agents": [["writer", "Writer"]], "question": "What do we say?",

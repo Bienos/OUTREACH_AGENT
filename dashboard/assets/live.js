@@ -1,10 +1,10 @@
 // Keeps an open page up to date: asks /now every half minute while somebody looks at it. The same file runs on the dashboard and on the company pages.
 (() => {
-  const box = document.getElementById('live'), D = window.PAGE || {}, SAY = {searcher: 'Searcher', matcher: 'Matcher', reader: 'AI Reader', checker: 'Checker', guard: 'Guard', closer: 'Closer', writer: 'Writer', lemlist: 'lemlist', crm: 'Pipedrive log'};
+  const box = document.getElementById('live'), D = window.PAGE || {}, SAY = {searcher: 'Searcher', scout: 'Scout', filler: 'Company look-up', matcher: 'Matcher', reader: 'AI Reader', checker: 'Checker', guard: 'Guard', closer: 'Closer', writer: 'Writer', lemlist: 'lemlist', crm: 'Pipedrive log'};
   if (!box) return;
   let touched = false, wait = 0;
   const fmt = n => n.toLocaleString('en-GB'), clock = s => { const d = new Date(s.replace(' ', 'T').slice(0, 19) + 'Z'); return isNaN(d) ? '' : (Date.now() - d > 72e6 ? d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + ', ' : '') + d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); };
-  const marks = c => { for (const [id, n] of Object.entries({find: c.find, choose: c.choose, write: c.write, talk: (c.talk || 0) + (c.due || 0)})) { const a = document.querySelector(`.path [data-step="${id}"]`); if (!a) continue; let b = a.querySelector('em'); if (!n) { if (b) b.remove(); continue; } if (!b) a.append(b = document.createElement('em')); b.textContent = n > 99 ? '99+' : n; b.title = `${fmt(n)} new or waiting`; } };
+  const marks = c => { for (const [id, n] of Object.entries({find: c.find, choose: c.auto ? 0 : c.choose, write: c.write, talk: (c.talk || 0) + (c.due || 0)})) { const a = document.querySelector(`.path [data-step="${id}"]`); if (!a) continue; let b = a.querySelector('em'); if (!n) { if (b) b.remove(); continue; } if (!b) a.append(b = document.createElement('em')); b.textContent = n > 99 ? '99+' : n; b.title = `${fmt(n)} new or waiting`; } };
   const say = (words, tone) => { box.className = 'live ' + tone; box.textContent = words; };
   // somebody is in the middle of something: never take the page away from them
   const busy = () => touched || document.querySelector('[data-open="yes"], dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
@@ -23,7 +23,7 @@
           if (!busy()) return location.reload();
           const a = document.createElement('a'); a.href = ''; a.textContent = 'New numbers are in. Show them'; a.addEventListener('click', e => { e.preventDefault(); location.reload(); });
           box.className = 'live now'; box.replaceChildren(a);
-        } else say(n.working ? `${SAY[n.working] || 'The engine'} is working now` : `${fmt(n.signals)} signals, ${fmt(n.counts.choose)} to decide. Last run ${clock(n.last)}`, n.working ? 'now' : 'good');
+        } else say(n.working ? `${SAY[n.working] || 'The engine'} is working now` : `${fmt(n.signals)} signals, ${fmt(n.counts.choose)} ${n.counts.auto ? 'ready to write to' : 'to decide'}. Last run ${clock(n.last)}`, n.working ? 'now' : 'good');
       }
       wait = setTimeout(ask, n.stamp ? 30000 : 4000);
     } catch { say('No connection. Trying again', 'look'); wait = setTimeout(ask, 60000); }
