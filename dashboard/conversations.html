@@ -87,7 +87,7 @@ const pen = (r, todo) => {
   const c = el('button', {class: 'mini', type: 'button'}, 'Copy'); c.addEventListener('click', () => navigator.clipboard.writeText(t.value).then(() => c.textContent = 'Copied'));
   const s = el('button', {class: 'mini yes', type: 'button'}, 'Look at it and send'); s.addEventListener('click', look);
   box.append(L('Your reply', t), send ? el('label', {class: 'tick'}, sign, D.signature ? D.signature_from ? 'With my signature from lemlist' : 'With my signature' : `Without a signature it ends with your name. Paste yours at the end of this page.`) : '', warn, el('div', {class: 'go3'}, send ? s : '', c));
-  if (!send) box.append(el('p', {style: 'font-size:14px;margin-top:10px'}, r.kind === 'stop' ? 'They asked us to stop, so nothing can be sent from here.' : r.channel !== 'Email' ? 'Send this one on LinkedIn yourself.' : 'Sending from here is not connected yet. Copy the text and answer in lemlist.'));
+  if (!send) box.append(el('p', {style: 'font-size:14px;margin-top:10px'}, r.kind === 'stop' ? 'They asked us to stop, so nothing can be sent from here.' : r.channel !== 'Email' ? `Send this one in ${r.channel} yourself.` : 'Sending from here is not connected yet. Copy the text and answer in lemlist.'));
   return box;
 };
 const said = (r, w) => { const own = w.side === 'them' && w.said ? w.said : w.text, rest = w.text.slice(w.text.indexOf(own) + own.length).trim();
@@ -134,7 +134,7 @@ if (D.replies.length) {
   $('p-answers').append(inbox);
   let last = ''; try { last = sessionStorage.getItem('answer'); } catch {}
   open(all.find(r => r.id === last) || all[0]);
-} else $('p-answers').append(el('div', {class: 'inbox', style: 'display:block;min-height:0'}, el('p', {class: 'none'}, 'No open answers. The engine looks into lemlist every hour and puts new ones here. Answers on LinkedIn don’t come here by themselves: use “Next dates” to note them.')));
+} else $('p-answers').append(el('div', {class: 'inbox', style: 'display:block;min-height:0'}, el('p', {class: 'none'}, 'No open answers. The engine looks into lemlist every hour and puts new ones here. On LinkedIn only answers to connected Linked Helper campaigns come here by themselves. Note the others in “Next dates”.')));
 if (D.pen.send) {
   $('p-answers').append(el('details', {}, el('summary', {}, D.signature ? D.signature_from ? 'Your signature for replies, taken from your lemlist campaigns' : 'Your signature for replies' : 'Add your signature for replies'), el('p', {}, D.signature_from ? 'It stands under every reply by itself. The engine reads it from your newest running campaign that has one, so a change there arrives here too. To use another one, change it here and save.' : 'The engine takes it from your running lemlist campaigns by itself. Or open an email that you sent, copy the signature there with its fonts and links, and paste it here. Replies then end exactly like that email.'), signer('signature', D.signature, 'Your signature')));
 }

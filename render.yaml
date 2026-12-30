@@ -58,5 +58,6 @@ services:
         generateValue: true
       # Added by hand, for the reply box on Conversations and the button Find people: LEMLIST_API_KEY sends and searches, ANTHROPIC_API_KEY helps to write and searches the web
       # Added by hand: FINDS_TOKEN_SHA256, the SHA-256 of the token that brings in the finds of the AI search. Without it that door stays shut
+      # Added by hand: LINKEDHELPER_TOKEN_SHA256, the SHA-256 of the token at the end of the address that Linked Helper calls with an answer. Without it that door stays shut
       - key: PYTHON_VERSION
         value: 3.13.5
