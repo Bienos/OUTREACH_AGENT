@@ -8,6 +8,8 @@
   "retry_minutes": 10,
   "about_retry": "When lemlist gave no clear answer, the same reply can be tried again after this time, and only when lemlist shows that nothing went out.",
   "max_words": 120,
+  "picture_kb": 2000,
+  "about_picture": "The biggest picture of the signature that the last look shows, in kB. A bigger one still goes out, but a box with its name stands there.",
   "messages": 6,
   "tones": {
     "natural": {"name": "Friendly and plain", "say": "Friendly and plain, like a message to somebody you met once."},

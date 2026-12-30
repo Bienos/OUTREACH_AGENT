@@ -54,7 +54,8 @@ const later = (r, days) => { const d = new Date(D.today + 'T12:00:00Z'); d.setUT
 const ask = async o => { const f = await fetch('/reply', {method: 'POST', body: new URLSearchParams(o)}); if (f.status === 401) return {wrong: 'You are logged out. Copy your text and log in again.'}; if (!f.ok) throw 0; return f.json(); };
 const paper = (text, signed) => { const lines = text.trim().split('\n'), end = lines.at(-1), box = el('div', {class: 'paper'}), root = box.attachShadow({mode: 'open'}), body = el('div', {style: 'font:small/1.5 Arial,Helvetica,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere'});
   body.textContent = text.trim().replace(/\n{3,}/g, '\n\n') + (!signed && lines.length > 1 && /^.{2,40},$/.test(end) ? `\n${D.pen.name}` : ''); root.append(body);
-  if (signed) { const s = el('div', {style: 'margin-top:1.5em'}); s.innerHTML = D.signature; s.querySelectorAll('img').forEach(i => { i.replaceWith(el('span', {style: 'display:inline-block;padding:4px 8px;border:1px dashed #999;font:12px Arial;color:#555'}, `Picture: ${i.alt || 'logo'}`)); }); root.append(s); }      // our pages load no pictures from other sites
+  if (signed) { const s = el('div', {style: 'margin-top:1.5em'}), t = el('template'); t.innerHTML = D.signature; const pics = [...t.content.querySelectorAll('img')]; pics.forEach(i => i.removeAttribute('src')); s.append(t.content); root.append(s);
+    pics.forEach((i, n) => { i.addEventListener('error', () => i.replaceWith(el('span', {style: 'display:inline-block;padding:4px 8px;border:1px dashed #999;font:12px Arial;color:#555'}, `Picture: ${i.alt || 'logo'}`))); i.src = '/picture?n=' + n; }); }      // our pages load no pictures from other sites, so our server gets them
   return box; };
 const pen = (r, todo) => {
   const key = 'reply ' + r.id, send = D.pen.send && r.channel === 'Email' && r.kind !== 'stop'; let kept = ''; try { kept = sessionStorage.getItem(key) || ''; } catch {}

@@ -1,0 +1,100 @@
+import datetime as dt
+import unittest
+from unittest import mock
+
+import requests
+
+from agents import faces, store
+from agents.readers import Refused
+from engine import company, example
+
+from . import test_serve
+from .test_company import DAY, empty
+
+JPG = b"\xff\xd8\xff\xe0 a face"
+NOW = dt.datetime.now(dt.timezone.utc)
+GREY = "https://static.licdn.com/aero-v1/sc/h/grey"
+
+
+def link(who): return f"https://media.licdn.com/dms/image/v2/{who}/profile-displayphoto-shrink_200_200/0/1?e=2&t=x"
+
+
+class People:
+    """lemlist's people database, with invented people"""
+    def __init__(self, rows=None, error=None): self.rows, self.error, self.asked = rows, error, []
+    def search(self, slugs):
+        self.asked.append(slugs)
+        if self.error: raise self.error
+        return self.rows if self.rows is not None else [{"linkedin_short": s, "lead_logo_url": link(s)} for s in slugs]
+
+
+class Server:
+    def __init__(self, answer=JPG, ok=True): self.answer, self.ok, self.asked = answer, ok, []
+    def allowed(self, url): return self.ok
+    def get(self, url):
+        self.asked.append(url)
+        if isinstance(self.answer, Exception): raise self.answer
+        return self.answer, None
+
+
+class Photos(unittest.TestCase):
+    def setUp(self): self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY); self.who = company.seated(self.d, DAY)
+
+    def go(self, api=None, web=None, **k): self.api, self.web = api or People(), web or Server(); return faces.run(self.d, self.api, self.web, DAY, **k)
+    def rows(self): return {r[0]: r[1] for r in self.d.execute("select slug, state from faces")}
+
+    def test_only_people_in_a_committee_and_each_only_once(self):
+        everyone = {r[0] for r in self.d.execute("select linkedin from people where linkedin <> ''")}; self.assertTrue(0 < len(self.who) < len(everyone))
+        n = self.go(); self.assertEqual((n["found"], set(self.rows())), (len(self.who), set(self.who))); self.assertEqual(company.face(self.d, self.who[0]), (JPG, "image/jpeg"))
+        self.assertEqual(self.go(), {"faces": "nobody left to look for"}); self.assertEqual(self.api.asked, [])
+        self.go(now=NOW + dt.timedelta(days=91)); self.assertEqual(sorted(sum(self.api.asked, [])), sorted(self.who))
+
+    def test_who_may_not_be_written_to_has_no_photo_and_loses_it(self):
+        self.go(); gone = self.who[0]; self.d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (gone,)); self.d.commit()
+        self.assertGreaterEqual(self.go()["taken away"], 1); self.assertNotIn(gone, self.rows()); self.assertIsNone(company.face(self.d, gone)); self.assertNotIn(gone, sum(self.api.asked, []))
+
+    def test_switched_off_takes_all_of_them_away(self):
+        self.go()
+        with mock.patch.dict(faces.CFG, on=False): self.assertEqual(self.go(), {"faces": "off", "taken away": len(self.who)})
+        self.assertEqual(self.rows(), {})
+
+    def test_only_the_profile_we_asked_for_and_no_grey_figure(self):
+        rows = [{"linkedin_short": "somebody-else", "lead_logo_url": link("x")}, {"linkedin_short": self.who[0], "lead_logo_url": GREY}, {"linkedin_short": self.who[1], "lead_logo_url": "https://other.example/profile-displayphoto/1"}, {"linkedin_short": "new-name", "shorthand_name_list": ["new-name", self.who[2]], "lead_logo_url": link("y")}]
+        self.go(People(rows)); self.assertEqual([s for s, state in self.rows().items() if state == "found"], [self.who[2]]); self.assertEqual(self.web.asked, [link("y")])
+        self.assertEqual(faces.photos([{"linkedin_short": "J%C3%B6rg-x", "lead_logo_url": link("z")}]), {"jörg-x": link("z")})
+
+    def test_a_no_stops_everything_for_a_while(self):
+        for web in (Server(Refused("answered 403")), Server(ok=False)):
+            self.d.execute("delete from faces"); self.d.commit(); n = self.go(web=web); self.assertEqual((n["stopped"], list(self.rows().values())), (1, ["said no"])); self.assertLessEqual(len(web.asked), 1)
+            self.assertIn("said no", self.go()["faces"]); self.assertEqual((self.api.asked, self.web.asked), ([], []))
+        self.assertEqual(self.go(now=NOW + dt.timedelta(days=8))["found"], len(self.who))
+
+    def test_lemlist_or_a_picture_that_does_not_answer(self):
+        self.assertEqual(self.go(People(error=RuntimeError("429"))), {"lemlist did not answer": 1}); self.assertEqual(self.rows(), {})
+        self.go(web=Server(requests.ConnectionError())); self.assertEqual(set(self.rows().values()), {"no answer"})
+        self.assertEqual(self.go(web=Server(b"<html>"), now=NOW + dt.timedelta(days=8))["none"], len(self.who))
+        with mock.patch.dict("os.environ", clear=True): self.assertEqual(faces.run(self.d, None, None, DAY), {"faces": "no key for lemlist"})
+
+    def test_the_search_only_searches(self):
+        door = faces.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [1]}); self.assertEqual(door.search(["a"]), [1])
+        self.assertEqual(door.s.request.call_args[0], ("POST", "https://api.example/database/people")); self.assertFalse(door.s.request.call_args[1]["allow_redirects"])
+        door.s.request.return_value.status_code = 402
+        with self.assertRaises(RuntimeError): door.search(["a"])
+
+
+class Shown(unittest.TestCase):
+    ask = test_serve.Door.ask
+
+    def test_the_photo_stands_in_the_committee_behind_the_password(self):
+        test_serve.Companies.setUp(self); d = store.connect(self.file); who = company.seated(d); faces.run(d, People(), Server())
+        page = self.ask("GET", "/companies/E01/committee", Cookie=self.ticket)[2]; self.assertIn('<img src="/companies/E01/photo?who=', page)
+        path = page.split('<img src="/companies/E01/photo')[1].split('"')[0].replace("&amp;", "&"); path = "/companies/E01/photo" + path
+        self.assertIn('name="password"', self.ask("GET", path)[2])
+        self.site_bytes = JPG; code, headers = self.ask_raw(path); self.assertEqual((code, headers["Content-Type"], headers["Cache-Control"]), (200, "image/jpeg", "private, max-age=3600"))
+        with d: d.execute("delete from faces")
+        self.assertEqual(self.ask("GET", path, Cookie=self.ticket)[0], 404); self.assertNotIn("/photo?", self.ask("GET", "/companies/E01/committee", Cookie=self.ticket)[2]); d.close()
+
+    def ask_raw(self, path):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5); c.request("GET", path, headers={"Cookie": self.ticket}); r = c.getresponse()
+        self.assertEqual(r.read(), self.site_bytes); c.close(); return r.status, dict(r.getheaders())

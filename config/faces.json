@@ -1,0 +1,14 @@
+{
+  "about": "Photos of the people in the buying committees. Pat asked for them on 30 December 2026. The link comes from lemlist's people database, which gets it from the LinkedIn profile. A photo is personal data, so only people who are in a committee now have one, and it goes away by itself when they are not any more.",
+  "on": true,
+  "about_on": "false takes away every photo with the next run.",
+  "per_run": 100,
+  "about_per_run": "The most people in one hourly run. Searching in lemlist is free and has a daily limit, one search asks for many people.",
+  "per_search": 50,
+  "again_days": 90,
+  "about_again_days": "After this many days lemlist is asked again, so that a photo that somebody took off their profile goes away here too.",
+  "rest_days": 7,
+  "about_rest_days": "When the picture server says no or slow down, nobody is asked for this many days.",
+  "host": "media.licdn.com",
+  "biggest_kb": 60
+}

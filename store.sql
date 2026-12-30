@@ -103,3 +103,7 @@ create table if not exists facts (account_id text not null references accounts(i
 create table if not exists texts (signal_id integer primary key references signals(id), state text not null, note text not null default '', tries integer not null default 1, at text not null default current_timestamp);
 -- small things Pat writes once on the website, such as the footer of the emails
 create table if not exists settings (name text primary key, value text not null default '', at text not null default current_timestamp);
+-- the logo of a company, from its own website (agents/logos.py). data: the picture in base64. state: found | none | said no | no answer
+create table if not exists logos (account_id text primary key references accounts(id), site text not null, state text not null, note text not null default '', kind text not null default '', data text not null default '', tries integer not null default 1, at text not null default current_timestamp);
+-- photos of people who sit in a buying committee now (agents/faces.py). Personal data: a row is deleted as soon as the person is in no committee. slug: the last part of their LinkedIn address. state: found | none | said no | no answer
+create table if not exists faces (slug text primary key, state text not null, kind text not null default '', data text not null default '', at text not null default current_timestamp);

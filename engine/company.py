@@ -1,4 +1,5 @@
 """One company with everything the pages show, and the saved line per company for the list. Database rows become the form that outreach.build and score.reason expect. The pages take their numbers only from here."""
+import base64
 import collections
 import datetime as dt
 import json
@@ -233,6 +234,47 @@ COMMITTEE = {"complete": "Complete", "missing": "Someone is missing", "nobody": 
 PER_PAGE = 50
 
 
+def logos(db, ids: list[str]) -> dict[str, str]:
+    """{company: a mark that changes with the picture} for the ones that have a logo"""
+    if not ids:
+        return {}
+    return {r[0]: re.sub(r"\D", "", str(r[1])) for r in db.execute(f"select account_id, at from logos where state = 'found' and account_id in ({', '.join('?' * len(ids))})", ids)}
+
+
+def logo(db, account_id: str) -> tuple[bytes, str] | None:
+    r = db.execute("select data, kind from logos where account_id = ? and state = 'found'", (account_id,)).fetchone()
+    return (base64.b64decode(r[0]), r[1]) if r else None
+
+
+def profile(p: dict) -> str:
+    """The last part of a LinkedIn profile, or '' when there is none. It is the name of the photo."""
+    link = p.get("linkedin") or ""
+    return slug(link) if "/in/" in link.lower() else ""
+
+
+def seated(db, today: dt.date | None = None) -> list[str]:
+    """The profiles of everyone who sits in a committee now and may be written to, the best companies first."""
+    d, out = load(db), {}
+    for a in d["accounts"].values():
+        if d["signals"].get(a["id"]):
+            w = work_out(a, d, today or dt.date.today())
+            for p in (p for s in w["seats"] for p in s["people"] if not p["stop"] and profile(p)):
+                out[profile(p)] = max(out.get(profile(p), 0), w["line"]["score"] if w["line"] else 0)
+    return sorted(out, key=lambda s: (-out[s], s))
+
+
+def faces(db, slugs: list[str]) -> dict[str, str]:
+    """{profile: a mark that changes with the photo} for the ones that have a photo"""
+    if not slugs:
+        return {}
+    return {r[0]: re.sub(r"\D", "", str(r[1])) for r in db.execute(f"select slug, at from faces where state = 'found' and slug in ({', '.join('?' * len(slugs))})", slugs)}
+
+
+def face(db, who: str) -> tuple[bytes, str] | None:
+    r = db.execute("select data, kind from faces where slug = ? and state = 'found'", (who,)).fetchone()
+    return (base64.b64decode(r[0]), r[1]) if r else None
+
+
 def _like(word: str) -> str:
     return "%" + re.sub(r"([!%_])", r"!\1", word) + "%"
 
@@ -266,6 +308,9 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
     n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
     sort = q.get("sort") if q.get("sort") in SORTS else "score"
     rows = [dict(r) for r in db.execute(f"select l.*{cond} order by {SORTS[sort]} limit {PER_PAGE} offset {(n - 1) * PER_PAGE}", args)]
+    have = logos(db, [r["account_id"] for r in rows])
+    for r in rows:
+        r["logo"] = have.get(r["account_id"], "")
     if words and rows:                                                                                               # say who was found, or the row makes no sense
         ids = [r["account_id"] for r in rows]
         hit = _by_account(db.execute(f"select account_id, first, last, title from people p where account_id in ({', '.join('?' * len(ids))}) and {theirs} order by id", [*ids, *words]))
@@ -405,17 +450,24 @@ def reach(p: dict) -> list[str]:
 def _open(db, account_id: str, today: dt.date) -> dict | None:
     d = load(db, account_id)
     a = d["accounts"].get(account_id)
-    return work_out(a, d, today) if a else None
+    if not a:
+        return None
+    w = {**work_out(a, d, today), "logo": logos(db, [account_id]).get(account_id, "")}
+    who = [*w["everyone"], *(p for s in w["seats"] for p in s["people"])]
+    have = faces(db, sorted({profile(p) for p in who if not p["stop"]} - {""}))
+    for p in who:
+        p["face"] = "" if p["stop"] else have.get(profile(p), "")
+    return w
 
 
 def _head(w: dict) -> dict:
     """What every tab of one company shows on top."""
     a = w["account"]
-    return {"id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "website": web("https://" + re.sub(r"^https?://", "", a["website"], flags=re.I) if a["website"] else ""), "state": w["state"], "signals": len(w["signals"])}
+    return {"id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "website": web("https://" + re.sub(r"^https?://", "", a["website"], flags=re.I) if a["website"] else ""), "state": w["state"], "logo": w["logo"], "signals": len(w["signals"])}
 
 
 def _show(p: dict) -> dict:
-    return {**p, "name": f"{p['first']} {p['last']}".strip(), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
+    return {**p, "name": f"{p['first']} {p['last']}".strip(), "profile": profile(p), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
 
 
 def story(db, account_id: str) -> list[dict]:
