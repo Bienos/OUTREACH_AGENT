@@ -133,3 +133,6 @@ blockquote{margin:0;padding:4px 0 4px 14px;border-left:4px solid var(--line);col
 .filters.small,.filters.small:has(.tick){grid-template-columns:minmax(0,1fr)}
 .wide{display:none!important}.filters .wide{display:block!important}.narrow{display:block!important}
 .history>li{grid-template-columns:minmax(0,1fr)}.history .when{flex-direction:row;flex-wrap:wrap;gap:4px 14px}}
+/* the sign of a company: its logo, or its first letters */
+.sign{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);background:var(--white);overflow:hidden}.sign img{display:block;width:36px;height:36px;object-fit:contain}.sign.letters{background:var(--blue-tint);color:var(--navy);font:900 16px/1 var(--display)}
+.who .sign{float:left}.who>div{margin-left:56px}.named{display:flex;align-items:center;gap:14px}.named h1{min-width:0}

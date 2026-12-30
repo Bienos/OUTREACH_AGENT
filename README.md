@@ -89,6 +89,7 @@ Every company has three tabs: Overview, Buying committee and Signal history. Pic
 - `engine/company.py` works out every number on the pages. The list reads one saved line per company (table `lines`), written together with the Outreach line, so both screens always say the same. It is made again after each import, match and check, and once a day. `python3 run.py close` does it by hand.
 - `python3 run.py example` makes `data/example.db` with 12 invented companies: `SIGNAL_DB=data/example.db python3 run.py web`.
 - `config/committee.json`: who holds which role. `config/company.json`: the words and questions on the page.
+- Logos (`agents/logos.py`, `config/logos.json`, table `logos`): in each run the engine opens the websites of up to 60 companies with a signal and keeps the small sign that the page gives to browsers and phones. Only from the company's own website, never from LinkedIn, and only when it does not lead to a site with another name. Who has none, or says no in robots.txt, shows its first letters. `python3 run.py logos` does it by hand.
 - `dashboard/assets/` holds the fonts, the logo and `brand.css` for the dashboard and the company pages.
 
 ## What it can read

@@ -1,4 +1,5 @@
 """One company with everything the pages show, and the saved line per company for the list. Database rows become the form that outreach.build and score.reason expect. The pages take their numbers only from here."""
+import base64
 import collections
 import datetime as dt
 import json
@@ -233,6 +234,18 @@ COMMITTEE = {"complete": "Complete", "missing": "Someone is missing", "nobody": 
 PER_PAGE = 50
 
 
+def logos(db, ids: list[str]) -> dict[str, str]:
+    """{company: a mark that changes with the picture} for the ones that have a logo"""
+    if not ids:
+        return {}
+    return {r[0]: re.sub(r"\D", "", str(r[1])) for r in db.execute(f"select account_id, at from logos where state = 'found' and account_id in ({', '.join('?' * len(ids))})", ids)}
+
+
+def logo(db, account_id: str) -> tuple[bytes, str] | None:
+    r = db.execute("select data, kind from logos where account_id = ? and state = 'found'", (account_id,)).fetchone()
+    return (base64.b64decode(r[0]), r[1]) if r else None
+
+
 def _like(word: str) -> str:
     return "%" + re.sub(r"([!%_])", r"!\1", word) + "%"
 
@@ -266,6 +279,9 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
     n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
     sort = q.get("sort") if q.get("sort") in SORTS else "score"
     rows = [dict(r) for r in db.execute(f"select l.*{cond} order by {SORTS[sort]} limit {PER_PAGE} offset {(n - 1) * PER_PAGE}", args)]
+    have = logos(db, [r["account_id"] for r in rows])
+    for r in rows:
+        r["logo"] = have.get(r["account_id"], "")
     if words and rows:                                                                                               # say who was found, or the row makes no sense
         ids = [r["account_id"] for r in rows]
         hit = _by_account(db.execute(f"select account_id, first, last, title from people p where account_id in ({', '.join('?' * len(ids))}) and {theirs} order by id", [*ids, *words]))
@@ -405,13 +421,13 @@ def reach(p: dict) -> list[str]:
 def _open(db, account_id: str, today: dt.date) -> dict | None:
     d = load(db, account_id)
     a = d["accounts"].get(account_id)
-    return work_out(a, d, today) if a else None
+    return {**work_out(a, d, today), "logo": logos(db, [account_id]).get(account_id, "")} if a else None
 
 
 def _head(w: dict) -> dict:
     """What every tab of one company shows on top."""
     a = w["account"]
-    return {"id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "website": web("https://" + re.sub(r"^https?://", "", a["website"], flags=re.I) if a["website"] else ""), "state": w["state"], "signals": len(w["signals"])}
+    return {"id": a["id"], "name": a["name"], "country": a["country"] or "", "sector": a["sector"] or "", "people": a["people"], "website": web("https://" + re.sub(r"^https?://", "", a["website"], flags=re.I) if a["website"] else ""), "state": w["state"], "logo": w["logo"], "signals": len(w["signals"])}
 
 
 def _show(p: dict) -> dict:

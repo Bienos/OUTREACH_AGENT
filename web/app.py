@@ -3,6 +3,7 @@ They save two things, both in our own database: who Pat puts in the buying commi
 import asyncio
 import datetime as dt
 import pathlib
+import re
 import threading
 import urllib.parse as up
 from contextlib import contextmanager
@@ -20,6 +21,7 @@ from engine import company, dashboard
 HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page"]
 FITS = {"yes": "Fits", "check": "Check first", "unknown": "Not known yet", "no": "Does not fit"}
+LOGOS = 300                                                                        # how many logos stay in memory
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
 SAFE = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex, nofollow"}
@@ -51,11 +53,12 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"))
     files = dashboard.assets()                                                                                       # fonts, logo and brand.css, the same files as the dashboard
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
-    pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}", initials=lambda n: "".join(w[0] for w in (n.split()[:1] + n.split()[1:][-1:])).upper())
+    pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}", initials=lambda n: "".join(w[0] for w in (n.split()[:1] + n.split()[1:][-1:])).upper(),
+                         letters=lambda n: "".join(w[0] for w in re.findall(r"\w+", n)[:2]).upper())
     pages.globals.update(site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f("/companies", *a)) for f in (dashboard.bar, dashboard.crumbs, dashboard.guide, dashboard.onward)})
     if online:
         pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
-    busy = threading.Lock()
+    busy, drawing, drawn = threading.Lock(), threading.Lock(), {}                                                    # drawn: logos that were shown lately, so that a list with 50 of them asks the database once or never
 
     @contextmanager
     def opened():
@@ -130,6 +133,20 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             c = company.one(db, account_id, today())
         return show("company.html", c=c, tab="") if c else show("missing.html", 404)
+
+    @app.get("/companies/{account_id}/logo")
+    def logo(account_id: str, v: str = ""):
+        with drawing:                                                                                                # one at a time: the browser asks for all of them at once, and the database is small
+            if (account_id, v) not in drawn:
+                with opened() as db:
+                    got = company.logo(db, account_id)
+                if not got:
+                    return Response(status_code=404)
+                while len(drawn) >= LOGOS:
+                    drawn.pop(next(iter(drawn)))
+                drawn[account_id, v] = got
+            data, kind = drawn[account_id, v]
+        return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=604800"})                   # a new logo has a new address
 
     @app.get("/companies/{account_id}/committee")
     def the_committee(account_id: str, request: Request):

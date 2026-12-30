@@ -1,6 +1,7 @@
 """python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, once a day look in Pipedrive and lemlist, then write one line per company (close)
 python3 run.py search|match|check|guard|close|status
 python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to the campaign of their signal (on or off in config/lemlist.json)
+python3 run.py logos     gets the logos of companies from their own websites, a few in each run (config/logos.json)
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
@@ -19,7 +20,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, guard, inbox, lemlist, matcher, reader_ai, scout, searcher, store, writer
+from agents import approver, checker, closer, crm, guard, inbox, lemlist, logos, matcher, reader_ai, scout, searcher, store, writer
 from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -39,7 +40,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "logos", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -109,6 +110,8 @@ if __name__ == "__main__":
         print("Approver", approver.texts(db), flush=True)
     if what in ("log", "once"):
         print("Log     ", crm.run(db), flush=True)
+    if what in ("logos", "once"):                                     # last, because nothing waits for it
+        print("Logos   ", logos.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)
