@@ -82,8 +82,8 @@ def source_state(state: str, last_at) -> tuple[str, str]:
 
 def trust(own: bool, sure: str, check: str) -> str:
     """One answer for every signal, wherever it came from: ok | read | gone | closed | waiting"""
-    if own:
-        return "read" if sure in BY_HEADLINE else "ok"
+    if own:                                                                            # 'named' stands here only after the strict check of agents/checker.py
+        return "read" if sure in BY_HEADLINE and check != "named" else "ok"
     return {"named": "ok", "not named": "read", "gone": "gone", "waiting": "waiting"}.get(check, "closed")
 
 

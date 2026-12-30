@@ -4,7 +4,7 @@ import unittest
 
 import requests
 
-from agents import checker, readers, searcher
+from agents import checker, closer, readers, searcher
 
 from .test_agents import DAY, FakeWeb, db, feed, go
 
@@ -84,6 +84,32 @@ class Checking(unittest.TestCase):
             def get(self, url): data, r = super().get(url); r.url = "https://buyer.example/"; return data, r
         u = "https://northmoor.example/1"
         self.assertEqual(checker.look(Moved({u: "<p>Backend engineers payments platform</p>"}), u, ["Northmoor Bank"], "northmoor.example", "Backend engineers payments platform")[0], "not named")
+
+
+class Headlines(unittest.TestCase):
+    """A name in a headline can belong to another company."""
+    U = "https://paper.example/1"
+    def setUp(self):
+        self.d = db(); self.d.execute("update accounts set website = 'https://www.northmoor.example' where id = 'A1'")
+        self.i = self.d.execute("insert into signals(account_id, signal, title, link, published, source_id, sure, how) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20', 'news', 'likely', 'Name in the headline') returning id", (self.U,)).fetchone()[0]
+        self.d.execute("insert into people(id, account_id, first, last, title, country, linkedin) values ('C1', 'A1', 'Anna', 'Reed', 'Chief Technology Officer', 'United Kingdom', 'https://www.linkedin.com/in/c1')")
+        self.d.execute("insert into company_checks values ('A1', ?)", (DAY.isoformat(),)); closer.run(self.d, DAY)
+    def state(self): closer.run(self.d, DAY); return self.d.execute("select state from outreach").fetchone()[0]
+    def see(self, page): self.d.execute("delete from checks"); checker.run(self.d, web=Web({self.U: page}), today=DAY); return self.d.execute("select state, note from checks").fetchone()
+
+    def test_only_the_full_name_with_a_link_to_their_website_clears_it(self):
+        self.assertEqual(self.state(), "One step missing"); self.assertEqual(checker.stuck(self.d), {"not opened yet, found in a headline": 1})
+        for page in ("<p>Northmoor Bank buys</p>", '<p>Northmoor Bank buys</p><a href="https://other.example">x</a>', '<p>Northmoor buys</p><a href="https://northmoor.example">x</a>', '<p>Northmoor Bank</p><a href="https://notnorthmoor.example">x</a>', '<meta property="og:title" content="Northmoor Bank"><a href="https://northmoor.example">x</a>'):
+            self.assertEqual(self.see(page)["state"], "not named", page); self.assertEqual(self.state(), "One step missing")
+        self.assertEqual(self.see('<p>Northmoor Bank buys</p><a class="b" href="https://www.northmoor.example/news">x</a>')["state"], "named"); self.assertEqual(self.state(), "Ready")
+
+    def test_without_a_known_website_or_with_two_companies_a_person_decides(self):
+        good = '<p>Northmoor Bank</p><a href="https://northmoor.example">x</a>'
+        self.d.execute("update signals set how = 'Two companies in the headline, the first one taken', sure = 'check'"); self.assertIsNone(self.see(good)); self.assertEqual(checker.stuck(self.d), {"two companies in the headline": 1})
+        self.d.execute("update signals set how = 'Name in the headline'"); self.d.execute("update accounts set website = ''"); self.assertEqual(self.see(good)["state"], "not named")
+
+    def test_a_headline_nobody_waits_for_is_not_opened(self):
+        self.d.execute("delete from outreach"); self.assertEqual(checker.todo(self.d, DAY, 9), [])
 
 
 class Batches(unittest.TestCase):

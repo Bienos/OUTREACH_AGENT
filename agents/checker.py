@@ -1,5 +1,6 @@
 """Agent helper, the Checker. Opens the links of the signals that came from the sheet, a small share in every run, and writes down whether the page still opens and names the company.
 Companies that wait only because nobody opened their link come first. A page on the company's own website counts as theirs when it also holds the fact.
+A company that the engine found by its name in a headline can be another one with the same name. There the page has to give the full name and lead to the company's own website. Pat chose this on 30 December 2026.
 It changes no signal and uses no AI. What it saw goes into the table 'checks'."""
 import collections
 import concurrent.futures as cf
@@ -89,6 +90,31 @@ def look(web, link: str, names: list[str], site: str = "", fact: str = "") -> tu
     return "not named", LOOKED, ""
 
 
+TWO = "Two companies in the headline"                                                  # how agents/matcher.py says it. Which of the two it is about, no link can tell
+
+
+def sure_of(web, link: str, name: str, site: str) -> tuple[str, str, str]:
+    """The strict check for a company found in a headline: its full name on the page, and a link to its own website or the page itself is there."""
+    if not site:
+        return "not named", "We don't know the website of the company, so nobody can tell which one it is", ""
+    pages = []
+    class Keep:
+        allowed = staticmethod(web.allowed)
+        @staticmethod
+        def get(url):
+            data, r = web.get(url)
+            pages.append((data.decode(r.encoding or "utf8", "replace"), getattr(r, "url", "") or url))
+            return data, r
+    state, why, words = look(Keep, link, [name])
+    if state != "named" or why:                                                        # only the text counts here, not what the page says about itself
+        return (state, why, words) if state != "named" else ("not named", "The name stands only in the description of the page", "")
+    page, there = pages[-1]
+    ours = lambda url: (d := domain(url)) == site or d.endswith("." + site)
+    if ours(there) or any(ours(x) for x in re.findall(r"""<a\b[^>]*?href\s*=\s*["'](https?://[^"']+)""", page, re.I)):
+        return "named", "The full name and a link to the company's own website", words
+    return "not named", "The name is there, but no link to the company's own website", ""
+
+
 def waiting(db) -> set[int]:
     """Signals whose company waits only for somebody to open the link, or for that first."""
     out = set()
@@ -102,14 +128,20 @@ def waiting(db) -> set[int]:
 def stuck(db) -> dict:
     """What the Checker saw for the companies that still wait for their link. Only counts."""
     ids, seen = waiting(db), {r[0]: r[1] for r in db.execute("select signal_id, state from checks")}
-    return dict(collections.Counter(seen.get(i, "not opened yet") for i in ids).most_common())
+    rows = {r["id"]: r for r in db.execute("select id, link, how, source_id from signals")}
+    def say(i):
+        r = rows.get(i)
+        what = seen.get(i) or ("no link" if not r or not first_link(r["link"]) else "two companies in the headline" if (r["how"] or "").startswith(TWO) else "not opened yet")
+        return what + (", found in a headline" if r and r["source_id"] is not None and what != "two companies in the headline" else "")
+    return dict(collections.Counter(map(say, ids)).most_common())
 
 
 def todo(db, today: dt.date, limit: int) -> list[dict]:
     """Companies that wait for their link first, then the strongest and newest. Only a few per site in one run. A page that did not answer gets three tries, a week apart, or a day when a company waits for it. A site that said no is not asked again."""
     first = waiting(db)
-    rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, d.text, c.state, c.note, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
-                                       "where s.source_id is null and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and c.note = ''))")]
+    rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, s.source_id, s.how, d.text, c.state, c.note, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
+                                       "where (s.source_id is null or s.sure in ('likely', 'check')) and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and c.note = ''))")]
+    rows = [r for r in rows if r["source_id"] is None or (r["id"] in first and not (r["how"] or "").startswith(TWO))]        # a headline is opened only when a company waits for it
     rows = [r for r in rows if r["state"] is None or r["id"] in first or (r["state"] == "no answer" and r["week"])]
     rows.sort(key=lambda r: (r["id"] not in first, -score.points({"short": r["signal"], "date": r["published"]}, today)["points"], r["id"]))
     sites, out = collections.Counter(), []
@@ -133,7 +165,7 @@ def run(db, limit=None, web=None, today=None, workers=12) -> dict:
         return {"checker": "nothing left to check"}
     run_id = store.start(db, "checker")
     with cf.ThreadPoolExecutor(workers) as ex:
-        jobs = {ex.submit(look, web, r["link"], [r["name"], *json.loads(r["aliases"] or "[]")], domain(r["website"] or ""), r["text"] or r["title"]): r for r in rows}
+        jobs = {ex.submit(sure_of, web, r["link"], r["name"], domain(r["website"] or "")) if r["source_id"] is not None else ex.submit(look, web, r["link"], [r["name"], *json.loads(r["aliases"] or "[]")], domain(r["website"] or ""), r["text"] or r["title"]): r for r in rows}
         for f in cf.as_completed(jobs):
             state, why, words = f.result()
             with db:
