@@ -2,6 +2,8 @@
   "about": "The logos of companies on the company pages. They come from the company's own website and from nowhere else. A company without one shows its first letters.",
   "per_run": 60,
   "about_per_run": "The most companies in one hourly run. 0 is off.",
+  "stores_without_rules": true,
+  "about_stores_without_rules": "Pat allowed this on 30 December 2026. Website builders such as Framer and Webflow keep the pictures of a site in a store that has no robots.txt and answers 403 when asked for it. true: a picture there is loaded when the company's own page names it as its sign. A no that is written in a robots.txt always counts, and so does a no to the picture itself. false: such pictures are left out.",
   "tries": 5,
   "about_tries": "The most pictures that are tried on one website.",
   "biggest_kb": 120,

@@ -79,7 +79,7 @@ def find(web, site: str) -> tuple[str, str, bytes, str]:
         return "none", f"The website leads to {domain(there) or 'a shared site'}"[:120], b"", ""
     for link in signs(page[0].decode("utf8", "replace"), there)[:CFG["tries"]]:
         try:
-            if not web.allowed(link):
+            if not web.allowed(link) and not (CFG["stores_without_rules"] and web.no_rules(link)):
                 continue
             data = web.get(link)[0]
         except Refused as e:
@@ -88,14 +88,15 @@ def find(web, site: str) -> tuple[str, str, bytes, str]:
             continue
         if len(data) <= CFG["biggest_kb"] * 1000 and kind(data):
             return "found", link[:500], data, kind(data)
-    return "none", "No sign that we can show", b"", ""
+    return "none", "No picture that we can show", b"", ""
 
 
 def todo(db, limit: int) -> list[tuple[str, str]]:
-    """Companies with a signal and a website, the highest score first. A new website is looked at again. No answer gets three tries, and a site without a sign one more look after a while. A site that said no is not asked again."""
+    """Companies with a signal and a website, the highest score first. A new website is looked at again. No answer gets three tries, and a site without a sign one more look after a while. A site that said no is not asked again.
+    'No sign that we can show' was the note before 30 December 2026, when pictures in a store without rules were left out: those are looked at once more at once."""
     days = f"datetime('now', '-{int(CFG['again_days']) * 1440} minutes')"
     return [(r[0], r[1]) for r in db.execute(f"""select a.id, a.website from accounts a join lines l on l.account_id = a.id left join logos g on g.account_id = a.id
-      where l.signals > 0 and a.website <> '' and (g.account_id is null or g.site <> a.website or (g.state in ('no answer', 'none') and g.tries < 3 and g.at < {days}))
+      where l.signals > 0 and a.website <> '' and (g.account_id is null or g.site <> a.website or (g.state in ('no answer', 'none') and g.tries < 3 and g.at < {days}) or g.note = 'No sign that we can show')
       order by case when g.account_id is null then 0 else 1 end, l.score is null, l.score desc, a.id limit ?""", (limit,))]
 
 
