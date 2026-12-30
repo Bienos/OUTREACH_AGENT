@@ -68,6 +68,6 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - A weak signal that nobody opened waits for its link now, so the Checker opens it. Before, it waited for a better reason and nobody ever opened it.
 - A company whose reason is too old stands under Not now and comes back with a new reason. Every second run of the Scout looks for one by name, within the same budget.
 - A link that proved nothing: the page of a second source is opened too. After 14 days without proof (`link_days` in `config/scoring.json`) the signal is no reason any more. Right on the company page brings it back.
-- The weekly places of the Approver follow who was really written to. Texts for LinkedIn wait 21 days, and Messages says how many to do today (`linkedin_per_day`).
+- The weekly places of the Approver follow who was really written to. Texts for LinkedIn wait 21 days. LinkedIn has no weekly limit any more (`linkedin_per_week` in `config/approve.json`), email keeps 35.
 - Each sentence of a quote may stand by itself on the page (Scout).
 - **Still to do, with Pat:** look at 10 people the Finder brought, then decide on `approve_by_itself`. Email addresses for Ready people in the UK and Sweden, 5 lemlist credits each. Start the campaigns after a test with his own address.

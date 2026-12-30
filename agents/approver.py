@@ -28,7 +28,8 @@ def people(db, today: dt.date | None = None) -> dict:
     for r in db.execute(f"""select o.account_id, o.person, o.line from outreach o left join decisions d on d.account_id = o.account_id
       where o.state = 'Ready' and o.person <> ''{wait} and (d.account_id is null or (d.note = ? and d.decision = 'approve' and d.person <> o.person)) order by o.score desc, o.account_id""", (MARK,)).fetchall():
         w = way(r)
-        if done[w] + n[w] >= CFG["people_per_week"]:
+        most = CFG["linkedin_per_week"] if w == "linkedin" else CFG["people_per_week"]
+        if done[w] + n[w] >= most and (w == "email" or most):                              # 0 is no limit, only for LinkedIn
             later += 1
         else:
             n[w] += closer.decide(db, r["account_id"], r["person"], "approve", MARK)

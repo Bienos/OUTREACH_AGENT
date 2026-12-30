@@ -249,13 +249,19 @@ class ByItself(Base):
         line = json.dumps({"person": {"name": "Bo", "country": "Norway", "linkedin": "https://www.linkedin.com/in/bo"}, "country": "Norway"})
         for i in ("A2", "A3"): self.d.execute("insert or ignore into accounts(id, name) values (?, ?)", (i, i)); self.d.execute("insert into outreach(account_id, state, score, person, line) values (?, 'Ready', 99, 'X', ?)", (i, line))
         ask = lambda: approver.people(self.d, DAY)
-        with mock.patch.dict(approver.CFG, people_per_week=1):
+        with mock.patch.dict(approver.CFG, people_per_week=1, linkedin_per_week=1):
             self.assertEqual(ask()["people"], 2); self.d.execute("update decisions set at = '2026-11-01 10:00:00'")
             self.assertEqual((ask()["people"], ask()["wait for next week"]), (0, 1))                       # approved long ago, but nobody wrote: the place is still taken
             self.d.execute("insert into messages(account_id, person, route, state, sent_at) values ('A2', 'X', 'linkedin', 'by hand', ?)", (DAY.isoformat(),)); self.assertEqual(ask()["people"], 0)
             self.d.execute("update messages set sent_at = '2026-11-02'"); self.assertEqual(ask()["people"], 1)                       # written to more than a week ago
             self.d.execute("insert into messages(account_id, person, route, state, note) values ('A3', 'X', 'linkedin', 'old', ?)", (writer.TOO_LONG,))
             self.d.execute("insert or ignore into accounts(id, name) values ('A4', 'A4')"); self.d.execute("insert into outreach(account_id, state, score, person, line) values ('A4', 'Ready', 99, 'X', ?)", (line,)); self.assertEqual(ask()["people"], 1)
+
+    def test_linkedin_has_no_limit_and_email_keeps_its_own(self):
+        line = json.dumps({"person": {"name": "Bo", "country": "Norway", "linkedin": "https://www.linkedin.com/in/bo"}, "country": "Norway"})
+        for n in range(50): self.d.execute("insert into outreach(account_id, state, score, person, line) values (?, 'Ready', 99, 'X', ?)", (f"L{n}", line))
+        self.assertEqual(approver.CFG["linkedin_per_week"], 0)
+        with mock.patch.dict(approver.CFG, people_per_week=0): r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["by email"], r["wait for next week"]), (50, 0, 1))
 
     def test_linkedin_people_do_not_use_up_the_places_for_email(self):
         with mock.patch.dict(approver.CFG, people_per_week=1):
