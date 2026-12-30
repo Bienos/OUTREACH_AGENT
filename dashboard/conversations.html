@@ -10,7 +10,10 @@
 .know{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 14px;margin:14px 0 0;font-size:15px;overflow-wrap:anywhere}.know dt{font-weight:700;color:var(--navy)}.know dd{margin:0}
 .back{display:none}
 .one1{padding:22px 26px 26px}.one1 h3{font-size:22px}.one1 header{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.chat{display:grid;gap:12px;margin:18px 0 22px}.chat div{max-width:78%;padding:12px 16px;overflow-wrap:anywhere;white-space:pre-wrap;color:var(--navy)}.chat small{display:block;font-size:13px;color:var(--text);margin-bottom:2px}.chat .us{justify-self:end;background:var(--blue-tint)}.chat .them{justify-self:start;background:var(--pink-tint);font-size:17px;line-height:1.45}.chat .rest{display:block;margin-top:14px;font:13px/1.45 var(--body);color:var(--text)}.chat .letter{padding:0;background:var(--white);box-shadow:0 0 0 1px var(--edge)}.chat .letter>small{margin:0;padding:10px 16px;background:var(--pink-tint)}.chat .page{max-width:none;padding:14px 16px 16px;overflow-x:auto;contain:content;white-space:normal;color:#222}.older{margin:14px 0 0}.older .chat{margin:12px 0 0}
+.chat{display:grid;gap:22px;margin:16px 0 22px;padding:22px 24px 26px;background:var(--blue-tint)}.msg{display:grid;gap:6px;min-width:0;max-width:min(660px,86%);justify-self:start}.msg.us{justify-self:end}.msg>small{display:flex;flex-wrap:wrap;gap:0 10px;font-size:14px;color:var(--text)}.msg>small b{color:var(--navy)}.us>small{justify-content:flex-end}
+.bub{padding:15px 20px 17px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:16px;line-height:1.5}.us>.bub{background:var(--navy);color:var(--white)}.them>.bub{background:var(--white);color:var(--navy);box-shadow:inset 4px 0 var(--pink),0 0 0 1px var(--edge);padding-left:24px}.bub .rest{display:block;margin-top:14px;font:13px/1.45 var(--body);color:var(--text)}.them>.page{zoom:1.2;overflow-x:auto;contain:content;white-space:normal;color:#222}
+.about{margin-top:20px;max-width:none;overflow-wrap:anywhere}.about b{color:var(--navy)}.older{margin:14px 0 0}.older .chat{margin:8px 0 0}.older+.chat{margin-top:8px}.act2{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}.act2 form{margin:0}
+.names .plain li{grid-template-columns:minmax(0,1fr)}.names .plain li>button:not(.tick2){padding-left:18px}.names .firm{font-weight:400}
 .draft{border:2px solid var(--navy);padding:16px 18px}.draft>b{color:var(--navy);font-size:17px}.draft pre{font:16px/1.5 var(--body);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--navy);margin:10px 0 0}
 .pen{border:2px solid var(--navy);padding:18px 20px 20px}.pen>b{display:block;color:var(--navy);font-size:17px}.pen textarea{min-height:190px;font:15px/1.5 Arial,Helvetica,sans-serif}.pen label{font-size:14px;font-weight:700;color:var(--navy)}
 .help{margin:14px 0 16px;padding:14px 16px;background:var(--pink-tint)}.help .line2{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:10px 12px;align-items:end}.help input,.help select{width:100%;height:44px;margin-top:4px}.help .mini{height:44px;padding:0 18px;font-size:15px}.wishes{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}.wishes button{font:14px/1.3 var(--body);padding:6px 10px;border:1px solid var(--line);background:var(--white);color:var(--navy);cursor:pointer}.wishes button:hover{border-color:var(--navy)}
@@ -25,11 +28,12 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--navy);font-weight:700
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;margin-top:18px;padding-bottom:14px}.board>div{background:var(--blue-tint);border-top:4px solid var(--navy);padding:14px 12px}section:nth-child(even) .board>div{background:var(--white)}.board h3{display:flex;justify-content:space-between;font-size:16px}.board h3+small{display:block;font-size:13px;line-height:1.35;min-height:54px;margin:4px 0 10px}.board details{margin:0 0 8px;background:var(--white);box-shadow:0 0 0 1px var(--edge)}.board summary{padding:10px 12px;font-size:15px;line-height:1.3;list-style:none}.board summary small{display:block;font-weight:400;font-size:14px;color:var(--text)}.board .due{box-shadow:inset 4px 0 var(--orange),2px 2px 14px #00000014}.board form{display:grid;gap:8px;padding:0 12px 12px}.board input,.board select{height:40px;margin:0}
 .none{padding:34px 26px;font-size:17px;color:var(--navy)}
 @media(min-width:901px) and (max-width:1330px){.inbox{grid-template-columns:280px minmax(0,1fr)}.names{top:126px;max-height:calc(100vh - 126px)}}
-@media(max-width:900px){.inbox{grid-template-columns:minmax(0,1fr)}.names{position:static;border-right:0;max-height:none;overflow:visible}.inbox>.talk{display:none}.inbox.reading>.names{display:none}.inbox.reading>.talk{display:block}.back{display:inline-block;margin:16px 16px 0;padding:12px 16px;font-size:15px}.chat div{max-width:94%}.meet>li{grid-template-columns:minmax(0,1fr)}.one1{padding:18px 16px}.pen{padding:14px 14px 16px}.help .line2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.inbox{grid-template-columns:minmax(0,1fr)}.names{position:static;border-right:0;max-height:none;overflow:visible}.inbox>.talk{display:none}.inbox.reading>.names{display:none}.inbox.reading>.talk{display:block}.back{display:inline-block;margin:16px 16px 0;padding:12px 16px;font-size:15px}.chat{margin-inline:-16px;padding:18px 16px 22px}.msg{max-width:94%}.meet>li{grid-template-columns:minmax(0,1fr)}.one1{padding:18px 16px}.pen{padding:14px 14px 16px}.help .line2{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section id="list"><div class="in">
   <div class="tabs" role="tablist" aria-label="Talk" id="tabs"></div>
   <div id="p-answers" role="tabpanel"></div>
+  <div id="p-answered" role="tabpanel" hidden></div>
   <div id="p-meetings" role="tabpanel" hidden></div>
   <div id="p-dates" role="tabpanel" hidden></div>
 </div></section>
@@ -48,8 +52,8 @@ const planned = D.meetings.filter(m => m.state === 'booked'), door = ['meeting',
 const place = r => door.includes(r.kind) || r.kind === 'way in' ? 0 : r.kind === 'read' || r.kind === 'stop' || (r.kind !== 'away' && r.gist.includes('?')) ? 1 : 2, many = i => D.replies.filter(r => place(r) === i).length;
 head(D.open ? `${fmt(D.open)} ${D.open === 1 ? 'answer' : 'answers'} to go through` : 'No open answers', `${D.open && D.open === D.replies.length ? `${[[many(0), 'to do today'], [many(1), 'to read'], [many(2), 'said no for now']].filter(x => x[0]).map(x => x.join(' ')).join(', ')}. Tick a name when you are done with it. ` : ''}The whole conversation as it stands in lemlist${D.read_at ? `, read ${stamp(D.read_at)}` : ''}. When you answer in lemlist, it moves to Answered by itself.`);
 
-// three views, one at a time. The address and the browser remember which one
-const V = {answers: ['Answers', D.open], meetings: ['Meetings', planned.length], dates: ['Next dates', D.due]};
+// four views, one at a time. The address and the browser remember which one
+const V = {answers: ['To answer', D.open], answered: ['Answered', D.done.length], meetings: ['Meetings', planned.length], dates: ['Next dates', D.due]};
 const show = (id, keep = true) => { for (const k in V) { $('p-' + k).hidden = k !== id; $('t-' + k).setAttribute('aria-selected', String(k === id)); } if (keep) try { sessionStorage.setItem('talk', id); } catch {} };
 $('tabs').append(...Object.entries(V).map(([k, [t, n]]) => { const b = el('button', {type: 'button', role: 'tab', id: 't-' + k, 'aria-controls': 'p-' + k}, t, el('em', {}, fmt(n))); b.addEventListener('click', () => show(k)); return b; }));
 
@@ -90,31 +94,43 @@ const pen = (r, todo) => {
   if (!send) box.append(el('p', {style: 'font-size:14px;margin-top:10px'}, r.kind === 'stop' ? 'They asked us to stop, so nothing can be sent from here.' : r.channel !== 'Email' ? `Send this one in ${r.channel} yourself.` : 'Sending from here is not connected yet. Copy the text and answer in lemlist.'));
   return box;
 };
-const said = (r, w) => { const own = w.side === 'them' && w.said ? w.said : w.text, rest = w.text.slice(w.text.indexOf(own) + own.length).trim();
-  const top = el('small', {}, `${w.side === 'us' ? 'You' : r.first || 'They'}, ${short(when(w.at)[0])}, ${when(w.at)[1]}${w.subject ? `: ${w.subject}` : ''}`);
-  return w.page ? el('div', {class: w.side + ' letter'}, top, looks(w.page, {class: 'page'})) : el('div', {class: w.side}, top, own || 'No text.', rest ? el('span', {class: 'rest'}, rest) : ''); };
+// what we wrote stands on the right in navy, what they wrote on the left in white. The subject stands once above them
+const bare = t => (t || '').replace(/^((re|aw|wg|sv|vs|odp|fwd?)\s*:\s*)+/i, ''), about = r => bare((r.thread.length ? r.thread : r.wrote).map(w => w.subject).find(Boolean));
+const said = (r, w) => { const us = w.side === 'us', own = !us && w.said ? w.said : w.text, rest = w.text.slice(w.text.indexOf(own) + own.length).trim(), at = w.at.length > 10 ? `${short(when(w.at)[0])}, ${when(w.at)[1]}` : short(w.at), other = w.subject && bare(w.subject) !== about(r);
+  return el('div', {class: 'msg ' + w.side}, el('small', {}, el('b', {}, us ? 'You' : r.first || 'They'), el('time', {}, at), other ? el('span', {}, `Subject: ${w.subject}`) : ''),
+    w.page ? looks(w.page, {class: 'bub page'}) : el('div', {class: 'bub'}, own || 'No text.', rest ? el('span', {class: 'rest'}, rest) : '')); };
+// their newest message and the one it answers stay open, the ones before are one press away
+const chat = r => { const all = r.thread.length ? r.thread : [...r.wrote.map(w => ({side: 'us', at: w.at, subject: w.subject, text: w.text})), {side: 'them', at: r.at, text: r.text || r.preview || 'No text came with it. Open it in lemlist.'}];
+  const cut = r.thread.length ? Math.max(0, all.map(w => w.side).lastIndexOf('them') - 1) : 0, box = ws => el('div', {class: 'chat'}, ...ws.map(w => said(r, w)));
+  return [about(r) ? el('p', {class: 'about'}, el('b', {}, 'Subject: '), about(r)) : '', cut ? el('details', {class: 'older'}, el('summary', {}, cut === 1 ? '1 earlier message' : `${fmt(cut)} earlier messages`), box(all.slice(0, cut))) : '', box(all.slice(cut))]; };
+const top1 = (r, ...right) => el('header', {}, el('div', {}, el('h3', {}, name(r)), r.title ? el('div', {}, r.title) : '', el('div', {}, firm(r), r.country ? `${r.company ? ', ' : ''}${r.country}` : '')), el('div', {class: 'act2'}, chip(tone(r.kind), K[r.kind][0]), ...right));
+const facts = r => el('dl', {class: 'know'}, ...[['Answered', `${day(when(r.at)[0])}, ${when(r.at)[1]}, by ${r.channel === 'Email' ? 'email' : r.channel}`], ['Contact', r.email || r.linkedin ? el('span', {}, r.email, r.email && r.linkedin ? ' · ' : '', r.linkedin ? link(r.linkedin, 'LinkedIn profile') : '') : ''], ['Campaign', r.campaign], ['Why we wrote', r.signal.happened ? el('span', {}, link(r.signal.link, r.signal.happened), r.signal.date ? ` (${short(r.signal.date)})` : '') : ''], ['Company now', r.talk ? `${r.talk}${next(r) && r.talk !== 'Never again' ? `. ${next(r)}` : ''}` : ''], ['How it ended', r.state === 'done' ? r.note : '']].filter(x => x[1]).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
 const next = r => r.talk === 'Resting' && r.next_at ? `Back on ${short(r.next_at)}` : r.talk === 'Never again' ? 'Never again' : r.talk && r.next_at ? `Next step ${short(r.next_at)}` : '';
 const talk = r => {
-  const [kind, todo] = K[r.kind], box = el('div', {}), at = {account: r.account_id};
+  const todo = K[r.kind][1], box = el('div', {}), at = {account: r.account_id};
   const open = what => box.replaceChildren(what), press = (t, make, cls = '') => { const b = save(t, {type: 'button', class: 'mini ' + cls}); b.addEventListener('click', () => open(el('div', {class: 'drop'}, make()))); return b; };
   const meet = () => form({do: 'meet', ...at, name: name(r)}, L('Day', el('input', {name: 'day', type: 'date', required: ''})), L('Time and time zone', el('input', {name: 'clock', maxlength: '40', placeholder: '14:00 London'})), save('Save the meeting', {class: 'mini yes'}));
   const rest = () => form({do: 'talk', ...at, state: 'Resting'}, L('Come back on', el('input', {name: 'next_at', type: 'date', required: '', value: later(r, 60)})), L('Why, in their words', el('input', {name: 'why', maxlength: '500'})), save('Save the date', {class: 'mini yes'}));
   const fix = () => form({do: 'reply', id: r.id}, L('The whole answer', area('text', r.text, 'Paste the answer here.'), 'wide'), L('What kind of answer is it?', pick('kind', Object.entries(K).map(([k, v]) => [k, v[0]]), r.kind)), L('Your note', el('input', {name: 'note', value: r.note, maxlength: '1000'})), save('Save', {class: 'mini yes'}));
-  const cutAt = Math.max(0, r.thread.map(w => w.side).lastIndexOf('them') - 1), before = r.thread.slice(0, cutAt);      // their newest message and the one it answers stay open
   return el('div', {class: 'one1'},
-    el('header', {}, el('div', {}, el('h3', {}, name(r)), r.title ? el('div', {}, r.title) : '', el('div', {}, firm(r), r.country ? `${r.company ? ', ' : ''}${r.country}` : '')), chip(tone(r.kind), kind)),
-    el('dl', {class: 'know'}, ...[['Answered', `${day(when(r.at)[0])}, ${when(r.at)[1]}, by ${r.channel === 'Email' ? 'email' : r.channel}`], ['Contact', r.email || r.linkedin ? el('span', {}, r.email, r.email && r.linkedin ? ' · ' : '', r.linkedin ? link(r.linkedin, 'LinkedIn profile') : '') : ''], ['Campaign', r.campaign], ['Why we wrote', r.signal.happened ? el('span', {}, link(r.signal.link, r.signal.happened), r.signal.date ? ` (${short(r.signal.date)})` : '') : ''], ['Company now', r.talk ? `${r.talk}${next(r) && r.talk !== 'Never again' ? `. ${next(r)}` : ''}` : '']].filter(x => x[1]).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
-    before.length ? el('details', {class: 'older'}, el('summary', {}, before.length === 1 ? '1 earlier message' : `${fmt(before.length)} earlier messages`), el('div', {class: 'chat'}, ...before.map(w => said(r, w)))) : '',
-    el('div', {class: 'chat'}, ...(r.thread.length ? r.thread.slice(cutAt).map(w => said(r, w)) : [...r.wrote.map(w => el('div', {class: 'us'}, el('small', {}, `You, ${short(w.at)}${w.subject ? `: ${w.subject}` : ''}`), w.text)), el('div', {class: 'them'}, el('small', {}, `${r.first || 'They'}, ${ago(r.at)}`), r.text || r.preview || 'No text came with it. Open it in lemlist.')])),
+    top1(r), facts(r), ...chat(r),
     r.inside.length ? el('div', {class: 'warn'}, el('b', {}, r.kind === 'stop' ? 'Do this in lemlist now: block this person, and pause everyone there' : 'Pause these colleagues in lemlist, or they get the next email'), el('ul', {}, ...r.inside.map(x => el('li', {}, x)))) : r.kind === 'stop' ? el('div', {class: 'warn'}, 'Block this person in lemlist too. This tool may not change lemlist.') : '',
     r.known ? '' : el('div', {class: 'warn'}, 'We don’t know this company, so a meeting or a date can’t be saved here.'),
     r.kind === 'stop' ? el('div', {class: 'draft'}, el('b', {}, todo)) : pen(r, todo),
     el('div', {class: 'go3'}, form({do: 'reply', id: r.id, text: r.text, kind: r.kind, note: r.note}, save(D.pen.send ? 'I answered somewhere else' : 'I answered', {class: 'mini' + (D.pen.send ? '' : ' yes'), name: 'done', value: '1'})), r.known ? press('They want to meet', meet) : '', r.known ? press('Come back later', rest) : '', press(r.text ? 'It is another kind of answer' : 'Paste the whole answer', fix)), box);
 };
+// a list of names and the one conversation that is open. On a phone the two take turns
+const reader = (all, draw, key, time, state) => { const right = el('div', {class: 'talk'}), inbox = el('div', {class: 'inbox'});
+  const btn = new Map(all.map(r => [r, el('button', {type: 'button'}, el('b', {}, name(r)), el('time', {}, time(r)), el('span', {class: 'firm'}, [r.title, r.company || (r.first || r.last ? r.email : ''), r.country].filter(Boolean).join(', ')), el('span', {class: 'gist'}, r.gist || 'No text came with it.'), el('span', {class: 'state'}, chip(tone(r.kind), K[r.kind][0]), state(r)))]));
+  const back = r => { const b = save('← All answers', {type: 'button', class: 'mini back'}); b.addEventListener('click', () => { inbox.classList.remove('reading'); btn.get(r).focus(); btn.get(r).scrollIntoView({block: 'center'}); }); return b; };
+  const open = r => { btn.forEach((b, x) => x === r ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); right.replaceChildren(back(r), draw(r)); try { sessionStorage.setItem(key, r.id); } catch {} };
+  btn.forEach((b, r) => b.addEventListener('click', () => { open(r); inbox.classList.add('reading'); if (inbox.getBoundingClientRect().top < 0) inbox.scrollIntoView(); }));
+  let last = ''; try { last = sessionStorage.getItem(key); } catch {}
+  open(all.find(r => r.id === last) || all[0]);
+  return {right, inbox, btn, open}; };
 if (D.replies.length) {
   const groups = ['To do today', 'Read and decide', 'No for now'].map((t, i) => [t, D.replies.filter(r => place(r) === i)]).filter(g => g[1].length);
-  const all = groups.flatMap(g => g[1]), right = el('div', {class: 'talk'}), inbox = el('div', {class: 'inbox'});
-  const btn = new Map(all.map(r => [r, el('button', {type: 'button'}, el('b', {}, name(r)), el('time', {}, ago(r.at)), el('span', {class: 'firm'}, [r.title, r.company || r.email, r.country].filter(Boolean).join(' · ')), el('span', {class: 'gist'}, r.gist || 'No text came with it.'), el('span', {class: 'state'}, chip(tone(r.kind), K[r.kind][0]), next(r)))]));
+  const all = groups.flatMap(g => g[1]), {right, inbox, btn, open} = reader(all, talk, 'answer', r => ago(r.at), next);
   // a tick takes a name off the list, and back again. It changes nothing in lemlist
   const row = new Map(all.map(r => [r, el('li', {}, btn.get(r))])), total = $('t-answers').querySelector('em'), ticked = new Set(), sums = [];
   const title = n => n ? `${fmt(n)} ${n === 1 ? 'answer' : 'answers'} to go through` : 'No open answers', count = () => { const n = D.open - ticked.size; total.textContent = fmt(n); $('head').querySelector('h1').textContent = title(n); sums.forEach(f => f()); window.PAGE?.marks?.({...PAGE.counts, talk: n}); };
@@ -126,21 +142,22 @@ if (D.replies.length) {
   const nextOf = r => { const i = all.indexOf(r); return [...all.slice(i + 1), ...all.slice(0, i)].find(x => !ticked.has(x)); };
   row.forEach((li, r) => { const b = el('button', {type: 'button', class: 'tick2', 'aria-pressed': 'false', 'aria-label': `Done with ${name(r)}`, title: 'Done with it'}); b.addEventListener('click', async () => { const now = btn.get(r).hasAttribute('aria-current'); if (await tick([r], ticked.has(r)) && ticked.has(r) && now) { const n = nextOf(r); if (n) open(n); } }); li.prepend(b); });
   const top = (t, rs) => { const n = el('span', {}), left = () => rs.filter(r => !ticked.has(r)), b = t === 'No for now' && rs.length > 1 ? el('button', {type: 'button', class: 'all'}) : ''; sums.push(() => { n.textContent = fmt(left().length); if (b) { b.textContent = left().length ? 'Tick all' : 'Take all back'; } }); if (b) b.addEventListener('click', () => left().length ? tick(left()) : tick(rs, true)); return el('h3', {}, t, b, n); };
-  // on a phone the list and the conversation take turns
-  const back = r => { const b = save('← All answers', {type: 'button', class: 'mini back'}); b.addEventListener('click', () => { inbox.classList.remove('reading'); btn.get(r).focus(); btn.get(r).scrollIntoView({block: 'center'}); }); return b; };
-  const open = r => { btn.forEach((b, x) => x === r ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); right.replaceChildren(back(r), talk(r)); try { sessionStorage.setItem('answer', r.id); } catch {} };
-  btn.forEach((b, r) => b.addEventListener('click', () => { open(r); inbox.classList.add('reading'); if (inbox.getBoundingClientRect().top < 0) inbox.scrollIntoView(); }));
   inbox.append(el('nav', {class: 'names', 'aria-label': 'Answers'}, ...groups.flatMap(([t, rs]) => [top(t, rs), el('ul', {}, ...rs.map(r => row.get(r)))]), fault), right); count();
   $('p-answers').append(inbox);
-  let last = ''; try { last = sessionStorage.getItem('answer'); } catch {}
-  open(all.find(r => r.id === last) || all[0]);
 } else $('p-answers').append(el('div', {class: 'inbox', style: 'display:block;min-height:0'}, el('p', {class: 'none'}, 'No open answers. The engine looks into lemlist every hour and puts new ones here. On LinkedIn only answers to connected Linked Helper campaigns come here by themselves. Note the others in “Next dates”.')));
 if (D.pen.send) {
   $('p-answers').append(el('details', {}, el('summary', {}, D.signature ? D.signature_from ? 'Your signature for replies, taken from your lemlist campaigns' : 'Your signature for replies' : 'Add your signature for replies'), el('p', {}, D.signature_from ? 'It stands under every reply by itself. The engine reads it from your newest running campaign that has one, so a change there arrives here too. To use another one, change it here and save.' : 'The engine takes it from your running lemlist campaigns by itself. Or open an email that you sent, copy the signature there with its fonts and links, and paste it here. Replies then end exactly like that email.'), signer('signature', D.signature, 'Your signature')));
 }
-if (D.done.length) $('p-answers').append(el('details', {}, el('summary', {}, `Answered already (${fmt(D.done.length)})`), el('table', {class: 'cards'}, el('tbody', {}, ...D.done.map(r => el('tr', {}, el('td', {}, el('b', {}, name(r)), el('small', {}, firm(r))), el('td', {}, K[r.kind][0], r.note ? el('small', {}, r.note) : ''), el('td', {}, short(r.at)), el('td', {}, form({do: 'tick', ids: r.id, undo: '1'}, save('Back to the list'))), el('td', {}, r.thread.length ? el('details', {}, el('summary', {}, 'Read it'), el('div', {class: 'chat'}, ...r.thread.map(w => said(r, w)))) : '')))))));
+// 2. answered: finished conversations by month. Nothing to do here, so the whole space belongs to the words
+const again = r => { const f = form({do: 'tick', ids: r.id, undo: '1'}, save('Open it again', {title: 'It goes back to “To answer”'})); f.addEventListener('submit', () => { try { sessionStorage.setItem('talk', 'answers'); sessionStorage.setItem('answer', r.id); } catch {} }); return f; };
+if (D.done.length) {
+  const months = new Map(); D.done.forEach(r => { const m = `${M[+r.at.slice(5, 7) - 1]} ${r.at.slice(0, 4)}`; months.set(m, [...months.get(m) || [], r]); });
+  const {right, inbox, btn} = reader(D.done, r => el('div', {class: 'one1'}, top1(r, again(r)), ...chat(r), facts(r)), 'answered', r => short(r.at).slice(0, -5), r => r.note);
+  inbox.append(el('nav', {class: 'names', 'aria-label': 'Answered'}, ...[...months].flatMap(([m, rs]) => [el('h3', {}, m, el('span', {}, fmt(rs.length))), el('ul', {class: 'plain'}, ...rs.map(r => el('li', {}, btn.get(r))))])), right);
+  $('p-answered').append(inbox);
+} else $('p-answered').append(el('div', {class: 'inbox', style: 'display:block'}, el('p', {class: 'none'}, 'Nothing here yet. An answer moves here when you reply to it or tick it off.')));
 
-// 2. meetings
+// 3. meetings
 const firms = [['', 'Choose a company'], ...D.firms], S = {booked: 'Planned', held: 'We met', missed: 'Nobody came', cancelled: 'Cancelled'};
 const block = (t, x) => el('details', {}, el('summary', {}, t), el('pre', {}, x), copy(x));
 const card = m => { const p = m.prep, li = (t, xs) => xs.length ? [el('dt', {}, t), el('dd', {}, el('ul', {}, ...xs.map(x => el('li', {}, x))))] : [];
@@ -152,7 +169,7 @@ const card = m => { const p = m.prep, li = (t, xs) => xs.length ? [el('dt', {}, 
 $('p-meetings').append(D.meetings.length ? el('ul', {class: 'meet'}, ...[...planned].sort((a, b) => a.day < b.day ? -1 : 1).map(card), ...D.meetings.filter(m => m.state !== 'booked').map(card)) : el('p', {class: 'none'}, 'No meetings yet. Press “They want to meet” in an answer, or add one here.'),
   el('details', D.meetings.length ? {} : {open: ''}, el('summary', {}, 'Add a meeting by hand'), el('div', {class: 'drop'}, form({do: 'meet'}, L('Company', pick('account', firms, '')), L('With', el('input', {name: 'name', maxlength: '200', required: ''})), L('Day', el('input', {name: 'day', type: 'date', required: ''})), L('Time and time zone', el('input', {name: 'clock', maxlength: '40', placeholder: '14:00 London'})), save('Add the meeting', {class: 'mini yes'})))));
 
-// 3. every company stands in one column, with its next date
+// 4. every company stands in one column, with its next date
 const states = Object.keys(D.states), move = t => form({do: 'talk', account: t.account_id}, pick('state', [...states.map(s => [s, s]), ['free', 'Back to the normal list']], t.state), el('input', {name: 'next_at', type: 'date', value: t.next_at, 'aria-label': 'Next date'}), el('input', {name: 'why', value: t.why, maxlength: '500', 'aria-label': 'Why', placeholder: 'Why'}), save('Save', {class: 'mini yes'}));
 $('p-dates').append(el('p', {style: 'margin-top:16px'}, D.talks.length ? `Every company stands in one place and has one next date. ${D.due ? `${fmt(D.due)} ${D.due === 1 ? 'date is' : 'dates are'} here, marked in orange.` : 'No date is due today.'} Press a company to move it.` : 'Nothing yet. The first message or answer puts a company here.'),
   D.talks.length ? el('div', {class: 'board', tabindex: '0', 'aria-label': 'Companies by state'}, ...states.map(s => { const T = D.talks.filter(t => t.state === s); return el('div', {}, el('h3', {}, s, el('span', {}, fmt(T.length))), el('small', {}, D.states[s]), ...T.slice(0, 30).map(t => el('details', t.due ? {class: 'due'} : {}, el('summary', {}, t.company, el('small', {}, t.next_at ? `${t.due ? 'Due since' : 'Next'} ${short(t.next_at)}` : 'No date'), t.why ? el('small', {}, t.why) : ''), move(t))), T.length > 30 ? el('small', {}, `And ${fmt(T.length - 30)} more.`) : ''); })) : '',
