@@ -1,0 +1,13 @@
+{
+  "about": "Campaigns from Pat's own words, on the page Your own campaign. He speaks, types or pastes a description, and the AI makes a short plan of it. Pat asked for it on 30 December 2026. The plan decides what we offer and to whom. How we write stays the same for every campaign: config/voice.json and config/messages.json.",
+  "about_reason": "Only companies that are Ready can be taken, so everybody still has a fresh reason, a checked company and a way to reach them. The idea changes the angle and never replaces the reason.",
+  "max_chars": 20000,
+  "min_words": 8,
+  "plans_per_day": 30,
+  "about_plans": "The most plans a day, because each one costs money. With Haiku it is about a cent or less.",
+  "most": 35,
+  "about_most": "How many people can be put into a campaign with one press. The same number as a week in lemlist (per_week in config/lemlist.json).",
+  "lengths": {"name": 60, "why": 400, "we": 300, "job": 300, "avoid": 200},
+  "speech": {"pl-PL": "Polish", "en-GB": "English"},
+  "example": "For example: I want to write to heads of engineering at banks in Sweden and the UK that replace an old system. Many of them test the move by hand. We could build the check that compares the old and the new numbers every night. Don't mention prices."
+}

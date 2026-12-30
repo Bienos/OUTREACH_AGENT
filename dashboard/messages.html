@@ -68,7 +68,7 @@ $('lines').append(...L.rows.map((m, n) => {
   const first = m.way === 'linkedin' || hand(m) ? m.fields.liMessage : m.fields.sigBody1, free = !hand(m) && (edit(m) || m.state === 'approved');
   const turn = free && m.ways.length ? el('form', {method: 'post', action: '/do', style: 'margin:0'}, ...hid({...base(m), do: 'way'})) : '';
   if (turn) turn.append(waysOf(m, P, () => turn.requestSubmit()));
-  const li = el('li', {}, el('div', {class: 'row' + (hand(m) ? ' hand2' : '')}, el('div', {}, opener(m.who, () => rest(m), () => li), el('small', {}, `${m.title}, `, firm(m.account_id, m.company))),
+  const li = el('li', {}, el('div', {class: 'row' + (hand(m) ? ' hand2' : '')}, el('div', {}, opener(m.who, () => rest(m), () => li), el('small', {}, `${m.title}, `, firm(m.account_id, m.company)), m.own ? el('small', {}, `Your campaign: ${m.own}`) : ''),
     el('div', {}, m.way !== 'linkedin' && !hand(m) ? el('b', {}, m.fields.sigSubject) : '', el('small', {class: 'clip'}, first)), turn || el('small', {}, P.ways[m.way].name), el('div', {}, state(m), m.state !== 'sending' && (m.launch_say || m.note) ? el('small', {}, m.waits ? 'Ready. Press Send.' : m.launch_say || m.note) : ''),
     hand(m) ? el('div', {class: 'act'}, m.linkedin === 'invited' ? step(m, 'written', 'Message sent', 'yes') : step(m, 'invited', 'Invited', m.linkedin ? '' : 'yes'), m.linkedin ? '' : step(m, 'helper', 'To Linked Helper')) : ''));
   if (!n && D.tab === 'To read') setTimeout(() => { li.querySelector('.open').click(); li.dataset.open = 'first'; });

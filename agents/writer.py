@@ -41,6 +41,7 @@ What stands in the case file
 - facts: what we know about them. reported_on is the day of the article, not the day it happened. When from_profile is true, do not quote it and do not say you read it.
 - reader: what to write about for somebody in this job, and what they can answer.
 - play: the reason. "we" says what we do for it. "jobs_like" shows how small and concrete an example should be. Fit one to their kind of business, or better, make one that only fits them.
+- campaign: only there when Pat started this campaign with an idea of his own. "why" is his thought. Together with the play it decides what sigBody1 to sigBody4 and liMessage are about. The first email still starts with the fact, and leads from there to his idea. His thought is no fact about this company, so never say that it happened there. When the fact and the idea do not fit together, say so with reason_holds. "avoid" is what he does not want to read.
 - offer: a hint what the job could be about. tone: how direct to be in this country. careful: what to watch out for.
 - us, proof, gifts: all that may be said about The Codest and offered. An empty list means: say nothing of that kind. No client, result, speed, price, seniority or experience that does not stand there.
 - way: when it is linkedin, sigSubject and sigBody1 to sigBody5 are empty strings. When it is email, liMessage is an empty string.
@@ -129,9 +130,9 @@ def earlier(db, c: dict) -> tuple[list, list]:
 
 
 def waiting(db, today: dt.date) -> list[tuple[dict, dict | None]]:
-    """-> [(case, the message that is there already)] for approved people without a fresh set of texts, best score first"""
+    """-> [(case, the message that is there already)] for approved people without a fresh set of texts, those in a campaign of Pat's own first, then the best score"""
     out = []
-    for r in db.execute("select d.account_id, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.decision = 'approve' and o.state = 'Ready' order by o.score desc, d.account_id").fetchall():
+    for r in db.execute("select d.account_id, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person left join idea_people i on i.account_id = d.account_id and i.person = d.person where d.decision = 'approve' and o.state = 'Ready' order by case when i.idea_id is null then 1 else 0 end, o.score desc, d.account_id").fetchall():
         w = company._open(db, r["account_id"], today)                                  # worked out now, not the saved line
         c = message.case(w) if w else None
         if not c or c["person_id"] != r["person"]:

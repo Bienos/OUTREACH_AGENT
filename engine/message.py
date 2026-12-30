@@ -94,8 +94,9 @@ def case(w: dict) -> dict | None:
     more = [s for s in sorted(main + support, key=lambda s: s["date"], reverse=True) if s["id"] != best["id"] and s["proof"] == "Page opened" and s["text"] != best["text"]]
     first, _, last = p["name"].partition(" ")
     team = p["team"] or people.team(p["title"])
+    own = w.get("idea") if (w.get("idea") or {}).get("person") == p["contact_id"] else None          # Pat put this person into a campaign of his own: it decides what we offer, the rules stay
     return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": team, "route": way, "way": w["way"] if w.get("way") in can else can[0], "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
-            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "reader": reader(team), "play": play(w["kind"], team),
+            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "reader": reader(team), "play": {k: own[k] for k in ("we", "jobs_like")} if own else play(w["kind"], team), **({"idea_id": own["id"], "campaign": {k: own[k] for k in ("name", "why", "avoid")}} if own else {}),
             "tone": CFG["countries"].get(p["country"], CFG["countries"]["default"]), "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "us": CFG["us"], "gifts": CFG["gifts"], "proof": CFG["proof"], "rules": CFG["rules"]}
 
 
@@ -106,7 +107,7 @@ def fixed(c: dict) -> dict:
 
 def _all_words(c: dict) -> str:
     f = " ".join(" ".join(x[k] for k in ("text", "exact_words", "more", "reported_on")) for x in c["facts"])
-    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *(c.get("play") or {}).get("jobs_like", []), *c.get("us", []), *c.get("gifts", []), *(t for x in CFG["fixed"].values() for t in x.values()), *c["proof"], CFG["known_words"]])
+    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *(c.get("play") or {}).get("jobs_like", []), (c.get("campaign") or {}).get("why", ""), *c.get("us", []), *c.get("gifts", []), *(t for x in CFG["fixed"].values() for t in x.values()), *c["proof"], CFG["known_words"]])
 
 
 def words(text: str) -> int:

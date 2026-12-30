@@ -7,7 +7,7 @@ import pathlib
 import re
 import urllib.parse as up
 
-from . import committee, enrich, import_sheets, outreach, people, same, score, talks, touches
+from . import committee, enrich, ideas, import_sheets, outreach, people, same, score, talks, touches
 from .dashboard import trust
 from .text import brand, day, domain, first_link, key, plain, slug
 
@@ -524,7 +524,7 @@ def _open(db, account_id: str, today: dt.date) -> dict | None:
     a = d["accounts"].get(account_id)
     if not a:
         return None
-    w = {**work_out(a, d, today), "wrote": d["wrote"], "ids": d["ids"], "logo": logos(db, [account_id]).get(account_id, "")}
+    w = {**work_out(a, d, today), "wrote": d["wrote"], "ids": d["ids"], "logo": logos(db, [account_id]).get(account_id, ""), "idea": ideas.of(db, account_id)}
     who = [*w["everyone"], *(p for s in w["seats"] for p in [*s["people"], *s["more"]])]
     have = faces(db, sorted({profile(p) for p in who if not p["stop"]} - {""}))
     for p in who:

@@ -58,6 +58,9 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Chats on LinkedIn and Sales Navigator that Pat started by hand do not come yet.
 - Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings waits for Pat on Outreach. Then decide with him: `approve_by_itself`, and email addresses, which cost 5 lemlist credits each.
 
+- Campaigns from Pat's own words are built (Your own campaign). Tested with invented companies and a pretend AI, never yet with the real one. **Done when** Pat spoke 3 ideas, the plans needed only light changes, and 7 of the first 10 sets of texts go out with light changes.
+- Not built: a campaign for companies without a signal, and a lemlist campaign of its own for each idea. Ask Pat first.
+
 ## 8. Email addresses and the global sheet: built, the sheet waits for its key
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
 - Adding to the global Google Sheet is built and tested with a pretend sheet, never yet with the real one. To do: the key and the number of the sheet in Render (see README), then look at the first 10 companies in the sheet.

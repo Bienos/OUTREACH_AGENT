@@ -14,6 +14,7 @@
     "finder": {"name": "People search", "what": "Looks on the web for people at one company when you press the button. The search in lemlist uses no AI.", "done": ["asked"], "unit": "click"},
     "reader": {"name": "AI Reader", "what": "Reads news where the rules found no company name.", "done": ["read"], "unit": "text"},
     "replier": {"name": "Reply helper", "what": "Writes a reply on Conversations when you press the button.", "done": ["written"], "unit": "text"},
+    "planner": {"name": "Campaign planner", "what": "Makes a plan of the campaign you describe on Your own campaign.", "done": ["written"], "unit": "plan"},
     "writer": {"name": "Writer", "what": "Writes the texts for one person and compares each sentence with the source.", "done": ["written", "for Pat to read"], "unit": "set of texts"}
   }
 }

@@ -9,7 +9,7 @@
     {"id": "send", "name": "Send", "agents": [["lemlist", "lemlist"]], "question": "Who gets a message now?",
      "engine": "Has everyone with finished texts ready in the box of their campaign. Texts that a check marked are held back and stop nobody else.",
      "you": "Press Send, one click for all of them. The next hourly run puts them into lemlist and launches them.",
-     "pages": [["/sequences", "Campaign boxes"], ["/messages", "Messages"], ["/campaigns", "In lemlist"]],
+     "pages": [["/sequences", "Campaign boxes"], ["/ideas", "Your own campaign"], ["/messages", "Messages"], ["/campaigns", "In lemlist"]],
      "example": {"label": "A campaign box", "title": "Replaces or builds a system", "text": "8 people with finished texts. Edda is one of them.", "foot": "You press Send"}},
     {"id": "talk", "name": "Talk", "agents": [], "question": "Who answered?",
      "engine": "Reads the whole conversation in lemlist, both sides, stops all other messages to that company here, and drafts a reply.",
@@ -28,7 +28,7 @@
   ],
   "tabs": {
     "/signals": "Every reason to talk", "/patterns": "Companies that move most", "/outreach": "Who gets a message next", "/companies": "Everything about each one", "/messages": "The texts, before they go",
-    "/sequences": "Ready to go, by reason", "/campaigns": "What happened to everyone", "/conversations": "Who wrote back", "/results": "From message to meeting",
+    "/sequences": "Ready to go, by reason", "/ideas": "Say your idea, get a campaign", "/campaigns": "What happened to everyone", "/conversations": "Who wrote back", "/results": "From message to meeting",
     "/how-to": "The whole path in one picture", "/people": "Every person we know", "/leads": "Totals, and bring in a file", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
   },
   "stages": [

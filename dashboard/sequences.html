@@ -48,7 +48,7 @@
 </style>
 <section><div class="in"><ol class="todo" id="todo"></ol></div></section>
 <section id="list"><div class="in">
-  <h2>The campaigns</h2><p id="say"></p><p id="held" style="margin-top:10px"></p>
+  <h2>The campaigns</h2><p id="say"></p><p style="margin-top:6px"><a href="/ideas">Start a campaign from your own idea</a>. Say it or type it, and the texts are written for it.</p><p id="held" style="margin-top:10px"></p>
   <div class="boxes"><ul class="pick2" id="names" aria-label="Campaign boxes"></ul><div class="inbox2" id="box"></div></div>
 </div></section>
 <script>
@@ -96,7 +96,7 @@ const rest = p => el('div', {class: 'see'},
     p.problems.length ? el('div', {class: 'stop2'}, el('b', {}, 'To check'), ...p.problems.map(x => el('div', {}, x))) : '',
     el('ul', {}, el('li', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, 'Everything about the company')), p.profile ? el('li', {}, link(p.profile, 'LinkedIn profile')) : '', p.lead ? el('li', {}, `In the lemlist campaign “${p.lead.campaign}”, ${{running: 'it runs', paused: 'it is paused', ended: 'it has ended', errors: 'it has an error'}[p.lead.status] || p.lead.status}`) : '', ['wait', 'going'].includes(p.step) ? el('li', {}, el('a', {href: '/messages?state=Approved'}, 'Change the way or the texts on Messages')) : '')));
 const row = (p, all) => { const li = el('li', {}, el('div', {class: 'row'}, el('div', {}, opener(p.who, () => rest(p), () => li), el('small', {}, p.title), el('small', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, p.company), p.country ? `, ${p.country}` : '')),
-  el('div', {}, el('span', {class: 'clip', style: 'color:var(--navy)', title: p.fact.text}, p.fact.text || 'No reason on file'), p.subject ? el('small', {}, `Subject: ${p.subject}`) : '', all ? el('small', {class: 'in3'}, p.box) : ''), state(p), act(p) || el('span', {}))); return li; };
+  el('div', {}, el('span', {class: 'clip', style: 'color:var(--navy)', title: p.fact.text}, p.fact.text || 'No reason on file'), p.subject ? el('small', {}, `Subject: ${p.subject}`) : '', all ? el('small', {class: 'in3'}, p.box) : '', p.own ? el('small', {}, `Your campaign: ${p.own}`) : ''), state(p), act(p) || el('span', {}))); return li; };
 const group = (k, list, n, all) => { const SHOW = k === 'wait' ? 10 : all ? 3 : 6; const ul = el('ul', {class: 'rows'}, ...list.slice(0, SHOW).map(p => row(p, all))), more = el('button', {class: 'more', type: 'button'}, list.length < n ? `Show ${fmt(list.length)} of ${fmt(n)}` : `Show all ${fmt(n)}`); more.addEventListener('click', () => { ul.append(...list.slice(SHOW).map(p => row(p, all))); more.remove(); });
   return el('section', {class: 'grp', style: 'padding:0;background:none', 'aria-label': G[k][0]}, el('h4', {}, `${G[k][0]} (${fmt(n)})`), el('p', {}, G[k][1]), ul, list.length > SHOW ? more : ''); };
 const all = {id: 'all', name: 'All boxes', count: Object.fromEntries(Object.keys(C[0].count).map(k => [k, sum(k)])), people: C.flatMap(c => c.people.map(p => ({...p, box: c.name}))), coming: C.reduce((a, c) => a + c.coming, 0)}, B = [all, ...C.filter(c => c.id || c.count.all)];

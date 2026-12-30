@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 
-from engine import company, letter, linkedin as waiting, message, plans, talks
+from engine import company, ideas, letter, linkedin as waiting, message, plans, talks
 from engine.text import day, slug
 
 from . import closer, lemlist, store
@@ -85,6 +85,65 @@ def plan(db, f, today) -> str:
     except ValueError:
         given = None
     return plans.save(db, f["box"], f.get("way", ""), given, bool(f.get("all")))
+
+
+def _idea(db, f):
+    i = f.get("id", "")
+    return db.execute("select * from ideas where id = ?", (int(i) if i.isascii() and i.isdigit() else 0,)).fetchone()
+
+
+def idea_save(db, f, today) -> str:
+    """The plan of a campaign from Pat's own words, as he left it on the page. From now on people can go in. Texts that are written already stay."""
+    r = _idea(db, f)
+    try:
+        given = json.loads(f.get("plan", "")[:20000])
+    except ValueError:
+        given = None
+    if not r or not isinstance(given, dict):
+        return "This plan could not be read."
+    p = ideas.clean(given, ideas.choices([json.loads(x[0]) for x in db.execute("select line from outreach")]))
+    if stop := ideas.check(p)["stop"]:
+        return "Not saved. " + ". ".join(stop[:4]) + "."
+    with db:
+        db.execute("update ideas set plan = ?, state = 'on' where id = ?", (json.dumps(p, ensure_ascii=False), r["id"]))
+    return ""
+
+
+def idea_take(db, f, today) -> str:
+    """Puts the people whom Pat ticked into his campaign. It counts as his yes to them, and the Writer writes for them first. Nothing goes out: the texts wait for Send like all others."""
+    r, n = _idea(db, f), 0
+    if not r or r["state"] != "on":
+        return "Save the plan first."
+    who = [x.split("|", 1) for x in dict.fromkeys(f.get("who", "").split(",")) if "|" in x]
+    if len(who) > ideas.CFG["most"]:
+        return f"{ideas.CFG['most']} people at most with one press."
+    for a, p in who:
+        line = db.execute("select line from outreach where account_id = ? and person = ?", (a, p)).fetchone()
+        texts = [{"person": m["person"], "state": m["state"], "route": m["route"], "waits": m["note"] == WAITS, "changed": m["fields"] != m["first"]} for m in db.execute("select person, state, route, note, fields, first from messages where account_id = ?", (a,))]
+        chosen = db.execute("select person, decision from decisions where account_id = ?", (a,)).fetchone()
+        if not line or ideas.held(json.loads(line[0]), chosen, texts, db.execute("select idea_id, person from idea_people where account_id = ?", (a,)).fetchone(), r["id"]):
+            continue                                                                   # it changed since the page was made
+        if not (chosen and chosen["person"] == p and chosen["decision"] == "approve") and not closer.decide(db, a, p, "approve", "Put into a campaign of your own"):
+            continue
+        with db:
+            db.execute("insert into idea_people(account_id, idea_id, person) values (?,?,?) on conflict (account_id) do update set idea_id = excluded.idea_id, person = excluded.person, at = current_timestamp", (a, r["id"], p))
+            db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = '' where account_id = ? and person = ? and state in ('draft', 'needs pat', 'approved', 'again')", (a, p))
+        n += 1
+    return "" if n else "Nobody was put in. Tick somebody, or load the page again: the list has changed in the meantime."
+
+
+def idea_stop(db, f, today) -> str:
+    """Nobody new goes in. Who has no texts of this campaign yet goes back to the normal texts. Written texts and sent emails stay as they are."""
+    r = _idea(db, f)
+    if not r:
+        return "This campaign does not exist."
+    has = {(m["account_id"], m["person"]) for m in db.execute("select account_id, person, given from messages where state not in ('again', 'old')") if json.loads(m["given"]).get("idea_id") == r["id"]}
+    with db:
+        db.execute("update ideas set state = 'off' where id = ?", (r["id"],))
+        for p in db.execute("select account_id, person from idea_people where idea_id = ?", (r["id"],)).fetchall():
+            if (p["account_id"], p["person"]) not in has:
+                db.execute("delete from idea_people where account_id = ?", (p["account_id"],))
+    return ""
 
 
 def signature(db, f, today) -> str:
@@ -238,7 +297,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
