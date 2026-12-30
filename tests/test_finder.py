@@ -76,6 +76,13 @@ class Finding(unittest.TestCase):
         self.go(api=Lemlist(two), chosen="5", now=NOW + dt.timedelta(minutes=1)); self.assertEqual((self.last()["state"], self.api.asked), ("failed", []))
         self.go(api=Lemlist(two), chosen="77", now=NOW + dt.timedelta(minutes=2)); self.assertEqual((self.last()["state"], len(self.names())), ("done", 5))
 
+    def test_an_empty_copy_of_the_company_page_does_not_stop_the_search(self):
+        copies = [firm("78", name="Brunnwald Versicherung AG-", country=None, many=None, page="copy"), firm("79", name="Brunnwald Test", many=None, page="test")]
+        self.go(api=Lemlist([*copies, firm()])); self.assertEqual((self.last()["state"], self.last()["company_id"], len(self.names())), ("done", "77", 5))
+        for other in (firm("80", many="40", page="second"), firm("80", many=None, page="second")):                                   # a second real one is for Pat, and so is one that only says its country
+            with self.d: self.d.execute("delete from lookups")
+            self.go(api=Lemlist([firm(), other])); self.assertEqual(self.last()["state"], "choose", other)
+
     def test_the_name_alone_must_fit_the_country_and_the_website(self):
         for f, state in ((firm(site="https://bit.ly/x"), "done"), (firm(site="https://else.example"), "choose"), (firm(site="", country="Austria"), "choose"), (firm(site="", name="Brunnwald Stiftung"), "no company")):
             with self.d: self.d.execute("delete from lookups")
@@ -153,8 +160,24 @@ class OnTheWeb(unittest.TestCase):
         self.assertNotIn("https://www.linkedin.com/in/vera", self.pages.asked)
 
     def test_only_the_empty_roles_and_only_within_the_budget(self):
-        self.go(api=Lemlist([firm()], TEAM[:1])); ask = claude(usd=4.9); self.web(ask, now=NOW + dt.timedelta(hours=1)); self.assertNotIn("holds the budget", ask.asked[0]); self.assertIn("chooses suppliers", ask.asked[0])
+        self.go(api=Lemlist([firm()], TEAM[:1])); ask = claude(usd=4.9); self.web(ask, now=NOW + dt.timedelta(hours=1)); self.assertNotIn("Holds the budget", ask.asked[0]); self.assertIn("Chooses suppliers", ask.asked[0])
         self.assertFalse(finder.can(self.d, KEYS, DAY)["web"]); self.assertFalse(self.web(ask, now=NOW + dt.timedelta(hours=2))); self.assertTrue(finder.can(self.d, KEYS, dt.date(2027, 1, 1))["web"])
+
+    def test_the_ai_is_asked_for_every_title_that_fits_the_role(self):
+        ask = claude(); self.web(ask); self.assertIn("Holds the budget: Chief Information Officer, Chief Technology Officer, Chief Financial Officer", ask.asked[0])
+
+    def test_an_old_page_does_not_say_who_works_there_now(self):
+        for day, new in (("2019-03-01", 0), ("2026-11-01", 1)):
+            with self.d: self.d.execute("delete from lookups")
+            self.web(claude(said()), page=f'<meta property="article:published_time" content="{day}">' + PAGE); self.assertEqual((self.last()["note"]["new"], self.last()["note"]["named"]), (new, 1), day)
+
+    def test_the_search_of_the_web_does_not_hide_which_company_it_is(self):
+        two = [firm("77", site="https://bit.ly/x"), firm("78", site="", many="4", page="other")]; self.go(api=Lemlist(two)); self.web(claude(), api=Lemlist(two), now=NOW + dt.timedelta(minutes=9)); l = self.last()
+        self.assertEqual((l["state"], l["note"]["named"], [c["id"] for c in l["note"]["choices"]]), ("done", 0, ["77", "78"]))
+        self.go(api=Lemlist(two), chosen="77", now=NOW + dt.timedelta(minutes=19)); self.assertEqual((self.last()["state"], len(self.names())), ("done", 5))
+
+    def test_the_web_is_searched_when_lemlist_is_down(self):
+        self.web(claude(said()), api=Lemlist(error=RuntimeError("lemlist answered 500"))); self.assertEqual((self.last()["state"], self.last()["note"]["new"]), ("done", 1))
 
     def test_the_ai_does_not_answer(self):
         def ask(*a, **k): raise requests.ConnectionError()
@@ -178,7 +201,7 @@ class Button(unittest.TestCase):
 
     def test_every_state_can_be_shown(self):
         test_serve.Companies.setUp(self); d = store.connect(self.file)
-        for state, note, words in (("busy", {}, "Looking for people now"), ("choose", {"choices": [finder.show(firm())]}, "Which company is it?"), ("no company", {}, "does not know this company"), ("failed", {"why": "It is down."}, "It is down."), ("failed", {}, "stopped in the middle"), ("wrong", {"gone": 3}, "3 people from the wrong"), ("done", {"new": 0, "profiles": 0, "left": []}, "Nobody new found"), ("done", {"new": 0, "profiles": 2, "left": []}, "2 LinkedIn profiles added")):
+        for state, note, words in (("busy", {}, "Looking for people now"), ("choose", {"choices": [finder.show(firm())]}, "Which company is it?"), ("no company", {}, "does not know this company"), ("failed", {"why": "It is down."}, "It is down."), ("failed", {}, "stopped in the middle"), ("wrong", {"gone": 3}, "3 people from the wrong"), ("done", {"new": 0, "profiles": 0, "left": []}, "Nobody new found"), ("done", {"new": 0, "profiles": 2, "left": []}, "2 LinkedIn profiles added"), ("done", {"new": 0, "left": [], "choices": [finder.show(firm())]}, ">This one<")):
             with d: d.execute("insert into lookups(account_id, what, state, note) values ('E03', 'people', ?, ?)", (state, json.dumps(note)))
             with mock.patch.dict("os.environ", KEYS): self.assertIn(words, self.ask("GET", "/companies/E03/committee", Cookie=self.ticket)[2], state)
         d.close()

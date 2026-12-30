@@ -236,6 +236,13 @@ class Example(unittest.TestCase):
         for i in ("E03", "E04", "E05"):
             self.assertEqual(self.past(i)["charts"], [])
 
+    def test_the_chart_leaves_out_the_empty_months_and_keeps_every_dot(self):
+        sig = lambda i, days: {"id": str(i), "short": "x", "date": (DAY - dt.timedelta(days=days)).isoformat(), "answer": "", "use": "", "signal": "New CTO", "proof": ""}
+        for ages, weeks in (((3, 8, 100), 18), ((3, 8, 9), 13), ((3, 8, 360), 53), ((3, 8, 100, 500), 53)):
+            c = company.weeks([sig(n, a) for n, a in enumerate(ages)], DAY); self.assertLessEqual(abs(len(c["line"]) - weeks), 1, ages); self.assertEqual(c["line"][-1]["date"], DAY.isoformat()); self.assertEqual(c["cut"], len(c["line"]) < 53)
+            for width in (1080, 350):
+                g = company.drawing(c, width); self.assertTrue(all(g["left"] <= d["x"] <= g["right"] and g["base"] < d["y"] < g["height"] for d in g["dots"]), ages); self.assertEqual(len({(d["x"], d["y"]) for d in g["dots"]}), len(g["dots"]))
+
     def test_the_filters_of_the_history(self):
         self.assertEqual((self.past("E01", useful="1")["found"], self.past("E01", new="1")["found"], self.past("E01", kind="join")["found"], self.past("E01", kind="x")["found"]), (3, 1, 1, 0))
 

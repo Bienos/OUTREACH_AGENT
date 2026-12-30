@@ -1,11 +1,12 @@
 import struct
 import types
 import unittest
+from unittest import mock
 
 import requests
 
 from agents import logos, store
-from agents.readers import Refused
+from agents.readers import Refused, Web
 from engine import company, example
 
 from . import test_serve
@@ -22,7 +23,8 @@ HOME = "https://northmoor.example/"
 
 class Site:
     """The websites of invented companies. (content, where it ended up) or an error"""
-    def __init__(self, pages, no=()): self.pages, self.no, self.asked = pages, no, []
+    def __init__(self, pages, no=(), stores=()): self.pages, self.no, self.stores, self.asked = pages, (*no, *stores), stores, []
+    def no_rules(self, url): return any(x in url for x in self.stores)
     def allowed(self, url): return not any(x in url for x in self.no)
     def get(self, url):
         self.asked.append(url); x = self.pages.get(url)
@@ -51,6 +53,20 @@ class Finding(unittest.TestCase):
         self.assertEqual(ask({HOME: page, HOME + "p.png": b"<html>not here</html>"})[0], "none"); self.assertEqual(ask({HOME: page, HOME + "p.png": png() + b"0" * 200_000})[0], "none")
         self.assertEqual(ask({}, site="linkedin.com/company/northmoor")[0], "none")
 
+    def test_a_store_without_rules_gives_the_sign_that_the_page_names(self):
+        page, link = b'<link rel="apple-touch-icon" href="https://store.example/p.png">', "https://store.example/p.png"
+        self.assertEqual(logos.find(Site({HOME: page, link: png()}, stores=("store",)), "northmoor.example")[:2], ("found", link))
+        self.assertEqual(logos.find(Site({HOME: page, link: Refused("answered 403")}, stores=("store",)), "northmoor.example")[0], "said no")
+        web = Site({HOME: page, link: png()}, stores=("store",))
+        with mock.patch.dict(logos.CFG, stores_without_rules=False): self.assertEqual(logos.find(web, "northmoor.example")[0], "none")
+        self.assertNotIn(link, web.asked)
+
+    def test_only_a_missing_file_counts_as_no_rules(self):
+        gone = b'<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>'
+        for code, body, want in ((403, gone, True), (403, gone.replace(b"AccessDenied", b"MissingKey"), True), (403, b"<html>Forbidden</html>", False), (401, gone, False), (429, gone, False), (200, b"User-agent: *\nDisallow: /", False)):
+            web = Web(); web.s = mock.Mock(); web.s.request.return_value = mock.Mock(status_code=code, iter_content=lambda n, b=body: iter([b]))
+            self.assertEqual((web.no_rules("https://store.example/p.png"), web.allowed("https://store.example/p.png")), (want, False), (code, body))      # for everybody but the logos it stays a no
+
     def test_a_site_that_says_no_is_left_alone(self):
         page = b'<link rel="icon" href="https://pictures.example/p.png">'
         web = Site({HOME: page}, no=("northmoor",)); self.assertEqual(logos.find(web, "northmoor.example")[0], "said no"); self.assertEqual(web.asked, [])
@@ -77,6 +93,7 @@ class Kept(unittest.TestCase):
 
     def test_only_a_share_in_each_run_and_only_companies_with_a_signal(self):
         self.assertEqual(logos.run(self.d, limit=0), {"logos": "off"}); self.assertEqual(logos.run(self.d, limit=2, web=Site({}))["websites opened"], 2)
+        self.d.execute("update logos set state = 'none', note = 'No sign that we can show', site = 'quarry.example', tries = 3 where account_id = 'E02'"); self.d.execute("update accounts set website = 'quarry.example' where id = 'E02'"); self.assertIn("E02", dict(logos.todo(self.d, 99)))      # left out by the rule before 30 December 2026
         self.d.execute("update lines set signals = 0"); self.assertEqual(logos.todo(self.d, 99), [])
 
     def test_the_pages_know_who_has_one(self):

@@ -692,28 +692,40 @@ def weeks(signals: list[dict], today: dt.date) -> dict | None:
     for n in range(53):
         end = first + dt.timedelta(days=7 * n)
         out = [s for s in dated if counts(s) and s["date"] <= end.isoformat() and (n < 52 or s["use"] != "Too old")]
-        line.append({"date": end.isoformat(), "points": score.reason(out, end)["points"]})
-    return {"line": line, "max": score.CFG["max"]["reason"], "dots": [{"id": s["id"], "short": s["short"], "date": s["date"], "counts": counts(s), "day": (day(s["date"]) - first).days, "points": round(score.points(s, day(s["date"]))["points"])} for s in sorted(dots, key=lambda s: (s["date"], int(s["id"])))]}
+        r = score.reason(out, end)
+        line.append({"date": end.isoformat(), "points": r["points"]})
+    begin = next((n for n, p in enumerate(line) if p["points"] or p["date"] >= min(s["date"] for s in dots)), 0)
+    begin = max(0, min(begin - 2, 52 - CFG["chart_weeks"]))                                                          # empty months before the first signal say nothing and press the rest together
+    line, first = line[begin:], first + dt.timedelta(days=7 * begin)
+    best = r["best"] and r["best"]["signal"]
+    return {"line": line, "max": score.CFG["max"]["reason"], "cut": begin > 0, "from": first.isoformat(), "before": line[-5]["points"], "best": best and {"id": best["id"], "short": best["short"], "date": best["date"]},
+            "dots": [{"id": s["id"], "short": s["short"], "date": s["date"], "counts": counts(s), "day": (day(s["date"]) - first).days, "points": round(score.points(s, day(s["date"]))["points"])} for s in sorted(dots, key=lambda s: (s["date"], int(s["id"])))]}
 
 
-def drawing(c: dict, width: int, height: int = 230) -> dict:
-    """The chart as places on the screen: made twice, for a wide and for a narrow screen, so that letters keep their size."""
-    left, right, top, bottom = 34, 14, 14, 30
-    x = lambda n: round(left + n / 364 * (width - left - right), 1)
-    y = lambda p: round(top + (1 - p / c["max"]) * (height - top - bottom), 1)
-    dots = []
+def drawing(c: dict, width: int, plot: int = 190) -> dict:
+    """The chart as places on the screen: made twice, for a wide and for a narrow screen, so that letters keep their size.
+    The line has the scale of points for itself. The signals stand in rows under it, each below its day, because their own points are another number."""
+    left, right, top, row, days = 34, 44, 16, 16, 7 * (len(c["line"]) - 1)
+    x = lambda n: round(left + n / days * (width - left - right), 1)
+    y = lambda p: round(top + (1 - p / c["max"]) * plot, 1)
+    dots, rows = [], []
     for d in c["dots"]:
-        at = [x(d["day"]), y(min(d["points"], c["max"]))]
-        while any(abs(at[0] - o["x"]) < 12 and abs(at[1] - o["y"]) < 13 for o in dots) and at[1] < y(0) - 13:         # two on the same place: the next one goes below
-            at[1] = round(at[1] + 13, 1)
-        dots.append({**d, "x": at[0], "y": at[1]})
-    first, months = dt.date.fromisoformat(c["line"][0]["date"]), []
-    for n in range(365):
+        at = x(d["day"])
+        n = next((n for n, last in enumerate(rows) if at - last >= 14), len(rows))                                   # two on the same day: the next one goes below
+        if n == len(rows) and n < CFG["chart_rows"]:
+            rows.append(at)
+        n = min(n, CFG["chart_rows"] - 1)
+        rows[n] = at
+        dots.append({**d, "x": at, "y": round(y(0) + 20 + row * n, 1)})
+    first, months, bottom = dt.date.fromisoformat(c["line"][0]["date"]), [], y(0) + 20 + row * len(rows)
+    for n in range(days + 1):
         t = first + dt.timedelta(days=n)
-        if t.day == 1 and t.month % (3 if width < 600 else 2) == 1 and x(n) < width - 34:
-            months.append({"x": x(n), "say": f"{t:%b}" + (f" {t.year}" if t.month == 1 else "")})
+        if t.day == 1 and x(n) < width - right - 20 and (not months or x(n) - months[-1]["x"] >= (56 if width < 600 else 72)):
+            months.append({"x": x(n), "say": f"{t:%b}" + (f" {t.year}" if t.month == 1 or not (months or width < 600) else "")})
     points = [(x(7 * n), y(p["points"])) for n, p in enumerate(c["line"])]
-    return {"width": width, "height": height, "left": left, "right": width - right, "base": y(0), "line": " ".join(f"{a},{b}" for a, b in points), "area": f"{left},{y(0)} " + " ".join(f"{a},{b}" for a, b in points) + f" {points[-1][0]},{y(0)}", "dots": dots, "months": months, "lines": [{"y": y(p), "say": p} for p in range(0, c["max"] + 1, 25)]}
+    half = (x(7) - x(0)) / 2
+    return {"width": width, "height": round(bottom + 22, 1), "left": left, "right": width - right, "top": top, "base": y(0), "bottom": round(bottom - 4, 1), "line": " ".join(f"{a},{b}" for a, b in points), "area": f"{left},{y(0)} " + " ".join(f"{a},{b}" for a, b in points) + f" {points[-1][0]},{y(0)}",
+            "weeks": [{"x": round(a - half, 1), "wide": round(2 * half, 1), "at": a, "y": b, "date": p["date"], "points": p["points"]} for (a, b), p in zip(points, c["line"])], "end": {"x": points[-1][0], "y": points[-1][1], "say": c["line"][-1]["points"]}, "dots": dots, "months": months, "lines": [{"y": y(p), "say": p} for p in range(0, c["max"] + 1, 25)]}
 
 
 def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
@@ -744,7 +756,7 @@ def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict 
     if chart:
         chart["dots"] = [{**x, "here": x["id"] in here} for x in chart["dots"]]
     kinds = collections.Counter(score.kind(s)[0] for s in w["signals"])
-    return {**_head(w), "groups": groups, "found": len(out), "answers": ANSWERS, "kinds": [(k, score.CFG["kinds"][k]["name"], n) for k, n in kinds.most_common()], "now": chart and chart["line"][-1]["points"], "charts": [drawing(chart, 1080), drawing(chart, 350, 210)] if chart else [], "left_out": sum(1 for s in w["signals"] if not s["date"] or s["date"] > t)}
+    return {**_head(w), "groups": groups, "found": len(out), "answers": ANSWERS, "kinds": [(k, score.CFG["kinds"][k]["name"], n) for k, n in kinds.most_common()], "now": chart and chart["line"][-1]["points"], "chart": chart, "charts": [drawing(chart, 1080), drawing(chart, 350)] if chart else [], "left_out": sum(1 for s in w["signals"] if not s["date"] or s["date"] > t)}
 
 
 def review(db, account_id: str, signal_id: str, answer: str, today: dt.date | None = None) -> bool:

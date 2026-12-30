@@ -24,7 +24,12 @@ def one_line(host: str) -> str:
 
 
 class Refused(Exception):
-    """The site said no or asked us to slow down. We stop there and never look for a way around it."""
+    """The site said no or asked us to slow down. We stop there and never look for a way around it.
+    no_file: it was a store of files that says so about a robots.txt it does not have. That is still a no, but agents/logos.py may tell the two apart."""
+    no_file = False
+
+
+NO_FILE = re.compile(rb"\s*(?:<\?xml[^>]*>\s*)?<Error>\s*<Code>(?:AccessDenied|MissingKey|NoSuchKey)</Code>")        # what the stores of Amazon answer, with 403, for a file that is not there
 
 
 class Web:
@@ -32,7 +37,7 @@ class Web:
         self.s = requests.Session()
         self.s.headers["User-Agent"] = AGENT
         self.s.mount("https://", requests.adapters.HTTPAdapter(pool_connections=80, pool_maxsize=80))
-        self.lock, self.next, self.no, self.rules = threading.Lock(), {}, {}, {}
+        self.lock, self.next, self.no, self.rules, self.unwritten = threading.Lock(), {}, {}, {}, set()
 
     def _wait(self, host):
         host = one_line(host)
@@ -48,6 +53,10 @@ class Web:
         self._wait(host)
         r = self.s.request(kw.pop("method", "GET"), url, timeout=20, stream=True, **kw)
         if r.status_code in (401, 403, 429):
+            if r.status_code == 403 and url.endswith("/robots.txt") and NO_FILE.match(next(r.iter_content(2000), b"")):
+                no = Refused("has no robots.txt that we can read")
+                no.no_file = True
+                raise no
             with self.lock:
                 self.no[one_line(host)] = self.no.get(one_line(host), 0) + 1
             raise Refused(f"answered {r.status_code}")
@@ -67,12 +76,18 @@ class Web:
                 data, _ = self.get(base + "/robots.txt")
                 t = data.decode("utf8", "replace")
                 p.parse([] if "<html" in t[:300].lower() else t.splitlines())
-            except Refused:
+            except Refused as e:
                 p.disallow_all = True
+                if e.no_file:
+                    self.unwritten.add(base)
             except Exception:
                 p.parse([])
             self.rules[base] = p
         return self.rules[base].can_fetch(AGENT, url)
+
+    def no_rules(self, url) -> bool:
+        """True when this is a store of files without a robots.txt, so that nobody wrote a no. Only for the logos, see config/logos.json."""
+        return not self.allowed(url) and "/".join(url.split("/")[:3]) in self.unwritten
 
 
 def plain(s: str) -> str:
