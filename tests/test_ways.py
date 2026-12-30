@@ -32,7 +32,7 @@ class Ways(Base):
         self.assertEqual(message.ways({**p, "country": "Germany"}, "Germany"), ["linkedin"]); self.assertEqual(message.ways({**p, "country": "Germany", "linkedin": ""}, "Germany"), [])
 
     def test_email_only(self):
-        self.assertTrue(self.choose("email")); self.write({**GOOD, "liConnect": "", "liMessage": ""}); m = self.m()
+        self.assertTrue(self.choose("email")); self.write({**GOOD, "liMessage": ""}); m = self.m()
         self.assertEqual((m["route"], m["linkedin"], m["state"]), ("email", "left", "draft")); self.assertIn('"way": "email"', self.asked[0][1])
         self.assertEqual(self.act("approve"), ""); self.assertEqual(self.lemlist()["added"], 1); self.assertEqual(self.tab()["LinkedIn"], 0)
 
@@ -50,7 +50,7 @@ class Ways(Base):
         self.assertEqual(self.act("way", way="both"), ""); self.assertEqual((self.m()["state"], self.m()["route"]), ("draft", "email"))       # the emails were kept, so nothing is paid for twice
 
     def test_a_missing_text_is_written_again(self):
-        self.choose("email"); self.write({**GOOD, "liConnect": "", "liMessage": ""}); self.assertEqual(self.act("way", way="both"), ""); self.assertEqual(self.m()["state"], "again")
+        self.choose("email"); self.write({**GOOD, "liMessage": ""}); self.assertEqual(self.act("way", way="both"), ""); self.assertEqual(self.m()["state"], "again")
         self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["linkedin"]), ("draft", "")); self.assertTrue(self.m()["fields"].count("Thanks for connecting"))
 
     def test_too_late_when_lemlist_has_the_person(self):
@@ -59,7 +59,7 @@ class Ways(Base):
     def test_linked_helper_gets_a_file_with_the_approved_texts(self):
         self.write(); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")                                    # not approved yet
         self.act("approve"); self.lemlist(); self.assertEqual(self.rows(), []); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0], "")
-        self.assertEqual([(r["profile_url"], r["cs_note"], r["cs_message"], r["name"]) for r in self.rows()], [("https://www.linkedin.com/in/c1", GOOD["liConnect"], GOOD["liMessage"], "Anna Reed")])
+        self.assertEqual([(r["profile_url"], r["cs_message"], r["name"]) for r in self.rows()], [("https://www.linkedin.com/in/c1", GOOD["liMessage"], "Anna Reed")])
         self.assertEqual(self.m()["linkedin"], "helper"); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")       # never given twice
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,")])); self.assertEqual((self.rows(), self.tab()["LinkedIn"]), ([], 0))                # an answer stops LinkedIn too
 
@@ -80,7 +80,8 @@ class Ways(Base):
 
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():
-            self.assertEqual({f for _, f, _ in plan} | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
+            self.assertEqual(({f for _, f, _ in plan} - {"liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
+            self.assertEqual("liInvite" in {f for _, f, _ in plan}, way != "email"); self.assertLessEqual({f for _, f, _ in plan}, set(message.CFG["names"]))
             self.assertLessEqual({by for *_, by in plan}, set(message.PLAN["by"]))
 
 
