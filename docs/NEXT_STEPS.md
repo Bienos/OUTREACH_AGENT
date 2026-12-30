@@ -44,6 +44,6 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - The two paused 2-WAVE campaigns block nobody since 29 December 2026 (`idle` in `config/guard.json`). When one is started, it blocks its companies again after the next daily check.
 - Compare signals and positions only after 100 companies.
 - Done: email, LinkedIn or both for each person, the page Sequences, and a file for Linked Helper.
-- Five emails and an invitation without a note: Pat chose this on 30 December 2026. The code is ready. Still to do, in this order: put it live, then add emails 4 and 5 to the four drafts in lemlist (6 and 7 days after the one before). Until then nobody is added to them.
+- Five emails and an invitation without a note: Pat chose this on 30 December 2026. The invitation goes first, the first email 2 days later. In lemlist the four drafts wait 2, 4, 6, 6 and 7 days. A draft without emails 4 and 5 gets nobody.
 - Try the Linked Helper file with 2 or 3 people first. **Done when** the invitation goes out without a note and the message arrives in the right place.
 - Pat decides whether the Linked Helper account moves to cloud storage. It costs no extra payment but shortens the licence. Only then can invitations and answers come back by themselves.
