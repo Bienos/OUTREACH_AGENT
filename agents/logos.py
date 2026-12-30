@@ -100,6 +100,20 @@ def todo(db, limit: int) -> list[tuple[str, str]]:
       order by case when g.account_id is null then 0 else 1 end, l.score is null, l.score desc, a.id limit ?""", (limit,))]
 
 
+def keep(db, account: str, site: str, got: tuple) -> None:
+    state, why, data, k = got
+    with db:
+        db.execute("""insert into logos(account_id, site, state, note, kind, data) values (?,?,?,?,?,?) on conflict (account_id) do update set tries = case when logos.site = excluded.site then logos.tries + 1 else 1 end,
+          site = excluded.site, state = excluded.state, note = excluded.note, kind = excluded.kind, data = excluded.data, at = current_timestamp""", (account, site, state, why, k, base64.b64encode(data).decode()))
+
+
+def due(db, account: str) -> str:
+    """The website to look at when somebody opens the page of a company that has no logo yet, else ''. A site that said no is not asked again, and the others once a day at most."""
+    r = db.execute("""select a.website from accounts a left join logos g on g.account_id = a.id where a.id = ? and a.website <> ''
+      and (g.account_id is null or g.site <> a.website or (g.state in ('no answer', 'none') and g.at < datetime('now', '-1440 minutes')) or g.note = 'No sign that we can show')""", (account,)).fetchone()
+    return r[0] if r and CFG["per_run"] else ""
+
+
 def run(db, limit=None, web=None, workers=8) -> dict:
     limit = CFG["per_run"] if limit is None else limit
     if limit < 1:
@@ -111,11 +125,8 @@ def run(db, limit=None, web=None, workers=8) -> dict:
     with cf.ThreadPoolExecutor(workers) as ex:
         jobs = {ex.submit(find, web, site): (a, site) for a, site in rows}
         for f in cf.as_completed(jobs):
-            state, why, data, k = f.result()
-            with db:
-                db.execute("""insert into logos(account_id, site, state, note, kind, data) values (?,?,?,?,?,?) on conflict (account_id) do update set tries = case when logos.site = excluded.site then logos.tries + 1 else 1 end,
-                  site = excluded.site, state = excluded.state, note = excluded.note, kind = excluded.kind, data = excluded.data, at = current_timestamp""", (*jobs[f], state, why, k, base64.b64encode(data).decode()))
+            keep(db, *jobs[f], f.result())
             n["websites opened"] += 1
-            n[state] += 1
+            n[f.result()[0]] += 1
     store.finish(db, run_id, dict(n))
     return dict(n)

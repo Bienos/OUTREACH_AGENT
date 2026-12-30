@@ -2,22 +2,30 @@
 {% from "marks.html" import state, out %}
 {% block title %}Buying committee, {{ c.name }}{% endblock %}
 {% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
-{% macro band(roles) %}<span class="band"><b>{% for r in roles %}{{ r.name if loop.first else " and " ~ r.name|lower }}{% endfor %}</b>{% if roles|length == 1 %}<small>{{ roles[0].does }}</small>{% endif %}</span>{% endmacro %}
 {% macro ways(p) %}<span class="ways"><i class="{{ 'on' if p.linkedin }}">{{ "LinkedIn" if p.linkedin else "No LinkedIn" }}</i><i class="{{ 'on' if p.email and p.email_state == 'Verified' else 'maybe' if p.email }}">{{ "Email checked" if p.email and p.email_state == "Verified" else "Email not checked" if p.email else "No email" }}</i></span>{% endmacro %}
-{% macro photo(p) %}<img src="/companies/{{ c.id|urlencode }}/photo?who={{ p.profile|urlencode }}&amp;v={{ p.face }}" alt="" width="52" height="52">{% endmacro %}
-{% macro person(p, roles) %}
-<a class="card{% if c.person and c.person.id == p.id %} open{% endif %}{% if p.id == c.first and not p.stop %} first-one{% endif %}" href="{{ to(person=p.id) }}#person"{% if c.person and c.person.id == p.id %} aria-current="true"{% endif %}>
-  {% if roles %}{{ band(roles) }}{% endif %}
-  <span class="face" aria-hidden="true">{% if p.face %}{{ photo(p) }}{% else %}{{ p.name|initials }}{% endif %}</span>
-  <span class="about"><b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span><span class="meta">{{ p.country or "Country not known yet" }}. {{ p.sure }}</span>
-  {{ ways(p) }}
-  {% if p.stop %}<span class="chip look">Don’t write to this person</span>{% elif p.id == c.first %}<span class="flag">Write to this person first</span>{% endif %}</span>
+{% macro face(p) %}{% set at = "/companies/" ~ c.id|urlencode ~ "/photo?who=" ~ p.profile|urlencode %}<span class="face" aria-hidden="true"{% if coming and p.late is defined and p.late %} data-late="{{ at }}"{% endif %}>{% if p.face %}<img src="{{ at }}&amp;v={{ p.face }}" alt="" width="56" height="56">{% else %}{{ p.name|initials }}{% endif %}</span>{% endmacro %}
+{% macro sits(p) %}
+<a class="sits{% if c.person and c.person.id == p.id %} open{% endif %}" href="{{ to(person=p.id) }}#person"{% if c.person and c.person.id == p.id %} aria-current="true"{% endif %}>
+  {{ face(p) }}
+  <span class="about"><b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span><span class="meta">{{ p.country or "Country not known yet" }}. {{ p.sure }}{% if p.also %}. Also: {{ p.also|join(", ")|lower }}{% endif %}</span></span>
+  <span class="side">{% if p.stop %}<span class="chip look">Don’t write to this person</span>{% elif p.id == c.first and "Has the problem" not in p.also %}<span class="flag">Write to this person first</span>{% endif %}{{ ways(p) }}</span>
 </a>
 {% endmacro %}
-{% macro nobody(role) %}
-<div class="card none">{{ band([role]) }}<span class="face" aria-hidden="true">?</span><span class="about"><b>Nobody found yet</b><span>Look for: {{ role.look_for }}</span>{{ out(role.link if role.link is defined else "", "Search on LinkedIn") }}</span></div>
+{% macro role(r) %}
+<section class="role r-{{ r.id }}{{ '' if r.people else ' nobody' }}" aria-labelledby="role-{{ r.id }}">
+  <div class="does"><h3 id="role-{{ r.id }}">{{ r.name }}</h3><p>{{ r.does }}</p></div>
+  <div class="those">
+  {% for p in r.people %}{{ sits(p) }}{% else %}<div class="sits"><span class="face" aria-hidden="true">?</span><span class="about"><b>Nobody found yet</b><span>Look for: {{ r.look_for }}</span></span><span class="side">{{ out(r.link, "Search on LinkedIn") }}</span></div>{% endfor %}
+  {% if r.more %}
+  <details class="others"{% if c.person and c.person.id in r.more|map(attribute="id")|list %} open{% endif %}><summary>{{ (r.more|length + r.even_more)|number }} more in this role</summary>
+    <ul>{% for p in r.more %}<li{% if c.person and c.person.id == p.id %} class="open"{% endif %}>{{ face(p) }}<a href="{{ to(person=p.id) }}#person"><b>{{ p.name }}</b></a><span>{{ p.title }}<small>{{ p.country or "Country not known yet" }}. {{ reach(p) }}</small></span>
+      <form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ p.id }}"><input type="hidden" name="what" value="in"><input type="hidden" name="role" value="{{ r.id }}"><button class="text">Put first<span class="hide">: {{ p.name }}</span></button></form></li>{% endfor %}</ul>
+    {% if r.even_more %}<p><a href="#rest">The other {{ r.even_more|number }} are in the list below</a></p>{% endif %}
+  </details>
+  {% endif %}
+  </div>
+</section>
 {% endmacro %}
-{% macro cell(x) %}{% if x.person %}{{ person(x.person, x.roles) }}{% else %}{{ nobody(x.roles[0]) }}{% endif %}{% endmacro %}
 {% macro change(what, words, role="", cls="plain") %}
 <form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ c.person.id }}"><input type="hidden" name="what" value="{{ what }}"><input type="hidden" name="role" value="{{ role }}"><button class="{{ cls }}">{{ words }}</button></form>
 {% endmacro %}
@@ -33,7 +41,7 @@
   {% elif l and l.state == "busy" %}<p>Load the page again in a minute.</p>
   {% elif l and l.state == "choose" %}<p>lemlist has {{ "one entry" if n.choices|length == 1 else "more than one entry" }} that could be {{ c.name }}. Choose the right one, and the search goes on.{% if seek.web and open %} When none is right, the search with AI does not need one.{% endif %}</p>
   {% elif l and l.state == "no company" %}<p>Neither the website nor the name is there.{% if seek.web and open %} The search with AI may still find somebody.{% endif %}</p>
-  {% elif l and l.state == "done" %}<p>{{ "Searched the web" if l.what == "web" else "Searched lemlist" }} on {{ l.at|moment }}.{% if n.get("left") %} Still nobody for: {{ n.get("left")|join(", ") }}.{% endif %}{% if n.get("new") and l.what == "people" %} Their photos come with the next hourly run.{% endif %}{% if l.what == "web" and not n.get("new") %} {% if n.get("named") %}The AI named {{ n.get("named") }} {{ "person" if n.get("named") == 1 else "people" }}, but no page proved the name and a job title that fits.{% elif n.get("named") is none %}No page proved a name and a job title.{% else %}The AI found no name.{% endif %}{% endif %}{% if n.get("choices") %} lemlist was not searched yet: say which company it is, and it looks there for free.{% endif %}</p>
+  {% elif l and l.state == "done" %}<p>{{ "Searched lemlist and the web" if l.what == "web" and n.get("paid", true) else "Searched lemlist" }} on {{ l.at|moment }}.{% if n.get("left") %} Still nobody for: {{ n.get("left")|join(", ") }}.{% endif %}{% if n.get("new") and l.what == "people" %} Photos follow in a few seconds, for those who have one.{% endif %}{% if l.what == "web" and n.get("free") %} {{ n.get("free") }} of them came from lemlist, for free.{% endif %}{% if l.what == "web" and not n.get("paid", true) %} That filled every role, so the web was not needed and nothing was spent.{% elif l.what == "web" and n.get("new") == n.get("free", 0) %} {% if n.get("named") %}On the web the AI named {{ n.get("named") }} {{ "person" if n.get("named") == 1 else "people" }}, but neither lemlist nor a web page confirms that they have such a job there now.{% elif n.get("named") is none %}No page proved a name and a job title.{% else %}The AI found no name.{% endif %}{% endif %}{% if n.get("choices") %} lemlist was not searched yet: say which company it is, and it looks there for free.{% endif %}</p>
   {% else %}<p>{% if l and l.state == "wrong" %}The {{ n.get("gone") }} {{ "person" if n.get("gone") == 1 else "people" }} from the wrong company {{ "is" if n.get("gone") == 1 else "are" }} gone. {% endif %}It searches lemlist for the five roles and brings everyone who works there now, with the job title, the LinkedIn profile and what they say about themselves. It is free.</p>{% endif %}
   {% if l and n.get("firm") and l.state == "done" %}<div class="firm"><span>In lemlist: {{ out(n.firm.link, n.firm.name) if n.firm.link else n.firm.name }}{% if n.firm.country %}, {{ n.firm.country }}{% endif %}{% if n.firm.size %}, {{ n.firm.size }}{% endif %}.</span> {{ press("wrong", "Not this company", "Taking the people away", "text") }}</div>{% endif %}
   </div>
@@ -54,19 +62,8 @@
 {% if seek.people or seek.web %}{{ seeking() }}{% elif site %}<p class="under">To search for people from here, add LEMLIST_API_KEY in Render, signal-engine-site, Environment.</p>{% endif %}
 <div class="{{ 'with' if c.person }}">
 <div>
-{% set t = c.tree %}
-<div class="tree m{{ t.middle|length }} below-{{ t.below }}">
-  {% for x in t.middle if x.id == "problem" %}<div class="cell mid at1 r-problem">{{ cell(x) }}</div>{% endfor %}
-  <div class="cell budget r-budget{% if t.below == 'top' %} both{% endif %}">{{ cell(t.top) }}</div>
-  {% for x in t.middle if x.id != "problem" %}<div class="cell mid at{{ loop.index + (1 if t.middle[0].id == 'problem' else 0) }} r-{{ x.id }}">{{ cell(x) }}</div>{% endfor %}
-  {% if t.below == "top" and t.under.show %}<i class="through" aria-hidden="true"></i>{% endif %}
-  {% if t.under.show %}
-  <div class="cell shapes r-shapes"><div class="group">
-    {% if t.under.people %}<h3>{{ t.under.role.name }}<small>{{ t.under.role.does }}</small></h3><div class="three">{% for p in t.under.people %}{{ person(p, []) }}{% endfor %}</div>{% else %}{{ nobody(t.under.role) }}{% endif %}
-  </div></div>
-  {% endif %}
-</div>
-<p class="under">The lines show who usually has a say in a purchase like this. We don’t know who works for whom.</p>
+<div class="roles">{% for r in c.rows %}{{ role(r) }}{% endfor %}</div>
+<p class="under">These five usually have a say in a purchase like this. We don’t know who works for whom.</p>
 </div>
 
 {% if c.person %}{% set p = c.person %}

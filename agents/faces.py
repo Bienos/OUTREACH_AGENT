@@ -56,6 +56,26 @@ def clean(db, needed: list[str]) -> int:
     return len(gone["faces"] | gone["profiles"])
 
 
+def now(db, slugs: list[str], api=None, web=None) -> int:
+    """The photos of one company, when somebody opens its page and we have not looked for them yet. -> how many came. It writes nothing into 'runs', because it works in the website."""
+    api = CFG["on"] and (api or finder.door())
+    said_no = db.execute(f"select 1 from faces where state = 'said no' and at > datetime('now', '-{int(CFG['rest_days']) * 1440} minutes')").fetchone()
+    if not api or said_no or not slugs:
+        return 0
+    n, web, rows = 0, web or Web(), profiles.by_profile(api, slugs[:CFG["per_search"]])
+    for s in slugs[:CFG["per_search"]]:
+        profiles.save(db, s, rows.get(s))
+        link = photo(rows.get(s) or {})
+        try:
+            state, data = fetch(web, link) if link else ("none", b"")
+        except Refused:
+            _save(db, s, "said no")
+            break
+        _save(db, s, state, data)
+        n += state == "found"
+    return n
+
+
 def run(db, api=None, web=None, today=None, now=None) -> dict:
     n, needed = collections.Counter(), company.seated(db, today)
     if gone := clean(db, needed):
