@@ -148,5 +148,17 @@ class Guarding(unittest.TestCase):
         with mock.patch.object(guard.time, "sleep"): self.assertEqual(api.get("campaigns"), [1])
 
 
+
+class ReadyDraftTest(unittest.TestCase):
+    """Pat let this draft go on 30 December 2026. It held about 1,700 people and had sent nothing, and kept their companies away from the engine."""
+    NAME = "BUYING SIGNALS | W1 | READY | 5 emails | Automatic"
+
+    def test_it_blocks_nobody_as_a_draft_and_everybody_when_started(self):
+        self.assertTrue(guard.idle({"name": self.NAME, "status": "draft"}))
+        for status in ("running", "paused"):
+            self.assertFalse(guard.idle({"name": self.NAME, "status": status}), status)
+        self.assertFalse(guard.idle({"name": "BUYING SIGNALS | W1 | UK+SE | 3 signal emails | Jan 2027 | First 85", "status": "draft"}))
+
+
 if __name__ == "__main__":
     unittest.main()

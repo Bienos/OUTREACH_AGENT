@@ -17,8 +17,8 @@
     "about_leave_free": "lemlist says with each answer how many searches are left today. When there are fewer than this, the search by itself stops, so that the button and the photos still work.",
     "again_days": 60,
     "about_again_days": "After this many days a company that still has nobody is searched again.",
-    "approve_by_itself": false,
-    "about_approve": "false: people whom this search brought wait for Pat on the Outreach page, also when the company is Ready. true: the Approver treats them like everybody else."
+    "approve_by_itself": true,
+    "about_approve": "Pat switched it on on 30 December 2026. false: people whom this search brought wait for Pat on the Outreach page, also when the company is Ready. true: the Approver treats them like everybody else."
   },
   "searches_per_day": 1800,
   "about_searches_per_day": "lemlist has a daily limit that the photos need too. One click asks 6 to 12 times. This counts the button and the search by itself together.",

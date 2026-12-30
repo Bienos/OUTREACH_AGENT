@@ -98,7 +98,7 @@ class OneAsk(Base):
         self.assertIn(message.TWO_ASKS, self.m()["problems"])
 
     def test_texts_from_before_the_rule_are_written_again_once_and_pats_own_words_stay(self):
-        self.write(); old = {**GOOD, "sigBody5": "A short reply is enough.\n\nWho is the right person to ask?"}
+        self.write(); old = {**GOOD, "sigBody3": "A short reply is enough.\n\nWho is the right person to ask?"}
         put = lambda first: self.d.execute("update messages set state = 'approved', fields = ?, first = ?", (json.dumps(old), json.dumps(first)))
         put(GOOD); self.assertEqual(writer.renew(self.d), 0)
         put(old); self.assertEqual((writer.renew(self.d), self.m()["state"]), (1, "again")); self.assertEqual(self.write()["written"], 1); self.assertEqual(writer.renew(self.d), 0)

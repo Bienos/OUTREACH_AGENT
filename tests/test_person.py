@@ -40,11 +40,11 @@ class ByItself(unittest.TestCase):
             with mock.patch.object(finder, "alone", lambda *a: ["E03", "E05"]): n = self.ask(api=api)
             self.assertEqual((n["companies"], n["left today, says lemlist"]), (companies, free))
 
-    def test_whom_it_brought_waits_for_pat(self):
+    def test_whom_it_brought_is_approved_unless_that_is_switched_off(self):
         chosen = lambda: self.d.execute("select 1 from decisions where account_id = 'E03'").fetchone()
-        self.ask(); self.d.execute("update outreach set state = 'Ready' where account_id = 'E03'"); self.d.commit(); approver.people(self.d, DAY); self.assertIsNone(chosen())
-        with mock.patch.dict(finder.CFG["auto"], approve_by_itself=True): approver.people(self.d, DAY)
-        self.assertIsNotNone(chosen())
+        self.ask(); self.d.execute("update outreach set state = 'Ready' where account_id = 'E03'"); self.d.commit()
+        with mock.patch.dict(finder.CFG["auto"], approve_by_itself=False): approver.people(self.d, DAY); self.assertIsNone(chosen())
+        self.assertTrue(finder.CFG["auto"]["approve_by_itself"]); approver.people(self.d, DAY); self.assertIsNotNone(chosen())
 
     def test_after_a_click_it_is_as_for_everybody_else(self):
         finder.run(self.d, "E03", "people", api=self.api, env=KEYS, now=NOW); self.d.execute("update outreach set state = 'Ready' where account_id = 'E03'"); self.d.commit(); approver.people(self.d, DAY)

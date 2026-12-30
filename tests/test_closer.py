@@ -10,8 +10,8 @@ import threading
 import unittest
 import unittest.mock
 
-from agents import closer, store
-from engine import company, dashboard
+from agents import checker, closer, store
+from engine import company, dashboard, outreach
 
 from .test_agents import DAY, db, feed, go
 
@@ -68,6 +68,29 @@ class Closing(unittest.TestCase):
         i = self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20') returning id", (LINK,)).fetchone()[0]
         self.assertIn("Open the link and check the fact", self.line()["steps"])
         self.d.execute("insert into checks(signal_id, state) values (?, 'named')", (i,)); self.assertEqual(self.line()["state"], "Ready")
+
+    def test_a_weak_signal_that_nobody_opened_waits_for_its_link_and_not_for_a_better_reason(self):
+        self.d.execute("delete from signals"); self.person(); self.block()
+        i = self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'New IT leader', 'x', ?, '2026-12-20') returning id", (LINK,)).fetchone()[0]
+        x = self.line(); self.assertEqual((x["state"], x["steps"][0]), ("One step missing", "Open the link and check the fact"))          # 24 points, 15.6 as long as it is closed: before, nobody ever opened it
+        self.assertIn(i, checker.waiting(self.d))
+        self.d.execute("insert into checks(signal_id, state) values (?, 'named')", (i,)); self.assertEqual(self.line()["state"], "Ready")
+
+    def test_an_old_reason_is_watched_and_a_talk_still_counts(self):
+        self.d.execute("delete from signals"); self.person(); self.block()
+        self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'New IT leader', 'x', ?, '2026-06-20')", (LINK,))
+        x = self.line(); self.assertEqual((x["state"], x["state_why"]), ("Not now", outreach.WATCHED)); self.assertEqual(checker.waiting(self.d), set())
+        self.d.execute("insert into talks(account_id, state) values ('A1', 'Talking')"); self.assertEqual(self.line()["state"], "Ask first"); self.d.execute("delete from talks")
+        self.d.execute("insert into signals(account_id, signal, title, link, published, source_id, sure) values ('A1', 'Replacing an old system', 'y', ?, '2026-12-20', 'own', 'certain')", (LINK,)); self.assertEqual(self.line()["state"], "Ready")
+
+    def test_a_link_that_proved_nothing_for_two_weeks_is_no_reason_any_more(self):
+        self.d.execute("delete from signals"); self.person(); self.block()
+        i = self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20') returning id", (LINK,)).fetchone()[0]
+        lines = lambda: closer.run(self.d, DAY) and self.d.execute("select count(*) from outreach").fetchone()[0]
+        for state, tries, days, left in (("said no", 1, 10, 1), ("said no", 1, 20, 0), ("no answer", 2, 20, 1), ("no answer", 3, 20, 0), ("not named", 1, 20, 0), ("named", 1, 20, 1)):
+            self.d.execute("delete from checks"); self.d.execute("insert into checks(signal_id, state, tries, at) values (?, ?, ?, ?)", (i, state, tries, f"{dt.date.today() - dt.timedelta(days=days)} 10:00:00"))
+            self.assertEqual(lines(), left, (state, tries, days))
+        self.d.execute("update checks set state = 'gone'"); self.assertEqual(lines(), 0); self.d.execute("insert into signal_reviews(signal_id, answer) values (?, 'right')", (i,)); self.assertEqual(self.line()["state"], "Ready")
 
     def test_the_person_named_in_the_news_comes_first(self):
         self.d.execute("delete from signals"); self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20')", (LINK,))

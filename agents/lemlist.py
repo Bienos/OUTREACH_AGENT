@@ -263,7 +263,7 @@ def mailboxes(c: dict) -> set[str]:
     return {(x.get("email") or "").lower() for s in senders for x in (s.get("mailboxes") or [s])} - {""}
 
 
-def not_now(db, api, campaign: str, today: dt.date, mails: int = 5) -> str:
+def not_now(db, api, campaign: str, today: dt.date, mails: int = len(plans.MAILS)) -> str:
     """'' when people may be added, else why not. A campaign that can't be read counts as no, and the others go on."""
     try:
         return _why_not(db, api, campaign, today, mails)
@@ -278,8 +278,10 @@ def _why_not(db, api, campaign: str, today: dt.date, mails: int) -> str:
     if c.get("status") == "running" and c.get("autoReview"):                            # new people wait under Launch until they are sent from here, unless this is on
         return "The campaign is running and auto-launch is on, so lemlist would write to new people at once. Switch auto-launch off there"
     steps = json.dumps(api.get(f"campaigns/{campaign}/sequences"))
-    if lost := [f for f in ["sigSubject", *plans.MAILS[:mails]] if "{{" + f + "}}" not in steps]:         # Pat can plan fewer than five emails
+    if lost := [f for f in ["sigSubject", *plans.MAILS[:mails]] if "{{" + f + "}}" not in steps]:         # Pat can plan fewer emails
         return "The campaign does not use " + ", ".join(lost)
+    if more := [n for n in map(int, re.findall(r"\{\{\s*sigBody(\d+)\s*\}\}", steps)) if n > mails]:       # nobody writes these texts, so the person would get an empty email
+        return f"The campaign still sends Email {' and '.join(map(str, sorted(set(more))))}, and the plan has {mails}. Take {'it' if len(set(more)) == 1 else 'them'} out in lemlist"
     if "unsubscribeUrl" not in steps:
         return "The campaign has no unsubscribe link"
     rows = db.execute("select * from sending").fetchall()

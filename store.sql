@@ -27,6 +27,8 @@ create index if not exists signals_account on signals(account_id, signal);
 create table if not exists proofs (signal_id integer not null references signals(id), link text not null, source_id text, primary key (signal_id, link));
 -- what the Checker saw when it opened the link of a signal from the sheet
 create table if not exists checks (signal_id integer primary key references signals(id), state text not null, note text not null default '', words text not null default '', tries integer not null default 1, at text not null default current_timestamp);
+-- which of the second links in 'proofs' the Checker opened, because the first one proved nothing
+create table if not exists proof_checks (signal_id integer not null references signals(id), link text not null, state text not null, at text not null default current_timestamp, primary key (signal_id, link));
 create table if not exists runs (id integer primary key, agent text not null, started text not null, ended text, numbers text default '{}');
 -- people, blocks, contacts and signal_details come from the private files in data/ (python3 run.py people data/)
 create table if not exists people (
@@ -81,9 +83,11 @@ create table if not exists messages (
   id integer primary key, account_id text not null references accounts(id), person text not null, signal_id text not null default '', kind text not null default '', country text not null default '', route text not null default '',
   given text not null default '{}', fields text not null default '{}', first text not null default '{}', uses text not null default '[]', problems text not null default '[]',
   state text not null default 'draft', note text not null default '', tries integer not null default 0, made_at text not null default current_timestamp, approved_at text not null default '', sent_at text not null default '', lead_id text not null default '', team text not null default '', linkedin text not null default '',
-  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | left
+  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | written2 (the second message) | left
 -- whom somebody sent with the button on Send. Only these people are launched in lemlist, and only with the texts that were approved then: a set that is approved again needs a new press. state: asked | done | no. say: why not yet, or why not
 create table if not exists launches (message_id integer primary key, approved_at text not null, state text not null default 'asked', say text not null default '', asked_at text not null default current_timestamp, done_at text not null default '');
+-- the day of each LinkedIn step that Pat pressed on Messages, so that the second message can come a week after the first
+create table if not exists linkedin_steps (message_id integer not null, step text not null, at text not null, primary key (message_id, step));
 -- answers that came in through lemlist. preview: the first words, that is all lemlist gives. text: what Pat pasted
 create table if not exists replies (
   id text primary key, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', campaign text not null default '', channel text not null default '',

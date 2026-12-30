@@ -4,33 +4,32 @@
   "about_rules": "The number of these rules. Texts that nobody changed or clicked yet and that were written with a lower number are written again, once. Raise it only after a big change, because each set costs money.",
   "rules": 2,
   "expires_days": 7,
+  "expires_days_linkedin": 21,
   "tries": 2,
   "facts": 2,
-  "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5"],
-  "linkedin_fields": ["liMessage", "callLine"],
-  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liVisit": "Visit the profile", "liFollow": "Follow", "liLike": "Like a post", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
-  "words": {"sigSubject": [3, 7], "sigBody1": [40, 80], "sigBody2": [35, 85], "sigBody3": [35, 75], "sigBody4": [40, 90], "sigBody5": [20, 80], "liMessage": [15, 45], "callLine": [10, 60]},
+  "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3"],
+  "linkedin_fields": ["liMessage", "liMessage2"],
+  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liVisit": "Visit the profile", "liFollow": "Follow", "liLike": "Like a post", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message 1", "liMessage2": "LinkedIn message 2", "callLine": "Call, first words"},
+  "words": {"sigSubject": [3, 7], "sigBody1": [40, 80], "sigBody2": [35, 85], "sigBody3": [20, 80], "liMessage": [15, 45], "liMessage2": [20, 50]},
   "about_paragraphs": "Every email is a whole email. lemlist puts the greeting above and Best, with the signature below. In between stand this many short paragraphs of one to three sentences, with an empty line between them, and the last one is the question.",
-  "paragraphs": {"sigBody1": [4, 4], "sigBody2": [3, 5], "sigBody3": [3, 5], "sigBody4": [3, 5], "sigBody5": [3, 5]},
-  "about_jobs": "Every message has its own job and asks for something else, so that it is easy to answer. Email 1 asks for a short call, email 2 offers more details in writing, email 3 asks one small question, email 4 asks to show something on a short call, email 5 offers the free prototype. Pat chose this on 30 December 2026. The build comes from his campaign for buying signals.",
+  "paragraphs": {"sigBody1": [4, 4], "sigBody2": [3, 5], "sigBody3": [3, 5]},
+  "about_jobs": "Every message has its own job and asks for something else, so that it is easy to answer. Email 1 asks for a short call, email 2 offers more details in writing, email 3 offers the free prototype. The two LinkedIn messages ask one small question each. Pat chose three emails, two LinkedIn messages and no call on 30 December 2026, after a look at published numbers and at his own campaigns, where 20 of 21 answers came after the first three emails. The build comes from his campaign for buying signals.",
   "jobs": {
     "sigSubject": "Three to seven plain words that name their topic, the way a colleague would. It sells nothing.",
     "sigBody1": "Four short paragraphs, always in this order. 1. Why I write, in one sentence that starts with I saw or I read, close to the words of the source. 2. What that probably means for the reader's own job, in one sentence. Their own job and not the job of finance, support or another department. 3. I'm Pat from The Codest and what we are, then one job we could take off their team, and what the team can do in the meantime. Two sentences. 4. Ask if they are open to a short call. No scene here and no small details, they come in the later emails.",
     "sigBody2": "Something of use, whether they answer or not. Another detail of the same topic with one concrete thing in it such as a person, a screen, a file or a date. Then one practical thing they could do or ask about it themselves, without us. Then offer to send more details in writing, such as a few lines on how we'd do it or a short list of what to check, so that yes is a whole answer. No call here.",
-    "sigBody3": "Another side of the topic that shows up later, such as the customer, the support desk, the second supplier or the day after the launch. A small scene again. Then one question about it that they can answer in a few words from memory. No call and no offer here.",
-    "sigBody4": "One small first job that follows from the scene in email 3. What two of our people would do, what the reader's team decides, and what everybody can see at the end. Then ask to show it on a short call.",
-    "sigBody5": "The offer of a free prototype. It is a fixed text, see 'fixed'.",
+    "sigBody3": "The offer of a free prototype. It is a fixed text, see 'fixed'.",
     "liMessage": "The first thing they read from Pat on LinkedIn, after they accepted. Thanks, what he saw, one question that takes five seconds to answer and that clearly belongs to what he saw. Friendly, like a person and no interview. No offer, no call, and no sentence from the emails, because they may get both.",
-    "callLine": "The first 15 seconds of a call: name, company, the reason, one question. Spoken words."
+    "liMessage2": "A week later, only for somebody who accepted and did not answer. It stands on its own and does not mention the first message. One small scene from the same topic that shows up later, such as the customer, the support desk or the day after the launch. Then one question about it that they can answer in a few words from memory, another one than in liMessage. No offer, no call, no reminder that they did not answer."
   },
   "about_fixed": "Texts that are the same for everybody and that the AI does not write. This one is from Pat's campaign for buying signals. A language that is not here is written by the AI.",
   "fixed": {
-    "sigBody5": {"English": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?"}
+    "sigBody3": {"English": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?"}
   },
   "about_shown": "The same jobs in a few words, for the page Campaign boxes.",
-  "shown": ["Why we write, what it means for their job, one job we could take. Asks for a short call", "Something useful, and an offer to send more details", "What shows up later, and one small question about their work", "One small first job. Asks to show it on a short call", "The free prototype. The same text for everybody"],
-  "question_in": ["sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5", "liMessage"],
-  "about_readers": "The person decides the question. 'talk' is what to write about for this job.  'asks' are things this person can answer from memory, in one line, without giving anything away. For Email 3 and LinkedIn. A question about the concrete detail in the text is even better. Never ask about budgets, priorities or what is going wrong. In the campaigns of December 2026 purchasing people who were asked how a supplier is chosen or added answered far more often than engineering leaders who were asked where a partner could bring value. An answer is not yet a lead, and the lists were different, so look again after 100 companies.",
+  "shown": ["Why we write, what it means for their job, one job we could take. Asks for a short call", "Something useful, and an offer to send more details", "The free prototype. The same text for everybody"],
+  "question_in": ["sigBody1", "sigBody2", "sigBody3", "liMessage", "liMessage2"],
+  "about_readers": "The person decides the question. 'talk' is what to write about for this job.  'asks' are things this person can answer from memory, in one line, without giving anything away. For the LinkedIn messages. A question about the concrete detail in the text is even better. Never ask about budgets, priorities or what is going wrong. In the campaigns of December 2026 purchasing people who were asked how a supplier is chosen or added answered far more often than engineering leaders who were asked where a partner could bring value. An answer is not yet a lead, and the lists were different, so look again after 100 companies.",
   "readers": {
     "C-Level Technology": {"talk": "One job that comes off the list of their people. Very short. No technical detail.", "asks": ["Do you ever use outside teams for that kind of work?", "Do you handle that sort of thing in-house?", "Do your own people build most things?"]},
     "Engineering Leadership": {"talk": "What the job is and how it comes back to their engineers. They know the work better than we do, so be exact and brief.", "asks": ["Have you worked with outside engineers on this before?", "When a team is full, do you usually wait for the hire?", "Do you have a few outside engineers you go back to?"]},
@@ -95,7 +94,7 @@
     ["\\?\\s+(because|it['’]s|that['’]s|simple)\\b", "Answers its own question"],
     ["you are struggling|you're struggling|struggling to", "A guess about their problem"]
   ],
-  "about_repeats": "Five emails to one person must not have the same shape. Each line: what to look for, in how many of the emails it may stand, and what to say.",
+  "about_repeats": "The emails to one person must not have the same shape. Each line: what to look for, in how many of the emails it may stand, and what to say.",
   "repeats": [
     ["\\b(stays?|remains?|is left) with (you|your)\\b|\\byour (own )?(team|people|engineers|architects) (keeps?|decides?|would|will|still|reviews?)\\b|\\byou (would )?(keep|decide)\\b", 2, "what their team keeps"],
     ["\\bwe (could|can|would) (also )?(take|join|build|test|review|add|start)\\b|\\bwe['’]d (take|join|build|test|review|add|start)\\b", 2, "“we could take, build or test”"],
@@ -103,7 +102,7 @@
     ["\\bThe Codest\\b", 2, "the name of our company"]
   ],
   "about_same": "A sentence that stands word for word in the texts for this many other people is pointed out. Questions and sentences with our name are left out, so are the fields in 'skip'. look_back: how many sets are compared.",
-  "same": {"most": 3, "look_back": 40, "skip": ["sigBody4", "sigBody5", "callLine"], "from_words": 6},
+  "same": {"most": 3, "look_back": 40, "skip": ["sigBody3"], "from_words": 6},
   "about_learn": "How many changes that Pat made in earlier texts are shown to the writer, without the names in them. 0: none.",
   "learn": 4,
   "known_words": "15 The Codest Pat LinkedIn AI IT CTO CIO CEO VP EU UK English Polish Pan Pani Pana Panem Panie Panią Państwo Państwa Państwem Państwu Dzień Monday Tuesday Wednesday Thursday Friday January February March April May June July August September October November December"

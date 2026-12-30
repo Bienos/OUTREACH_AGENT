@@ -28,7 +28,7 @@ def save(db, f, today, approve=False) -> str:
     given, old = json.loads(m["given"]), json.loads(m["fields"])
     fields = {k: f.get(k, "" if k in f else old.get(k, "")).replace("\r\n", "\n").strip()[:MAX] for k in message.FIELDS}
     r = message.check(fields, given)
-    if approve and message.too_old(m["made_at"], today):
+    if approve and message.too_old(m["made_at"], today, m["route"]):
         return "Not approved. The texts are too old, let them be written again."
     if approve:
         d = db.execute("select d.decision, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.account_id = ?", (m["account_id"],)).fetchone()
@@ -181,11 +181,12 @@ def back(db, f, today) -> str:
 def linkedin(db, f, today) -> str:
     """Pat did a LinkedIn step, or gave the person to Linked Helper, and tells us."""
     m, step = _message(db, f), f.get("step", "")
-    order = {"": 0, "helper": 1, "invited": 2, "written": 3, "left": 4}
-    if not m or step not in ("helper", "invited", "written", "left") or order[step] <= order[m["linkedin"]] or m["state"] not in ("approved", "in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "email"):
+    order = {"": 0, "helper": 1, "invited": 2, "written": 3, "written2": 4, "left": 5}
+    if not m or step not in order or not step or order[step] <= order[m["linkedin"]] or (step == "written2" and m["linkedin"] != "written") or m["state"] not in ("approved", "in lemlist", "by hand") or (m["state"] == "approved" and m["route"] == "email"):
         return "This step is not possible now."
     with db:
         db.execute("update messages set linkedin = ? where id = ?", (step, m["id"]))
+        db.execute("insert or ignore into linkedin_steps(message_id, step, at) values (?,?,?)", (m["id"], step, today.isoformat()))
         if step != "left":
             db.execute("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", (m["account_id"], m["person"], "written", today.isoformat(), "LinkedIn, through Linked Helper" if "helper" in (step, m["linkedin"]) else "LinkedIn, by hand", "Messages page"))
         if m["state"] == "approved":
@@ -198,7 +199,7 @@ def linkedin(db, f, today) -> str:
 
 def helper(db, f, today) -> str:
     """Gives one person or everyone who waits to Linked Helper. They count as written to from now on, so nobody does the step twice."""
-    ids = [m["id"] for m in waiting.queue(db) if m["linkedin"] == "" and (f.get("all") or str(m["id"]) == f.get("id"))]
+    ids = [m["id"] for m in waiting.queue(db, today) if m["linkedin"] == "" and (f.get("all") or str(m["id"]) == f.get("id"))]
     for i in ids:
         linkedin(db, {"id": str(i), "step": "helper"}, today)
     return "" if ids else "Nobody is waiting for a LinkedIn step here."

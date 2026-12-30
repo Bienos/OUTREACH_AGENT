@@ -32,7 +32,7 @@ class Ways(Base):
         self.assertEqual(message.ways({**p, "country": "Germany"}, "Germany"), ["linkedin"]); self.assertEqual(message.ways({**p, "country": "Germany", "linkedin": ""}, "Germany"), [])
 
     def test_email_only(self):
-        self.assertTrue(self.choose("email")); self.write({**GOOD, "liMessage": ""}); m = self.m()
+        self.assertTrue(self.choose("email")); self.write({**GOOD, "liMessage": "", "liMessage2": ""}); m = self.m()
         self.assertEqual((m["route"], m["linkedin"], m["state"]), ("email", "left", "draft")); self.assertIn('"way": "email"', self.asked[0][1])
         self.assertEqual(self.act("approve"), ""); self.send(); self.assertEqual(self.lemlist()["added"], 1); self.assertEqual(self.tab()["LinkedIn"], 0)
 
@@ -50,7 +50,7 @@ class Ways(Base):
         self.assertEqual(self.act("way", way="both"), ""); self.assertEqual((self.m()["state"], self.m()["route"]), ("draft", "email"))       # the emails were kept, so nothing is paid for twice
 
     def test_a_missing_text_is_written_again(self):
-        self.choose("email"); self.write({**GOOD, "liMessage": ""}); self.assertEqual(self.act("way", way="both"), ""); self.assertEqual(self.m()["state"], "again")
+        self.choose("email"); self.write({**GOOD, "liMessage": "", "liMessage2": ""}); self.assertEqual(self.act("way", way="both"), ""); self.assertEqual(self.m()["state"], "again")
         self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["linkedin"]), ("draft", "")); self.assertTrue(self.m()["fields"].count("Thanks for connecting"))
 
     def test_too_late_when_lemlist_has_the_person(self):
@@ -59,7 +59,7 @@ class Ways(Base):
     def test_linked_helper_gets_a_file_with_the_approved_texts(self):
         self.write(); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")                                    # not approved yet
         self.act("approve"); self.send(); self.lemlist(); self.assertEqual(self.rows(), []); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0], "")
-        self.assertEqual([(r["profile_url"], r["cs_message"], r["name"]) for r in self.rows()], [("https://www.linkedin.com/in/c1", GOOD["liMessage"], "Anna Reed")])
+        self.assertEqual([(r["profile_url"], r["cs_message"], r["cs_message2"], r["name"]) for r in self.rows()], [("https://www.linkedin.com/in/c1", GOOD["liMessage"], GOOD["liMessage2"], "Anna Reed")])
         self.assertEqual(self.m()["linkedin"], "helper"); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")       # never given twice
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,")])); self.assertEqual((self.rows(), self.tab()["LinkedIn"]), ([], 0))                # an answer stops LinkedIn too
 
@@ -100,20 +100,30 @@ class Ways(Base):
         self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')"); self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')")
         sent = lambda n, way="": self.d.execute("update campaign_people set events = ?", (json.dumps([{"_id": f"e{i}", "what": "sent", "way": way, "at": "2026-12-30 09:00:00", "step": i + 1, "subject": "", "words": ""} for i in range(n)]),))
         sent(2); self.assertEqual(at(), {"sigBody3": 1, "accept": 1}); c = next(c for c in self.boxes()["campaigns"] if c["people"]); self.assertEqual((c["got"]["sigBody1"], c["got"]["sigBody2"], c["got"]["liInvite"]), (1, 1, 1))
-        sent(5); self.assertEqual(at(), {"end": 1, "accept": 1})
+        sent(3); self.assertEqual(at(), {"end": 1, "accept": 1})
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(at(), {"answered": 1})
 
     def test_every_box_says_which_campaign_it_feeds_and_what_its_emails_are_about(self):
         self.write(); self.assertEqual({c["to"] for c in self.boxes()["campaigns"]}, {""}); self.act("approve"); self.send(); self.lemlist(); C = {c["id"]: c for c in self.boxes()["campaigns"]}
         self.assertEqual({C["join"]["to"], C["rules"]["to"], C["modernise"]["to"]}, {"modernise"})
-        for g, c in C.items(): self.assertEqual(len(c["mails"]), 5 if g else 0)
+        for g, c in C.items(): self.assertEqual(len(c["mails"]), 3 if g else 0)
 
     def test_the_last_day_of_texts_is_the_one_the_writer_uses(self):
         last = dt.date.fromisoformat(dashboard.last_day({"approved_at": "2026-12-28 10:00:00", "made_at": ""}))
         self.assertEqual([message.too_old("2026-12-28", last + dt.timedelta(days=n)) for n in (0, 1)], [False, True])
 
+    def test_texts_for_linkedin_may_wait_longer(self):
+        self.assertEqual([message.too_old("2026-12-01", DAY, r) for r in ("linkedin", "email", "")], [(DAY - dt.date(2026, 12, 1)).days > 21, True, True])
+        self.assertGreater(dashboard.last_day({"approved_at": "2026-12-28", "made_at": "", "route": "linkedin"}), dashboard.last_day({"approved_at": "2026-12-28", "made_at": "", "route": "email"}))
+
     def test_a_button_leads_back_only_to_a_page_that_has_it(self):
         self.assertEqual([desk.act(self.d, {"do": do, "from": page}, DAY)[1] for do, page in (("push", "/sequences"), ("push", "https://bad.example"), ("push", ""), ("tick", "/sequences"))], ["/sequences", "/messages", "/messages", "/conversations"])
+
+    def test_the_second_message_comes_a_week_after_the_first_and_only_without_an_answer(self):
+        self.write(); self.act("approve"); self.send(); self.lemlist(); press = lambda step, n=0: desk.act(self.d, self.form("linkedin", step=step), DAY + dt.timedelta(days=n))[0]; due = lambda n: [m["linkedin"] for m in linkedin.queue(self.d, DAY + dt.timedelta(days=n))]
+        press("invited"); self.assertTrue(press("written2")); self.assertEqual(press("written", 3), ""); self.assertEqual((due(9), due(10)), ([], ["written"]))
+        self.d.execute("insert into replies(id, account_id, at, kind) values ('r', 'A1', ?, 'read')", (f"{DAY + dt.timedelta(days=5)} 09:00:00",)); self.assertEqual(due(10), []); self.d.execute("delete from replies")
+        self.assertEqual(press("written2", 10), ""); self.assertEqual(due(30), []); self.assertEqual(self.m()["linkedin"], "written2")
 
     def test_with_both_ways_the_invitation_comes_before_the_first_email(self):
         steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:3], ["liFollow", "liLike", "liInvite"]); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))

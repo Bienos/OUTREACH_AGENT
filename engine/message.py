@@ -18,6 +18,7 @@ DOUBLE, SECOND = (re.compile(CFG["one_ask"][k], re.I) for k in ("double", "secon
 REPEATS = [(re.compile(p, re.I), most, say) for p, most, say in CFG["repeats"]]
 THIN = "Thin reason:"
 KEPT = ("Not ", THIN)                                                                   # what only the Writer can find. It stays on the list while the texts are the same
+LATER = ("liMessage2",)
 TWO_ASKS = "asks for two things. One question is enough"
 GREETING = re.compile(r"^\s*(hi|hello|dear|hej|hallo|dzień dobry|guten tag)\b", re.I)
 GOODBYE = re.compile(r"(best|best regards|kind regards|regards|thanks|cheers|pozdrawiam|z poważaniem),?\s*(pat\w*)?\s*$", re.I)
@@ -57,7 +58,17 @@ def way_of(c: dict) -> str:
 def needed(c: dict) -> list[str]:
     """The texts that this way uses."""
     way = way_of(c)
-    return [f for f in FIELDS if f == "callLine" or (way != "linkedin" and c.get("route") == "email" and f in CFG["email_fields"]) or (way != "email" and f in CFG["linkedin_fields"])]
+    return [f for f in FIELDS if (way != "linkedin" and c.get("route") == "email" and f in CFG["email_fields"]) or (way != "email" and f in CFG["linkedin_fields"])]
+
+
+def lacks(fields: dict, c: dict) -> list[str]:
+    """The texts that somebody has to write before this set can be used."""
+    return [f for f in needed(c) if not fields.get(f) and f not in LATER]
+
+
+def three(fields: dict) -> dict:
+    """A set with five emails -> the same words with three: emails 1 and 2 stay, the free prototype moves from 5 to 3. Emails 3 and 4 and the call go."""
+    return {**{f: t for f, t in fields.items() if f in FIELDS}, **({"sigBody3": fields["sigBody5"]} if "sigBody5" in fields else {})}
 
 
 def columns(way: str) -> tuple[str, str]:
@@ -147,6 +158,8 @@ def check(fields: dict, c: dict) -> dict:
             if t and c["route"] != "email":                                        # a text that this way does not use may stay, but no email where none is allowed
                 stop.append(f"{name}: no email to this person, so it has to stay empty")
             continue
+        if not t and f in LATER:                                                     # sets from before 30 December 2026 have no second LinkedIn message. They are fine without it
+            continue
         if not t:
             stop.append(f"{name}: is empty")
             continue
@@ -156,7 +169,7 @@ def check(fields: dict, c: dict) -> dict:
         n = words(t)
         if not low <= n <= high:
             look.append(f"{name}: {n} words, it should have {low} to {high}")
-        if two_asks(t) and f != "callLine":
+        if two_asks(t):
             look.append(f"{name}: {TWO_ASKS}")
         if f.startswith("sigBody") and (GREETING.search(t) or GOODBYE.search(t)):
             look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
@@ -177,9 +190,8 @@ def check(fields: dict, c: dict) -> dict:
             first = re.split(r"\n\s*\n", t)[0]
             if "codest" in first.lower() or "?" in first:
                 look.append("Email 1: the first paragraph has to be about them, without a question or our name")
-        if f != "callLine":
-            for q in re.findall(r"[^.?!\n]+\?", t):
-                asked[plain(q).strip()].append(CFG["names"][f])
+        for q in re.findall(r"[^.?!\n]+\?", t):
+            asked[plain(q).strip()].append(CFG["names"][f])
     look += [f"The same question stands in {' and '.join(names)}" for names in asked.values() if len(names) > 1]
     look += shapes({f: (fields.get(f) or "").strip() for f in need})
     return {"stop": stop, "look": look}
@@ -194,8 +206,10 @@ def shapes(texts: dict) -> list[str]:
     for f, t in mails.items():
         starts[" ".join(plain(t).split()[:3])].append(CFG["names"][f])
     out += [f"{' and '.join(names)} start with the same words" for names in starts.values() if len(names) > 1]
-    mine = {plain(s) for s in sentences(texts.get("liMessage", ""))}
-    return out + [f"LinkedIn message: this sentence stands in {CFG['names'][f]} too: “{s[:80]}”" for f, t in mails.items() for s in sentences(t) if plain(s) in mine]
+    for li in CFG["linkedin_fields"]:
+        mine = {plain(s) for s in sentences(texts.get(li, ""))}
+        out += [f"{CFG['names'][li]}: this sentence stands in {CFG['names'][f]} too: “{s[:80]}”" for f, t in mails.items() for s in sentences(t) if plain(s) in mine]
+    return out
 
 
 def sentences(text: str) -> list[str]:
@@ -235,6 +249,11 @@ def html(text: str) -> str:
     return re.sub(r"\n", "<br>", re.sub(r"\n\s*\n", "<br><br>", t))
 
 
-def too_old(made_at: str, today: dt.date) -> bool:
+def lasts(route: str) -> int:
+    """How many days texts may wait. By hand it takes longer, and tidy in agents/writer.py takes them away at once when the reason changes."""
+    return CFG["expires_days_linkedin" if route == "linkedin" else "expires_days"]
+
+
+def too_old(made_at: str, today: dt.date, route: str = "") -> bool:
     d = score.day(str(made_at)[:10])
-    return not d or (today - d).days > CFG["expires_days"]
+    return not d or (today - d).days > lasts(route)

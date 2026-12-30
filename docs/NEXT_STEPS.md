@@ -49,14 +49,15 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
 - The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026.
 - The two paused 2-WAVE campaigns block nobody since 29 December 2026 (`idle` in `config/guard.json`). When one is started, it blocks its companies again after the next daily check.
+- The draft `BUYING SIGNALS | W1 | READY | 5 emails | Automatic` blocks nobody since 30 December 2026 (`idle_drafts` in `config/guard.json`). Don't start it: people from it can now get into the campaigns of the engine.
 - Compare signals and positions only after 100 companies.
 - Done: email, LinkedIn or both for each person, the page Sequences, and a file for Linked Helper.
-- Five emails and an invitation without a note: Pat chose this on 30 December 2026. The invitation goes first, the first email 2 days later. In lemlist the four drafts wait 2, 4, 6, 6 and 7 days. A draft without emails 4 and 5 gets nobody.
+- Three emails, two LinkedIn messages, an invitation without a note and no call: Pat chose this on 30 December 2026, about two weeks in all. To do for Pat: take emails 4 and 5 out of the four drafts in lemlist and set the waits to 3, 4 and 7 days. Until then nobody is added there, because emails 4 and 5 would be empty. How the texts are written did not change. Sets that were ready keep their words and lose emails 3 and 4, and only new sets have LinkedIn message 2. Look at it again after 100 companies.
 - Answering from Conversations is built. It needs both keys in `signal-engine-site`. **Done when** a reply to Pat's own test answer arrives in the same thread, from the right mailbox, and looks like a campaign email.
 - Try the Linked Helper file with 2 or 3 people first. **Done when** the invitation goes out without a note and the message arrives in the right place.
 - Pat's Linked Helper account is in cloud storage since 30 December 2026. The door for its answers is built (`agents/linkedhelper.py`). To do: put it live, add `LINKEDHELPER_TOKEN_SHA256` in Render, and connect each campaign with a webhook for `messageReplied`. **Done when** one answer from LinkedIn and one from Sales Navigator stand in Conversations.
 - Chats on LinkedIn and Sales Navigator that Pat started by hand do not come yet.
-- Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings waits for Pat on Outreach. Then decide with him: `approve_by_itself`, and email addresses, which cost 5 lemlist credits each.
+- Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings is approved by the engine since 30 December 2026. Then decide with him: email addresses, which cost 5 lemlist credits each.
 
 - Campaigns from Pat's own words are built (Your own campaign). Tested with invented companies and a pretend AI, never yet with the real one. **Done when** Pat spoke 3 ideas, the plans needed only light changes, and 7 of the first 10 sets of texts go out with light changes.
 - Not built: a campaign for companies without a signal, and a lemlist campaign of its own for each idea. Ask Pat first.
@@ -65,3 +66,11 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
 - Adding to the global Google Sheet is built and tested with a pretend sheet, never yet with the real one. To do: the key and the number of the sheet in Render (see README), then look at the first 10 companies in the sheet.
 - Before that the formulas in the sheet have to be longer. In LEADS they end a few rows below the last person, and in BUYING SIGNALS the company is looked up only in the first rows of ACCOUNTS. Ask Pat first, it is his sheet.
+
+## Traffic jams, found and changed on 30 December 2026
+- A weak signal that nobody opened waits for its link now, so the Checker opens it. Before, it waited for a better reason and nobody ever opened it.
+- A company whose reason is too old stands under Not now and comes back with a new reason. Every second run of the Scout looks for one by name, within the same budget.
+- A link that proved nothing: the page of a second source is opened too. After 14 days without proof (`link_days` in `config/scoring.json`) the signal is no reason any more. Right on the company page brings it back.
+- The weekly places of the Approver follow who was really written to. Texts for LinkedIn wait 21 days. LinkedIn has no weekly limit any more (`linkedin_per_week` in `config/approve.json`), email keeps 35.
+- Each sentence of a quote may stand by itself on the page (Scout).
+- **Still to do, with Pat:** look at some of the people the Finder brought. They are approved by the engine since 30 December 2026 (`approve_by_itself`), and nothing goes out without Send. Email addresses for Ready people in the UK and Sweden, 5 lemlist credits each. Start the campaigns after a test with his own address.

@@ -1,7 +1,7 @@
 {
   "about": "Words on the company pages. Questions are answered only by saved signals with one of these names, and technologies only when the word is in a saved signal.",
   "answers": {"Ready": "Yes, write today", "Tender": "Not with a message, it is a tender", "One step missing": "Not yet, one step is missing", "Ask first": "Ask a colleague first", "In lemlist": "No, a campaign already writes to them", "Wait": "No, wait a little", "Not now": "No, not now", "No good reason now": "No, there is no good reason right now", "No signal yet": "No, there is no reason to write yet"},
-  "no_line": {"No good reason now": "The signals we have are closed, too old, only an extra reason, or have a date in the future.", "No signal yet": "We found no signal for this company yet."},
+  "no_line": {"No good reason now": "The signals we have are closed, too old, only an extra reason, could not be proven by any page, or have a date in the future.", "No signal yet": "We found no signal for this company yet."},
   "new_days": 7,
   "chart_weeks": 12,
   "about_chart": "The chart of the signal history starts two weeks before the first signal, and shows chart_weeks at least and 52 at most. Signals of the same days stand under each other, in chart_rows rows at most.",
