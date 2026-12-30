@@ -145,6 +145,7 @@ class ByItself(Base):
     """What the engine approves without Pat."""
     def setUp(self):
         super().setUp(); self.d.execute("delete from decisions")
+        p = mock.patch.dict(lemlist.CFG, clicked_until=""); p.start(); self.addCleanup(p.stop)
     def choice(self): r = self.d.execute("select decision, note from decisions").fetchone(); return tuple(r) if r else None
 
     def test_a_ready_person_and_clean_texts(self):
@@ -175,7 +176,7 @@ class ByItself(Base):
         self.d.execute("update outreach set state = 'Ask first'"); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
 
     def test_marked_changed_or_taken_back_texts_wait_for_pat(self):
-        approver.people(self.d, DAY); self.write(wrong=[{"sentence": "x", "why": "y"}]); self.assertEqual(approver.texts(self.d, DAY), {"texts": 0, "for Pat to read": 1})
+        approver.people(self.d, DAY); self.write(wrong=[{"sentence": "x", "why": "y"}]); r = approver.texts(self.d, DAY); self.assertEqual((r["texts"], r["for Pat to read"]), (0, 1))
         self.d.execute("delete from messages"); self.write(); approver.texts(self.d, DAY); self.assertEqual(self.act("back"), ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0); self.assertEqual(self.m()["state"], "draft")
         self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], ""); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
 
@@ -186,6 +187,11 @@ class ByItself(Base):
         with mock.patch.dict(approver.CFG, people_per_week=1):
             self.d.execute("insert into outreach(account_id, state, score, person, line) values ('A2', 'Ready', 99, 'X', ?)", (json.dumps({"person": {"name": "Bo", "country": "Norway", "linkedin": "https://www.linkedin.com/in/bo"}, "country": "Norway"}),))
             r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["by email"], r["Ready by LinkedIn only"]), (2, 1, 1))
+
+    def test_the_click_pat_gave_counts_only_for_who_was_approved_before_it(self):
+        approver.people(self.d, DAY); self.write(); self.d.execute("update decisions set at = '2026-12-30 00:20:00'")
+        with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:10:00"): approver.texts(self.d, DAY); self.assertEqual(self.m()["note"], lemlist.WAITS)
+        with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:26:00"): self.assertEqual(approver.texts(self.d, DAY)["clicked for lemlist"], 1); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
 
     def test_texts_that_waited_too_long_are_not_paid_for_again(self):
         approver.people(self.d, DAY); self.write(); self.d.execute("update messages set made_at = '2026-12-01 10:00:00'"); self.assertEqual(self.write()["written"], 0); self.assertEqual((self.asked, self.m()["state"]), ([], "old"))
