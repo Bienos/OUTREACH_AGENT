@@ -2,7 +2,7 @@
 A row counts only when its CURRENT job is at our company: same website or same full name. Similar names go to a person to confirm (aliases)."""
 import re
 
-from .text import domain, key
+from .text import domain, key, slug
 
 FLOOR = {"1-10": 1, "11-50": 11, "51-200": 51, "201-500": 201, "501-1000": 501, "1001-5000": 1001, "5001-10000": 5001, "10001+": 10001}
 JOBS_SITE = re.compile(r"^(jobs?|careers?|karriere|kariera|www)\.")
@@ -19,6 +19,12 @@ def current_jobs(result: dict) -> list[tuple[dict, dict]]:
 
 def plain(name: str) -> str:
     return key(re.sub(r"\s*\(.*?\)", "", name or ""))
+
+
+def works_at(result: dict, company_id: str, page: str) -> list[tuple[dict, dict]]:
+    """Everyone whose first job now is at exactly this company. page: the last part of its LinkedIn address."""
+    here = lambda e: str(e.get("company_id") or "") == str(company_id) if e.get("company_id") else bool(page) and slug(e.get("company_linkedin_url")) == page
+    return [(p, e) for p, e in current_jobs(result) if here(e)]
 
 
 def split(full: str) -> tuple[str, str]:

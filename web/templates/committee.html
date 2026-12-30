@@ -21,11 +21,37 @@
 {% macro change(what, words, role="", cls="plain") %}
 <form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ c.person.id }}"><input type="hidden" name="what" value="{{ what }}"><input type="hidden" name="role" value="{{ role }}"><button class="{{ cls }}">{{ words }}</button></form>
 {% endmacro %}
+{% macro press(what, words, wait, cls="plain", firm="") %}
+<form method="post" action="/companies/{{ c.id|urlencode }}/people" data-wait="{{ wait }}"><input type="hidden" name="what" value="{{ what }}">{% if firm %}<input type="hidden" name="firm" value="{{ firm }}">{% endif %}{% if cls == "btn" %}<span class="wrap"><button class="btn">{{ words }}</button></span>{% else %}<button class="{{ cls }}">{{ words }}</button>{% endif %}</form>
+{% endmacro %}
+{% macro seeking() %}
+{% set l = seek.last %}{% set n = l.note if l else {} %}{% set open = 5 - c.filled %}
+<section class="seek" id="seek" aria-labelledby="seek-h">
+  <div class="told">
+  <h2 id="seek-h">{% if not l or l.state == "wrong" %}{{ "Look for more people" if not open else "Look for the people who are missing" }}{% elif l.state == "busy" %}Looking for people now{% elif l.state == "choose" %}Which company is it?{% elif l.state == "no company" %}lemlist does not know this company{% elif l.state == "failed" %}The search did not work{% elif n.get("new") %}{{ n.get("new") }} new {{ "person" if n.get("new") == 1 else "people" }} found{% elif n.get("profiles") %}{{ n.get("profiles") }} LinkedIn {{ "profile" if n.get("profiles") == 1 else "profiles" }} added{% else %}Nobody new found{% endif %}</h2>
+  {% if l and l.state == "failed" %}<p>{{ n.get("why") or "It stopped in the middle. Try again." }}</p>
+  {% elif l and l.state == "busy" %}<p>Load the page again in a minute.</p>
+  {% elif l and l.state == "choose" %}<p>lemlist has {{ "one entry" if n.choices|length == 1 else "more than one entry" }} that could be {{ c.name }}. Choose the right one, and the search goes on.{% if seek.web and open %} When none is right, the search with AI does not need one.{% endif %}</p>
+  {% elif l and l.state == "no company" %}<p>Neither the website nor the name is there.{% if seek.web and open %} The search with AI may still find somebody.{% endif %}</p>
+  {% elif l and l.state == "done" %}<p>{{ "Searched the web" if l.what == "web" else "Searched lemlist" }} on {{ l.at|moment }}.{% if n.get("left") %} Still nobody for: {{ n.get("left")|join(", ") }}.{% endif %}{% if n.get("new") and l.what == "people" %} Their photos come with the next hourly run.{% endif %}{% if l.what == "web" and not n.get("new") %} No page proved a name and a job title.{% endif %}</p>
+  {% else %}<p>{% if l and l.state == "wrong" %}The {{ n.get("gone") }} {{ "person" if n.get("gone") == 1 else "people" }} from the wrong company {{ "is" if n.get("gone") == 1 else "are" }} gone. {% endif %}It searches lemlist for the five roles and brings everyone who works there now, with the job title, the LinkedIn profile and what they say about themselves. It is free.</p>{% endif %}
+  {% if l and n.get("firm") and l.state == "done" %}<div class="firm"><span>In lemlist: {{ out(n.firm.link, n.firm.name) if n.firm.link else n.firm.name }}{% if n.firm.country %}, {{ n.firm.country }}{% endif %}{% if n.firm.size %}, {{ n.firm.size }}{% endif %}.</span> {{ press("wrong", "Not this company", "Taking the people away", "text") }}</div>{% endif %}
+  </div>
+  {% if l and l.state == "choose" and seek.people %}
+  <ul class="todo">{% for f in n.choices %}<li><b>{{ out(f.link, f.name) if f.link else f.name }}</b><span>{{ [f.country, f.size, f.sector, f.site]|select|join(", ") }}</span>{{ press("people", "This one", "Looking", "plain", f.id) }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if not l or l.state != "busy" %}<div class="do">
+    {% if seek.people and not (l and l.state in ("choose", "no company")) %}{{ press("people", "Look again" if l and l.state == "done" else "Find people", "Looking in lemlist", "btn" if not l or l.state in ("wrong", "failed") else "plain") }}{% endif %}
+    {% if seek.web and open and (l or not seek.people) %}{{ press("web", "Search the web with AI", "Searching the web, up to a minute") }}<p class="meta">Costs about {{ seek.cents }} cents. This month: ${{ "%.2f"|format(seek.used) }} of ${{ seek.most }}.</p>{% endif %}
+  </div>{% endif %}
+</section>
+{% endmacro %}
 {% block head %}{% include "head.html" %}{% endblock %}
 {% block main %}
 {% include "tabs.html" %}
 <h2 class="first">{% if c.filled == 5 %}Someone is known for all five roles{% elif c.filled %}{{ c.filled }} of 5 roles {{ "has" if c.filled == 1 else "have" }} someone{% else %}Nobody found yet. Start with the person who has the problem{% endif %}</h2>
 <ol class="five" aria-label="The five roles">{% for s in c.seats %}<li class="{{ 'on' if s.found }}">{{ s.name }}<span class="hide">: {{ "found" if s.found else "nobody found yet" }}</span></li>{% endfor %}</ol>
+{% if seek.people or seek.web %}{{ seeking() }}{% elif site %}<p class="under">To search for people from here, add LEMLIST_API_KEY in Render, signal-engine-site, Environment.</p>{% endif %}
 <div class="{{ 'with' if c.person }}">
 <div>
 {% set t = c.tree %}
@@ -52,6 +78,8 @@
   <h3>Next step</h3><p>{{ p.say or "Nothing to do now." }}</p>
   {% if p.step %}<p><span class="wrap">{{ out(p.step.link, p.step.say, "btn") }}</span></p>{% endif %}
   <h3>Why this person</h3><p>{{ p.why }}</p>
+  {% if p.headline or p.about %}<h3>What they say about themselves</h3>{% if p.headline %}<p>{{ p.headline }}</p>{% endif %}{% if p.about %}<p class="meta">{{ p.about }}{{ "…" if p.about|length >= 400 }}</p>{% endif %}{% endif %}
+  {% if p.found_words %}<h3>Where we found them</h3><blockquote>{{ p.found_words }}</blockquote><p>{{ out(p.found_at, "Open the page") if p.found_at and "linkedin.com" not in p.found_at }}</p>{% endif %}
   <h3>Signals that name them</h3>
   {% if p.signals %}<ul>{% for s in p.signals %}<li><a href="/companies/{{ c.id|urlencode }}/signals#s{{ s.id }}">{{ s.short }}</a>, {{ s.date|date(true) }}</li>{% endfor %}</ul>{% else %}<p>No signal names them.</p>{% endif %}
   <h3>Contact so far</h3>

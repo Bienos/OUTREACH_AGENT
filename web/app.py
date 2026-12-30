@@ -1,5 +1,5 @@
 """The company pages. python3 run.py web shows them on this computer only, without a login. On the server they stand behind the password of serve.py, which asks them through 'answer'.
-They save two things, both in our own database: who Pat puts in the buying committee, and if a signal is right. Nothing is sent to anyone."""
+They save three things, all in our own database: who Pat puts in the buying committee, if a signal is right, and the people that the button Find people brings (agents/finder.py). Nothing is sent to anyone."""
 import asyncio
 import datetime as dt
 import pathlib
@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agents import store
+from agents import finder, store
 from engine import company, dashboard
 
 HERE = pathlib.Path(__file__).parent
@@ -159,8 +159,9 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         q = given(request, ["person", "q", "team", "page"])
         with opened() as db:
             c = company.the_committee(db, account_id, q, today())
+            seek = {**finder.can(db), "last": finder.last(db, account_id)} if c else None
         here = f"/companies/{up.quote(account_id, safe='')}/committee"
-        return show("committee.html", c=c, q=q, here=here, to=lambda **change: address(here, q, **change), tab="committee") if c else show("missing.html", 404)
+        return show("committee.html", c=c, q=q, here=here, seek=seek, to=lambda **change: address(here, q, **change), tab="committee") if c else show("missing.html", 404)
 
     @app.post("/companies/{account_id}/committee")
     def choose(account_id: str, request: Request, person: str = Form(max_length=300), what: str = Form(max_length=10), role: str = Form("", max_length=20)):
@@ -169,6 +170,15 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             done = company.choose(db, account_id, person, role, what, today())
         return RedirectResponse(address(f"/companies/{up.quote(account_id, safe='')}/committee", {"person": person}) + "#person", 303) if done else show("missing.html", 404)
+
+    @app.post("/companies/{account_id}/people")
+    def find(account_id: str, request: Request, what: str = Form(max_length=10), firm: str = Form("", max_length=30)):
+        """The button Find people. It takes a few seconds, the search with AI up to a minute."""
+        if not ours(request):
+            return Response("Not from this page", 403)
+        with opened() as db:
+            done = finder.run(db, account_id, what, firm)
+        return RedirectResponse(f"/companies/{up.quote(account_id, safe='')}/committee#seek", 303) if done else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/signals")
     def signals(account_id: str, request: Request):

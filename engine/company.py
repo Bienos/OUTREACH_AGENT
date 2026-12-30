@@ -9,7 +9,7 @@ import urllib.parse as up
 
 from . import committee, enrich, import_sheets, outreach, people, same, score, talks
 from .dashboard import trust
-from .text import brand, day, first_link, key, plain, slug
+from .text import brand, day, domain, first_link, key, plain, slug
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "company.json").read_text())
 STATES = [*outreach.ORDER, *CFG["no_line"]]
@@ -20,6 +20,8 @@ SIGNALS = """select s.id, s.account_id, s.signal, s.title, s.body, s.proof, s.li
   d.category, d.text, d.means, d.proof as checked, d.can_use, d.fits, d.country, d.person, d.title as person_title, d.sure as person_sure, d.why, d.linkedin, d.email, d.ask, d.offer, d.watch,
   c.state as page, r.answer, f.company_country
   from signals s left join signal_details d on d.signal_id = s.id and d.account_id = s.account_id left join checks c on c.signal_id = s.id left join signal_reviews r on r.signal_id = s.id left join finds f on f.id = s.find_id"""
+
+PEOPLE = "(select p.*, coalesce(f.source, '') as found, coalesce(f.link, '') as found_at, coalesce(f.headline, '') as headline, coalesce(f.about, '') as about, coalesce(f.words, '') as found_words from people p left join found_people f on f.person_id = p.id) as who"      # the lead database and the people that the button brought
 
 
 def web(url: str) -> str:
@@ -62,7 +64,7 @@ def load(db, account_id: str | None = None) -> dict:
     accounts = db.execute("select * from accounts" + (" where id = ?" if account_id else ""), args)
     out = {"accounts": {r["id"]: {**dict(r), "new": str(r["state"]).startswith("new")} for r in accounts},
             "signals": {a: [signal(r) for r in rs] for a, rs in _by_account(db.execute(SIGNALS + where.format("s.") + " order by s.id", args)).items()},
-            "people": _by_account(db.execute("select * from people" + where.format("") + " order by id", args)),
+            "people": _by_account(db.execute(f"select * from {PEOPLE}" + where.format("") + " order by id", args)),
             "contacts": _by_account(db.execute("select * from contacts" + where.format("") + " order by date desc, id", args)),
             "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if account_id else " where") + " chosen_by = 'Pat' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
@@ -82,7 +84,7 @@ def _with_leads(db, d: dict, account_id: str | None) -> dict:
         d["same"] = {i: x for i, x in saved.items() if i != account_id or not d["people"].get(i)}
         ids = sorted({account_id, *d["same"], *(o for o, _ in d["same"].values())})
         rows = lambda t, by: _by_account(db.execute(f"select * from {t} where account_id in ({', '.join('?' * len(ids))}) order by {by}", ids))
-        people_, contacts = rows("people", "id"), rows("contacts", "date desc, id")
+        people_, contacts = rows(PEOPLE, "id"), rows("contacts", "date desc, id")
         busy = {r[0] for r in db.execute(f"select distinct account_id from signals where account_id in ({', '.join('?' * len(ids))})", ids)}
         name = {r[0]: r[1] for r in db.execute(f"select id, name from accounts where id in ({', '.join('?' * len(ids))})", ids)}
     else:
@@ -118,7 +120,7 @@ def everyone(signals: list[dict], known: list[dict], blocked: set) -> list[dict]
 
 def names(p: dict) -> set[str]:
     """Every id one person can have. Someone we knew only from a signal gets another id when the people file brings them, and Pat's choice has to follow."""
-    return {p["id"], "signal:" + key(p["first"] + p["last"])} | ({"signal:" + slug(p["linkedin"])} if p.get("linkedin") else set())
+    return {p["id"], "signal:" + key(p["first"] + p["last"])} | ({x + slug(p["linkedin"]) for x in ("signal:", "found:")} if p.get("linkedin") else set())
 
 
 def _same_people(picks: list[dict], who: list[dict]) -> list[dict]:
@@ -467,7 +469,7 @@ def _head(w: dict) -> dict:
 
 
 def _show(p: dict) -> dict:
-    return {**p, "name": f"{p['first']} {p['last']}".strip(), "profile": profile(p), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
+    return {**{k: "" for k in ("headline", "about", "found_words", "found_at")}, **p, "name": f"{p['first']} {p['last']}".strip(), "profile": profile(p), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
 
 
 def story(db, account_id: str) -> list[dict]:
@@ -561,6 +563,18 @@ def _person(w: dict, i: str, today: dt.date) -> dict | None:
     team = people.team(p.get("title", ""), p.get("team", ""))
     return {**_show(p), "why": people.why({**p, "team": team, "by_pat": mine}, w["kind"]), "sure": "Set by Pat" if mine else committee.sure(p), "left": left, "roles": [{"id": s["id"], "name": s["name"]} for s in now],
             "signals": [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"]} for s in named], "contacts": [{"say": CONTACT[c["kind"]], "what": c["what"], "date": c["date"]} for c in contacts], "step": step, "say": say}
+
+
+def wanted(db, account_id: str, today: dt.date | None = None) -> dict | None:
+    """What agents/finder.py needs to look for people. home: the entry that holds the people of this company, which can be another one than the page (engine/same.py)."""
+    d = load(db, account_id)
+    a = d["accounts"].get(account_id)
+    if not a:
+        return None
+    w = work_out(a, d, today or dt.date.today())
+    return {"id": account_id, "home": w["same"][0] if w["same"] else account_id, "name": a["name"], "names": [a["name"], *json.loads(a["aliases"] or "[]")], "website": domain(a["website"] or ""), "sector": a["sector"] or "", "people": a["people"],
+            "country": (w["best"] or {}).get("country") or a["country"] or "", "seat": a["country"] or "", "kind": w["kind"], "everyone": w["everyone"], "blocked": d["blocked"], "best": w["best"],
+            "empty": [s["id"] for s in w["seats"] if all(p["stop"] for p in s["people"])], "look_for": {s["id"]: s["look_for"] for s in w["seats"]}}
 
 
 def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:

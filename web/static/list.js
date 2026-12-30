@@ -17,3 +17,10 @@ if (tip) {
     for (const off of ['mouseleave', 'blur']) a.addEventListener(off, () => { tip.textContent = first; });
   }
 }
+// A search takes a while: the button says so, and a second click does nothing
+for (const f of document.querySelectorAll('form[data-wait]')) f.addEventListener('submit', e => {
+  if (f.dataset.on) return e.preventDefault();
+  f.dataset.on = 1;
+  const b = f.querySelector('button'); b.dataset.say = b.textContent; b.textContent = f.dataset.wait + '…'; b.setAttribute('aria-busy', 'true');
+});
+addEventListener('pageshow', e => { if (e.persisted) for (const f of document.querySelectorAll('form[data-on]')) { delete f.dataset.on; const b = f.querySelector('button'); b.textContent = b.dataset.say; b.removeAttribute('aria-busy'); } });

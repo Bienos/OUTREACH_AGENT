@@ -1,0 +1,37 @@
+{
+  "about": "The button Find people on the page of a company. It searches lemlist's people database for the five roles in config/committee.json. That search is free and saves nothing in lemlist. A person counts only when their job now is at exactly this company.",
+  "on": true,
+  "size": 50,
+  "about_size": "The most people that lemlist gives for one role. When there are more, it is asked once more for the country of the company.",
+  "keep": 6,
+  "about_keep": "The most people that are saved for one role, the best job titles first. A profile is personal data, so nobody is kept who fits no role.",
+  "summary": 400,
+  "about_summary": "How many letters of what people say about themselves are kept.",
+  "searches_per_day": 300,
+  "about_searches_per_day": "lemlist has a daily limit that the photos need too. One click asks 6 to 12 times.",
+  "choices": 6,
+  "about_choices": "The most companies that are shown when two or more could be meant.",
+  "titles": {
+    "budget": ["Chief Information Officer", "Chief Technology Officer", "Chief Financial Officer", "Chief Operating Officer", "Chief Digital Officer", "CIO", "CTO", "CFO", "COO", "IT-chef", "Dyrektor IT"],
+    "problem": ["Head of Engineering", "VP Engineering", "Director of Engineering", "Head of Software Development", "Head of IT", "IT Director", "Head of Digital", "Head of Product", "Head of Data", "Head of AI", "Head of Platform", "Leiter Softwareentwicklung", "Leiter IT", "Utvecklingschef"],
+    "suppliers": ["IT Procurement", "Technology Procurement", "Head of Procurement", "Procurement Director", "Strategic Sourcing", "Vendor Management", "Chief Procurement Officer", "Einkauf", "Inköpschef", "Indkøbschef", "Innkjøpssjef", "Zakupy IT"],
+    "security": ["Chief Information Security Officer", "CISO", "Head of Information Security", "Director of Security", "Head of Cyber Security", "IT Security Manager", "Informationssicherheit", "Head of Technology Risk"],
+    "shapes": ["Engineering Manager", "Software Development Manager", "Solution Architect", "Enterprise Architect", "Software Architect", "Lead Developer", "Tech Lead", "Principal Engineer"]
+  },
+  "about_titles": "What lemlist is asked for, for each role. The title for the kind of signal (look_for_kind in config/committee.json) comes on top. Who really fits a role is decided by the rules in config/committee.json and config/people.json.",
+  "short_links": ["bit.ly", "lnkd.in", "linktr.ee", "tinyurl.com", "instagram.com", "goo.gl", "hubs.ly", "hubs.la", "ow.ly", "t.co"],
+  "about_short_links": "Some companies have such a link in place of their website. It says nothing about who they are.",
+  "ai": {
+    "about": "The second button, for roles that are still empty. Claude searches the open web and says where to look. The engine opens the page itself, and a person counts only when the page names the company, the person and the job title. Never LinkedIn. It costs money, so it works only when somebody presses the button. month_usd: the most US dollars in a calendar month, 0 is off.",
+    "month_usd": 5,
+    "keep_back": 0.25,
+    "about_keep_back": "A search starts only when this much is still free this month.",
+    "searches": 4,
+    "pages": 5,
+    "text": 60000,
+    "about_cents": "What one click costs about, shown next to the button: four searches at one cent each, and the reading.",
+    "cents": 5,
+    "news_days": 540,
+    "about_news_days": "A page that is not on the company's own website may be this old. People change jobs."
+  }
+}
