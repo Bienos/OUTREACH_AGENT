@@ -537,6 +537,10 @@ class Conversation(Base):
         self.d.execute("insert into replies(id, email, at, kind, state) values ('a2', 'gone@b.example', '2026-12-28', 'no', 'done'), ('a3', 'away@b.example', '2026-12-28', 'away', 'open')")      # one is in no campaign any more, one is out of office
         d = dashboard.collect(self.d, DAY, {}); v = dashboard.view("overview", d, {}); c = v["chain"]
         self.assertEqual({k: c[k] for k in ("sent", "answered", "messages", "bounced", "running", "next", "open")}, {"sent": 3, "answered": 2, "messages": 4, "bounced": 1, "running": 1, "next": 1, "open": 2})
+        # two people at one company, one of them without our number, and one company that we know only from the address
+        self.d.execute("update campaign_people set company = 'Northmoor Bank', account_id = 'A1' where lead_id = '1'"); self.d.execute("update campaign_people set company = 'NORTHMOOR BANK' where lead_id in ('2', '3')")
+        c = dashboard.view("overview", dashboard.collect(self.d, DAY, {}), {})["chain"]; self.assertEqual((c["sent"], c["firms_sent"], c["answered"]), (3, 2, 2))
+        self.d.execute("insert into replies(id, email, at, kind) values ('a4', 'c1@northmoor.example', '2026-12-29', 'no')"); self.assertEqual(dashboard.view("overview", dashboard.collect(self.d, DAY, {}), {})["chain"]["firms_sent"], 2)      # an answer without a company name
         self.assertEqual(sum(s["n"] for s in v["stages"]), len({r["account_id"] for r in d["rows"]})); self.assertEqual(v["base"]["checked"], len(d["lines"])); self.assertIn("Everything right now", dashboard.page("/", d))
 
     def test_the_list_of_answers_says_who_it_is_and_what_comes_next(self):

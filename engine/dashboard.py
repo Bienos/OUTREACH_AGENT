@@ -13,7 +13,7 @@ import statistics
 import urllib.parse as up
 
 from . import alarm, enrich, letter, linkedin, message, outreach, score, talks
-from .text import first_link, slug, tender_name
+from .text import first_link, key, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
 PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaign boxes"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
@@ -286,8 +286,15 @@ def standing(d: dict, of: dict[str, str]) -> dict:
 
 
 def reached(d: dict) -> dict:
-    """Everybody we wrote to and everybody who wrote back, in all lemlist campaigns that run or were stopped, and by hand from here. People, each counted once. The start page and Conversations then say the same."""
-    known, wrote, back, met = {}, set(), set(), set()
+    """Everybody we wrote to and everybody who wrote back, in all lemlist campaigns that run or were stopped, and by hand from here. People and their companies, each counted once. The start page and Conversations then say the same."""
+    known, home, wrote, back, met, firms = {}, {}, set(), set(), set(), set()
+    ours = {key(name): a for a, name in [*((p["account"], p["company"]) for p in d["campaign_people"]), *((r.get("account_id"), r.get("company")) for r in d["replies"])] if a and key(name or "")}
+
+    def firm(account, name, mail, one):
+        """The company: our own number, else its name, else the website in the email address. Somebody without any of these counts as one of their own. A person stays at the first one we saw."""
+        site = (mail or "").lower().partition("@")[2]
+        return home.setdefault(one, account or ours.get(key(name or "")) or key(name or "") or site or one)
+
     def who(mail, link, else_):
         keys = [k for k in ((mail or "").lower(), slug(link)) if k] or [else_]
         one = next((known[k] for k in keys if k in known), keys[0])
@@ -296,18 +303,21 @@ def reached(d: dict) -> dict:
         return one
     for n, p in enumerate(d["campaign_people"]):
         one = who(p["email"], p["linkedin"], f"lead {n}")
-        for what, group in (("sent", wrote), ("answered", back), ("meeting", met)):
+        company = firm(p["account"], p["company"], p["email"], one)
+        for what, group, item in (("sent", wrote, one), ("answered", back, one), ("meeting", met, one), ("sent", firms, company), ("answered", firms, company)):
             if p[what]:
-                group.add(one)
+                group.add(item)
     for m in d["messages"]:                                                              # 'in lemlist' alone is no message yet: lemlist says when the first one went out
         if m["state"] == "by hand" and m.get("sent_at"):
-            wrote.add(who("", m.get("profile"), f"text {m['id']}"))
+            wrote.add(one := who("", m.get("profile"), f"text {m['id']}"))
+            firms.add(firm(m.get("account_id"), m.get("company"), "", one))
     for r in d["replies"]:
         if r.get("kind") != "away":
-            back.add(who(r.get("email"), r.get("linkedin"), f"answer {r.get('id')}"))
+            back.add(one := who(r.get("email"), r.get("linkedin"), f"answer {r.get('id')}"))
+            firms.add(firm(r.get("account_id"), r.get("company"), r.get("email"), one))
     held = [m for m in d["meetings"] if m["state"] != "cancelled"]
     live = {c["id"] for c in d["campaigns"] if c["status"] == "running"}
-    return {"sent": len(wrote | back), "answered": len(back), "meeting": max(len(held), len(met)), "held": sum(m["state"] == "held" for m in held),
+    return {"sent": len(wrote | back), "answered": len(back), "firms_sent": len(firms), "meeting": max(len(held), len(met)), "held": sum(m["state"] == "held" for m in held),
             "messages": sum(p["sent"] for p in d["campaign_people"]), "bounced": sum(p["bounced"] > 0 for p in d["campaign_people"]), "stopped": sum(p["stopped"] > 0 for p in d["campaign_people"]),
             "running": len(live), "next": sum(not p["sent"] and p["campaign_id"] in live for p in d["campaign_people"]), "open": sum(r["state"] == "open" for r in d["replies"])}
 
