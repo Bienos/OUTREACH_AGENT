@@ -11,13 +11,14 @@ from engine import company, dashboard, letter, message, talks
 from .test_agents import DAY, db, feed, go
 
 FACT = "We are replacing our core banking system"
+FIVE = message.CFG["fixed"]["sigBody5"]["English"]
 GOOD = {
     "sigSubject": "The new core banking system",
-    "sigBody1": "I read that Northmoor Bank is replacing its core banking system. Moving data out of old systems is our daily work.\n\nI'm Pat from The Codest, a software company in Poland. For you that could be two developers who move a list of accounts to the new system and check each one on a copy first.\n\nDo you ever use outside teams for that kind of work?",
-    "sigBody2": "I wrote to you about the new core banking system. This is a job that two of our developers could take.\n\nSay a sample of accounts has to be checked after the move. They write the comparison, run it on a copy and hand over every balance that doesn't match.\n\nIs a job of that size something you'd give to outside people?",
-    "sigBody3": "Outside developers cost your own people time at the start, and that is a fair reason to be careful with them.\n\nWe'd start with one developer and one small ticket. One of your engineers looks at the code, and after that you see if a second one makes sense.\n\nWho shows a new developer around the code at the bank?",
-    "sigBody4": "You may want to know who is writing to you. The Codest has its developers in Kraków and Warsaw and a UK company in London.\n\nSome teams take our developers in, others hand us one job and get it back finished. For the banking system I'd choose the first way.\n\nWhich of the two would suit your team?",
-    "sigBody5": "This is my last email about the banking system. If it is covered, there is nothing to do.\n\nWho else should I have written to?",
+    "sigBody1": "I read that Northmoor Bank is replacing its core banking system. Every account that moves has to show the same balance the next morning.\n\nI'm Pat from The Codest, a software company in Poland. We could build that check for one group of accounts, so your engineers see only the ones that differ.\n\nCould we talk it through on a short call?",
+    "sigBody2": "The first accounts to move will probably be the easy ones.\n\nWhat stays until the end are the old ones, with a closed card or a note that somebody typed in by hand years ago.\n\nWhich accounts would you move last?",
+    "sigBody3": "I'd guess the support desk feels a new system first.\n\nA customer calls about a payment from last year, and the person on the phone has to find it in the old data or in the new one.\n\nWould 15 minutes be useful to go through how we'd do it?",
+    "sigBody4": "For those old payments I'd start with one thing, a search that looks in both systems.\n\nTwo of our developers would build it on a copy, let two people from support use it for a few days, and change what gets in their way.\n\nCan I show you how we'd set it up on a short call?",
+    "sigBody5": FIVE,
     "liMessage": "Thanks for connecting. I read about the new core banking system. Is your own team moving the accounts?",
     "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
 USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
@@ -86,7 +87,7 @@ class Writing(Base):
         self.assertIn("never be named", bad("stop", "sigBody2", GOOD["sigBody2"] + " We did it for MUFG."))
         self.assertIn("No links", bad("stop", "sigBody2", "See https://thecodest.example")); self.assertIn("Curly", bad("stop", "sigBody1", "{{firstName}}"))
         self.assertIn("empty", bad("stop", "sigBody5", "")); self.assertIn("greeting", bad("look", "sigBody4", "Hi Anna, " + GOOD["sigBody4"]))
-        self.assertIn("40", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "40 pairs"))); self.assertIn("Klarna", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "what Klarna holds")))
+        self.assertIn("40", bad("look", "sigBody2", GOOD["sigBody2"].replace("the old ones", "40 pairs"))); self.assertIn("Klarna", bad("look", "sigBody2", GOOD["sigBody2"].replace("the old ones", "what Klarna holds")))
         self.assertIn("Long dash", bad("look", "liMessage", "One thing — is it covered?")); self.assertIn("greeting", bad("look", "sigBody1", "Hi Anna, " + GOOD["sigBody1"]))
         self.assertIn("stay empty", " ".join(message.check(GOOD, {**c, "route": "linkedin"})["stop"]))
 
@@ -94,11 +95,21 @@ class Writing(Base):
         c = message.case(company._open(self.d, "A1", DAY))
         def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
         self.assertIn("about them", look(sigBody1="I'm Pat from The Codest. We build software.\n\n" + GOOD["sigBody1"]))
-        self.assertIn("same question", look(sigBody4=GOOD["sigBody4"].replace("Which of the two would suit your team?", "Do you ever use outside teams for that kind of work?")))
+        self.assertIn("same question", look(sigBody4=GOOD["sigBody4"].replace("Can I show you how we'd set it up on a short call?", "Could we talk it through on a short call?")))
         self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liMessage="Congratulations on the new system."))
-        self.assertIn("no question", look(sigBody1=GOOD["sigBody1"].split("\n\nDo you")[0]))
+        self.assertIn("no question", look(sigBody1=GOOD["sigBody1"].split("\n\nCould we")[0]))
         first, middle, last = GOOD["sigBody2"].split("\n\n")
         self.assertIn("1 paragraph, it should have 3", look(sigBody2=" ".join((first, middle, last)))); self.assertIn("2 paragraphs", look(sigBody2=f"{first}\n\n{last}")); self.assertIn("end with the question", look(sigBody2=f"{first}\n\n{last}\n\n{middle}"))
+
+    def test_the_last_email_is_the_free_prototype_word_for_word(self):
+        self.write({**GOOD, "sigBody5": "Something else that the AI wrote?"}); self.assertEqual((json.loads(self.m()["fields"])["sigBody5"], self.m()["state"]), (FIVE, "draft"))
+        self.assertIn("prototyp", FIVE); self.assertNotIn(FIVE[:40], self.asked[1][1])                                   # the second look has nothing to say about what Pat wrote
+        c = json.loads(self.m()["given"]); self.assertEqual((message.fixed({**c, "way": "linkedin", "route": "linkedin"}), message.fixed({**c, "language": "Polish"})), ({}, {}))
+        seen = []; writer.write({**c, "language": "Polish"}, "key", lambda s, content, form, k: seen.append(content) or ({"wrong": []} if form is writer.LOOK else {**GOOD, "uses": USES})); self.assertIn("write_five", seen[0])
+
+    def test_a_call_is_one_ask_and_a_call_next_to_a_question_is_two(self):
+        for ok in ("We build it.\n\nWould a 15-minute call be useful?", "Is that worth a call?", "Could we talk it through on a short call?"): self.assertFalse(message.two_asks(ok), ok)
+        for bad in ("Happy to talk next week. Who runs it?", "Who runs it? Could we have a call?", "Let me know. Is that worth a call?"): self.assertTrue(message.two_asks(bad), bad)
 
     def test_the_examples_keep_our_own_rules_and_the_bad_ones_are_shown(self):
         c = message.case(company._open(self.d, "A1", DAY))
@@ -111,9 +122,9 @@ class Writing(Base):
     def test_what_sounds_like_a_machine(self):
         c = message.case(company._open(self.d, "A1", DAY))
         def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
-        for text, say in {"With deals like that, someone has to decide early.": "Explains", "A move like that usually comes with a lot of checking.": "Explains", "We could take one defined part.": "Consultant", "What are your priorities for 2027?": "plans",
+        for text, say in {"With deals like that, someone has to decide early.": "Explains", "A move like that usually comes with a lot of checking.": "Explains", "We could take one defined part.": "Consultant", "What are your priorities for 2027?": "private",
                           "The result? It's faster.": "own question", "I noticed your news.": "Standard", "It's not about speed, it's about care.": "Not this but that", "This isn't a pitch. It's a question.": "Not this but that", "We take one job, not a whole team.": "Not this but that", "They bought two companies: one in Finland.": "Colon"}.items(): self.assertIn(say, look(sigBody4=text), text)
-        self.assertNotIn("plans", look(sigBody4=GOOD["sigBody4"].replace("suit your team?", "suit the way your team plans its work?")))
+        self.assertNotIn("private", look(sigBody4=GOOD["sigBody4"].replace("Can I show you how we'd set it up on a short call?", "Do you have a move like that ahead?")))
         same = "We could take the accounts and check them. Your team decides when it goes live."
         r = look(sigBody2=same, sigBody3=same + " Is that covered?", sigBody4=same); self.assertIn("what their team keeps", r); self.assertIn("“we could take", r); self.assertIn("start with the same words", r)
         self.assertIn("stands in Email 1 too", look(liMessage="Thanks for connecting. " + GOOD["sigBody1"].split("\n\n")[2]))
@@ -311,7 +322,7 @@ class Adding(Base):
 
     def test_an_approved_person_goes_in_once(self):
         r = self.go(); self.assertEqual((r["added"], r["campaigns"], r["shared"]), (1, {g: "ready" for g in ("modernise", "join", "rules")}, {"join": "modernise", "rules": "modernise"})); p = self.api.added[0]
-        self.assertEqual((p["email"], p["firstName"]), ("c1@northmoor.example", "Anna")); self.assertIn("work.<br><br>I'm Pat", p["sigBody1"])
+        self.assertEqual((p["email"], p["firstName"]), ("c1@northmoor.example", "Anna")); self.assertIn("morning.<br><br>I'm Pat", p["sigBody1"])
         self.assertEqual((self.m()["state"], self.m()["lead_id"]), ("in lemlist", "lea_1"))
         self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "In lemlist"); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "In sequence")
         self.assertEqual(self.go()["added"], 0); self.assertEqual(self.api.added, [])

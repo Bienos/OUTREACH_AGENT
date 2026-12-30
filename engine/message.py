@@ -99,9 +99,14 @@ def case(w: dict) -> dict | None:
             "tone": CFG["countries"].get(p["country"], CFG["countries"]["default"]), "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "us": CFG["us"], "gifts": CFG["gifts"], "proof": CFG["proof"], "rules": CFG["rules"]}
 
 
+def fixed(c: dict) -> dict:
+    """The texts that are the same for everybody, as far as this person gets them."""
+    return {f: CFG["fixed"][f][c["language"]] for f in needed(c) if c.get("language") in CFG["fixed"].get(f, {})}
+
+
 def _all_words(c: dict) -> str:
     f = " ".join(" ".join(x[k] for k in ("text", "exact_words", "more", "reported_on")) for x in c["facts"])
-    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *(c.get("play") or {}).get("jobs_like", []), *c.get("us", []), *c.get("gifts", []), *c["proof"], CFG["known_words"]])
+    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *(c.get("play") or {}).get("jobs_like", []), *c.get("us", []), *c.get("gifts", []), *(t for x in CFG["fixed"].values() for t in x.values()), *c["proof"], CFG["known_words"]])
 
 
 def words(text: str) -> int:
@@ -127,7 +132,8 @@ def unknown_names(text: str, known: str, polish: bool = False) -> list[str]:
 
 def two_asks(text: str) -> bool:
     """One message, one thing to answer: no second question, none hidden behind an 'or', and no other request next to it."""
-    return text.count("?") > 1 or bool(DOUBLE.search(text)) or ("?" in text and bool(SECOND.search(text)))
+    rest = re.sub(r"[^.?!\n]*\?", " ", text)                                            # the question itself may ask for a call
+    return text.count("?") > 1 or bool(DOUBLE.search(text)) or ("?" in text and bool(SECOND.search(rest)))
 
 
 def check(fields: dict, c: dict) -> dict:
