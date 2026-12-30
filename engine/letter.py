@@ -71,12 +71,6 @@ def signature(page: str) -> str:
     return out.strip() if re.sub(r"<(?!img)[^>]*>|\s|&nbsp;", "", out) else ""
 
 
-def pictures(page: str) -> list[str]:
-    """The addresses of the pictures in Pat's own signature, for the rule of the website that says which pictures may load. Only addresses that cannot change that rule."""
-    found = (html.unescape(x).split("?")[0].split("#")[0] for x in re.findall(r'<img[^>]* src="([^"]+)"', page or ""))
-    return sorted({x for x in found if re.fullmatch(r"https://[\w.-]+(?::\d+)?/[\w./~%@+=:-]*", x, re.A)})
-
-
 LOOKS = re.compile(r"(?:color|background|background-color|font(?:-\w+)*|text-(?:align|decoration|transform)|line-height|letter-spacing|(?:margin|padding|border)(?:-\w+)*|width|max-width|vertical-align|white-space)", re.I)
 PLAIN = re.compile(r"(?:rgba?\([\d\s.,%/]+\)|[\w\s#.,%'\"!]|(?<=\w)-)+", re.I)                  # no url(), no other function, no negative number
 BLOCKS = {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6"}                 # a new line begins below them, as in talks.letter

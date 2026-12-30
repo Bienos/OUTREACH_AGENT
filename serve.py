@@ -16,8 +16,8 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, inbox, replier, store
-from engine import dashboard, letter, linkedin
+from agents import closer, desk, inbox, picture, replier, store
+from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
 LOOK, REST = 15, 45                                                            # an open page asks for news: seconds between two looks into the database, and between two counts
@@ -26,11 +26,11 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token=""):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
         self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
-        self.reply = reply
+        self.reply, self.picture = reply, picture
         self.finds, self.finds_token = finds, finds_token.strip().lower()                    # the SHA-256 of the token, never the token
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
@@ -67,11 +67,6 @@ class Site:
                 self.count()
             data = self.data
         return self.draw(path, data, query)
-
-    def pictures(self, path: str) -> list[str]:
-        """Which pictures from other sites this page may load: those in Pat's signature, on the two pages that show it."""
-        data = self.data if isinstance(self.data, dict) else {}
-        return letter.pictures(data.get({"/messages": "footer", "/conversations": "signature"}.get(path, ""), ""))
 
     def count(self):
         """Counts everything. When someone pressed a button in the meantime it counts again, or the page would show the choice as lost."""
@@ -110,10 +105,10 @@ class Site:
             self.behind = False
 
 
-def only_this_script(html: str, pictures=()) -> str:
-    """The browser may run the scripts of this page and no others, not even one that slips in through a headline. pictures: the logo in Pat's own signature. No other picture from another site loads."""
+def only_this_script(html: str) -> str:
+    """The browser may run the scripts of this page and no others, not even one that slips in through a headline."""
     marks = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'" for s in re.findall(r"<script>(.*?)</script>", html, re.S)) or "'none'"
-    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src {' '.join(["'self'", *pictures])}; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
 def of_companies(path: str) -> bool:
@@ -166,6 +161,8 @@ def make(site: Site):
                 except Exception as e:
                     print(path, "failed:", type(e).__name__, str(e)[:200], flush=True)
                     return self.send(503, "<p>The database did not answer. Please try again in a minute.</p>")
+            if path == "/picture":
+                return self.pictured(*(up.parse_qs(url.query).get(k, [""])[0] for k in ("n", "of"))) if self.inside() else self.send(401)
             if site.companies and of_companies(path):
                 return self.company(path, url.query) if self.inside() else self.login()
             if path not in dashboard.PAGES:
@@ -173,8 +170,7 @@ def make(site: Site):
             if not self.inside():
                 return self.login()
             try:
-                page = site.show(path, url.query)
-                self.send(200, page, Content_Security_Policy=only_this_script(page, site.pictures(path)))
+                self.send(200, site.show(path, url.query))
             except Exception as e:
                 print("page failed:", type(e).__name__, str(e)[:200], flush=True)
                 self.send(503, "<p>The database did not answer. Please try again in a minute.</p>")
@@ -253,6 +249,15 @@ def make(site: Site):
             if wrong:                                                                         # going back in the browser keeps what was typed
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
             self.send(303, Location=here + "#list")
+
+        def pictured(self, number, of):
+            """A picture of the saved signature or footer, for Conversations and Messages."""
+            try:
+                got = site.picture and site.picture(number, of)
+            except Exception as e:
+                print("picture failed:", type(e).__name__, str(e)[:200], flush=True)
+                got = None
+            return self.send(200, got[0], Content_Type=got[1]) if got else self.send(404)
 
         def replied(self, form):
             """The reply box on Conversations. It answers without a new page, so that a text is never lost."""
@@ -333,6 +338,11 @@ def ask(what):
         db.close()
 
 
+def pictured(number: str, of: str = ""):
+    sign = ask(dashboard.signatures)["footer" if of == "footer" else "signature"]        # the database is closed again before the picture is fetched
+    return picture.show(sign, number)
+
+
 def pulse(db) -> dict:
     newest = next(iter(dashboard.runs_of(db, "", 1)), None)
     at_work = dashboard._stage(newest, newest["id"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))["tone"] == "now" if newest else False
@@ -357,7 +367,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""))
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

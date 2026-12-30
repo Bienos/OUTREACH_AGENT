@@ -39,13 +39,6 @@ class Door(unittest.TestCase):
         self.assertIn("secret numbers", html)
         self.assertIn("script-src 'sha256-", headers["Content-Security-Policy"]); self.assertEqual(headers["Cache-Control"], "no-store")
 
-    def test_only_the_logo_of_the_signature_loads_from_another_site(self):
-        ticket, sign = f"ticket={self.site.ticket()}", '<img src="https://pictures.example/d/logo.png?a=1" alt=""><img src="https://x.example/a;script-src *">'
-        self.site.build = lambda: {"footer": sign, "signature": "", "total": {"all": 0}}; self.site.data = None
-        rule = lambda path: self.ask("GET", path, Cookie=ticket)[1]["Content-Security-Policy"]
-        self.assertIn("img-src 'self' https://pictures.example/d/logo.png;", rule("/messages")); self.assertNotIn("x.example", rule("/messages")); self.assertIn("script-src 'sha256-", rule("/messages"))
-        for path in ("/", "/conversations"): self.assertIn("img-src 'self';", rule(path))
-
     def test_pages_have_their_own_address_and_the_logo_is_open(self):
         ticket = f"ticket={self.site.ticket()}"
         self.assertIn("/signals fits=yes secret numbers", self.ask("GET", "/signals?fits=yes", Cookie=ticket)[2])

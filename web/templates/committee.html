@@ -4,10 +4,11 @@
 {% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
 {% macro band(roles) %}<span class="band"><b>{% for r in roles %}{{ r.name if loop.first else " and " ~ r.name|lower }}{% endfor %}</b>{% if roles|length == 1 %}<small>{{ roles[0].does }}</small>{% endif %}</span>{% endmacro %}
 {% macro ways(p) %}<span class="ways"><i class="{{ 'on' if p.linkedin }}">{{ "LinkedIn" if p.linkedin else "No LinkedIn" }}</i><i class="{{ 'on' if p.email and p.email_state == 'Verified' else 'maybe' if p.email }}">{{ "Email checked" if p.email and p.email_state == "Verified" else "Email not checked" if p.email else "No email" }}</i></span>{% endmacro %}
+{% macro photo(p) %}<img src="/companies/{{ c.id|urlencode }}/photo?who={{ p.profile|urlencode }}&amp;v={{ p.face }}" alt="" width="52" height="52">{% endmacro %}
 {% macro person(p, roles) %}
 <a class="card{% if c.person and c.person.id == p.id %} open{% endif %}{% if p.id == c.first and not p.stop %} first-one{% endif %}" href="{{ to(person=p.id) }}#person"{% if c.person and c.person.id == p.id %} aria-current="true"{% endif %}>
   {% if roles %}{{ band(roles) }}{% endif %}
-  <span class="face" aria-hidden="true">{{ p.name|initials }}</span>
+  <span class="face" aria-hidden="true">{% if p.face %}{{ photo(p) }}{% else %}{{ p.name|initials }}{% endif %}</span>
   <span class="about"><b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span><span class="meta">{{ p.country or "Country not known yet" }}. {{ p.sure }}</span>
   {{ ways(p) }}
   {% if p.stop %}<span class="chip look">Don’t write to this person</span>{% elif p.id == c.first %}<span class="flag">Write to this person first</span>{% endif %}</span>

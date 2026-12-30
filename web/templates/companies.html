@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "marks.html" import state %}
+{% from "marks.html" import state, sign %}
 {% block title %}Companies{% endblock %}
 {% macro choose(name, label, all, list) %}
 <label>{{ label }}<select name="{{ name }}"><option value="">{{ all }}</option>
@@ -47,7 +47,7 @@
 <tbody>
 {% for r in d.rows %}
 <tr>
-  <td><a class="row" href="/companies/{{ r.account_id|urlencode }}">{{ r.name }}</a><small>{{ [r.country or "Country not known yet", r.people|number ~ " people" if r.people else "size not known yet"]|join(", ") }}</small>{% for w in r.who|default([]) %}<small class="hit">{{ w }}</small>{% endfor %}</td>
+  <td class="who">{{ sign(r.account_id, r.name, r.logo) }}<div><a class="row" href="/companies/{{ r.account_id|urlencode }}">{{ r.name }}</a><small>{{ [r.country or "Country not known yet", r.people|number ~ " people" if r.people else "size not known yet"]|join(", ") }}</small>{% for w in r.who|default([]) %}<small class="hit">{{ w }}</small>{% endfor %}</div></td>
   <td>{% if r.best %}<b>{{ r.best }}</b> <span class="when">{{ r.best_date|date(true) }}</span><small class="cut">{{ r.best_text }}</small>{% else %}{{ r.state_why }}{% endif %}</td>
   <td class="r" data-l="Score">{% if r.score is not none %}<span class="num">{{ r.score }}</span>{% else %}No score yet{% endif %}</td>
   <td data-l="Buying committee"><span class="marks" aria-hidden="true">{% for x in r.seats %}<i class="{{ 'on' if x == '1' }}" title="{{ roles[loop.index0].name }}: {{ 'found' if x == '1' else 'nobody found yet' }}"></i>{% endfor %}</span> {{ r.seats.count("1") }} of 5<span class="hide">.{% for x in r.seats if x == "0" %}{% if loop.first %} Missing:{% endif %}{% endfor %}{% for x in r.seats %}{% if x == "0" %} {{ roles[loop.index0].name }}.{% endif %}{% endfor %}</span></td>

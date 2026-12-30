@@ -1,0 +1,13 @@
+{
+  "about": "The logos of companies on the company pages. They come from the company's own website and from nowhere else. A company without one shows its first letters.",
+  "per_run": 60,
+  "about_per_run": "The most companies in one hourly run. 0 is off.",
+  "tries": 5,
+  "about_tries": "The most pictures that are tried on one website.",
+  "biggest_kb": 120,
+  "about_biggest_kb": "A bigger picture is left out, because the database is small.",
+  "smallest": 24,
+  "about_smallest": "The fewest pixels on each side.",
+  "again_days": 30,
+  "about_again_days": "After this many days a website without a logo is looked at again, three times at most."
+}

@@ -46,7 +46,7 @@ const count = (t, n) => { const c = el('small', {'aria-live': 'polite'}), f = ()
 const field = (m, n) => { const id = `f${m.id}-${n}`, t = el(n === 'sigSubject' ? 'input' : 'textarea', {id, name: n, ...(n === 'sigSubject' ? {class: 't'} : {rows: '2'})}); t.value = m.fields[n] || ''; return el('div', {}, el('label', {for: id}, F[n], t), count(t, n)); };
 const copy = (m, n) => { const b = el('button', {class: 'mini', type: 'button'}, 'Copy'); b.addEventListener('click', () => navigator.clipboard.writeText(m.fields[n]).then(() => b.textContent = 'Copied')); return m.fields[n] ? el('div', {}, el('b', {style: 'color:var(--navy)'}, F[n]), el('div', {class: 'copy'}, m.fields[n]), b) : ''; };
 // the texts stand in the order in which the person gets them. An email is drawn as the reader sees it: lemlist adds the greeting, "Best," and the footer
-const footer = () => D.footer ? looks(D.footer, {class: 'sig'}) : el('div', {class: 'sig'}, 'Your lemlist signature stands here. The engine takes it from your running campaigns with its next run.');
+const footer = () => D.footer ? looks(D.footer, {class: 'sig'}, 'footer') : el('div', {class: 'sig'}, 'Your lemlist signature stands here. The engine takes it from your running campaigns with its next run.');
 const mail = (m, f, when, edit) => {
   const box = n => { const t = el(n === 'sigSubject' ? 'input' : 'textarea', {id: `f${m.id}-${n}`, name: n, 'aria-label': F[n], ...(n === 'sigSubject' ? {class: 't'} : {rows: '4'})}); t.value = m.fields[n] || ''; return t; };
   const t = edit ? box(f) : '', whole = `Hi ${m.who.split(' ')[0]},\n\n${m.fields[f] || ''}\n\nBest,`, b = el('button', {class: 'mini', type: 'button'}, 'Copy');

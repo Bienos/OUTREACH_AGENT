@@ -328,12 +328,17 @@ def work(db, today: dt.date) -> dict:
     prepared = [{**{k: m[k] for k in ("id", "account_id", "person", "name", "day", "clock", "state", "notes", "crm")}, "company": firms.get(m["account_id"], ""), "log": crm.note(db, m), "prep": talks.prepare(m, lines.get(m["account_id"]), said[m["account_id"]], wrote[m["account_id"]]) if m["state"] == "booked" else None} for m in meetings]
     states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": bool(r["next_at"]) and r["next_at"] <= today.isoformat()} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
+    return {"decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **signatures(db), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+
+
+def signatures(db) -> dict:
+    """Pat's signature under replies and the footer under the campaign emails, and where each came from."""
     own = {k: next((r[0] for r in db.execute("select value from settings where name = ?", (k,))), "") for k in ("footer", "signature", "footer_from", "signature_from")}
     if own["footer_from"] == own["signature_from"] == "lemlist":                         # one signature. An older footer was kept as plain text, until the engine reads lemlist again
         own["footer"] = own["signature"]
     if own["footer"] and not re.search(r"<\w", own["footer"]):                          # saved as plain text before 30 December 2026
         own["footer"] = html.escape(own["footer"], quote=False).replace("\n", "<br>")
-    return {"decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **own, "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+    return own
 
 
 def _can(c: dict, profile: str) -> list[str]:

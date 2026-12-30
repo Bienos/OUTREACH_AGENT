@@ -59,7 +59,7 @@ const later = (r, days) => { const d = new Date(D.today + 'T12:00:00Z'); d.setUT
 const ask = async o => { const f = await fetch('/reply', {method: 'POST', body: new URLSearchParams(o)}); if (f.status === 401) return {wrong: 'You are logged out. Copy your text and log in again.'}; if (!f.ok) throw 0; return f.json(); };
 const paper = (text, signed) => { const lines = text.trim().split('\n'), end = lines.at(-1), box = el('div', {class: 'paper'}), root = box.attachShadow({mode: 'open'}), body = el('div', {style: 'font:small/1.5 Arial,Helvetica,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere'});
   body.textContent = text.trim().replace(/\n{3,}/g, '\n\n') + (!signed && lines.length > 1 && /^.{2,40},$/.test(end) ? `\n${D.pen.name}` : ''); root.append(body);
-  if (signed) root.append(looks(D.signature, {style: 'margin-top:1.5em'}));
+  if (signed) root.append(looks(D.signature, {style: 'margin-top:1.5em'}, 'signature'));
   return box; };
 const pen = (r, todo) => {
   const key = 'reply ' + r.id, send = D.pen.send && r.channel === 'Email' && r.kind !== 'stop'; let kept = ''; try { kept = sessionStorage.getItem(key) || ''; } catch {}
