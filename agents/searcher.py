@@ -147,6 +147,31 @@ def due(db, now: str, limit: int, readers: list[str] | None = None) -> list[dict
     return pick(db.execute(q + " order by next_at, every_hours", a), limit)
 
 
+def rhythm(db, rows) -> int:
+    """How often a source is read stands in config/sources.json. A source that is already in the database gets the new number too, and its turn comes sooner when the wait got shorter."""
+    want, n = {r[0]: r[6] for r in rows}, 0
+    for s in db.execute("select id, every_hours, last_at, last_state, next_at from sources").fetchall():
+        hours = want.get(s["id"])
+        if hours is None or hours == s["every_hours"]:
+            continue
+        turn = s["next_at"]
+        if s["last_at"] and s["last_state"] == "read":                                                 # one that failed or said no keeps its longer wait
+            turn = min(turn, (dt.datetime.fromisoformat(s["last_at"]) + dt.timedelta(hours=hours)).isoformat(timespec="seconds"))
+        db.execute("update sources set every_hours = ?, next_at = ? where id = ?", (hours, turn, s["id"]))
+        n += 1
+    return n
+
+
+def line(db, now: dt.datetime | None = None) -> dict:
+    """What waits after this run, for the log. An empty Searcher is fine only when nothing is due."""
+    now = now or dt.datetime.now()
+    at = lambda hours: (now + dt.timedelta(hours=hours)).isoformat(timespec="seconds")
+    turns = [r[0] for r in db.execute("select next_at from sources where active = 1 order by next_at")]
+    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns),
+            "next": next((t for t in turns if t > at(0)), ""), "last read": db.execute("select max(last_at) from sources").fetchone()[0] or "",
+            "rhythm": {f"{r[0]} h": r[1] for r in db.execute("select every_hours, count(*) from sources where active = 1 group by every_hours order by every_hours")}}
+
+
 def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=print) -> dict:
     today, web = today or dt.date.today(), web or Web()
     now = dt.datetime.now().isoformat(timespec="seconds")

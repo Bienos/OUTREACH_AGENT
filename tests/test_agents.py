@@ -53,6 +53,26 @@ class Searching(unittest.TestCase):
         ads = [dict(item=str(n), title="Software Engineer", body="", link="l", published="2026-09-01", company="", country="", place="São Paulo, Brazil") for n in range(4)]
         self.assertEqual(searcher.jobs(ads, DAY), [])
 
+    def test_a_new_rhythm_reaches_sources_that_are_there_already(self):
+        d = db()
+        d.execute("update sources set every_hours = 24, last_at = '2026-12-29T12:00:00', next_at = '2026-12-30T12:00:00', last_state = 'read'")
+        d.execute("update sources set last_state = 'failed: Timeout' where id = 'own'")
+        row = lambda i: tuple(d.execute("select every_hours, next_at from sources where id = ?", (i,)).fetchone())
+        rows = [["news", "Paper", "rss", "x", "", "", 12], ["own", "Own page", "rss", "y", "", "", 12], ["gone", "Not here", "rss", "z", "", "", 12]]
+        self.assertEqual(searcher.rhythm(d, rows), 2)
+        self.assertEqual(row("news"), (12, "2026-12-30T00:00:00"))
+        self.assertEqual(row("own"), (12, "2026-12-30T12:00:00"))                     # it failed, so its longer wait stays
+        self.assertEqual(searcher.rhythm(d, rows), 0)
+        self.assertEqual(searcher.rhythm(d, [["news", "Paper", "rss", "x", "", "", 168]]), 1)
+        self.assertEqual(row("news"), (168, "2026-12-30T00:00:00"))                   # a longer wait counts from the next visit
+
+    def test_the_log_says_what_is_due(self):
+        d = db()
+        d.execute("update sources set next_at = '2026-12-30T07:00:00', last_at = '2026-12-29T07:00:00' where id = 'news'")
+        d.execute("update sources set next_at = '2026-12-30T20:00:00' where id = 'own'")
+        a = searcher.line(d, dt.datetime(2026, 12, 30, 8))
+        self.assertEqual((a["active"], a["due now"], a["due in 6 hours"], a["due in 24 hours"], a["next"], a["last read"], a["rhythm"]), (2, 1, 1, 2, "2026-12-30T20:00:00", "2026-12-29T07:00:00", {"24 h": 2}))
+
     def test_nothing_is_read_twice(self):
         d = db(); g = feed("Northmoor Bank replaces its core banking system")
         go(d, g); d.execute("update sources set next_at = '1970-01-01'")
