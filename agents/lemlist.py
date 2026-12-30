@@ -254,6 +254,12 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
     return {**n, **({"not adding": list(shut.values())} if shut else {})}
 
 
+def said_no(db) -> dict:
+    """Why lemlist refused the people who now wait on Messages. Only the reason and how often, no address."""
+    why = [p for m in db.execute("select problems from messages where state = 'needs pat'") for p in json.loads(m["problems"]) if p.startswith("lemlist said no")]
+    return dict(collections.Counter(re.sub(r"[^\s\"'<>:,]+@[^\s\"'<>:,]+", "(address)", p) for p in why))
+
+
 def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
     today, key = today or dt.date.today(), env.get("LEMLIST_API_KEY", "").strip()
     with db:

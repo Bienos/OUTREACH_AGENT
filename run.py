@@ -81,6 +81,8 @@ if __name__ == "__main__":
         print("Approver", approver.people(db), flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
         print("Lemlist ", lemlist.run(db), flush=True)
+        if no := lemlist.said_no(db):
+            print("Refused ", no, flush=True)
         for name, n in dashboard.totals(db):                          # only counts, to compare with the numbers in lemlist
             print("Campaign", name, n, flush=True)
     if what in ("write", "once"):

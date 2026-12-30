@@ -193,6 +193,10 @@ class ByItself(Base):
         with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:10:00"): approver.texts(self.d, DAY); self.assertEqual(self.m()["note"], lemlist.WAITS)
         with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:26:00"): self.assertEqual(approver.texts(self.d, DAY)["clicked for lemlist"], 1); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
 
+    def test_the_log_says_why_lemlist_refused_and_shows_no_address(self):
+        approver.people(self.d, DAY); self.write(); self.d.execute("update messages set state = 'needs pat', problems = ?", (json.dumps(['lemlist said no (400): Lead "bo@example.com" is in another campaign', "Too long"]),))
+        self.assertEqual(lemlist.said_no(self.d), {'lemlist said no (400): Lead "(address)" is in another campaign': 1})
+
     def test_texts_that_waited_too_long_are_not_paid_for_again(self):
         approver.people(self.d, DAY); self.write(); self.d.execute("update messages set made_at = '2026-12-01 10:00:00'"); self.assertEqual(self.write()["written"], 0); self.assertEqual((self.asked, self.m()["state"]), ([], "old"))
 
