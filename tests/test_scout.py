@@ -7,7 +7,7 @@ from unittest import mock
 import requests
 
 from agents import approver, closer, inbox, matcher, scout
-from engine import dashboard
+from engine import dashboard, facts
 
 from .test_agents import db
 
@@ -143,6 +143,16 @@ class LookingUp(unittest.TestCase):
 
     def test_a_page_about_another_company_proves_nothing(self):
         d = self.new(); self.fill(d, Web({self.HOME: "<p>Westfield Pay has 1,200 employees in five countries and runs payments for shops.</p>"})); self.assertEqual(self.firm(d), ("", None, ""))
+
+    def test_a_number_in_a_small_box_counts_and_a_second_look_comes_after_a_month(self):
+        d = self.new(); self.fill(d, Web({self.HOME: self.PAGES[self.HOME], self.ABOUT: "<nav>Home</nav><div>Eastfield Pay</div><div><span>Employees</span> <b>1,200</b></div><div>Founded in 1998, with offices in five countries.</div>"}), firm={**self.FIRM, "people_words": "Employees 1,200 Founded"})
+        self.assertEqual(self.firm(d)[1], 1200); d = self.new(); self.fill(d, Web({})); ask = claude(where={"website": self.HOME, "pages": [self.ABOUT]}, firm=self.FIRM)
+        self.assertEqual(scout.fill(d, 30, NOW, ask, Web(self.PAGES), "k"), {"filler": "nothing to look up"}); self.assertEqual(scout.fill(d, 30, NOW + dt.timedelta(days=31), ask, Web(self.PAGES), "k")["people"], 1)
+
+    def test_the_size_is_read_by_rule_and_two_numbers_say_nothing(self):
+        for text, want in {"The company employs 1,200 people in five countries.": 1200, "Employees: 3.500": 3500, "rund 2.400 Mitarbeitende": 2400, "It employs around 4,000": 4000, "a workforce of 6,500": 6500, "zatrudnia ponad 5 000 osób": 5000, "Med 1 200 medarbetare": 1200, "a 250 people strong company": 250,
+                           "employs 1,200 people, up from 900 people": None, "founded in 1998": None, "The IT team has 300 people": None, "employs 12 people": None, "": None, "employees grew by 20%": None, "employs 1.2 million": None}.items():
+            self.assertEqual(facts.size(text), want, text)
 
     def test_no_answer_keeps_its_turn(self):
         d = self.new(); self.assertEqual(self.fill(d, where=requests.ConnectionError("down"))["no answer"], 1); self.assertEqual(self.fill(d)["looked up"], 1)
