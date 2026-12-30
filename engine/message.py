@@ -155,6 +155,10 @@ def check(fields: dict, c: dict) -> dict:
             look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
         if f in CFG["question_in"] and "?" not in t:
             look.append(f"{name}: no question")
+        elif f in CFG["paragraphs"] and not t.endswith("?"):
+            look.append(f"{name}: it has to end with the question")
+        if f in CFG["paragraphs"] and not CFG["paragraphs"][f][0] <= (n := len(re.split(r"\n\s*\n", t))) <= CFG["paragraphs"][f][1]:
+            look.append(f"{name}: {n} paragraph{'s' * (n > 1)}, it should have {' to '.join(map(str, dict.fromkeys(CFG['paragraphs'][f])))} with an empty line between them")
         if strange := unknown_names(t, known, c.get("language") == "Polish"):
             look.append(f"{name}: not in our facts: {', '.join(strange[:5])}")
     if "sigBody1" in need and "codest" not in (fields.get("sigBody1") or "").lower():
@@ -213,7 +217,7 @@ def said_before(fields: dict, c: dict, others: list[tuple[dict, dict]]) -> list[
 def copied(uses: list[dict], c: dict) -> list[str]:
     """What the texts rest on. Words that are not really in the facts are a problem."""
     squash = lambda s: "".join(x for x in plain(s) if x.isalnum())
-    have = squash(" ".join(" ".join(x[k] for k in ("text", "exact_words", "more")) for x in c["facts"]))
+    have = squash(" ".join(" ".join(x[k] for k in ("text", "exact_words", "more")) for x in c["facts"]) + " ".join(c.get("us", [])))
     bad = [u["words"] for u in uses if len(squash(u["words"])) < 8 or squash(u["words"]) not in have]
     return (["The writer named no fact"] if not uses else []) + [f"Not in the source: “{b[:120]}”" for b in bad]
 

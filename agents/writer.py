@@ -49,10 +49,12 @@ Rules
 - One message asks for one thing: one question at most, no second half after an "or", and no other request next to it. Never ask for a call or a meeting, a booking link stands in the footer. No question comes twice.
 - Do not explain their business to them. Do not guess why something happened, what they need or what is hard for them.
 - Say their facts as they are, with names, numbers and dates copied exactly. No name or number that is not in the case file. Do not say the same fact in every email: the first one tells it, later ones name the topic in a word or two, or not at all.
+- Promise nothing that Pat would have to check first, such as papers, dates, prices or terms.
 - An example of our work is an example. Make that clear, and never say it as something they have or plan.
-- The emails must not look alike: not the same opening, not the same order, not five times an offer with a question behind it.
-- The template adds the greeting, "Best," and the signature. Leave them out of sigBody1 to sigBody5. An empty line between paragraphs.
-- No links, exclamation marks, long dashes, sales words, praise or pressure. No lists of three for the rhythm. British English.
+- Every email is a whole email: an opening, a middle with something of use, and the question alone in the last paragraph. An empty line between paragraphs. The build is the same each time. The content, the first words and the question are different each time.
+- The template adds the greeting, "Best," and the signature. Leave them out of sigBody1 to sigBody5.
+- No colons, semicolons or long dashes. No sentence built on a contrast such as "not this but that", "it isn't this, it's that" or "this, not that". Say what it is.
+- No links, exclamation marks, sales words, praise or pressure. No lists of three for the rhythm. British English.
 - When language is Polish, write everything in natural Polish with Pan or Pani, thought in Polish and not translated.
 - uses: each sentence that says something about their company, and the words from the facts that prove it, copied letter by letter as one unbroken piece. Never put two pieces together and never shorten one.
 - When "pat_changed" is there, it shows how Pat rewrote earlier texts for other companies. Learn how he says things. Take none of its facts.
@@ -91,7 +93,7 @@ def ask(system: str, content: str, form: dict, key: str) -> dict:
 
 
 def write(c: dict, key: str, ask=ask, note: str = "", others: list = (), changed: list = ()) -> dict:
-    """-> {'fields', 'uses', 'problems'}. Two tries, and what is still wrong then goes to Pat. others: earlier sets, so that people do not all get the same sentences. changed: what Pat made of earlier texts."""
+    """-> {'fields', 'uses', 'problems'}. Two tries, and what is still wrong then goes to Pat. others: earlier sets, so that people do not all get the same sentences. That is worth another try, but it never holds a set back. changed: what Pat made of earlier texts."""
     tag = lambda name, x: f"<{name}>\n{json.dumps(x, ensure_ascii=False, indent=1)}\n</{name}>"
     file, wish = tag("case", {k: v for k, v in c.items() if not k.endswith("_id") and k not in LEFT_OUT}), f"\nPat wants this changed: {note}" if note else ""
     file += "\n" + tag("pat_changed", changed) if changed else ""
@@ -100,7 +102,7 @@ def write(c: dict, key: str, ask=ask, note: str = "", others: list = (), changed
         a = ask(WRITE, file + wish + (f"\n{tag('last_try', fields)}\nWrite all of it again. These points were wrong:\n- " + "\n- ".join(problems) if problems else ""), FORM, key)
         fields, plan = {f: str(a[f]).strip() for f in message.FIELDS}, a.get("plan") or {}
         r = message.check(fields, c)
-        problems = r["stop"] + r["look"] + message.said_before(fields, c, others) + message.copied(a["uses"], c)
+        problems = r["stop"] + r["look"] + (message.said_before(fields, c, others) if n + 1 < CFG["tries"] else []) + message.copied(a["uses"], c)
         if not problems:
             seen = ask(CHECK, "\n".join(tag(k, c.get(k, [])) for k in ("facts", "us", "proof")) + "\n" + tag("messages", {k: v for k, v in fields.items() if v}), LOOK, key)
             problems = [f"Not proven: “{x['sentence'][:160]}” {x['why'][:160]}" for x in seen["wrong"]]

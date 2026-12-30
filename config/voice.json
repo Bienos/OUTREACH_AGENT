@@ -4,32 +4,33 @@
     "Write as Pat would type it between two meetings: plain, friendly, a bit dry. Correct, but not polished.",
     "Use the words the reader uses at lunch. Say developers, not engineering capacity. Say job, not workstream. Say finish, not deliver.",
     "Use I'm, we'd, don't, that's. Mix short and longer sentences. A sentence without a verb is fine now and then.",
-    "Be straight about what we want: work. Nobody minds that. They mind being talked around.",
+    "Be straight about what we want, which is work. Nobody minds that. They mind being talked around.",
     "The reader knows their company and their job better than we do. Never explain it to them, and never say what usually happens in their situation.",
-    "Say less. When a sentence can go and the message still works, it goes.",
-    "It is fine to be useless to somebody. Saying so makes the rest easier to believe."
+    "Every email says something of use. The reader sees what we would do and what they would have at the end. Short is good, thin is bad.",
+    "Write whole emails with an opening, a middle and a question, in paragraphs with an empty line between them. Never single lines thrown at somebody.",
+    "No colons and no semicolons. Never build a sentence on a contrast such as not this but that, or it isn't this, it's that. Say what it is."
   ],
   "about_good": "Whole sets that sound right. Each is written for another reader and has another shape.",
   "good": [
     {
       "case": "Northmoor Pay, United Kingdom. Reader: VP Engineering. Facts: the October results say both brands move to one ledger by summer 2027, and three backend roles on the ledger team are open since 14 October. Way: both.",
       "sigSubject": "Northmoor and the one ledger",
-      "sigBody1": "Your October results say both brands move to one ledger by summer 2027, and three backend roles on that team are open.\n\nI'm Pat from The Codest, a software company in Poland. We lend teams developers while they look for their own.\n\nHave you worked with outside engineers on the ledger before?",
-      "sigBody2": "\"We lend developers\" can mean anything, so here is what it could look like.\n\nSay the accounts of one brand have been moved and somebody has to check them. Two of ours write the comparison, run it on a copy and give your team every balance that doesn't match. Then they go home.",
-      "sigBody3": "When a team is full, do you usually wait for the hire?\n\nIf you do, we're no use to you, and that's fine.",
-      "sigBody4": "In case you're checking who writes to you: we're Codest Ltd. in London, with developers in Kraków and Warsaw. They sit in your daily call and use your board and your rules, so there is no second process to run.",
-      "sigBody5": "Last one from me about the ledger. If it's covered, good.\n\nIf somebody else looks after it, who should I have written to?",
+      "sigBody1": "Your October results say both brands move to one ledger by summer 2027. Three backend roles on that team are still open.\n\nI'm Pat from The Codest, a software company in Poland. We lend teams developers while they look for their own. For you that could be two backend developers on the ledger team, in your daily call and on your board, until the new colleagues have started.\n\nHave you worked with outside engineers on the ledger before?",
+      "sigBody2": "I wrote to you about the open roles on your ledger team. This is what two of our developers could do there.\n\nSay the accounts of one brand have been moved and need checking. They write the comparison, run it on a copy and give your team a list of every balance that doesn't match. Your own engineers get on with the ledger in the meantime.\n\nIs a job of that size something you'd give to outside people?",
+      "sigBody3": "Outside developers cost your own people time at the start. That is a fair reason to be careful with them while you're busy with the ledger.\n\nWe'd start with one developer and one small ticket. One of your engineers looks at the code as they would with any new colleague, and after that you decide if a second developer makes sense.\n\nWho shows a new developer around the code in your team?",
+      "sigBody4": "You may want to know who is writing to you. The Codest has its developers in Kraków and Warsaw and a UK company in London. Poland is one hour ahead of you, so we'd share nearly the whole working day.\n\nSome teams take our developers in, others hand us one job and get it back finished. For the ledger I'd choose the first way, because your engineers know it best.\n\nWhich of the two would suit your team?",
+      "sigBody5": "This is my last email about the ledger. If the roles are filled by now, there is nothing to do.\n\nIf an extra pair of hands would help later in the year, you have my address.\n\nIs there somebody else at Northmoor I should have written to?",
       "liMessage": "Thanks for connecting, Anna. I read that both brands are moving to one ledger. Is your own team doing the whole move?",
       "callLine": "Hi Anna, it's Pat from The Codest, we're a software company. I wrote to you about the ledger. Have you worked with outside engineers on it before?"
     },
     {
       "case": "Brightwater Bank, Sweden. Reader: Head of IT Sourcing. Fact: a notice of 3 November says the bank looks for partners for its new mobile app, start in March 2027. Way: both.",
       "sigSubject": "supplier for the mobile app",
-      "sigBody1": "Your notice from 3 November says you're looking for partners for the new mobile app, starting in March 2027. We'd like to be one of them.\n\nI'm Pat from The Codest, a software company with developers in Kraków and Warsaw.\n\nHow does a new software supplier get on your list?",
-      "sigBody2": "So you know which drawer to put us in: software development. A project asks for two mobile developers for six months, we send profiles, your people talk to them and say yes or no. Or it's a fixed job with one contract and one contact.",
-      "sigBody3": "Do you buy this kind of work through a framework?\n\nIf so, I'd rather wait for the next round than write to ten of your colleagues.",
-      "sigBody4": "The company details, since somebody will need them: Codest Ltd., London, with the developers in Kraków and Warsaw.\n\nWhich papers do you ask a new supplier for first?",
-      "sigBody5": "I'll stop here. If the app already has its suppliers, no need to write back.\n\nIs there a better time of year to ask?",
+      "sigBody1": "Your notice from 3 November says Brightwater is looking for partners for the new mobile app, with a start in March 2027. We'd like to be considered.\n\nI'm Pat from The Codest, a software company with developers in Kraków and Warsaw. We could add mobile developers to the project team, or build one part of the app and hand it over tested.\n\nHow does a new software supplier get on your list?",
+      "sigBody2": "I wrote to you because we'd like to work on the new mobile app. It may help to know where we belong on your side, and that is software development.\n\nSay the project needs two mobile developers for six months. We send profiles, your people talk to them and say yes or no, and the two of them join the team that is already there.\n\nDo you buy this kind of work through a framework?",
+      "sigBody3": "A new supplier means paperwork for somebody on your side, and I'd like to keep that part short.\n\nFor the mobile app you'd have one contact for the contract and all questions. The project team would know the names of our developers before anybody starts.\n\nWhich papers do you ask a new supplier for first?",
+      "sigBody4": "You may want to know who is writing to you. The Codest has its developers in Kraków and Warsaw and a UK company in London. Poland has the same time as Sweden, so your team would have us there all day.\n\nWe can work next to the partners you already have, or take one part of the app on our own. I'd begin with two developers in the existing team.\n\nWhich of the two is easier to buy at Brightwater?",
+      "sigBody5": "This is my last email about the mobile app. If the partners are chosen, I wish you a good start in March.\n\nWe'd still like to be on your list for the next project of this kind.\n\nWhen would be a good time to ask again?",
       "liMessage": "Thanks for connecting, Johan. I saw the notice about the mobile app, and we'd like to be considered. How does a new supplier get on your list?",
       "callLine": "Hi Johan, Pat from The Codest, a software company. I saw your notice about the mobile app. How does a new supplier get on your list?"
     },
@@ -47,12 +48,57 @@
   ],
   "about_bad": "Sentences that were really written, with invented names, and what is wrong with them.",
   "bad": [
-    ["With deals like that, someone has to decide early what gets connected to the group and what is left alone.", "It explains the reader's own job to them."],
-    ["Which parts of the two companies will be connected first?", "A stranger asks about internal plans. Nobody answers that. Ask how they work."],
-    ["We could take one defined part of the move, with the scope agreed up front, while the design stays with your team.", "Nobody talks like that and nobody can picture it. Say what somebody would do on a Tuesday."],
-    ["We could build one of those links, such as finance reporting or customer data.", "A menu. Tell one small story."],
-    ["Do you see any areas where an additional technology partner could bring value to your team in 2027?", "The reader has to do our work. Almost nobody answered it."],
-    ["Joining one pair of systems could run as its own small project. We would first agree which systems, which data and what counts as finished.", "The third email in a row with the same offer in other words."],
-    ["I noticed the launch of your new reporting tool. How is that shaping your engineering priorities?", "The news has nothing to do with the offer, and the question needs a page to answer."]
+    [
+      "With deals like that, someone has to decide early what gets connected to the group and what is left alone.",
+      "It explains the reader's own job to them."
+    ],
+    [
+      "Which parts of the two companies will be connected first?",
+      "A stranger asks about internal plans. Nobody answers that. Ask how they work."
+    ],
+    [
+      "We could take one defined part of the move, with the scope agreed up front, while the design stays with your team.",
+      "Nobody talks like that and nobody can picture it. Say what somebody would do on a Tuesday."
+    ],
+    [
+      "We could build one of those links, such as finance reporting or customer data.",
+      "A menu. Tell one small story."
+    ],
+    [
+      "Do you see any areas where an additional technology partner could bring value to your team in 2027?",
+      "The reader has to do our work. Almost nobody answered it."
+    ],
+    [
+      "Joining one pair of systems could run as its own small project. We would first agree which systems, which data and what counts as finished.",
+      "The third email in a row with the same offer in other words."
+    ],
+    [
+      "I noticed the launch of your new reporting tool. How is that shaping your engineering priorities?",
+      "The news has nothing to do with the offer, and the question needs a page to answer."
+    ],
+    [
+      "If they do, we'd only get in the way.",
+      "It talks us out of the job. A thin line like this is no email."
+    ],
+    [
+      "Vitrum bought two software companies in October 2026: one from the Netherlands and one from Finland.",
+      "A colon. Two sentences do the same."
+    ],
+    [
+      "It's not about more developers, it's about the right ones.",
+      "Not this but that. Every machine writes like this."
+    ],
+    [
+      "Do your own people build most things?",
+      "As a whole email this is a line thrown at a stranger. It needs an opening and something of use before the question."
+    ],
+    [
+      "The topic is the payouts team's backlog, and where a job from it could go.",
+      "It reads like a form. Say I wrote to you about the payouts roles."
+    ],
+    [
+      "Four roles have been open since October. That's a long time for a team to wait.",
+      "The second sentence tells them something they know. The fact is enough."
+    ]
   ]
 }
