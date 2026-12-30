@@ -26,11 +26,12 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None, leads=None):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None, leads=None, leads_token=""):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
         self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
         self.reply, self.picture, self.leads = reply, picture, leads
+        self.leads_token = leads_token.strip().lower()                                       # the same for the lead database. Empty: this way in is shut
         self.finds, self.finds_token = finds, finds_token.strip().lower()                    # the SHA-256 of the token, never the token
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
@@ -207,9 +208,11 @@ def make(site: Site):
             self.login(*((429, "Too many tries. Wait 15 minutes.") if r == "wait" else (401, "That password is not right.")))
 
         def brought(self, size: str, origin: str):
-            """The lead database as one file, from the page Lead database. Only behind the password and only from our own page."""
+            """The lead database as one file: from the page Lead database, behind the password and only from our own page. Or from a program with its own token, which opens only this door."""
             say = lambda code, what: self.send(code, json.dumps(what).encode(), Content_Type="application/json; charset=utf-8")
-            no = (401, "You are logged out. Log in again.") if not self.inside() else (400, "Not from our own page.") if not site.leads or up.urlparse(origin).netloc != self.headers.get("Host") else (413, "The file is too big or empty.") if not size.isdigit() or not 0 < int(size) <= leads.BIGGEST else None
+            given = hashlib.sha256(self.headers.get("x-leads-token", "").encode()).hexdigest()
+            token = len(site.leads_token) == 64 and hmac.compare_digest(given, site.leads_token)
+            no = (401, "You are logged out. Log in again.") if not token and not self.inside() else (400, "Not from our own page.") if not site.leads or not token and up.urlparse(origin).netloc != self.headers.get("Host") else (413, "The file is too big or empty.") if not size.isdigit() or not 0 < int(size) <= leads.BIGGEST else None
             if no:
                 self.close_connection = True
                 return say(no[0], {"wrong": no[1]})
@@ -386,7 +389,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured, leads=lambda data: ask(lambda db: leads.take(db, data)))
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured, leads=lambda data: ask(lambda db: leads.take(db, data)), leads_token=os.environ.get("LEADS_TOKEN_SHA256", ""))
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

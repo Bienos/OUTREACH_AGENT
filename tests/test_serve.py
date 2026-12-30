@@ -1,3 +1,4 @@
+import hashlib
 import http.client
 import http.server
 import json
@@ -45,6 +46,9 @@ class Door(unittest.TestCase):
         for k in ({"Origin": ours}, {"Cookie": ticket}, {"Cookie": ticket, "Origin": "https://other.example"}): self.assertIn(self.ask("POST", "/leads", b"x", **k)[0], (400, 401))
         self.assertEqual(got, []); self.assertEqual(self.ask("POST", "/leads", b"", Cookie=ticket, Origin=ours)[0], 413)
         self.assertEqual(json.loads(self.ask("POST", "/leads", b"file", Cookie=ticket, Origin=ours)[2]), {"ok": True}); self.assertEqual(json.loads(self.ask("POST", "/leads", b"bad", Cookie=ticket, Origin=ours)[2]), {"wrong": "Not the right tab"}); self.assertEqual(got, [b"file", b"bad"])
+        key = {"x-leads-token": "a long token"}; self.assertEqual(self.ask("POST", "/leads", b"x", **key)[0], 401)                      # no token is set: shut
+        self.site.leads_token = hashlib.sha256(b"a long token").hexdigest(); self.assertEqual(self.ask("POST", "/leads", b"x", **{"x-leads-token": "wrong"})[0], 401); self.assertEqual(self.ask("POST", "/leads", b"x")[0], 401)
+        self.assertEqual(self.ask("POST", "/leads", b"third", **key)[0], 200); self.assertEqual(got[-1], b"third"); self.assertNotIn("secret numbers", self.ask("GET", "/leads", **key)[2])      # it opens nothing else
 
     def test_pages_have_their_own_address_and_the_logo_is_open(self):
         ticket = f"ticket={self.site.ticket()}"
