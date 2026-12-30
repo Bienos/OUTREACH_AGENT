@@ -52,9 +52,14 @@ if __name__ == "__main__":
             n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
         if n > 0 or what == "seed":
             print(n, "sources added")
+        with db:
+            n = searcher.rhythm(db, rows)
+        if n:
+            print(n, "sources got the rhythm of config/sources.json")
     if what in ("search", "once"):
         print("Searcher starts", flush=True)
         print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
+        print("Sources ", searcher.line(db), flush=True)
     if what in ("match", "once"):
         print("Matcher ", matcher.Matcher(db).run())
         r = reader_ai.run(db, limit=int(os.environ.get("READER_LIMIT", 200)))
