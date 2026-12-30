@@ -1,14 +1,33 @@
 <style>
-.boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:18px 0 0;padding:0;list-style:none}
-.boxes>li{display:flex;flex-direction:column;background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p1);padding:18px 18px 20px}.boxes h3{display:flex;gap:12px;align-items:center;line-height:1.2}.boxes h3{min-height:2.4em}.boxes .what{min-height:4.2em}.boxes .num{font-size:46px;line-height:1;margin-top:12px}.boxes .num+b{color:var(--navy)}.boxes p{font-size:14px;line-height:1.4;margin-top:8px}.boxes .btn{margin:auto 0 0;width:100%;box-sizing:border-box;padding-inline:10px}.boxes form{margin:auto 0 0;padding-top:16px}.boxes .open3{margin-top:12px;font-size:14px}
-.boxes .has{border-top-color:var(--pink-hover)}.boxes .off2 .num{color:var(--grey)}
-.camp{margin-top:16px;background:var(--white);box-shadow:0 0 0 1px var(--edge);scroll-margin-top:16px}.camp header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding:16px 18px}.camp header>div:first-child{margin-right:auto}.camp table{margin:0;table-layout:fixed}.camp th,.camp td{padding:9px 12px}.camp th:first-child,.camp td:first-child{padding-left:18px}.camp tr:last-child td{border:0}.camp td form{margin:0}
-@media(max-width:1000px){.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.camp td,.camp td:first-child{padding:2px 16px}}
-@media(max-width:560px){.boxes{grid-template-columns:minmax(0,1fr)}.boxes h3,.boxes .what{min-height:0}}
+/* what is open for Pat, in the order of the work */
+.todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.todo>li{display:flex;flex-direction:column;background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p1);padding:18px 20px 20px}.todo .has{border-top-color:var(--p4)}
+.todo header{display:flex;align-items:center;gap:14px}.todo .num{font-size:46px;line-height:1;min-width:1ch}.todo li:not(.has) .num{color:#77799a}.todo h2{font-size:20px}.todo p{font-size:15px;line-height:1.45;margin:10px 0 0}
+.todo .go4{margin:auto 0 0;padding-top:16px}.todo .btn{width:100%;margin:0;padding-inline:12px}.todo .more{margin:0;width:100%;text-align:center}
+.week{margin-top:12px;font-size:14px;color:var(--navy)}.week i{display:block;height:8px;margin-top:5px;background:var(--grey-light)}.week i::before{content:"";display:block;height:100%;width:var(--w);background:var(--p3)}
+/* the boxes on the left, the people of one box on the right */
+.boxes{display:grid;grid-template-columns:310px minmax(0,1fr);align-items:start;margin-top:18px;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
+.pick2{position:sticky;top:76px;margin:0;padding:0;list-style:none;border-right:1px solid var(--line);align-self:stretch}.pick2 li+li{border-top:1px solid var(--line)}
+.pick2 button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;min-height:66px;padding:10px 16px;line-height:1.3}.pick2 button:hover{background:var(--blue-tint)}.pick2 button:focus-visible{outline:2px solid var(--navy);outline-offset:-3px}.pick2 [aria-current]{background:var(--pink-tint);box-shadow:inset 4px 0 var(--navy)}
+.pick2 b{display:block;color:var(--navy)}.pick2 small{display:block;font-size:14px}.pick2 em{display:grid;place-items:center;min-width:26px;height:24px;padding-inline:7px;border-radius:12px;background:var(--p4);color:var(--white);font:700 14px/1 var(--body)}.pick2 .none2 .ico{background:none;box-shadow:inset 0 0 0 1px var(--edge)}
+.inbox2{padding:22px 24px 28px}.about2{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}.about2>div{flex:1 1 380px}.about2 h3{font-size:22px}.about2 p{margin-top:4px}.about2 form{margin:0}.about2 .btn{margin:0;padding-inline:26px}
+.facts2{display:flex;flex-wrap:wrap;gap:4px 24px;margin:12px 0 0;padding:0;list-style:none;font-size:14px}.stop2{margin-top:14px;padding:12px 16px;background:var(--peach);color:var(--navy);max-width:none}
+.grp{margin-top:28px}.grp h4{display:flex;align-items:baseline;gap:10px;margin:0;font:900 18px/1.2 var(--display);color:var(--navy)}.grp h4+p{margin-top:3px;font-size:15px;max-width:none}.grp .rows{margin-top:10px}
+.grp .row{grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,190px) 170px;align-items:start;padding-block:12px}.grp .row form{margin:0}.grp .row small{line-height:1.4}.grp .in3{display:inline-block;margin-top:3px;color:var(--p4);font-weight:700}
+.see{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,5fr);gap:20px 36px;padding-top:14px}.see h5{margin:0 0 12px;font:700 16px/1.3 var(--body);color:var(--navy)}.see details{margin:0}.see summary{cursor:pointer;color:var(--navy);font-weight:700}.see .txt{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;padding:14px 16px;background:var(--blue-tint);color:var(--navy);font-size:15px}
+.see blockquote{margin:8px 0 0;padding:10px 14px;background:var(--blue-tint);color:var(--navy);overflow-wrap:anywhere}.see .side3{font-size:15px}.see .side3 ul{margin:14px 0 0;padding:0;list-style:none}.see .side3 li+li{margin-top:6px}
+.void{padding:26px 0 4px}.void p+p{margin-top:8px}
+@media(min-width:901px) and (max-width:1330px){.boxes{grid-template-columns:270px minmax(0,1fr)}.pick2{top:126px}}
+@media(max-width:1150px){.grp .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.see{grid-template-columns:minmax(0,1fr)}}
+/* a phone: the boxes stand in one line that moves sideways */
+@media(max-width:900px){.todo{grid-template-columns:minmax(0,1fr)}.boxes{grid-template-columns:minmax(0,1fr)}.pick2{position:static;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:14px 16px;border-right:0;border-bottom:1px solid var(--line)}.pick2 li{flex:none}.pick2 li+li{border-top:0}.pick2 button{grid-template-columns:auto auto;gap:8px;width:auto;min-height:46px;padding:8px 14px;border:2px solid var(--line)}.pick2 .ico,.pick2 small{display:none}.pick2 [aria-current]{border-color:var(--navy);box-shadow:none}.inbox2{padding:18px 16px 22px}.about2 form,.about2 .btn{width:100%}}
+@media(max-width:700px){.grp .row{grid-template-columns:minmax(0,1fr)!important;padding-inline:0}.grp .rest{padding-inline:0}}
 </style>
-<section id="list"><div class="in"><ol class="boxes" id="boxes"></ol><p style="font-size:14px;margin-top:16px;max-width:none" id="say"></p></div></section>
-<section><div class="in"><h2>Who is in each box</h2><div id="camps"></div></div></section>
+<section><div class="in"><ol class="todo" id="todo"></ol></div></section>
+<section id="list"><div class="in">
+  <h2>Who is in each box</h2><p id="say"></p>
+  <div class="boxes"><ul class="pick2" id="names" aria-label="Campaign boxes"></ul><div class="inbox2" id="box"></div></div>
+</div></section>
 <section><div class="in">
   <div style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between"><h2>How one person is written to</h2><div class="tabs" id="pick" role="group" aria-label="Way to write"></div></div>
   <div id="show"></div>
@@ -16,25 +35,70 @@
 </div></section>
 <script>
 {
-const P = D.plan, C = D.campaigns, sum = k => C.reduce((a, c) => a + c.count[k], 0), people = n => `${fmt(n)} ${n === 1 ? 'person' : 'people'}`, B = C.filter(c => c.id);
-head(sum('wait') ? `${people(sum('wait'))} ${sum('wait') === 1 ? 'is' : 'are'} ready for lemlist` : 'Nobody waits for lemlist now', 'Everyone with finished texts lies in the box of their campaign. Press a button to add a whole box to lemlist. No email goes out before you launch the person there.');
-const hid = o => Object.entries(o).map(([name, value]) => el('input', {type: 'hidden', name, value})), form = (o, ...kids) => el('form', {method: 'post', action: '/do'}, ...hid({...o, back: location.search.slice(1)}), ...kids);
-const state = c => c.state === 'ready' ? 'Takes new people. They wait in lemlist until you launch them.' : c.state ? `lemlist takes nobody now: ${c.state}.` : c.id ? 'Not looked at yet.' : '';
-$('boxes').append(...B.map(c => el('li', {class: c.count.wait ? 'has' : 'off2'}, el('h3', {}, icon(c.id), c.name), el('p', {class: 'what'}, c.say), el('div', {class: 'num'}, fmt(c.count.wait)), el('b', {}, 'ready by email'),
-  el('p', {}, [c.count.read ? `${fmt(c.count.read)} to read first` : '', c.count.going ? `${fmt(c.count.going)} on the way, next hourly run` : '', c.count.out ? `${fmt(c.count.out)} written to` : ''].filter(Boolean).join(', ') || 'Nothing else here.'), el('p', {}, state(c) + (c.shares ? ` In lemlist they go into the campaign “${c.shares}”, until this box has its own.` : '')),
-  c.count.hand ? el('p', {}, el('a', {href: '/messages?state=LinkedIn'}, `${people(c.count.hand)} by LinkedIn`), ', steps by hand or Linked Helper.') : '',
-  c.count.all ? el('a', {class: 'open3', href: '#box-' + c.id}, 'See who is in it') : '',
-  c.count.wait && D.adding ? form({do: 'push', box: c.id}, el('button', {class: 'btn'}, `Add ${fmt(c.count.wait)} to lemlist`)) : '')));
-$('say').textContent = `The reason to write decides the box. They are the same categories as on Signals. ${D.adding ? `At most ${D.per_run} people go in with one hourly run, and ${D.per_week} in a week.` : 'Adding people to lemlist is switched off.'}`;
-const where = p => p.state === 'in lemlist' ? chip('good', `In lemlist ${short(p.sent_at)}`) : p.state === 'by hand' ? chip('good', `LinkedIn ${short(p.sent_at)}`) : p.state === 'sending' ? chip('look', 'Look in lemlist') : ['draft', 'needs pat'].includes(p.state) ? chip('look', 'For you to read') : p.state === 'again' ? chip('off', 'Being written again') : p.route !== 'email' ? chip('look', 'LinkedIn, your step') : p.waits ? chip('good', 'Ready for lemlist') : chip('off', 'Next hourly run');
-const back = p => p.meeting ? chip('good', {booked: 'Meeting planned', held: 'We met', missed: 'Nobody came'}[p.meeting] || 'Meeting') : p.answered ? el('a', {href: '/conversations'}, `Answered ${short(p.answered)}`) : p.sent_at ? 'No answer yet' : p.state === 'approved' ? form({do: 'back', id: p.id}, el('button', {class: 'mini', title: 'Back to the texts you read yourself'}, 'Take out')) : el('a', {class: 'mini', href: '/messages?state=To+read'}, 'Read');
-$('camps').append(...C.filter(c => c.count.all).map(c => el('article', {class: 'camp', id: 'box-' + c.id}, el('header', {}, el('div', {}, el('h3', {}, c.name)), el('small', {style: 'font-size:14px'}, `${people(c.count.all)}, ${fmt(c.count.answered)} answered`)),
-  el('table', {class: 'cards'}, el('thead', {}, el('tr', {}, ...[['Person', '26%'], ['Why we write', '38%'], ['Where', '20%'], ['', '16%']].map(([w, s]) => el('th', {style: 'width:' + s}, w)))), el('tbody', {}, ...c.people.map(p => el('tr', {}, el('td', {}, el('b', {}, p.who), el('small', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, p.company), `, ${p.title}`)),
-    el('td', {}, p.subject ? el('b', {}, p.subject) : '', el('small', {class: 'clip', title: p.why}, p.why)), el('td', {}, where(p)), el('td', {}, back(p)))))),
-  c.count.all > c.people.length ? el('p', {style: 'padding:12px 18px;font-size:14px'}, `The first ${fmt(c.people.length)} of ${fmt(c.count.all)}.`) : '')));
-if (!sum('all')) $('camps').append(el('p', {style: 'margin-top:12px'}, 'All boxes are empty. The engine approves people every week and writes their texts, then they appear here.'));
+const P = D.plan, F = D.fields, C = D.campaigns, sum = k => C.reduce((a, c) => a + c.count[k], 0), are = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`, people = n => are(n, 'person', 'people');
+const back = () => location.search.slice(1), form = (o, ...kids) => { const f = el('form', {method: 'post', action: '/do'}, ...Object.entries({...o, from: '/sequences'}).map(([name, value]) => el('input', {type: 'hidden', name, value})), ...kids), b = el('input', {type: 'hidden', name: 'back'}); f.append(b); f.addEventListener('submit', () => { b.value = back(); }); return f; };
+const wait = sum('wait'), going = sum('going'), hand = sum('linkedin'), launch = sum('launch'), free = Math.max(0, D.per_week - D.week);
+head(wait ? `${people(wait)} ${wait === 1 ? 'is' : 'are'} ready for lemlist` : launch ? `${people(launch)} in lemlist ${launch === 1 ? 'has' : 'have'} no email yet` : 'Nobody waits for lemlist now', 'Everyone with texts lies in the box of their reason. Press a name to read why we write and what the person gets. No email goes out before you launch the person in lemlist.');
+
+// 1. what is open, in the order of the work
+const todo = (n, title, act, ...say) => el('li', {class: n ? 'has' : ''}, el('header', {}, el('div', {class: 'num'}, fmt(n)), el('h2', {}, title)), ...say, act ? el('div', {class: 'go4'}, act) : '');
+const meter = el('div', {class: 'week'}, `${fmt(D.week)} of ${fmt(D.per_week)} places used in the last 7 days`, el('i', {style: `--w:${Math.min(100, pc(D.week, D.per_week))}%`}));
+$('todo').append(
+  todo(wait, 'to add to lemlist', wait && D.adding ? form({do: 'push', all: '1'}, el('button', {class: 'btn'}, wait === 1 ? 'Add 1 to lemlist' : `Add all ${fmt(wait)} to lemlist`)) : '',
+    el('p', {}, !D.adding ? 'Adding people to lemlist is switched off.' : wait ? `Their texts passed every check. After your click they go in with the next hourly run, ${D.per_run} at most in one run.` : 'New people appear here when their texts are written and passed every check.', going ? ` ${people(going)} ${going === 1 ? 'is' : 'are'} on the way.` : ''),
+    wait + going > free ? el('p', {}, free ? `${fmt(free)} more fit into this week. The others follow when places are free.` : 'This week is full. They follow when places are free.') : '', D.adding ? meter : ''),
+  todo(hand, hand === 1 ? 'LinkedIn step for you' : 'LinkedIn steps for you', hand ? el('a', {class: 'more', href: '/messages?state=LinkedIn'}, 'Open the LinkedIn steps') : '',
+    el('p', {}, hand ? 'Invite them without a note, and send the message when they accept. Do it by hand or give them to Linked Helper. Who also gets emails should be invited before you launch them.' : 'No invitation and no message is open.')),
+  todo(launch, 'in lemlist, no email yet', launch ? el('a', {class: 'more', href: 'https://app.lemlist.com', target: '_blank', rel: 'noopener noreferrer'}, 'Open lemlist') : '',
+    el('p', {}, launch ? `New people wait in their campaign under Launch until you launch them there. The engine reads lemlist every ${D.read_hours} hours, so a launch shows here a little later.` : 'Nobody waits in lemlist without an email.')));
+
+// 2. the boxes and their people. Each person stands in one group: what is open for them
+const G = {wait: ['Ready for lemlist', 'One click is missing. Whose texts get old first stands on top.'], going: ['On the way', 'They go into lemlist with the next hourly run. Until then you can still take somebody out.'], read: ['Texts not approved yet', 'A check marked something, or the texts are being written again.'],
+  hand: ['Only by LinkedIn', 'We have no checked email, may not send one there, or you chose LinkedIn. These steps are yours, nothing goes into lemlist.'], launch: ['In lemlist, no email yet', 'Launch them there. If you did that already, the first email shows here after the next look into lemlist.'], out: ['Written to', 'No answer so far. Press the company to see every message.'], answered: ['Answered', 'The conversation stands on Conversations.']};
+const less = d => { const n = Math.round((new Date(d) - new Date(D.today)) / 864e5); return n < 0 ? 'texts are too old' : n === 0 ? 'last day today' : n === 1 ? 'by tomorrow' : `by ${short(d).slice(0, -5)}`; };
+const good = d => d ? `Texts get old: ${less(d)}`.replace('old: by', 'old after') : '';
+const LI = {'': 'Invite them', helper: 'With Linked Helper', invited: 'Invited, waits for a yes', written: 'LinkedIn message sent', left: ''};
+const state = p => { const l = p.lead, two = (...x) => el('div', {}, ...x), sub = t => t ? el('small', {}, t) : ''; const li = p.way !== 'email' && p.open_step && p.step !== 'hand' ? LI[p.linkedin] && `LinkedIn: ${LI[p.linkedin].toLowerCase()}` : '';
+  if (p.step === 'answered') return two(chip('good', p.meeting ? {booked: 'Meeting planned', held: 'We met', missed: 'Nobody came'}[p.meeting] || 'Meeting' : 'Answered'), sub(short(p.answered)));
+  if (p.step === 'wait') return two(chip('good', `Add: ${less(p.until)}`.replace('Add: by', 'Add by')), sub(P.ways[p.way].name));
+  if (p.step === 'going') return two(chip('good', 'Next hourly run'), sub(P.ways[p.way].name));
+  if (p.step === 'hand') return two(chip(p.linkedin ? 'good' : 'look', LI[p.linkedin] || 'Your step'), sub(p.linkedin ? '' : good(p.until)));
+  if (p.step === 'read') return two(chip(p.state === 'again' ? 'off' : 'look', {again: 'Being written again', sending: 'Look in lemlist'}[p.state] || (p.problems.length ? `${p.problems.length} to check` : 'For you to read')), sub(good(p.until)));
+  if (p.step === 'launch') return two(chip(l ? 'look' : 'off', l ? 'No email sent yet' : 'Not read back yet'), sub(`In lemlist since ${short(p.sent_at)}`), sub(li));
+  if (p.state !== 'by hand' && l) return two(chip(l.bounced || l.stopped ? 'look' : 'good', l.bounced ? 'Email bounced' : l.stopped ? 'Asked to stop' : `${are(l.sent, 'message', 'messages')} sent`), sub([l.last_at && `Last on ${short(l.last_at)}`, l.clicked ? 'clicked' : l.opened ? 'opened' : ''].filter(Boolean).join(', ')), sub(li));
+  return two(chip('good', p.state === 'by hand' ? 'LinkedIn, by hand' : 'Written to'), sub(short(p.sent_at)), sub(p.state === 'by hand' && p.linkedin !== 'written' ? LI[p.linkedin] : '')); };
+const act = p => p.step === 'wait' ? el('div', {class: 'act'}, D.adding ? form({do: 'push', id: p.id}, el('button', {class: 'yes', 'aria-label': `Add ${p.who} to lemlist`}, 'Add')) : '', out(p)) : p.step === 'going' ? el('div', {class: 'act'}, out(p)) : p.step === 'read' ? el('div', {class: 'act'}, el('a', {class: 'mini', href: '/messages?state=' + (p.state === 'again' ? 'Old' : 'To+read')}, p.state === 'again' ? 'See the texts' : 'Read')) : p.step === 'answered' ? el('div', {class: 'act'}, el('a', {class: 'mini', href: '/conversations'}, 'Open')) : p.open_step && /^https?:\/\//.test(p.profile) ? el('div', {class: 'act'}, el('a', {class: 'mini', href: p.profile, target: '_blank', rel: 'noopener noreferrer'}, 'LinkedIn profile')) : '';
+const out = p => form({do: 'back', id: p.id}, el('button', {title: 'Back to the texts that you read yourself', 'aria-label': `Take ${p.who} out`}, 'Take out'));
+const first = p => p.who.split(' ')[0], letter = (p, f) => f.startsWith('sigBody') ? `Hi ${first(p)},\n\n${p.texts[f]}\n\nBest,` : p.texts[f];
+const texts = p => { let n = 0; return el('ol', {class: 'seq'}, ...P.plans[p.way].map(([when, f, by]) => el('li', {class: by}, el('time', {}, when), el('div', {}, el('small', {style: 'font-size:14px'}, P.by[by]), p.texts[f] ? el('details', n++ ? {} : {open: ''}, el('summary', {}, F[f] + (f === 'sigBody1' && p.subject ? `: ${p.subject}` : '')), el('div', {class: 'txt'}, letter(p, f))) : el('b', {style: 'display:block;color:var(--navy)'}, F[f]))))); };
+const rest = p => el('div', {class: 'see'},
+  el('div', {}, ...(Object.keys(p.texts).length ? [el('h5', {}, `What ${first(p)} gets`), texts(p)] : [el('h5', {}, 'What was sent'), el('p', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, `Every message to ${p.company}`), ' stands on the page of the company.')])),
+  el('div', {class: 'side3'}, el('h5', {}, `Why we write: ${p.fact.kind || 'not known'}`), el('p', {}, link(p.fact.link, p.fact.text)), p.fact.exact_words && p.fact.exact_words !== p.fact.text ? el('blockquote', {}, `“${cut(p.fact.exact_words, 400)}”`) : '', el('small', {style: 'display:block;margin-top:6px;font-size:14px'}, (p.fact.reported_on ? `Reported on ${p.fact.reported_on}` : 'No date') + (p.more ? `. ${are(p.more, 'more fact', 'more facts')} in the texts` : '')),
+    p.problems.length ? el('div', {class: 'stop2'}, el('b', {}, 'To check'), ...p.problems.map(x => el('div', {}, x))) : '',
+    el('ul', {}, el('li', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, 'Everything about the company')), p.profile ? el('li', {}, link(p.profile, 'LinkedIn profile')) : '', p.lead ? el('li', {}, `In the lemlist campaign “${p.lead.campaign}”, ${{running: 'it runs', paused: 'it is paused', ended: 'it has ended', errors: 'it has an error'}[p.lead.status] || p.lead.status}`) : '', ['wait', 'going'].includes(p.step) ? el('li', {}, el('a', {href: '/messages?state=Approved'}, 'Change the way or the texts on Messages')) : '')));
+const row = (p, all) => { const li = el('li', {}, el('div', {class: 'row'}, el('div', {}, opener(p.who, () => rest(p), () => li), el('small', {}, p.title), el('small', {}, el('a', {href: '/companies/' + encodeURIComponent(p.account_id)}, p.company), p.country ? `, ${p.country}` : '')),
+  el('div', {}, el('span', {class: 'clip', style: 'color:var(--navy)', title: p.fact.text}, p.fact.text || 'No reason on file'), p.subject ? el('small', {}, `Subject: ${p.subject}`) : '', all ? el('small', {class: 'in3'}, p.box) : ''), state(p), act(p) || el('span', {}))); return li; };
+const group = (k, list, n, all) => { const SHOW = k === 'wait' ? 10 : all ? 3 : 6; const ul = el('ul', {class: 'rows'}, ...list.slice(0, SHOW).map(p => row(p, all))), more = el('button', {class: 'more', type: 'button'}, list.length < n ? `Show ${fmt(list.length)} of ${fmt(n)}` : `Show all ${fmt(n)}`); more.addEventListener('click', () => { ul.append(...list.slice(SHOW).map(p => row(p, all))); more.remove(); });
+  return el('section', {class: 'grp', style: 'padding:0;background:none', 'aria-label': G[k][0]}, el('h4', {}, `${G[k][0]} (${fmt(n)})`), el('p', {}, G[k][1]), ul, list.length > SHOW ? more : ''); };
+const all = {id: 'all', name: 'All boxes', count: Object.fromEntries(Object.keys(C[0].count).map(k => [k, sum(k)])), people: C.flatMap(c => c.people.map(p => ({...p, box: c.name}))), coming: C.reduce((a, c) => a + c.coming, 0)}, B = [all, ...C.filter(c => c.id || c.count.all)];
+const near = c => [[c.count.wait, 'ready'], [c.count.going, 'on the way'], [c.count.read, 'to read'], [c.count.hand, 'by LinkedIn'], [c.count.launch, 'to launch'], [c.count.out, 'written to'], [c.count.answered, 'answered']].filter(x => x[0]).map(x => `${fmt(x[0])} ${x[1]}`).join(', ') || 'Empty', plain = t => t.replace(/\b(sig|li|call)[A-Z]\w+/g, f => F[f] || f);
+const closed = c => c.state && c.state !== 'ready', name = c => c.id || 'none';
+const show = (c, keep) => {
+  for (const b of $('names').querySelectorAll('button')) name(c) === b.dataset.box ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
+  const one = c !== all, lines = one ? [c.kinds.length && c.kinds.join() !== c.name.toLowerCase() ? `Signals: ${c.kinds.join(', ')}` : '', c.shares ? `lemlist campaign: “${c.shares}”, until this box has its own` : '', !c.id ? '' : c.state === 'ready' ? 'lemlist takes new people here' : c.state ? '' : 'lemlist was not looked at yet'].filter(Boolean) : [];
+  $('box').replaceChildren(el('div', {class: 'about2'}, el('div', {}, el('h3', {}, c.name), el('p', {}, one ? c.say || 'The signal of these people belongs to no campaign, so nobody goes into lemlist from here.' : 'Everybody in all boxes, by what is open for them.')), one && c.count.wait && D.adding ? form({do: 'push', box: c.id}, el('button', {class: 'btn'}, `Add ${fmt(c.count.wait)} to lemlist`)) : ''),
+    lines.length ? el('ul', {class: 'facts2'}, ...lines.map(x => el('li', {}, x))) : '', ...(one ? [c] : C.filter(x => x.count.wait || x.count.going)).filter(closed).map(x => el('p', {class: 'stop2'}, el('b', {}, one ? 'lemlist takes nobody now. ' : `${x.name}: lemlist takes nobody now. `), `${plain(x.state)}. People from this box wait until that is solved.`)),
+    ...Object.keys(G).filter(k => c.count[k]).map(k => { const list = c.people.filter(p => p.step === k); return list.length ? group(k, list, c.count[k], !one) : ''; }).filter(Boolean),
+    !c.count.all ? el('div', {class: 'void'}, el('p', {}, el('b', {style: 'color:var(--navy)'}, one ? 'Nobody is in this box now.' : 'All boxes are empty.'), ' The engine approves people every week and writes their texts, then they appear here.'), one ? el('p', {}, el('a', {href: '/signals?group=' + encodeURIComponent(c.id)}, 'See the signals for this box')) : '') : '',
+    c.coming ? el('p', {style: 'margin-top:24px;font-size:15px'}, `${are(c.coming, 'more company', 'more companies')} ${one ? 'with this reason ' : ''}${c.coming === 1 ? 'is' : 'are'} Ready and ${c.coming === 1 ? 'has' : 'have'} no texts yet. `, el('a', {href: '/outreach?state=Ready'}, 'See them on Outreach')) : '');
+  if (keep) history.replaceState(null, '', to({box: one ? name(c) : ''}));
+};
+$('names').append(...B.map(c => { const b = el('button', {type: 'button', 'data-box': name(c), class: c.count.all ? '' : 'none2'}, icon(c.id === 'all' ? 'best' : c.id), el('span', {}, el('b', {}, c.name), el('small', {}, c === all ? people(c.count.all) : near(c))), c.count.wait ? el('em', {title: `${fmt(c.count.wait)} ready for lemlist`}, fmt(c.count.wait)) : el('span', {})); b.addEventListener('click', () => show(c, true)); return el('li', {}, b); }));
+$('say').textContent = 'The reason to write decides the box, and each box has its campaign in lemlist. They are the same categories as on Signals.';
+show(B.find(c => name(c) === D.q.box) || all);
+
 const keys = Object.keys(P.ways), btn = keys.map(k => el('a', {href: '#', role: 'button'}, P.ways[k].name));
-const open = k => { btn.forEach((b, i) => keys[i] === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); $('show').replaceChildren(track(k, P, D.fields)); };
+const open = k => { btn.forEach((b, i) => keys[i] === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); $('show').replaceChildren(track(k, P, F)); };
 btn.forEach((b, i) => b.addEventListener('click', e => { e.preventDefault(); open(keys[i]); })); $('pick').append(...btn); open('both');
 }
 </script>

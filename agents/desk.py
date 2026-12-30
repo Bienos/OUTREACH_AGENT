@@ -223,4 +223,6 @@ DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/mes
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
     """-> (what went wrong or '', the page to go back to)"""
     do, page = DO.get(form.get("do", ""), (None, "/messages"))
+    if form.get("from") == "/sequences" and page == "/messages":                        # the same buttons stand on Campaign boxes, and whoever presses one there stays there
+        page = "/sequences"
     return (do(db, form, today or dt.date.today()) if do else "This button does not exist.", page)
