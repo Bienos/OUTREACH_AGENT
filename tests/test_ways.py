@@ -78,6 +78,9 @@ class Ways(Base):
         self.act("approve"); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["out"], see()["state"]), (0, 1, "ready"))
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(see()["count"]["answered"], 1)
 
+    def test_with_both_ways_the_invitation_comes_before_the_first_email(self):
+        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[0], "liInvite"); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
+
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():
             self.assertEqual(({f for _, f, _ in plan} - {"liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
