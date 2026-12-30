@@ -32,7 +32,7 @@ class Rules(Base):
     def test_emails_get_the_same_waits_in_both_ways(self):
         self.save([["sigBody", 1], ["sigBody", 4], ["sigBody", 9]], "email")
         self.assertEqual((self.days("email"), self.days("both"), plans.waits(self.plan())), ([1, 4, 9], [3, 6, 11], [2, 3, 5]))
-        self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "liInvite", "sigBody1", "liMessage", "sigBody2", "liMessage2", "sigBody3"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
+        self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "liInvite", "sigBody1", "liMessage", "sigBody2", "liMessage2", "sigBody3", "liLike"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
         self.save([["sigBody", 1], ["liInvite", 2], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 8]]); self.assertEqual((self.days("email"), plans.waits(self.plan())), ([1, 8], [0, 7]))
 
     def test_what_is_refused(self):

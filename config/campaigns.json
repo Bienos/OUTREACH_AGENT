@@ -1,5 +1,5 @@
 {
-  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. Pat chose these steps on 30 December 2026: LinkedIn first, five emails, two LinkedIn messages, no call. The days of the emails are the ones set in the four lemlist campaigns: the first one 2 days after the start, then 4, 6, 6 and 7 days after the one before. Change them there first, then here. On day 1 Pat also launches the person in lemlist. With email only, day 1 is the day of the first email. liVisit, liFollow, liLike and liInvite are steps without a text: the invitation goes out without a note. The engine does not see whether somebody was followed or accepted. Pat tells it on Messages.",
+  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. Pat chose these steps on 30 December 2026: LinkedIn first, five emails, two LinkedIn messages, no call, and a like at the very end. The days of the emails are the ones set in the four lemlist campaigns: the first one 2 days after the start, then 4, 6, 6 and 7 days after the one before. Change them there first, then here. On day 1 Pat also launches the person in lemlist. With email only, day 1 is the day of the first email. liVisit, liFollow, liLike and liInvite are steps without a text: the invitation goes out without a note. The engine does not see whether somebody was followed or accepted. Pat tells it on Messages.",
   "ways": {
     "both": {"name": "Email and LinkedIn", "short": "Both"},
     "email": {"name": "Email only", "short": "Email"},
@@ -18,8 +18,8 @@
   },
   "by": {"lemlist": "lemlist sends it", "you": "By hand or Linked Helper"},
   "plans": {
-    "both": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["Day 3", "sigBody1", "lemlist"], ["2 days after they accept", "liMessage", "you"], ["Day 7", "sigBody2", "lemlist"], ["7 days after message 1", "liMessage2", "you"], ["Day 13", "sigBody3", "lemlist"], ["Day 19", "sigBody4", "lemlist"], ["Day 26", "sigBody5", "lemlist"]],
+    "both": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["Day 3", "sigBody1", "lemlist"], ["2 days after they accept", "liMessage", "you"], ["Day 7", "sigBody2", "lemlist"], ["7 days after message 1", "liMessage2", "you"], ["Day 13", "sigBody3", "lemlist"], ["Day 19", "sigBody4", "lemlist"], ["Day 26", "sigBody5", "lemlist"], ["Day 28", "liLike", "you"]],
     "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 11", "sigBody3", "lemlist"], ["Day 17", "sigBody4", "lemlist"], ["Day 24", "sigBody5", "lemlist"]],
-    "linkedin": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["2 days after they accept", "liMessage", "you"], ["7 days after message 1", "liMessage2", "you"]]
+    "linkedin": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["2 days after they accept", "liMessage", "you"], ["7 days after message 1", "liMessage2", "you"], ["Day 14", "liLike", "you"]]
   }
 }
