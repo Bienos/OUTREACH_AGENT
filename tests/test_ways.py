@@ -34,7 +34,7 @@ class Ways(Base):
     def test_email_only(self):
         self.assertTrue(self.choose("email")); self.write({**GOOD, "liMessage": ""}); m = self.m()
         self.assertEqual((m["route"], m["linkedin"], m["state"]), ("email", "left", "draft")); self.assertIn('"way": "email"', self.asked[0][1])
-        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.lemlist()["added"], 1); self.assertEqual(self.tab()["LinkedIn"], 0)
+        self.assertEqual(self.act("approve"), ""); self.send(); self.assertEqual(self.lemlist()["added"], 1); self.assertEqual(self.tab()["LinkedIn"], 0)
 
     def test_linkedin_only_never_goes_to_lemlist(self):
         self.assertTrue(self.choose("linkedin")); self.write({**GOOD, **{f: "" for f in EMAILS}}); self.assertEqual((self.m()["route"], self.m()["state"]), ("linkedin", "draft"))
@@ -45,7 +45,7 @@ class Ways(Base):
         self.assertFalse(self.choose("both")); self.assertFalse(self.choose("email")); self.assertFalse(self.choose("fax")); self.assertTrue(self.choose("linkedin"))
 
     def test_another_way_takes_the_approval_back(self):
-        self.write(); self.act("approve"); self.assertEqual(self.act("way", way="linkedin"), ""); m = self.m()
+        self.write(); self.act("approve"); self.send(); self.assertEqual(self.act("way", way="linkedin"), ""); m = self.m()
         self.assertEqual((m["state"], m["approved_at"], m["route"]), ("draft", "", "linkedin")); self.lemlist(); self.assertEqual(self.api.added, [])
         self.assertEqual(self.act("way", way="both"), ""); self.assertEqual((self.m()["state"], self.m()["route"]), ("draft", "email"))       # the emails were kept, so nothing is paid for twice
 
@@ -54,28 +54,28 @@ class Ways(Base):
         self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["linkedin"]), ("draft", "")); self.assertTrue(self.m()["fields"].count("Thanks for connecting"))
 
     def test_too_late_when_lemlist_has_the_person(self):
-        self.write(); self.act("approve"); self.lemlist(); self.assertIn("Too late", self.act("way", way="linkedin")); self.assertFalse(self.choose("linkedin")); self.assertEqual(self.m()["route"], "email")
+        self.write(); self.act("approve"); self.send(); self.lemlist(); self.assertIn("Too late", self.act("way", way="linkedin")); self.assertFalse(self.choose("linkedin")); self.assertEqual(self.m()["route"], "email")
 
     def test_linked_helper_gets_a_file_with_the_approved_texts(self):
         self.write(); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")                                    # not approved yet
-        self.act("approve"); self.lemlist(); self.assertEqual(self.rows(), []); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0], "")
+        self.act("approve"); self.send(); self.lemlist(); self.assertEqual(self.rows(), []); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0], "")
         self.assertEqual([(r["profile_url"], r["cs_message"], r["name"]) for r in self.rows()], [("https://www.linkedin.com/in/c1", GOOD["liMessage"], "Anna Reed")])
         self.assertEqual(self.m()["linkedin"], "helper"); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")       # never given twice
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,")])); self.assertEqual((self.rows(), self.tab()["LinkedIn"]), ([], 0))                # an answer stops LinkedIn too
 
     def test_someone_who_asked_to_stop_is_not_in_the_file(self):
-        self.write(); self.act("approve"); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
+        self.write(); self.act("approve"); self.send(); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
         self.d.execute("insert into blocks(kind, value) values ('linkedin', 'c1')"); self.assertEqual(self.rows(), [])
 
     def test_the_file_never_shows_the_profile_of_somebody_else(self):
-        self.write(); self.act("approve"); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
+        self.write(); self.act("approve"); self.send(); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
         line = json.loads(self.d.execute("select line from outreach").fetchone()[0]); line["person"].update(contact_id="C9", linkedin="https://www.linkedin.com/in/c9")
         self.d.execute("update outreach set line = ?", (json.dumps(line),)); self.assertEqual(self.rows()[0]["profile_url"], "https://www.linkedin.com/in/c1")
 
     def test_the_sequences_show_how_far_everyone_is(self):
         see = lambda: next(c for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"] if c["people"])
         self.write(); self.assertEqual((see()["count"]["read"], see()["people"][0]["way"], see()["state"]), (1, "both", ""))
-        self.act("approve"); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["launch"], see()["state"]), (0, 1, "ready"))
+        self.act("approve"); self.send(); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["launch"], see()["state"]), (0, 1, "ready"))
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(see()["count"]["answered"], 1)
 
     def boxes(self, **q): return dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), q)
@@ -85,7 +85,7 @@ class Ways(Base):
         self.write(); self.assertEqual((self.one()["step"], self.one()["until"]), ("read", dashboard.last_day({"approved_at": "", "made_at": self.m()["made_at"]})))
         self.act("approve"); self.d.execute("update messages set note = ?, approved_at = '2026-12-28 10:00:00'", (lemlist.WAITS,))
         self.assertEqual((self.one()["step"], self.one()["until"], self.one()["texts"]["sigBody1"]), ("wait", "2027-01-04", GOOD["sigBody1"]))
-        self.assertEqual(desk.act(self.d, {"do": "push", "box": "modernise", "from": "/sequences"}, DAY), ("", "/sequences")); self.assertEqual(self.one()["step"], "going")
+        self.assertEqual(desk.act(self.d, {"do": "push", "box": "modernise", "until": self.one()["seen"], "n": "1", "from": "/sequences"}, DAY), ("", "/sequences")); self.assertEqual(self.one()["step"], "going")
         self.lemlist(); self.assertEqual((self.one()["step"], self.one()["lead"], self.boxes()["week"]), ("launch", None, 1))                    # nobody read it back yet, so nobody claims an email
         self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')")
         self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')"); self.assertEqual((self.one()["step"], self.one()["lead"]["campaign"]), ("launch", "One"))
@@ -95,7 +95,7 @@ class Ways(Base):
 
     def test_the_tree_says_where_everyone_stands(self):
         at = lambda: {k: v for c in self.boxes()["campaigns"] for k, v in c["at"].items() if v}
-        self.write(); self.assertEqual(at(), {"start": 1}); self.act("approve"); self.lemlist(); self.assertEqual(at(), {"sigBody1": 1, "liInvite": 1})
+        self.write(); self.assertEqual(at(), {"start": 1}); self.act("approve"); self.send(); self.lemlist(); self.assertEqual(at(), {"sigBody1": 1, "liInvite": 1})
         self.assertEqual(desk.act(self.d, self.form("linkedin", step="invited"), DAY)[0], ""); self.assertEqual(at(), {"sigBody1": 1, "accept": 1})
         self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')"); self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')")
         sent = lambda n, way="": self.d.execute("update campaign_people set events = ?", (json.dumps([{"_id": f"e{i}", "what": "sent", "way": way, "at": "2026-12-30 09:00:00", "step": i + 1, "subject": "", "words": ""} for i in range(n)]),))
@@ -104,7 +104,7 @@ class Ways(Base):
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(at(), {"answered": 1})
 
     def test_every_box_says_which_campaign_it_feeds_and_what_its_emails_are_about(self):
-        self.write(); self.assertEqual({c["to"] for c in self.boxes()["campaigns"]}, {""}); self.act("approve"); self.lemlist(); C = {c["id"]: c for c in self.boxes()["campaigns"]}
+        self.write(); self.assertEqual({c["to"] for c in self.boxes()["campaigns"]}, {""}); self.act("approve"); self.send(); self.lemlist(); C = {c["id"]: c for c in self.boxes()["campaigns"]}
         self.assertEqual({C["join"]["to"], C["rules"]["to"], C["modernise"]["to"]}, {"modernise"})
         for g, c in C.items(): self.assertEqual(len(c["mails"]), 5 if g else 0)
 

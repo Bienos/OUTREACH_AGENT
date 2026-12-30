@@ -1,8 +1,10 @@
 {
-  "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Pat starts every campaign and launches every person there. The code adds one person and can do nothing else.",
+  "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Pat starts every campaign. The code can add one person and launch one person, and nothing else.",
   "on": true,
-  "about_wait": "true: texts that the engine approved by itself stop at the last step, on Messages under Approved, until somebody presses Add to lemlist. Texts that a person approved go in with the next run. false: all go in with the next run.",
+  "about_wait": "true: approved texts stop at the last step, on Campaign boxes and on Messages under Approved, until somebody presses Send. false: all go in with the next run, and nobody is launched.",
   "wait_for_click": true,
+  "about_send_launches": "true: the button Send also launches these people in lemlist, so that their emails go out. Pat asked for it on 30 December 2026. Only people whom somebody sent with the button, only in a campaign that runs, and only when the texts in lemlist are the ones that were approved. false: they wait in lemlist under Launch until Pat launches them there.",
+  "send_launches": true,
   "about_clicked": "Pat said on 30 December 2026 that everyone approved so far goes into lemlist. It counts as the click for people the engine approved until this moment (UTC). Later ones wait for the click again.",
   "clicked_until": "2026-12-30 00:26:00",
   "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. 'until': as long as a box has no number of its own, its people go into the campaign of that other box. A box without a number and without 'until' gets nobody. 'say' is shown on Signals and on Campaign boxes: the same categories are used everywhere.",
@@ -16,7 +18,7 @@
     "ai": {"name": "AI in daily work", "kinds": ["ai"], "say": "An AI plan, a test or a new AI team."},
     "rules": {"name": "Rules and trouble", "kinds": ["rule", "trouble"], "until": "modernise", "say": "A rule with a date, or a system that fails."}
   },
-  "about_takes": "The states in which a campaign takes new people. Pat added running on 30 December 2026. In a running campaign lemlist keeps new people under Launch until Pat launches them there, as long as auto-launch is off. Leave it off. lemlist's API does not promise to show this setting. When it does show it as on, nobody is added.",
+  "about_takes": "The states in which a campaign takes new people. Pat added running on 30 December 2026. In a running campaign lemlist keeps new people under Launch until they are sent from here, as long as auto-launch is off. Leave it off. lemlist's API does not promise to show this setting. When it does show it as on, nobody is added.",
   "takes": ["draft", "paused", "running"],
   "per_run": 10,
   "per_week": 35,

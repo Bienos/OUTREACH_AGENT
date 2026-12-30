@@ -45,6 +45,7 @@ class Base(unittest.TestCase):
     def m(self): return dict(self.d.execute("select * from messages order by id desc").fetchone())
     def form(self, do, **k): m = self.m(); return {"do": do, "id": str(m["id"]), "made_at": str(m["made_at"]), "state": m["state"], **json.loads(m["fields"]), **k}
     def act(self, do, **k): return desk.act(self.d, self.form(do, **k), DAY)[0]
+    def send(self, **k): return desk.act(self.d, {"do": "push", "all": "1", "until": "9", **k}, DAY)[0]          # the button Send, on a page that is up to date
 
 
 class Writing(Base):
@@ -159,12 +160,12 @@ class ByItself(Base):
         lemlist.run(self.d, DAY, api, env); self.assertEqual((api.added, self.m()["state"]), ([], "approved"))
         page = lambda: dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {"state": "Approved"})
         self.assertEqual(page()["to_push"], 1)
-        self.assertEqual(self.act("push"), ""); self.assertTrue(self.act("push")); self.assertEqual(page()["to_push"], 0)
+        self.assertEqual(self.act("push", until=page()["seen"]), ""); self.assertTrue(self.act("push", until="9")); self.assertEqual(page()["to_push"], 0)
         lemlist.run(self.d, DAY, api, env); self.assertEqual((len(api.added), self.m()["state"]), (1, "in lemlist"))
 
     def test_all_who_wait_go_with_one_click_and_the_stop_can_be_switched_off(self):
         approver.people(self.d, DAY); self.write(); approver.texts(self.d, DAY)
-        self.assertEqual(desk.act(self.d, {"do": "push", "all": "1"}, DAY)[0], ""); self.assertEqual(self.m()["note"], "")
+        self.assertEqual(self.send(), ""); self.assertEqual(self.m()["note"], "")
         self.d.execute("delete from messages"); self.write()
         with mock.patch.dict(lemlist.CFG, wait_for_click=False): approver.texts(self.d, DAY)
         self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
@@ -179,7 +180,7 @@ class ByItself(Base):
     def test_marked_changed_or_taken_back_texts_wait_for_pat(self):
         approver.people(self.d, DAY); self.write(wrong=[{"sentence": "x", "why": "y"}]); r = approver.texts(self.d, DAY); self.assertEqual((r["texts"], r["for Pat to read"]), (0, 1))
         self.d.execute("delete from messages"); self.write(); approver.texts(self.d, DAY); self.assertEqual(self.act("back"), ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0); self.assertEqual(self.m()["state"], "draft")
-        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], ""); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
+        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], lemlist.WAITS); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
 
     def test_only_so_many_in_a_week(self):
         with mock.patch.dict(approver.CFG, people_per_week=0): r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["wait for next week"], r["Ready by email"]), (0, 1, 1))
@@ -206,9 +207,9 @@ class ByItself(Base):
 
 
 class Fake:
-    """lemlist. It has one way in, 'add', and counts it."""
+    """lemlist. It has one way in, 'add', and one way out, 'launch', and counts both."""
     def __init__(self, status="paused", steps=None, auto=False, **data):
-        self.status, self.data, self.added, self.auto = status, data, [], auto
+        self.status, self.data, self.added, self.auto, self.launched, self.says = status, data, [], auto, [], ("done", "")
         self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{sigBody4}} {{sigBody5}} {{unsubscribeUrl}}"
     def get(self, path, **k):
         x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status, **({"autoReview": True} if self.auto else {})}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
@@ -216,8 +217,11 @@ class Fake:
         return x[k["offset"]:k["offset"] + k["limit"]] if "offset" in k else x
     def add(self, campaign, person, waits=False):
         self.added.append(person); self.waits = waits
+        self.data.setdefault("leads", [{"_id": "lea_1", "isPaused": False, "status": "review", "campaign": {"id": campaign}, "variables": person}])
         if e := self.data.get("error"): raise e
         return {"_id": "lea_1", "campaignName": "One", **person}
+    def launch(self, lead):
+        self.launched.append(lead); return self.says
 
 
 def said(i, text, mail="c1@northmoor.example", **k):
@@ -227,7 +231,7 @@ def said(i, text, mail="c1@northmoor.example", **k):
 class Adding(Base):
     ENV = {"LEMLIST_CAMPAIGNS": "modernise=cam_1"}
     def setUp(self):
-        super().setUp(); self.write(); self.act("approve")
+        super().setUp(); self.write(); self.act("approve"); self.send()
         on = mock.patch.dict(lemlist.CFG, on=True); on.start(); self.addCleanup(on.stop)
 
     def go(self, api=None, today=DAY, env=None):
@@ -302,7 +306,7 @@ class Adding(Base):
     def test_someone_who_only_waits_in_a_paused_wave_can_still_be_added(self):
         wave = "BUYING SIGNALS | 2-WAVE | W1"
         for status, others, waits in (("paused", [], True), ("running", [], False), ("paused", [("old", "Old", "ended")], False)):
-            self.d.execute("delete from messages"); self.d.execute("delete from contacts"); self.d.execute("delete from talks"); closer.run(self.d, DAY); self.write(); self.act("approve")
+            self.d.execute("delete from messages"); self.d.execute("delete from contacts"); self.d.execute("delete from talks"); closer.run(self.d, DAY); self.write(); self.act("approve"); self.send()
             api = Fake(**{"v2/campaigns/w/export/leads": [{"_id": "x", "email": "C1@northmoor.example"}]}); real = api.get
             for i, n, s in others: api.data[f"v2/campaigns/{i}/export/leads"] = [{"_id": "y", "email": "c1@northmoor.example"}]
             api.get = lambda path, **k: ([{"_id": i, "name": n, "status": s, "createdAt": "2026-12-01"} for i, n, s in [("cam_1", "One", "paused"), ("w", wave, status), *others]] if k["offset"] == 0 else []) if path == "campaigns" else real(path, **k)
@@ -328,7 +332,67 @@ class Adding(Base):
     def test_when_lemlist_does_not_answer_nobody_is_added(self):
         self.assertIn("failed", self.go(Fake(emailsReplied=RuntimeError("activities answered 500")))["lemlist"]); self.assertEqual(self.api.added, [])
 
-    def test_the_door_can_only_add(self):
+    def sent(self): r = self.d.execute("select state, say from launches").fetchone(); return tuple(r) if r else None
+    def step(self): return next(p["step"] for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"] for p in c["people"])
+
+    def test_send_adds_and_launches_in_a_running_campaign_and_only_once(self):
+        r = self.go(Fake("running")); self.assertEqual((r["added"], r["launched"], self.api.launched, self.sent(), self.step()), (1, 1, ["lea_1"], ("done", ""), "soon"))
+        self.assertNotIn("launched", self.go(Fake("running"))); self.assertEqual(self.api.launched, [])
+
+    def test_nobody_is_launched_without_the_button(self):
+        self.d.execute("delete from launches"); self.assertEqual(self.go(Fake("running"))["added"], 1); self.assertEqual((self.api.launched, self.step()), ([], "launch"))
+
+    def test_the_launch_can_be_switched_off(self):
+        with mock.patch.dict(lemlist.CFG, send_launches=False): self.assertEqual(self.go(Fake("running"))["added"], 1); self.assertEqual(self.api.launched, [])
+
+    def test_a_campaign_that_does_not_run_yet_gets_its_launch_later(self):
+        api = Fake("draft"); r = self.go(api); self.assertEqual((r["added"], r["wait for their launch"], api.launched, self.step()), (1, 1, [], "launch")); self.assertIn("Start it in lemlist", self.sent()[1])
+        api.status = "running"; self.assertEqual(self.go(api)["launched"], 1); self.assertEqual((api.launched, self.step()), (["lea_1"], "soon"))
+
+    def test_a_press_from_too_long_ago_launches_nobody(self):
+        api = Fake("draft"); self.go(api); api.status = "running"; self.d.execute("update launches set asked_at = '2026-12-10 09:00:00'"); self.go(api); self.assertEqual((api.launched, self.sent()[0]), ([], "no"))
+
+    def test_whatever_changed_between_the_press_and_the_launch_stops_it(self):
+        later = {"skip": ("update decisions set decision = 'skip'", "said no"), "answer": ("insert into replies(id, account_id, at, kind) values ('r', 'A1', '2099-01-01 09:00:00', 'no')", "answered"), "client": ("insert into contacts(account_id, kind) values ('A1', 'client')", "client"),
+                 "block": ("insert into blocks(kind, value) values ('email', 'c1@northmoor.example')", "must not"), "profile": ("insert into blocks(kind, value) values ('linkedin', 'c1')", "must not"), "never": ("update people set may_write = 'no'", "must not"), "lead": ("update messages set lead_id = ''", "which entry")}
+        for name, (sql, why) in later.items():
+            with self.subTest(name):
+                self.setUp(); api = Fake("draft"); self.go(api); self.assertEqual(self.sent()[0], "asked"); self.d.execute(sql)
+                n = lemlist.launch(self.d, setattr(api, "status", "running") or api, {"modernise": "cam_1"}, DAY); self.assertEqual((n["not launched"], api.launched, self.sent()[0]), (1, [], "no")); self.assertIn(why, self.sent()[1])
+        self.setUp(); api = Fake("draft"); self.go(api); api.status, api.data["v2/unsubscribes/exports/variables"] = "running", [{"value": "@Northmoor.example"}]
+        lemlist.launch(self.d, api, {"modernise": "cam_1"}, DAY); self.assertEqual(api.launched, [])
+
+    def test_only_the_texts_that_were_sent_are_launched(self):
+        for change in ({"variables": {"sigSubject": "An old subject"}}, {"variables": {}}, {"isPaused": True}, {"campaign": {"id": "cam_7"}}, {"_id": "lea_2"}):
+            with self.subTest(change):
+                self.setUp(); api = Fake("draft"); self.go(api); lead = api.data["leads"][0]; api.status = "running"
+                api.data["leads"] = [{**lead, **change, **({"variables": {**lead["variables"], **change["variables"]} if change["variables"] else {}} if "variables" in change else {})}]
+                self.go(api); self.assertEqual((api.launched, self.sent()[0]), ([], "no"))
+        self.setUp(); api = Fake("draft"); self.go(api); lead = api.data["leads"][0]; api.status = "running"          # another way to write the same line break is no difference
+        api.data["leads"] = [{**lead, "variables": {k: v.replace("<br>", "<br />") for k, v in lead["variables"].items()}}]; self.go(api); self.assertEqual(api.launched, ["lea_1"])
+
+    def test_texts_that_were_approved_again_need_a_new_press(self):
+        self.setUp(); self.assertEqual(self.act("back"), ""); self.act("approve"); self.d.execute("update messages set approved_at = '2099-01-01 09:00:00', note = ''"); self.go(Fake("running"))
+        self.assertEqual((len(self.api.added), self.api.launched), (1, []))
+
+    def test_a_stop_line_or_an_unclear_answer_waits_and_is_tried_again(self):
+        api = Fake("running"); api.says = ("wait", "lemlist gave no clear answer (ReadTimeout)"); self.go(api); self.assertEqual((self.sent()[0], self.step()), ("asked", "launch"))
+        api.steps = "nothing"; self.go(api); self.assertEqual(len(api.launched), 1); self.assertIn("does not use", self.sent()[1])
+        api.steps, api.says = Fake().steps, ("done", ""); self.go(api); self.assertEqual(self.sent(), ("done", ""))
+
+    def test_send_takes_only_the_people_whom_the_page_showed(self):
+        self.setUp(); self.act("back"); self.act("approve"); seen = str(self.m()["approved_at"]); self.d.execute("delete from launches")
+        for k in ({"until": ""}, {"until": "2020-01-01"}, {"until": seen, "n": "0"}): self.assertIn("Nobody was sent", self.send(**k)); self.assertEqual((self.m()["note"], self.sent()), (lemlist.WAITS, None))
+        self.assertEqual(self.send(until=seen, n="1"), ""); self.assertEqual(self.sent(), ("asked", ""))
+
+    def test_what_lemlist_says_to_a_launch(self):
+        door = lemlist.Door("https://x.example/"); seen = []
+        def says(code, body): door.s.request = lambda how, url, **k: seen.append((how, url)) or mock.Mock(status_code=code, text=json.dumps(body), json=lambda: body); return door.launch("lea_1")[0]
+        self.assertEqual([says(200, {"ok": True, "launched": 1}), says(200, {"ok": True, "launched": 0}), says(400, {"error": "CAMPAIGN_LEAD_REVIEW_LEAD_ALREADY_REVIEWED"}), says(400, {"error": "CAMPAIGN_LEAD_REVIEW_LEAD_PAUSED"}), says(400, {"error": "CAMPAIGN_LEAD_REVIEW_LEAD_NOT_SCANNED"}), says(500, {}), says(401, [])], ["done", "wait", "done", "no", "wait", "wait", "wait"])
+        self.assertEqual(set(seen), {("POST", "https://x.example/leads/review/lea_1")})
+        door.s.request = mock.Mock(side_effect=requests.ConnectionError()); self.assertEqual(door.launch("lea_1")[0], "wait")
+
+    def test_the_door_adds_to_a_campaign(self):
         door, seen = lemlist.Door("https://x.example/"), []
         door.s.request = lambda how, url, **k: seen.append((how, url, k["params"])) or mock.Mock(status_code=200, json=lambda: {})
         door.add("cam_1", {}); self.assertEqual(seen, [("POST", "https://x.example/campaigns/cam_1/leads/", {"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"})])
@@ -359,8 +423,8 @@ class Campaigns(Base):
     def test_one_box_goes_and_the_others_stay(self):
         self.d.execute("delete from messages")
         for n, kind in enumerate(("product", "hands", "money")): self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values ('A1', ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"P{n}", kind, lemlist.WAITS))
-        self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "growth"}, DAY)[0], "")
-        self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["money", "product"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "growth"}, DAY)[0])
+        self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing", "until": "9"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "growth", "until": "9"}, DAY)[0], "")
+        self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["money", "product"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "growth", "until": "9"}, DAY)[0])
 
     SIGN = '<div style="color:#000000"><b>Pat Example</b><br><a href="https://codest.example/">codest.example</a></div>'
 
@@ -561,7 +625,7 @@ class Conversation(Base):
 
 class Meeting(Base):
     def test_from_the_answer_to_the_result(self):
-        self.write(); self.act("approve")
+        self.write(); self.act("approve"); self.send()
         with mock.patch.dict(lemlist.CFG, on=True): lemlist.run(self.d, DAY, Fake(), Adding.ENV)
         lemlist.run(self.d, DAY, Fake(emailsReplied=[said("a1", "Happy to talk, does Tuesday work for you?", createdAt="2026-12-30T09:00:00.000Z")]), {})
         self.assertEqual(desk.act(self.d, {"do": "meet", "account": "A1", "name": "Anna Reed", "day": "2027-01-05", "clock": "14:00 London"}, DAY)[0], "")

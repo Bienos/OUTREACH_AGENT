@@ -82,6 +82,8 @@ create table if not exists messages (
   given text not null default '{}', fields text not null default '{}', first text not null default '{}', uses text not null default '[]', problems text not null default '[]',
   state text not null default 'draft', note text not null default '', tries integer not null default 0, made_at text not null default current_timestamp, approved_at text not null default '', sent_at text not null default '', lead_id text not null default '', team text not null default '', linkedin text not null default '',
   unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | left
+-- whom somebody sent with the button on Send. Only these people are launched in lemlist, and only with the texts that were approved then: a set that is approved again needs a new press. state: asked | done | no. say: why not yet, or why not
+create table if not exists launches (message_id integer primary key, approved_at text not null, state text not null default 'asked', say text not null default '', asked_at text not null default current_timestamp, done_at text not null default '');
 -- answers that came in through lemlist. preview: the first words, that is all lemlist gives. text: what Pat pasted
 create table if not exists replies (
   id text primary key, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', campaign text not null default '', channel text not null default '',
