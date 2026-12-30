@@ -77,6 +77,12 @@ class Searching(unittest.TestCase):
         s = {"address": "https://news.google.com/rss/search?q=x", "country": "United Kingdom"}
         self.assertEqual([searcher.home(s), searcher.home({**s, "country": "Finland"}), searcher.home({**s, "address": "https://paper.example"})], ["", "Finland", "United Kingdom"])
 
+    def test_a_page_that_was_built_again_brings_no_old_news(self):
+        page = lambda a, b: [dict(item=str(n), title=f"Northmoor Bank replaces its core banking system {n}", body="", link="l", published="", company="", country="") for n in range(a, b)]
+        see = lambda items, known: len(searcher.look({"reader": "page", "kind": "News"}, items, known, DAY)[0])
+        old = {str(n) for n in range(20)}
+        self.assertEqual([see(page(0, 21), old), see(page(100, 120), old), see(page(0, 20), set())], [1, 0, 0])
+
     def test_what_the_rules_left_out_is_kept_to_look_at(self):
         d = db(); go(d); d.execute("update sources set next_at = ''"); go(d, feed("Nordbank and its CTO talk about the year", "Football club wins again"))
         self.assertEqual([tuple(r) for r in d.execute("select title, source from left_out")], [("Nordbank and its CTO talk about the year", "Paper")])

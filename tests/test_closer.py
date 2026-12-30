@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 
 from agents import checker, closer, store
-from engine import company, dashboard, outreach
+from engine import company, dashboard, message, outreach
 
 from .test_agents import DAY, db, feed, go
 
@@ -91,6 +91,15 @@ class Closing(unittest.TestCase):
             self.d.execute("delete from checks"); self.d.execute("insert into checks(signal_id, state, tries, at) values (?, ?, ?, ?)", (i, state, tries, f"{dt.date.today() - dt.timedelta(days=days)} 10:00:00"))
             self.assertEqual(lines(), left, (state, tries, days))
         self.d.execute("update checks set state = 'gone'"); self.assertEqual(lines(), 0); self.d.execute("insert into signal_reviews(signal_id, answer) values (?, 'right')", (i,)); self.assertEqual(self.line()["state"], "Ready")
+
+    def test_news_without_a_date_counts_from_the_visit_before_it_was_seen_and_the_text_gets_no_date(self):
+        self.d.execute("delete from signals"); self.person(); self.block()
+        self.d.execute("update sources set reader = 'page', every_hours = 24 where id = 'own'")
+        put = lambda days, source="own": (self.d.execute("delete from signals"), self.d.execute("insert into signals(account_id, signal, title, link, published, source_id, sure, saved_at) values ('A1', 'Replacing an old system', 'x', ?, '', ?, 'certain', ?)", (LINK, source, f"{DAY - dt.timedelta(days=days)} 10:00:00")))
+        put(2); x = self.line(); self.assertEqual((x["state"], x["date"], x["age"]), ("Ready", "", 5))          # seen 2 days ago, and the visit before that was up to 3 days earlier
+        self.assertIn("no date, first seen", x["parts"]["reason"][1]); c = message.case(company._open(self.d, "A1", DAY)); self.assertEqual(c["facts"][0]["reported_on"], "")
+        put(300); self.assertEqual(self.line()["state"], "Not now")
+        self.d.execute("update sources set reader = 'inbox' where id = 'own'"); put(2); self.assertEqual(self.line()["state"], "Not now")          # what the Scout found without a date can be old
 
     def test_the_person_named_in_the_news_comes_first(self):
         self.d.execute("delete from signals"); self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20')", (LINK,))

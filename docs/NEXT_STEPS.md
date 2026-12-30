@@ -83,3 +83,4 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Every source has its own hour of the day, so reading does not come in one wave.
 - Checks shows fresh headlines that sound right but that no rule took. **To do each week:** look at them and add the missing words.
 - **Done when** a week of runs shows more signals that Pat calls Right, and not only more signals.
+- News on pages without a date counts from the last visit before it was first seen (`first_seen` in `engine/score.py`). Before, it had 40% of its points and could never be Ready. The day is never shown as the date of the news and never gets into a text.

@@ -18,8 +18,8 @@ NOT_CHECKED = "Check Pipedrive and lemlist: client, open deal or already written
 TECH = [(t, re.compile(rf"(?<![\w.]){re.escape(t)}(?![\w#+])", 0 if re.fullmatch(r"[A-Z][A-Za-z]+|[A-Z/0-9]+", t) else re.I)) for t in CFG["technologies"]]
 SIGNALS = """select s.id, s.account_id, s.signal, s.title, s.body, s.proof, s.link, s.published, s.source_id, s.how, s.sure as matched, s.fits as own_fits, s.saved_at,
   d.category, d.text, d.means, d.proof as checked, d.can_use, d.fits, d.country, d.person, d.title as person_title, d.sure as person_sure, d.why, d.linkedin, d.email, d.ask, d.offer, d.watch,
-  c.state as page, c.at as page_at, c.tries as page_tries, r.answer, f.company_country
-  from signals s left join signal_details d on d.signal_id = s.id and d.account_id = s.account_id left join checks c on c.signal_id = s.id left join signal_reviews r on r.signal_id = s.id left join finds f on f.id = s.find_id"""
+  src.reader, src.every_hours, src.account_id as own_page, c.state as page, c.at as page_at, c.tries as page_tries, r.answer, f.company_country
+  from signals s left join signal_details d on d.signal_id = s.id and d.account_id = s.account_id left join checks c on c.signal_id = s.id left join signal_reviews r on r.signal_id = s.id left join finds f on f.id = s.find_id left join sources src on src.id = s.source_id"""
 
 PEOPLE = "(select p.*, coalesce(f.source, '') as found, coalesce(f.link, '') as found_at, coalesce(f.headline, '') as headline, coalesce(f.about, '') as about, coalesce(f.words, '') as found_words from people p left join found_people f on f.person_id = p.id) as who"      # the lead database and the people that the button brought
 
@@ -47,7 +47,8 @@ def signal(r) -> dict:
     date = day(t("published"))
     final = t("page") in ("said no", "gone", "not named") or (t("page") == "no answer" and (r["page_tries"] or 0) >= 3)
     seen = day(str(t("page_at"))[:10]) if final and proof == "Not opened yet" and r["signal"] not in outreach.TENDERS else None
-    return {"no_proof": bool(seen) and (today - seen).days > score.CFG["link_days"], "id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
+    first = "" if date or not own else score.first_seen(t("reader"), r["saved_at"], r["every_hours"], bool(r["own_page"]))
+    return {"seen": first, "no_proof": bool(seen) and (today - seen).days > score.CFG["link_days"], "id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
             "country": t("country") or t("company_country"), "link": web(t("link")), "ask": t("ask"), "offer": t("offer"), "watch": t("watch"),
             "person": t("person"), "title": t("person_title"), "sure": t("person_sure"), "why": t("why"), "linkedin": t("linkedin"), "email": t("email"),
             "own": own, "headline": r["title"], "words": t("proof"), "body": t("body"), "how": t("how"), "matched": r["matched"], "page": t("page"), "checked": t("checked"), "answer": t("answer"), "saved": str(r["saved_at"])[:10] if own else "", "added": str(r["saved_at"])[:19]}

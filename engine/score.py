@@ -1,4 +1,5 @@
 """Opportunity score, 0 to 100: reason to talk (50), fits us (20), right person (30). Every part comes with its own sentence."""
+import datetime as dt
 import json
 import pathlib
 import re
@@ -19,10 +20,17 @@ def kind(signal: dict) -> tuple[str, int]:
     return k, points
 
 
+def first_seen(reader: str, saved_at: str, hours: int | None, own_page: bool = False) -> str:
+    """For news on a page that says no date: the last visit before it stood there, so the news is not older than this. It is never shown as the date of the news and never gets into a text.
+    Only for pages and feeds, where the first visit counts nothing without a date. '' for everything else."""
+    d = day(str(saved_at)[:10]) if reader in ("page", "rss") else None
+    return (d - dt.timedelta(days=-(-max(hours or 24, CFG["quiet_hours"] if own_page else 0) // 24))).isoformat() if d else ""
+
+
 def points(signal: dict, today) -> dict:
     k, base = kind(signal)
     proof = CFG["proof"].get(signal.get("proof", ""), 0.65)
-    d = day(signal.get("date", ""))
+    d = day(signal.get("date", "")) or day(signal.get("seen", ""))
     age = max((today - d).days, 0) if d else None
     half = CFG["kinds"][k]["half_life_days"]
     fresh = 0.4 if age is None else 1.0 if age <= 14 else max(0.2, 0.5 ** ((age - 14) / half))
@@ -43,6 +51,8 @@ def reason(signals: list[dict], today) -> dict:
     total = min(CFG["max"]["reason"], round(best["points"] + extra))
     age = best["age"]
     when = "no date" if age is None else "today" if age == 0 else f"{age} day{'s' if age != 1 else ''} old"
+    if age is not None and not best["signal"].get("date"):
+        when = f"no date, first seen in the last {max(age, 1)} day{'s' if age > 1 else ''}"
     say = f"{best['signal'].get('short') or best['signal'].get('category')}, {when}, {best['signal'].get('proof', '').lower().replace('linkedin', 'LinkedIn') or 'not opened yet'}"
     if extra:
         say += f". {len(kinds)} different reasons"

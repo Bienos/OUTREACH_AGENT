@@ -92,6 +92,8 @@ def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict]
     first_visit = not known
     if source["reader"] in JOB_READERS:
         return jobs(items, today), [i["item"] for i in fresh]
+    no_date = [i for i in items if not i["published"]]
+    moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []
     for i in fresh:
         if source["reader"] in ("ted", "find_a_tender"):
@@ -120,7 +122,7 @@ def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict]
                 out.append(dict(i, title=tender_name(i["title"]), signal="Open tender", proof=i["title"]))
             continue
         a = age(i["published"], today)
-        if a is not None and not -2 <= a <= OLD_NEWS_DAYS or a is None and first_visit:            # no date on a first visit: it may be years old
+        if a is not None and not -2 <= a <= OLD_NEWS_DAYS or a is None and (first_visit or moved):            # no date on a first visit: it may be years old
             continue
         out += [dict(i, signal=s, proof=p) for s, p in news(i["title"], i["body"])]
     return out, [i["item"] for i in fresh]
