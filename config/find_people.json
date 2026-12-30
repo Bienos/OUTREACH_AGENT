@@ -9,16 +9,19 @@
   "about_summary": "How many letters of what people say about themselves are kept.",
   "auto": {
     "about": "The same free search by itself, in the hourly run, for companies that wait for a person and for nobody else. Pat asked for it on 30 December 2026: when we have nobody, find somebody who fits the signal. Never the search with AI. When two companies could be meant, it waits for Pat.",
-    "per_run": 10,
+    "per_run": 25,
     "about_per_run": "The most companies in one run, the best score first. 0 is off.",
-    "searches_per_day": 400,
+    "searches_per_day": 1500,
+    "about_searches_per_day": "Pat raised it from 400 on 30 December 2026. One company takes 6 to 12 searches.",
+    "leave_free": 300,
+    "about_leave_free": "lemlist says with each answer how many searches are left today. When there are fewer than this, the search by itself stops, so that the button and the photos still work.",
     "again_days": 60,
     "about_again_days": "After this many days a company that still has nobody is searched again.",
     "approve_by_itself": false,
     "about_approve": "false: people whom this search brought wait for Pat on the Outreach page, also when the company is Ready. true: the Approver treats them like everybody else."
   },
-  "searches_per_day": 600,
-  "about_searches_per_day": "lemlist has a daily limit that the photos need too. One click asks 6 to 12 times.",
+  "searches_per_day": 1800,
+  "about_searches_per_day": "lemlist has a daily limit that the photos need too. One click asks 6 to 12 times. This counts the button and the search by itself together.",
   "choices": 6,
   "about_choices": "The most companies that are shown when two or more could be meant.",
   "titles": {
