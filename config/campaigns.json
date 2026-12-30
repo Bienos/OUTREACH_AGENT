@@ -1,14 +1,25 @@
 {
-  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. The days of the emails are the ones set in the four lemlist campaigns (the first 2 days after the start, then 4, 6, 6 and 7 days after the one before). With both ways LinkedIn goes first: follow and like a post on day 1, the invitation on day 2 (Pat chose this order on 30 December 2026). On day 1 Pat also launches the person in lemlist. The message for who accepted stands behind Email 1, but it waits only for the yes. With email only, day 1 is the day of the first email. Change them there first, then here. liFollow and liInvite are steps without a text: the invitation goes out without a note. The engine does not see whether somebody was followed.",
+  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. The days of the emails are the ones set in the four lemlist campaigns (the first 2 days after the start, then 4, 6, 6 and 7 days after the one before). With both ways LinkedIn goes first: follow and like a post on day 1, the invitation on day 2 (Pat chose this order on 30 December 2026). On day 1 Pat also launches the person in lemlist. The message for who accepted stands behind Email 1, but it waits only for the yes. With email only, day 1 is the day of the first email. Change them there first, then here. liVisit, liFollow, liLike and liInvite are steps without a text: the invitation goes out without a note. The engine does not see whether somebody was followed.",
   "ways": {
     "both": {"name": "Email and LinkedIn", "short": "Both"},
     "email": {"name": "Email only", "short": "Email"},
     "linkedin": {"name": "LinkedIn only", "short": "LinkedIn"}
   },
+  "about_steps": "What the editor on Campaign boxes may use. by: who does it. most: how often in one campaign. keep: it cannot be taken out, because the buttons on Messages follow it. dated false: it has no day. 'there' is the name of the step in Linked Helper. longest: the last day a step can be on. What Pat saves in the editor stands in the database and counts more than 'plans' below.",
+  "longest": 90,
+  "steps": {
+    "liVisit": {"by": "you", "most": 2, "there": "Visit and extract profiles"},
+    "liFollow": {"by": "you", "most": 1, "there": "Follow profiles"},
+    "liLike": {"by": "you", "most": 3, "there": "Like posts and articles"},
+    "liInvite": {"by": "you", "most": 1, "keep": true, "there": "Connect with 2nd and 3rd degree contacts, without a note"},
+    "liMessage": {"by": "you", "most": 1, "keep": true, "dated": false, "there": "Pass only 1st-degree connections, then Message to 1st connections, then Check for replies"},
+    "sigBody": {"by": "lemlist", "most": 5},
+    "callLine": {"by": "call", "most": 1, "dated": false}
+  },
   "by": {"lemlist": "lemlist sends it", "you": "By hand or Linked Helper", "call": "You, if you call"},
   "plans": {
-    "both": [["Day 1", "liFollow", "you"], ["Day 2", "liInvite", "you"], ["Day 3", "sigBody1", "lemlist"], ["When they accept", "liMessage", "you"], ["Day 7", "sigBody2", "lemlist"], ["Day 13", "sigBody3", "lemlist"], ["Day 19", "sigBody4", "lemlist"], ["Day 26", "sigBody5", "lemlist"], ["Any day", "callLine", "call"]],
+    "both": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["Day 3", "sigBody1", "lemlist"], ["When they accept", "liMessage", "you"], ["Day 7", "sigBody2", "lemlist"], ["Day 13", "sigBody3", "lemlist"], ["Day 19", "sigBody4", "lemlist"], ["Day 26", "sigBody5", "lemlist"], ["Any day", "callLine", "call"]],
     "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 11", "sigBody3", "lemlist"], ["Day 17", "sigBody4", "lemlist"], ["Day 24", "sigBody5", "lemlist"], ["Any day", "callLine", "call"]],
-    "linkedin": [["Day 1", "liFollow", "you"], ["Day 2", "liInvite", "you"], ["When they accept", "liMessage", "you"], ["Any day", "callLine", "call"]]
+    "linkedin": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["When they accept", "liMessage", "you"], ["Any day", "callLine", "call"]]
   }
 }

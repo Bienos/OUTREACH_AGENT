@@ -116,11 +116,11 @@ class Ways(Base):
         self.assertEqual([desk.act(self.d, {"do": do, "from": page}, DAY)[1] for do, page in (("push", "/sequences"), ("push", "https://bad.example"), ("push", ""), ("tick", "/sequences"))], ["/sequences", "/messages", "/messages", "/conversations"])
 
     def test_with_both_ways_the_invitation_comes_before_the_first_email(self):
-        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:2], ["liFollow", "liInvite"]); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
+        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:3], ["liFollow", "liLike", "liInvite"]); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
 
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():
-            self.assertEqual(({f for _, f, _ in plan} - {"liFollow", "liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
+            self.assertEqual(({f for _, f, _ in plan} - {"liFollow", "liLike", "liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
             self.assertEqual("liInvite" in {f for _, f, _ in plan}, way != "email"); self.assertLessEqual({f for _, f, _ in plan}, set(message.CFG["names"]))
             self.assertLessEqual({by for *_, by in plan}, set(message.PLAN["by"]))
 
