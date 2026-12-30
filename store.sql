@@ -76,6 +76,12 @@ create table if not exists replies (
 -- the whole conversation with everyone who answered, both sides, as it stands in lemlist. id: the same as in 'replies' when it is an answer. side: them | us
 create table if not exists mails (id text primary key, contact_id text not null, side text not null, way text not null default 'Email', at text not null, subject text not null default '', text text not null default '');
 create index if not exists mails_contact on mails(contact_id, at);
+-- which of our mailboxes an answer came to. A reply leaves from there
+create table if not exists boxes (reply_id text primary key, email text not null default '');
+-- replies that Pat sent from the website. Written down before they go out, so that nobody gets one twice
+create table if not exists outbox (reply_id text primary key, state text not null, text text not null default '', mailbox text not null default '', note text not null default '', at text not null default current_timestamp);   -- state: sending | sent | failed | unsure
+-- each time the AI helped with a reply, for the page AI use
+create table if not exists drafts (id integer primary key, reply_id text not null, numbers text not null default '{}', at text not null default current_timestamp);
 -- one state and one next date per company we are in touch with
 create table if not exists talks (account_id text primary key references accounts(id), state text not null, next_at text not null default '', why text not null default '', by_who text not null default 'rules', at text not null default current_timestamp);
 create table if not exists meetings (

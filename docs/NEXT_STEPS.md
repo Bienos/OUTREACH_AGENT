@@ -47,5 +47,6 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Compare signals and positions only after 100 companies.
 - Done: email, LinkedIn or both for each person, the page Sequences, and a file for Linked Helper.
 - Five emails and an invitation without a note: Pat chose this on 30 December 2026. The invitation goes first, the first email 2 days later. In lemlist the four drafts wait 2, 4, 6, 6 and 7 days. A draft without emails 4 and 5 gets nobody.
+- Answering from Conversations is built. It needs both keys in `signal-engine-site`. **Done when** a reply to Pat's own test answer arrives in the same thread, from the right mailbox, and looks like a campaign email.
 - Try the Linked Helper file with 2 or 3 people first. **Done when** the invitation goes out without a note and the message arrives in the right place.
 - Pat decides whether the Linked Helper account moves to cloud storage. It costs no extra payment but shortens the licence. Only then can invitations and answers come back by themselves.

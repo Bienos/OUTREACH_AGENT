@@ -23,9 +23,9 @@
      "example": {"label": "A campaign box", "title": "Modernise and join systems", "text": "8 people with finished texts. Edda is one of them.", "foot": "You press Add to lemlist"}},
     {"id": "talk", "name": "Talk", "agents": [], "question": "Who answered?",
      "engine": "Reads the whole conversation in lemlist, both sides, stops all other messages to that company here, and drafts a reply.",
-     "you": "Read it, answer from your mailbox or lemlist, and say what comes next: a meeting or a date.",
+     "you": "Read it, answer it here or in lemlist, and say what comes next: a meeting or a date.",
      "pages": [["/conversations", "Conversations"], ["/results", "Results"]],
-     "example": {"label": "An answer", "title": "Edda wrote back", "text": "“Good timing. Can we talk on Thursday?”", "foot": "You copy the reply and set the meeting"}}
+     "example": {"label": "An answer", "title": "Edda wrote back", "text": "“Good timing. Can we talk on Thursday?”", "foot": "You send the reply and set the meeting"}}
   ],
   "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"], ["/ai", "AI use"]]}
 }

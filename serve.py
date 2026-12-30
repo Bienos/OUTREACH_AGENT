@@ -1,4 +1,4 @@
-"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the pages Outreach, Messages, Conversations and Companies.
+"""The website: one page per question, behind one password. It reads the database, and writes only what someone decides on the pages Outreach, Messages, Conversations and Companies. One thing leaves from here: a reply that somebody sends on Conversations (agents/replier.py).
 DASHBOARD_PASSWORD (12 characters or more) and DATABASE_URL (or SIGNAL_DB for a file) come from the server's own settings."""
 import base64
 import collections
@@ -16,7 +16,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, inbox, store
+from agents import closer, desk, inbox, replier, store
 from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
@@ -26,10 +26,11 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, pulse=None, file=None, finds=None, finds_token=""):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token=""):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
         self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
+        self.reply = reply
         self.finds, self.finds_token = finds, finds_token.strip().lower()                    # the SHA-256 of the token, never the token
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
@@ -181,7 +182,7 @@ def make(site: Site):
             if path == "/finds":
                 return self.found(size)
             company = bool(site.companies) and path.startswith("/companies/")
-            if not (path in ("/login", "/decide", "/do") or company) or not size.isdigit() or int(size) > (120000 if path == "/do" else 8000) or (path != "/login" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
+            if not (path in ("/login", "/decide", "/do", "/reply") or company) or not size.isdigit() or int(size) > (120000 if path in ("/do", "/reply") else 8000) or (path != "/login" and origin and up.urlparse(origin).netloc != self.headers.get("Host")):      # another site may not press our buttons
                 self.close_connection = True
                 return self.send(400)
             if company:
@@ -189,6 +190,8 @@ def make(site: Site):
             form = {k: v[0] for k, v in up.parse_qs(self.rfile.read(int(size)).decode("utf8", "replace"), keep_blank_values=True).items()}        # an emptied field has to arrive as empty
             if path == "/do":
                 return self.acted(form) if self.inside() else self.send(303, Location="/")
+            if path == "/reply":
+                return self.replied(form) if self.inside() else self.send(401)
             if path == "/decide":
                 return self.decided(form) if self.inside() else self.send(303, Location="/")
             given = form.get("password", "")
@@ -245,6 +248,18 @@ def make(site: Site):
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
             self.send(303, Location=here + "#list")
 
+        def replied(self, form):
+            """The reply box on Conversations. It answers without a new page, so that a text is never lost."""
+            try:
+                out, new = site.reply(form)
+            except Exception as e:
+                print("reply failed:", type(e).__name__, str(e)[:200], flush=True)
+                out, new = {"wrong": "Something went wrong. Look in lemlist before you send it again." if form.get("do") == "send" else "That did not work. Try again in a minute."}, None
+            if new and site.data:
+                site.saves += 1
+                site.data.update(new)
+            self.send(200, json.dumps(out, ensure_ascii=False).encode(), Content_Type="application/json; charset=utf-8")
+
         def decided(self, form):
             get = lambda k: form.get(k, "")
             try:
@@ -295,6 +310,13 @@ def act(form: dict):
         db.close()
 
 
+def reply(form: dict):
+    def work(db):
+        out = replier.act(db, form)
+        return out, dashboard.work(db, dt.date.today()) if out.get("sent") else None
+    return ask(work)
+
+
 def ask(what):
     """One small thing to do with the database."""
     server = os.environ.get("DATABASE_URL", "")
@@ -329,7 +351,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""))
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""))
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()

@@ -1,0 +1,21 @@
+{
+  "about": "Answering people who wrote back, from the page Conversations. Pat asked for this on 30 December 2026. A reply goes out only when he looked at the finished email and pressed Send now. It goes to the person who wrote, in the same thread, from the mailbox they wrote to.",
+  "about_keys": "The website needs LEMLIST_API_KEY to send and ANTHROPIC_API_KEY to help with writing, both in Render, signal-engine-site, Environment. Without a key the button is not there.",
+  "send": true,
+  "sends_per_day": 40,
+  "drafts_per_day": 80,
+  "about_drafts": "The most AI drafts a day, because each one costs about a cent or two.",
+  "retry_minutes": 10,
+  "about_retry": "When lemlist gave no clear answer, the same reply can be tried again after this time, and only when lemlist shows that nothing went out.",
+  "max_words": 120,
+  "messages": 6,
+  "tones": {
+    "natural": {"name": "Friendly and plain", "say": "Friendly and plain, like a message to somebody you met once."},
+    "short": {"name": "Short and direct", "say": "As short as it can be without being rude. Two or three sentences."},
+    "formal": {"name": "Formal", "say": "Polite and formal, for somebody in a large or careful company."},
+    "warm": {"name": "Warm", "say": "Warm and patient. Thank them once, for something they really did."}
+  },
+  "wishes": ["Offer two times for a call", "Answer their question and ask one back", "Ask who the right person is", "Ask when I may write again", "Say thanks and close it politely"],
+  "about_only_look": "Rules from config/messages.json that may stop a first message, but in an answer they are only pointed out.",
+  "only_look": ["No links in a first message", "We may not claim a certificate", "Experience that nobody cleared"]
+}

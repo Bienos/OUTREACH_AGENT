@@ -10,7 +10,7 @@ import pathlib
 import statistics
 import urllib.parse as up
 
-from . import alarm, enrich, linkedin, message, outreach, score, talks
+from . import alarm, enrich, letter, linkedin, message, outreach, score, talks
 from .text import first_link, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
@@ -208,11 +208,11 @@ def day_of(runs: list[dict], agent: str, clock: dt.datetime) -> dict:
 
 def ai_use(db, today: dt.date) -> dict:
     """Tokens and what they cost, by day and by agent. A run without tokens is not counted. Runs from before the model was written down count with the model of today."""
-    from agents import reader_ai, scout, writer
-    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL}
+    from agents import reader_ai, replier, scout, writer
+    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL, "replier": replier.MODEL}
     days, sums = {(since + dt.timedelta(days=n)).isoformat(): collections.Counter() for n in range(AI["days"])}, {a: collections.Counter() for a in AI["agents"]}
     models, unknown, first = collections.defaultdict(set), set(), ""
-    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? order by id", (since.isoformat(),)):
+    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? union all select 'replier', at, numbers from drafts where at >= ? order by 2", (since.isoformat(),) * 2):
         n, a, day = json.loads(r["numbers"] or "{}"), r["agent"], str(r["started"])[:10]
         tokens = n.get("input_tokens", 0), n.get("output_tokens", 0)
         if not any(tokens) or day not in days:
@@ -281,7 +281,8 @@ def work(db, today: dt.date) -> dict:
     for r in db.execute("select id, contact_id, side, way, at, subject, text from mails order by at, id"):
         whole[r["contact_id"]].append({**{k: r[k] for k in ("side", "way", "at", "subject", "text")}, "said": talks.body(r["text"])})
         talk_of[r["id"]] = r["contact_id"]
-    answers = [{"contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]), "gist": talks.gist(r["text"] or r["preview"]),
+    boxes = {r["reply_id"]: r["email"] for r in db.execute("select * from boxes")}
+    answers = [{"box": boxes.get(r["id"], ""), "contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]), "gist": talks.gist(r["text"] or r["preview"]),
                 "answer": talks.answer(r["kind"], r["first"], enrich_country(db, r), (lines.get(r["account_id"]) or {}).get("offer", "")), "inside": inside[r["account_id"]][:12] if r["account_id"] and r["kind"] != "away" else []} for r in replies]
     said, wrote = (collections.defaultdict(list) for _ in range(2))
     for r in reversed(replies):
@@ -291,7 +292,7 @@ def work(db, today: dt.date) -> dict:
     prepared = [{**{k: m[k] for k in ("id", "account_id", "person", "name", "day", "clock", "state", "notes", "crm")}, "company": firms.get(m["account_id"], ""), "log": crm.note(db, m), "prep": talks.prepare(m, lines.get(m["account_id"]), said[m["account_id"]], wrote[m["account_id"]]) if m["state"] == "booked" else None} for m in meetings]
     states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": bool(r["next_at"]) and r["next_at"] <= today.isoformat()} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
-    return {"decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, "footer": next((r[0] for r in db.execute("select value from settings where name = 'footer'")), ""), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+    return {"decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **{k: next((r[0] for r in db.execute("select value from settings where name = ?", (k,))), "") for k in ("footer", "signature")}, "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
 
 
 def _can(c: dict, profile: str) -> list[str]:
@@ -525,7 +526,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         cut = [r for r in d["replies"] if r["state"] == "open"]
         read = max((r["ended"] for r in d["runs"] if r["agent"] == "lemlist" and r["ended"]), default="")
         firms = sorted({(x["account_id"], x["company"]) for k in ("replies", "talks", "messages") for x in d[k] if x["account_id"] and x["company"]}, key=lambda x: x[1].lower())
-        return {**out, "replies": cut[:40], "read_at": read, "open": len(cut), "done": [r for r in d["replies"] if r["state"] == "done"][:40], "kinds": {k: [v["name"], v["say"]] for k, v in talks.CFG["kinds"].items()}, "states": {k: v["about"] for k, v in talks.CFG["states"].items()},
+        return {**out, "signature": d["signature"], "pen": {"send": letter.CFG["send"] and bool(os.environ.get("LEMLIST_API_KEY")), "ai": bool(os.environ.get("ANTHROPIC_API_KEY")), "tones": {k: v["name"] for k, v in letter.CFG["tones"].items()}, "wishes": letter.CFG["wishes"], "name": letter.NAME}, "replies": cut[:40], "read_at": read, "open": len(cut), "done": [r for r in d["replies"] if r["state"] == "done"][:40], "kinds": {k: [v["name"], v["say"]] for k, v in talks.CFG["kinds"].items()}, "states": {k: v["about"] for k, v in talks.CFG["states"].items()},
                 "talks": d["talks"][:200], "due": sum(t["due"] for t in d["talks"]), "meetings": d["meetings"][:30], "firms": firms, "logging": d["logging"]}
     if name == "campaigns":
         one = next((c for c in d["campaigns"] if c["id"] == q.get("id")), None)
