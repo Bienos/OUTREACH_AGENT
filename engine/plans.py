@@ -25,7 +25,7 @@ def saved(db) -> dict:
     r = db.execute("select value from settings where name = 'plans'").fetchone()
     try:
         out = json.loads(r[0]) if r else {}
-        return {k: v for k, v in out.items() if set(v) == set(STANDARD)}
+        return {k: v for k, v in out.items() if set(v) == set(STANDARD) and not any(check(way, [list(x) for x in read(steps)])[1] for way, steps in v.items())}          # steps that are not allowed any more, such as a fourth email that nobody writes, count as nothing saved
     except (ValueError, AttributeError, TypeError):
         return {}
 
@@ -43,7 +43,7 @@ def write(steps: list[tuple[str, int]]) -> list[list[str]]:
     out, n = [], 0
     for k, d in steps:
         n += k == "sigBody"
-        out.append([{"liMessage": "When they accept", "callLine": "Any day"}.get(k) or f"Day {d}", f"sigBody{n}" if k == "sigBody" else k, KINDS[k]["by"]])
+        out.append([KINDS[k].get("when") or f"Day {d}", f"sigBody{n}" if k == "sigBody" else k, KINDS[k]["by"]])
     return out
 
 
@@ -63,12 +63,11 @@ def check(way: str, given) -> tuple[list[tuple[str, int]], str]:
     if way != "linkedin" and "sigBody" not in names:
         return [], "At least one email has to stay."
     if way != "email" and any(names.count(k) != 1 for k, v in KINDS.items() if v.get("keep")):
-        return [], "The invitation and the message after it have to stay. For somebody without LinkedIn choose Email only."
+        return [], "The invitation and the two messages after it have to stay. For somebody without LinkedIn choose Email only."
     if many := next((k for k, v in KINDS.items() if names.count(k) > v["most"]), ""):
         return [], f"Too often: {'Email' if many == 'sigBody' else NAMES[many]}. The most is {KINDS[many]['most']}."
-    if way != "email" and names.index("liMessage") < names.index("liInvite"):
-        return [], "The LinkedIn message comes after the invitation."
-    steps = [x for x in steps if x[0] != "callLine"] + [("callLine", 0)] * names.count("callLine")
+    if way != "email" and not names.index("liInvite") < names.index("liMessage") < names.index("liMessage2"):
+        return [], "The LinkedIn messages come after the invitation, the first one before the second."
     days = [d for k, d in steps if KINDS[k].get("dated", True)]
     if not days:
         return [], "At least one step needs a day."
@@ -86,19 +85,21 @@ def check(way: str, given) -> tuple[list[tuple[str, int]], str]:
 def follow(other: list[tuple[str, int]], days: list[int]) -> list[tuple[str, int]]:
     """Both ways with emails use the same campaign in lemlist, so the emails of the other way get the same waits. Its LinkedIn steps keep their days."""
     first = next(d for k, d in other if k == "sigBody")
-    fixed, n, before = [], 0, None
-    for k, d in other:                                                                  # the message after the invitation stays behind the step it stood behind
+    fixed, n, before, after = [], 0, None, {}
+    for k, d in other:                                                                  # a LinkedIn message stays behind the step it stood behind
         n += k == "sigBody"
-        if k == "liMessage":
-            after = min(n, len(days)) if before == "sigBody" else 0
+        if not KINDS[k].get("dated", True):
+            after[k] = min(n, len(days)) if before == "sigBody" else 0
         elif k != "sigBody":
             fixed.append((k, d))
         before = k
     out = sorted([x for x in fixed if x[1]] + [("sigBody", first + d - days[0]) for d in days], key=lambda x: (x[1], x[0] == "sigBody"))
-    if any(k == "liMessage" for k, _ in other):
-        at = [i for i, (k, _) in enumerate(out) if k == "sigBody"][after - 1] if after else max(i for i, (k, _) in enumerate(out) if k == "liInvite")
-        out.insert(max(at, next(i for i, (k, _) in enumerate(out) if k == "liInvite")) + 1, ("liMessage", 0))
-    return out + [x for x in fixed if x[0] == "callLine"]
+    last = "liInvite"
+    for k, mail in after.items():                                                       # each one never before the LinkedIn step it answers to
+        behind = [x for x, _ in out].index(last)
+        out.insert(max(behind, [i for i, (x, _) in enumerate(out) if x == "sigBody"][mail - 1] if mail else 0) + 1, (k, 0))
+        last = k
+    return out
 
 
 def save(db, campaign: str, way: str, given, everywhere: bool) -> str:

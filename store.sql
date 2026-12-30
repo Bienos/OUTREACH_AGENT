@@ -85,9 +85,11 @@ create table if not exists messages (
   id integer primary key, account_id text not null references accounts(id), person text not null, signal_id text not null default '', kind text not null default '', country text not null default '', route text not null default '',
   given text not null default '{}', fields text not null default '{}', first text not null default '{}', uses text not null default '[]', problems text not null default '[]',
   state text not null default 'draft', note text not null default '', tries integer not null default 0, made_at text not null default current_timestamp, approved_at text not null default '', sent_at text not null default '', lead_id text not null default '', team text not null default '', linkedin text not null default '',
-  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | left
+  unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | written2 (the second message) | left
 -- whom somebody sent with the button on Send. Only these people are launched in lemlist, and only with the texts that were approved then: a set that is approved again needs a new press. state: asked | done | no. say: why not yet, or why not
 create table if not exists launches (message_id integer primary key, approved_at text not null, state text not null default 'asked', say text not null default '', asked_at text not null default current_timestamp, done_at text not null default '');
+-- the day of each LinkedIn step that Pat pressed on Messages, so that the second message can come a week after the first
+create table if not exists linkedin_steps (message_id integer not null, step text not null, at text not null, primary key (message_id, step));
 -- answers that came in through lemlist. preview: the first words, that is all lemlist gives. text: what Pat pasted
 create table if not exists replies (
   id text primary key, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', campaign text not null default '', channel text not null default '',
@@ -103,6 +105,10 @@ create table if not exists boxes (reply_id text primary key, email text not null
 create table if not exists outbox (reply_id text primary key, state text not null, text text not null default '', mailbox text not null default '', note text not null default '', at text not null default current_timestamp);   -- state: sending | sent | failed | unsure
 -- each time the AI helped with a reply, for the page AI use
 create table if not exists drafts (id integer primary key, reply_id text not null, numbers text not null default '{}', at text not null default current_timestamp);
+-- campaigns from Pat's own words (agents/planner.py). words: what he said, plan: what the AI made of it and Pat changed, asks: what is still open, numbers: what the AI used. state: draft | on | off
+create table if not exists ideas (id integer primary key, words text not null, plan text not null default '{}', asks text not null default '{}', state text not null default 'draft', numbers text not null default '{}', at text not null default current_timestamp);
+-- whom Pat put into such a campaign. It counts only for this person
+create table if not exists idea_people (account_id text primary key references accounts(id), idea_id integer not null references ideas(id), person text not null, at text not null default current_timestamp);
 -- one state and one next date per company we are in touch with
 create table if not exists talks (account_id text primary key references accounts(id), state text not null, next_at text not null default '', why text not null default '', by_who text not null default 'rules', at text not null default current_timestamp);
 create table if not exists meetings (

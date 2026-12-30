@@ -21,7 +21,7 @@
       "sigBody4": "For those old payments I'd start with one thing, a search that finds a payment in both brands.\n\nTwo of our developers would build it on a copy of the data, let two people from support use it for a few days, and change what gets in their way. Your team decides what they may see.\n\nIt's small enough to find out early if working together suits you.\n\nCan I show you how we'd set it up on a short call?",
       "sigBody5": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
       "liMessage": "Thanks for connecting, Anna. I read that both brands are moving to one ledger. Is your own team doing the whole move?",
-      "callLine": "Hi Anna, it's Pat from The Codest, we're a software company. I wrote to you about the ledger. Have you worked with outside engineers on it before?"
+      "liMessage2": "Moving to one ledger probably means one month where finance closes the books twice, once in each brand, and compares. Has anybody on your side done a move like that before?"
     },
     {
       "case": "Brightwater Bank, Sweden. Reader: Head of IT Sourcing. Fact: a notice of 3 November says the bank looks for partners for its new mobile app, start in March 2027. Way: both.",
@@ -32,7 +32,7 @@
       "sigBody4": "We could begin with something you can judge yourself, such as one screen of the app.\n\nYour people say what it should do and two of our developers build it. You'd see how they work, what they ask and how they report.\n\nAfter that you'd know more about us than from any presentation.\n\nDo you have 15 minutes to go through it?",
       "sigBody5": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
       "liMessage": "Thanks for connecting, Johan. I saw the notice about the mobile app, and we'd like to be considered. How does a new supplier get on your list?",
-      "callLine": "Hi Johan, Pat from The Codest, a software company. I saw your notice about the mobile app. How does a new supplier get on your list?"
+      "liMessage2": "With a new app somebody has to test it on ten different phones before every release, and that work is easy to forget in a plan. Do your own people test the current app?"
     },
     {
       "case": "Falkenried Logistik, Germany. Reader: Engineering Manager. Fact: two Java jobs in his team, open since September. Way: linkedin.",
@@ -43,7 +43,7 @@
       "sigBody4": "",
       "sigBody5": "",
       "liMessage": "Thanks for connecting, Jonas. I saw the two Java jobs, open since September. Do you take in outside developers while you look?",
-      "callLine": "Hi Jonas, Pat from The Codest, a software company in Poland. I saw your two Java jobs. Do you take in outside developers while you look?"
+      "liMessage2": "A new developer probably needs a few weeks before the first ticket goes through without help. How long does it take until somebody new can work alone in your team?"
     }
   ],
   "about_bad": "Sentences that were really written, with invented names, and what is wrong with them.",

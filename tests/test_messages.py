@@ -21,7 +21,7 @@ GOOD = {
     "sigBody4": "For those old payments I'd start with one thing, a search that looks in both systems.\n\nTwo of our developers would build it on a copy, let two people from support use it for a few days, and change what gets in their way.\n\nCan I show you how we'd set it up on a short call?",
     "sigBody5": FIVE,
     "liMessage": "Thanks for connecting. I read about the new core banking system. Is your own team moving the accounts?",
-    "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
+    "liMessage2": "A move like this probably means one month in which finance closes the books in both systems and compares. Has anybody in your team done that before?"}
 USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
 
 

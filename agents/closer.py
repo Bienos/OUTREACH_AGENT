@@ -43,7 +43,7 @@ def set_way(db, account: str, person: str, way: str) -> str:
             if message.way_of(c) == way:
                 continue
             c["way"] = way
-            if way != "linkedin" and c["route"] != "email" or any(not fields.get(f) for f in message.needed(c)):
+            if way != "linkedin" and c["route"] != "email" or message.lacks(fields, c):
                 state, problems = "again", []                                          # a text is missing, so the Writer makes the set again
             else:
                 r = message.check(fields, c)

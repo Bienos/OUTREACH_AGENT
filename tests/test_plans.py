@@ -27,33 +27,33 @@ class Rules(Base):
 
     def test_a_like_between_two_emails(self):
         steps = [list(x) for x in BOTH]; steps.insert(6, ["liLike", 10]); self.assertEqual(self.save(steps), ("", "/sequences"))
-        self.assertEqual([f for _, f, _ in self.plan()["both"]][5:8], ["sigBody2", "liLike", "sigBody3"]); self.assertEqual(self.plan("capacity"), plans.STANDARD)       # only this campaign
+        self.assertEqual([f for _, f, _ in self.plan()["both"]][5:9], ["liMessage", "liLike", "sigBody3", "liMessage2"]); self.assertEqual(self.plan("capacity"), plans.STANDARD)       # only this campaign
 
     def test_emails_get_the_same_waits_in_both_ways(self):
-        self.save([["sigBody", 1], ["sigBody", 4], ["sigBody", 9], ["callLine", 0]], "email")
+        self.save([["sigBody", 1], ["sigBody", 4], ["sigBody", 9]], "email")
         self.assertEqual((self.days("email"), self.days("both"), plans.waits(self.plan())), ([1, 4, 9], [3, 6, 11], [2, 3, 5]))
-        self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "liInvite", "sigBody1", "liMessage", "sigBody2", "sigBody3", "callLine"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
-        self.save([["sigBody", 1], ["liInvite", 2], ["liMessage", 0], ["sigBody", 8]]); self.assertEqual((self.days("email"), plans.waits(self.plan())), ([1, 8], [0, 7]))
+        self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "sigBody1", "liInvite", "sigBody2", "liMessage", "sigBody3", "liMessage2", "liLike"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
+        self.save([["sigBody", 1], ["liInvite", 2], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 8]]); self.assertEqual((self.days("email"), plans.waits(self.plan())), ([1, 8], [0, 7]))
 
     def test_what_is_refused(self):
-        no = lambda steps, way="both": self.save(steps, way)[0]; ok = [["liInvite", 1], ["liMessage", 0], ["sigBody", 2]]
-        for steps, way, word in ((ok[:2], "both", "email has to stay"), (ok[2:], "both", "invitation"), ([ok[1], ok[0], ok[2]], "both", "after the invitation"), (ok, "email", "no LinkedIn"), (ok, "linkedin", "no emails"), (ok, "fax", "could not be read"), ([*ok, ["sigBody", 2]], "both", "same day"),
+        no = lambda steps, way="both": self.save(steps, way)[0]; ok = [["liInvite", 1], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 2]]
+        for steps, way, word in ((ok[:3], "both", "email has to stay"), (ok[3:], "both", "invitation"), ([ok[1], ok[0], *ok[2:]], "both", "after the invitation"), (ok, "email", "no LinkedIn"), (ok, "linkedin", "no emails"), (ok, "fax", "could not be read"), ([*ok, ["sigBody", 2]], "both", "same day"),
                                  ([*ok, ["liLike", 1]], "both", "above it"), ([*ok, ["sigBody", 200]], "both", "too long"), ([*ok, *(["sigBody", n] for n in range(3, 8))], "both", "Too often: Email"), ([["liFollow", 1], ["liFollow", 1], *ok], "both", "Too often: Follow"), ([["x", 1]], "both", "could not be read"), ([["liInvite", "1"]], "both", "could not be read"), ({}, "both", "could not be read"), ([["liInvite", True]], "both", "could not be read")):
             self.assertIn(word, no(steps, way), steps)
         self.assertEqual(desk.act(self.d, {"do": "plan", "box": "nothing", "steps": "[]"}, DAY)[0], "This box does not exist."); self.assertIn("could not", desk.act(self.d, {"do": "plan", "box": "ai", "way": "both", "steps": "{"}, DAY)[0])
         self.assertEqual(plans.saved(self.d), {})
 
     def test_all_campaigns_and_back_to_the_standard(self):
-        short = [["liInvite", 1], ["liMessage", 0], ["sigBody", 2]]; self.save([["sigBody", 1]], "email", "ai"); self.save(short, all="1")
-        self.assertEqual({len(self.plan(b)["both"]) for b in lemlist.CFG["campaigns"]}, {3}); desk.act(self.d, {"do": "plan", "box": "ai", "standard": "1"}, DAY)
-        self.assertEqual((self.plan("ai"), len(self.plan("leader")["both"])), (plans.STANDARD, 3)); desk.act(self.d, {"do": "plan", "box": "ai", "standard": "1", "all": "1"}, DAY); self.assertEqual(self.plan("leader"), plans.STANDARD)
+        short = [["liInvite", 1], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 2]]; self.save([["sigBody", 1]], "email", "ai"); self.save(short, all="1")
+        self.assertEqual({len(self.plan(b)["both"]) for b in lemlist.CFG["campaigns"]}, {4}); desk.act(self.d, {"do": "plan", "box": "ai", "standard": "1"}, DAY)
+        self.assertEqual((self.plan("ai"), len(self.plan("leader")["both"])), (plans.STANDARD, 4)); desk.act(self.d, {"do": "plan", "box": "ai", "standard": "1", "all": "1"}, DAY); self.assertEqual(self.plan("leader"), plans.STANDARD)
 
     def test_something_broken_in_the_database_does_not_break_a_page(self):
         for x in ("{", "[]", '{"all": {"both": []}}', '{"all": 3}'):
             self.d.execute("insert into settings(name, value) values ('plans', ?) on conflict (name) do update set value = excluded.value", (x,)); self.assertEqual(self.plan(), plans.STANDARD, x)
 
     def test_what_has_to_change_in_lemlist(self):
-        self.save([["liInvite", 1], ["liMessage", 0], ["sigBody", 3], ["sigBody", 9]]); self.assertEqual(plans.against(self.plan(), [2, 4, 6]), ["Email 2: set the wait to 6 days after Email 1. There it is 4 days", "Take out Email 3"])
+        self.save([["liInvite", 1], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 3], ["sigBody", 9]]); self.assertEqual(plans.against(self.plan(), [2, 4, 6]), ["Email 2: set the wait to 6 days after Email 1. There it is 4 days", "Take out Email 3"])
         self.assertEqual(plans.against(plans.STANDARD, [2, 4, 6, 6]), ["Add Email 5, 7 days after Email 4"])
         for x in (None, [], {"steps": []}, {"a": {"steps": [{"type": "email", "message": "{{other}}"}]}}, {"a": REAL["seq_1"], "b": REAL["seq_1"]}, {"steps": [{"type": "conditional"}]}): self.assertIsNone(plans.in_lemlist(x), x)
 
@@ -70,6 +70,12 @@ class Rules(Base):
         less = {"steps": [{"message": " ".join("{{" + f + "}}" for f in ("sigSubject", "sigBody1", "sigBody2")) + "{{unsubscribeUrl}}"}]}; self.d.execute("insert into sending(kind, value, at) values ('mailbox', '-', ?)", (DAY.isoformat(),)); api = Fake(); get = api.get
         with mock.patch.object(api, "get", lambda path, **k: less if path.endswith("/sequences") else get(path, **k)):
             self.assertIn("sigBody3", lemlist.not_now(self.d, api, "cam_1", DAY)); self.assertEqual(lemlist.not_now(self.d, api, "cam_1", DAY, 2), "")
+
+    def test_a_campaign_that_sends_more_emails_than_planned_gets_nobody(self):
+        self.assertIn("still sends Email 4 and 5, and the plan has 3", lemlist.not_now(self.d, Fake(), "cam_1", DAY, 3))
+
+    def test_steps_saved_before_that_are_not_allowed_any_more_count_as_nothing(self):
+        old = plans.STANDARD["email"] + [["Any day", "callLine", "call"]]; self.d.execute("insert into settings(name, value) values ('plans', ?)", (json.dumps({"all": {**plans.STANDARD, "email": old}}),)); self.assertEqual(plans.saved(self.d), {})
 
     def test_companies_that_come_next_are_counted_for_their_box(self):
         C = {c["id"]: c["coming"] for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"]}; self.assertEqual((C["modernise"], sum(C.values())), (1, 1))

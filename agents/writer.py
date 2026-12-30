@@ -32,7 +32,7 @@ First the plan
 - why: one sentence for Pat about that.
 - question: the question of sigBody3, about the scene in that email. The reader can answer it from memory, in one line, on a phone.
 - picture: the small scene for sigBody3, and the job that would follow from it in sigBody4. Take scenes from the normal day of somebody at this company, their customer or their support desk.
-- new: for each of the five emails, in a few words, what it says that no other one says.
+- new: for each of the five emails and liMessage2, in a few words, what it says that no other one says.
 
 Then the messages. Each has its own job
 {JOBS}
@@ -41,12 +41,13 @@ What stands in the case file
 - facts: what we know about them. reported_on is the day of the article, not the day it happened. When from_profile is true, do not quote it and do not say you read it.
 - reader: what to write about for somebody in this job, and what they can answer.
 - play: the reason. "we" says what we do for it. "jobs_like" shows how small and concrete an example should be. Fit one to their kind of business, or better, make one that only fits them.
+- campaign: only there when Pat started this campaign with an idea of his own. "why" is his thought. Together with the play it decides what sigBody1 to sigBody4 and the two LinkedIn messages are about. The first email still starts with the fact, and leads from there to his idea. His thought is no fact about this company, so never say that it happened there. When the fact and the idea do not fit together, say so with reason_holds. "avoid" is what he does not want to read.
 - offer: a hint what the job could be about. tone: how direct to be in this country. careful: what to watch out for.
 - us, proof, gifts: all that may be said about The Codest and offered. An empty list means: say nothing of that kind. No client, result, speed, price, seniority or experience that does not stand there.
-- way: when it is linkedin, sigSubject and sigBody1 to sigBody5 are empty strings. When it is email, liMessage is an empty string.
+- way: when it is linkedin, sigSubject and sigBody1 to sigBody5 are empty strings. When it is email, liMessage and liMessage2 are empty strings.
 
 Rules
-- One message asks for one thing: one question, no second half after an "or", and no other request next to it. Only sigBody1 and sigBody4 ask for a short call, in other words each time and with what it is about. Offer no days or times. sigBody2 asks if Pat may send something in writing that he can type himself in ten minutes. sigBody3 and liMessage ask about their work. No question comes twice.
+- One message asks for one thing: one question, no second half after an "or", and no other request next to it. Only sigBody1 and sigBody4 ask for a short call, in other words each time and with what it is about. Offer no days or times. sigBody2 asks if Pat may send something in writing that he can type himself in ten minutes. sigBody3, liMessage and liMessage2 ask about their work. No question comes twice.
 - sigBody5 is a fixed text that the engine puts in. Return an empty string for it, unless "write_five" stands in the case file.
 - A thought about their daily work is welcome when one can see it and when it is marked as a thought, with may, could, probably or I'd guess. Never write it as something that happened at their company, never guess why they did something, and do not teach.
 - Say their facts as they are, with names, numbers and dates copied exactly. No name or number that is not in the case file. Do not say the same fact in every email: the first one tells it, later ones name the topic in a word or two, or not at all.
@@ -105,7 +106,7 @@ def write(c: dict, key: str, ask=ask, note: str = "", others: list = (), changed
         a = ask(WRITE, file + wish + (f"\n{tag('last_try', fields)}\nWrite all of it again. These points were wrong:\n- " + "\n- ".join(problems) if problems else ""), FORM, key)
         fields, plan = {**{f: str(a[f]).strip() for f in message.FIELDS}, **same}, a.get("plan") or {}
         r = message.check(fields, c)
-        problems = r["stop"] + r["look"] + (message.said_before(fields, c, others) if n + 1 < CFG["tries"] else []) + message.copied(a["uses"], c)
+        problems = [f"{CFG['names'][f]}: is empty" for f in message.LATER if f in message.needed(c) and not fields[f]] + r["stop"] + r["look"] + (message.said_before(fields, c, others) if n + 1 < CFG["tries"] else []) + message.copied(a["uses"], c)
         if not problems:
             seen = ask(CHECK, "\n".join(tag(k, c.get(k, [])) for k in ("facts", "us", "proof")) + "\n" + tag("messages", {k: v for k, v in fields.items() if v and k not in same}), LOOK, key)
             problems = [f"Not proven: “{x['sentence'][:160]}” {x['why'][:160]}" for x in seen["wrong"]]
@@ -129,9 +130,9 @@ def earlier(db, c: dict) -> tuple[list, list]:
 
 
 def waiting(db, today: dt.date) -> list[tuple[dict, dict | None]]:
-    """-> [(case, the message that is there already)] for approved people without a fresh set of texts, best score first"""
+    """-> [(case, the message that is there already)] for approved people without a fresh set of texts, those in a campaign of Pat's own first, then the best score"""
     out = []
-    for r in db.execute("select d.account_id, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.decision = 'approve' and o.state = 'Ready' order by o.score desc, d.account_id").fetchall():
+    for r in db.execute("select d.account_id, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person left join idea_people i on i.account_id = d.account_id and i.person = d.person where d.decision = 'approve' and o.state = 'Ready' order by case when i.idea_id is null then 1 else 0 end, o.score desc, d.account_id").fetchall():
         w = company._open(db, r["account_id"], today)                                  # worked out now, not the saved line
         c = message.case(w) if w else None
         if not c or c["person_id"] != r["person"]:
@@ -148,7 +149,7 @@ def renew(db) -> int:
     n = 0
     for m in db.execute("select id, fields, given, state, note, problems from messages where state in ('draft', 'needs pat', 'approved') and fields = first and sent_at = ''").fetchall():
         old = json.loads(m["given"]).get("rules", 1) < CFG["rules"] and (m["state"] != "approved" or m["note"] == lemlist.WAITS) and "lemlist said no" not in m["problems"]
-        two = m["state"] != "needs pat" and any(message.two_asks(t) for f, t in json.loads(m["fields"]).items() if f != "callLine")
+        two = m["state"] != "needs pat" and any(message.two_asks(t) for f, t in json.loads(m["fields"]).items() if f in message.FIELDS)
         if old or two:
             n += 1
             db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = ? where id = ?", ("" if old else "Each message may ask for only one thing.", m["id"]))

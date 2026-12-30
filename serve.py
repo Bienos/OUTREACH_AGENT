@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, emails, inbox, leads, linkedhelper, picture, replier, store
+from agents import closer, desk, emails, inbox, leads, linkedhelper, picture, planner, replier, store
 from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds until the numbers are counted again where nobody can say that something changed, wrong passwords per address in 15 minutes
@@ -335,7 +335,7 @@ def make(site: Site):
             site.saves += 1
             if site.data:
                 site.data.update(new)
-            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page", "q", "kind", "country", "box", "tab", "way")])
+            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page", "q", "kind", "country", "box", "tab", "way", "id")])
             here = page + ("?" + back if back else "")
             if wrong:                                                                         # going back in the browser keeps what was typed
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
@@ -351,7 +351,7 @@ def make(site: Site):
             return self.send(200, got[0], Content_Type=got[1]) if got else self.send(404)
 
         def replied(self, form):
-            """The reply box on Conversations. It answers without a new page, so that a text is never lost."""
+            """The reply box on Conversations, and the description on Your own campaign. It answers without a new page, so that a text is never lost."""
             try:
                 out, new = site.reply(form)
             except Exception as e:
@@ -404,8 +404,8 @@ def act(form: dict):
 
 def reply(form: dict):
     def work(db):
-        out = replier.act(db, form)
-        return out, dashboard.work(db, dt.date.today()) if out.get("sent") else None
+        out = planner.make(db, form) if form.get("do") == "idea" else replier.act(db, form)         # both ask the AI and answer without a new page
+        return out, dashboard.work(db, dt.date.today()) if out.get("sent") or out.get("idea") else None
     return ask(work)
 
 

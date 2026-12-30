@@ -1,0 +1,92 @@
+<style>
+.idea textarea,.idea .t{display:block;width:100%;margin:4px 0 0;padding:11px 14px;font:16px/1.5 var(--body);color:var(--navy);background:var(--white);border:2px solid var(--line);border-radius:0;resize:vertical;field-sizing:content;min-height:46px}.idea textarea.big{min-height:180px;font-size:18px}
+.idea label.l{display:block;font-size:15px;font-weight:700;color:var(--navy)}.idea label.l small{font-weight:400;color:var(--text);font-size:14px}.idea .l+.l,.idea fieldset{margin-top:16px}
+.talk{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:14px}.talk .btn{margin:0;padding-inline:28px}.talk select{width:auto;margin:0}.talk .mini{padding:14px 18px;font-size:16px}.talk .rec{background:var(--navy);border-color:var(--navy);color:var(--white)}.talk .btn[disabled]{opacity:.5;cursor:default}
+.hear{min-height:24px;margin-top:8px;color:var(--navy);font-style:italic;max-width:none}.hint{font-size:14px;margin-top:10px;max-width:none}.bad{margin-top:12px;padding:12px 16px;background:var(--peach);color:var(--navy);max-width:none}.bad:empty{display:none}
+.plan2{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:20px 40px;margin-top:18px;align-items:start}.note2{padding:14px 18px;background:var(--blue-tint);font-size:15px}.tint .note2,main>section:nth-child(even) .note2{background:var(--white)}.note2.look{background:var(--peach)!important}.note2+.note2{margin-top:14px}.note2 h3{font-size:17px}.note2 ul{margin:6px 0 0;padding-left:18px}.note2 .said{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;color:var(--navy);max-height:320px;overflow:auto}
+.idea fieldset{border:0;padding:0;margin-inline:0;min-width:0}.idea legend{padding:0;font-size:15px;font-weight:700;color:var(--navy)}.idea legend small{font-weight:400;color:var(--text);font-size:14px}.picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.picks label{position:relative;padding:7px 12px;border:1px solid var(--grey);background:var(--white);color:var(--navy);font-size:14px;line-height:1.2;cursor:pointer}.picks input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.picks label:has(:checked){background:var(--navy);border-color:var(--navy);color:var(--white);font-weight:700}.picks label:has(:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
+.size2{display:flex;gap:16px;flex-wrap:wrap}.size2 label{font-size:14px;color:var(--navy)}.size2 input{width:130px}
+#fit .row{grid-template-columns:34px 46px minmax(0,4fr) minmax(0,5fr) 200px}#fit input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--navy)}#in .row{grid-template-columns:minmax(0,5fr) minmax(0,5fr) 200px}
+#all .row{grid-template-columns:minmax(0,6fr) minmax(0,5fr) 150px}
+@media(max-width:900px){.plan2{grid-template-columns:minmax(0,1fr)}#fit .row{grid-template-columns:34px minmax(0,1fr)!important}#fit .row>*{grid-column:2}#fit .row>:first-child{grid-column:1;grid-row:1/span 5;align-self:start}#fit .row>.pt{grid-column:2!important;grid-row:auto;text-align:left;padding:0}}
+@media(max-width:700px){.talk .btn,.talk .mini{width:100%}#in .row,#all .row{grid-template-columns:minmax(0,1fr)!important}}
+</style>
+<section id="say" class="idea"><div class="in" id="talk"></div></section>
+<section id="plan" class="idea" hidden><div class="in" id="p"></div></section>
+<section id="fit" hidden><div class="in" id="f"></div></section>
+<section id="in" hidden><div class="in" id="i"></div></section>
+<section id="all" hidden><div class="in" id="a"></div></section>
+<script>
+{
+const O = D.one, C = D.can, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`, here = i => '/ideas?id=' + i;
+const post = (o, ...kids) => el('form', {method: 'post', action: '/do'}, ...Object.entries({...o, id: O.id, back: 'id=' + O.id}).map(([name, value]) => el('input', {type: 'hidden', name, value})), ...kids);
+head(O ? O.plan.name || 'Your campaign' : 'Your own campaign', O ? 'Read the plan, change what is wrong and save it. Then choose who goes in.' : 'Say what you have in mind, or type it. You get a plan, you choose the companies, and the texts are written with the same rules as always. Nothing goes out before you press Send.');
+
+// 1. the idea: spoken, typed or pasted. What was typed stays in this tab until there is a plan of it
+const KEY = 'idea words', store = (v) => { try { v === undefined ? 0 : v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); return sessionStorage.getItem(KEY) || ''; } catch { return ''; } };
+const writer = (start, button) => {
+  const t = el('textarea', {class: 'big', name: 'words', maxlength: D.max_chars, 'aria-label': 'Your idea', placeholder: D.example}), hear = el('p', {class: 'hear', 'aria-live': 'off'}), bad = el('p', {class: 'bad', role: 'alert'}), go = el('button', {class: 'btn', ...(D.ai ? {} : {disabled: ''})}, button), f = el('form', {}), line = el('div', {class: 'talk'});
+  t.value = start; t.addEventListener('input', () => { if (!O) store(t.value); });
+  const Ear = window.SpeechRecognition || window.webkitSpeechRecognition; let ear = null, on = false;
+  const stop = () => { on = false; if (ear) ear.stop(); };
+  if (Ear) {
+    const mic = el('button', {type: 'button', class: 'mini', 'aria-pressed': 'false'}, 'Speak'), lang = el('select', {'aria-label': 'Language you speak'}, ...Object.entries(D.speech).map(([v, n]) => el('option', {value: v}, n)));
+    const show = () => { mic.textContent = on ? 'Stop' : 'Speak'; mic.classList.toggle('rec', on); mic.setAttribute('aria-pressed', on); lang.disabled = on; if (!on) hear.textContent = ''; };
+    const listen = () => { ear = new Ear(); ear.lang = lang.value; ear.continuous = true; ear.interimResults = true;
+      ear.onresult = e => { let open = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i], said = r[0].transcript.trim(); if (!r.isFinal) open += said + ' '; else if (said) { t.value = (t.value.trimEnd() + (t.value.trim() ? ' ' : '') + said).slice(0, D.max_chars); t.dispatchEvent(new Event('input', {bubbles: true})); } } hear.textContent = open; };
+      ear.onerror = e => { if (e.error === 'no-speech') return; on = false; if (e.error !== 'aborted') bad.textContent = {'not-allowed': 'The browser may not use the microphone. Allow it next to the address of this page, then press Speak again.', 'service-not-allowed': 'This browser does not allow dictation here. Use the microphone on your keyboard, or type.', 'audio-capture': 'No microphone was found.', network: 'The browser could not reach its speech service. Try again, or type.', 'language-not-supported': 'This browser does not know this language.'}[e.error] || 'The dictation stopped. Press Speak to go on.'; };
+      ear.onend = () => { if (on) try { listen(); return; } catch { on = false; } show(); };          // the browser stops by itself after a pause: go on until Stop is pressed
+      ear.start(); };
+    mic.addEventListener('click', () => { bad.textContent = ''; if (on) stop(); else { on = true; try { listen(); } catch { on = false; } } show(); });
+    line.append(mic, lang);
+  }
+  line.append(go);
+  f.append(t, hear, line, bad, el('p', {class: 'hint'}, Ear ? 'Your browser turns speech into words. Chrome and some others send the sound to their own service for that, so leave out what is secret. We keep only the text.' : 'This browser has no dictation. Use the microphone on your keyboard (on Windows press the Windows key and H), or type.', D.ai ? '' : ' The AI is not connected: ANTHROPIC_API_KEY is missing in Render, signal-engine-site.'));
+  f.addEventListener('submit', async e => { e.preventDefault(); stop(); bad.textContent = ''; go.disabled = true; go.textContent = 'Making the plan…';
+    try { const r = await fetch('/reply', {method: 'POST', body: new URLSearchParams({do: 'idea', words: t.value})}); if (r.status === 401) throw 'You are logged out. Copy your text and log in again.'; if (!r.ok) throw 'That did not work. Your text is still here.'; const x = await r.json(); if (x.wrong) throw x.wrong; store(''); location.href = here(x.idea); return; }
+    catch (x) { bad.textContent = typeof x === 'string' ? x : 'No connection. Your text is still here.'; }
+    go.disabled = false; go.textContent = button; });
+  return f; };
+if (!O) $('talk').append(el('h2', {}, 'What do you have in mind?'), el('p', {}, 'Polish or English, in any order. Good to have in it: who you want to write to, what bothers them, what we could do, and what we should not say. A pasted transcript works too.'), el('div', {style: 'margin-top:14px'}, writer(store(), 'Make the campaign')));
+else $('talk').parentElement.hidden = true;
+
+// 2. the plan: everything can be changed
+if (O) {
+  $('plan').hidden = $('fit').hidden = false;
+  const p = O.plan, x = O.asks, area = (v, max) => { const t = el('textarea', {maxlength: max, rows: '2'}); t.value = v || ''; return t; }, L = (say, small, kid) => el('label', {class: 'l'}, say, small ? el('small', {}, ` ${small}`) : '', kid);
+  const name = el('input', {class: 't', maxlength: '60'}); name.value = p.name; const why = area(p.why, 400), we = area(p.we, 300), j1 = area(p.jobs_like[0], 300), j2 = area(p.jobs_like[1], 300), no = area(p.avoid.join('\n'), 1200);
+  const sets = {}, picks = (k, say, small, list) => { sets[k] = list.map(([v, n]) => { const i = el('input', {type: 'checkbox', value: v}); i.checked = p[k].includes(v); return [i, n]; }); return el('fieldset', {}, el('legend', {}, say, el('small', {}, ` ${small}`)), el('div', {class: 'picks'}, ...sets[k].map(([i, n]) => el('label', {}, i, n)))); }, same = l => l.map(v => [v, v]);
+  const low = el('input', {type: 'number', min: '1', placeholder: 'Any'}), high = el('input', {type: 'number', min: '1', placeholder: 'Any'}); low.value = p.people_from || ''; high.value = p.people_to || '';
+  const out = el('input', {type: 'hidden', name: 'plan'}), save = post({do: 'idea_save'}, L('Name', '', name), L('The thought behind it', 'What changes for the reader. It steers the texts and is never told as a fact about their company.', why), L('What we offer', 'One sentence', we), L('A small job as an example', '', j1), L('Another one', 'Can stay empty', j2), L('Not to be said', 'One per line', no),
+    picks('boxes', 'Reason to write', 'None chosen: every reason', Object.entries(C.boxes)), picks('teams', 'Who gets it', 'None chosen: everybody', same(C.teams)), picks('countries', 'Country', 'None chosen: all', same(C.countries)), C.sectors.length ? picks('sectors', 'Sector', 'None chosen: all', same(C.sectors)) : '',
+    el('fieldset', {}, el('legend', {}, 'People in the company'), el('div', {class: 'size2'}, el('label', {}, 'From', low), el('label', {}, 'To', high))), out, el('div', {class: 'talk', style: 'margin-top:22px'}, el('button', {class: 'btn'}, O.state === 'draft' ? 'Save the plan' : 'Save')));
+  save.addEventListener('submit', () => { out.value = JSON.stringify({name: name.value, why: why.value, we: we.value, jobs_like: [j1.value, j2.value], avoid: no.value.split('\n'), ...Object.fromEntries(Object.entries(sets).map(([k, l]) => [k, l.filter(([i]) => i.checked).map(([i]) => i.value)])), people_from: low.value, people_to: high.value}); });
+  const box = (say, list, cls = '') => list.length ? el('div', {class: 'note2 ' + cls}, el('h3', {}, say), el('ul', {}, ...list.map(t => el('li', {}, t)))) : '';
+  $('p').append(el('p', {}, el('a', {href: '/ideas'}, 'All your campaigns')), el('h2', {style: 'margin-top:8px'}, 'The plan ', chip(O.state === 'on' ? 'good' : O.state === 'off' ? 'off' : 'look', {draft: 'Not saved yet', on: 'Saved', off: 'Stopped'}[O.state])), el('div', {class: 'plan2'}, save, el('div', {},
+    box('This would make it better', x.open || [], 'look'), box('This has to change first', O.check.stop, 'look'), box('Left out of the texts', (x.left_out || []).map(l => `“${l.said}” ${l.why}`)), box('Read twice', [...O.check.look, ...(x.numbers || []).map(n => `The number ${n} was not in what you said`)]),
+    el('div', {class: 'note2'}, el('h3', {}, 'What you said'), el('div', {class: 'said'}, O.words), el('details', {style: 'margin-top:12px'}, el('summary', {style: 'cursor:pointer;color:var(--navy);font-weight:700'}, 'Add to it and make a new plan'), writer(O.words, 'Make a new plan'))),
+    O.state === 'on' ? el('div', {class: 'note2'}, el('h3', {}, 'Stop this campaign'), el('p', {style: 'margin:4px 0 10px'}, 'Nobody new goes in. Texts that are written stay.'), post({do: 'idea_stop'}, el('button', {class: 'mini'}, 'Stop it'))) : '')));
+
+  // 3. who fits. Only Ready companies: each has a fresh reason, a person and a way to reach them
+  const free = D.fit.filter(r => !r.held), rest = Object.entries(D.later).filter(([, n]) => n), can = O.state === 'on';
+  $('f').append(el('h2', {}, D.free ? `${many(D.free, 'company can', 'companies can')} go in now` : 'Nobody new fits right now'), el('p', {}, (D.free ? 'They are Ready and fit the plan as it is saved. Each text starts with the company’s own signal and leads to your idea.' : 'Only companies that are Ready can go in. New ones appear here by themselves. Choosing fewer filters in the plan finds more.') + (rest.length ? ` ${many(rest.reduce((a, [, n]) => a + n, 0), 'more company fits', 'more companies fit')} but can’t be written to now (${rest.map(([k, n]) => `${k}: ${fmt(n)}`).join(', ')}).` : '')));
+  if (!can && D.free) $('f').append(el('p', {class: 'bad'}, 'Save the plan first. Then you can choose who goes in.'));
+  if (D.fit.length) {
+    const who = el('input', {type: 'hidden', name: 'who'}), go = el('button', {class: 'btn'}), cost = el('span', {style: 'color:var(--navy)'}), ticks = [];
+    const count = () => { const n = ticks.filter(t => t.checked).length; go.textContent = n ? `Write to ${many(n, 'person', 'people')}` : 'Tick somebody'; go.disabled = !n || n > D.most; cost.textContent = n > D.most ? `${D.most} at most with one press.` : n ? `The texts cost about $${(n * D.price).toFixed(2)}.` : ''; };
+    const f = post({do: 'idea_take'}, who, el('ul', {class: 'rows'}, ...D.fit.map(r => { const t = el('input', {type: 'checkbox', value: r.id, 'aria-label': `${r.who}, ${r.company}`, ...(r.held || !can ? {disabled: ''} : {})}); if (!r.held && can) { t.checked = ticks.length < D.most; ticks.push(t); }
+      return el('li', {}, el('div', {class: 'row'}, t, el('div', {class: 'pt'}, fmt(Math.round(r.score))), el('div', {}, el('b', {}, r.who), el('small', {}, r.title), el('small', {}, firm(r.account_id, r.company), r.country ? `, ${r.country}` : '')), el('div', {}, r.happened, el('small', {}, `${r.kind}, ${ago(r.date).toLowerCase()}`)), r.held ? chip('off', r.held) : chip('good', r.start || 'Can be reached'))); })));
+    if (can && ticks.length) f.append(el('div', {class: 'talk', style: 'margin-top:18px'}, go, cost), el('p', {class: 'hint'}, 'This is your yes to these people. The next hourly runs write their texts, a few in each run. Texts they have already are written again. Then they wait on Campaign boxes until you press Send.'));
+    f.addEventListener('change', count); f.addEventListener('submit', () => { who.value = ticks.filter(t => t.checked).map(t => t.value).join(','); }); count(); $('f').append(f);
+    if (D.fit_all > D.fit.length) $('f').append(el('p', {class: 'hint'}, `The best ${fmt(D.fit.length)} of ${fmt(D.fit_all)} are shown.`));
+  }
+
+  // 4. who is in
+  const AT = {waits: ['off', 'Texts come next'], read: ['look', 'Texts to read'], ready: ['good', 'Ready to send'], going: ['good', 'Approved'], sent: ['good', 'Written to'], answered: ['good', 'Answered']}, TO = {read: ['/messages?state=To+read', 'Read the texts'], ready: ['/sequences', 'Go to Send'], answered: ['/conversations', 'Open the answer']};
+  if (O.people.length) { $('in').hidden = false; $('i').append(el('h2', {}, `${many(O.people.length, 'person is', 'people are')} in this campaign`), el('ul', {class: 'rows'}, ...O.people.map(r => el('li', {}, el('div', {class: 'row'}, el('div', {}, el('b', {}, r.who || 'No name'), el('small', {}, r.title)), el('div', {}, firm(r.account_id, r.company)), el('div', {}, chip(...AT[r.step]), TO[r.step] ? el('small', {}, el('a', {href: TO[r.step][0]}, TO[r.step][1])) : '')))))); }
+}
+
+// 5. all of them
+if (!O && D.ideas.length) { $('all').hidden = false; $('a').append(el('h2', {}, 'Your campaigns'), el('ul', {class: 'rows'}, ...D.ideas.map(i => el('li', {}, el('div', {class: 'row'}, el('div', {}, el('a', {class: 'firm', href: here(i.id)}, i.plan.name || 'No name'), el('small', {}, i.plan.we)), el('div', {}, i.count.all ? `${many(i.count.all, 'person', 'people')}, ${fmt(i.count.written)} with texts, ${fmt(i.count.sent)} written to, ${fmt(i.count.answered)} answered` : 'Nobody in it yet', el('small', {}, `Made on ${day(when(i.at)[0])}`)), chip(i.state === 'on' ? 'good' : i.state === 'off' ? 'off' : 'look', {draft: 'Not saved yet', on: 'Saved', off: 'Stopped'}[i.state])))))); }
+}
+</script>

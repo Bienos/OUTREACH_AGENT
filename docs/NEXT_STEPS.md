@@ -52,12 +52,15 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - The draft `BUYING SIGNALS | W1 | READY | 5 emails | Automatic` blocks nobody since 30 December 2026 (`idle_drafts` in `config/guard.json`). Don't start it: people from it can now get into the campaigns of the engine.
 - Compare signals and positions only after 100 companies.
 - Done: email, LinkedIn or both for each person, the page Sequences, and a file for Linked Helper.
-- Five emails and an invitation without a note: Pat chose this on 30 December 2026. The invitation goes first, the first email 2 days later. In lemlist the four drafts wait 2, 4, 6, 6 and 7 days. A draft without emails 4 and 5 gets nobody.
+- Five emails, two LinkedIn messages, an invitation without a note, no call and a like at the end. First a follow and a like, then the first email on day 3, then the invitation on day 4, email 2 on day 7 and the LinkedIn message from day 9 when they accepted: Pat chose this on 30 December 2026. The four drafts in lemlist have the right emails and waits (2, 4, 6, 6 and 7 days). Sets that were ready stay as they are, only new sets have LinkedIn message 2. Of 21 answers to earlier campaigns 20 came after the first three emails, so look after 100 companies if emails 4 and 5 bring any.
 - Answering from Conversations is built. It needs both keys in `signal-engine-site`. **Done when** a reply to Pat's own test answer arrives in the same thread, from the right mailbox, and looks like a campaign email.
 - Try the Linked Helper file with 2 or 3 people first. **Done when** the invitation goes out without a note and the message arrives in the right place.
 - Pat's Linked Helper account is in cloud storage since 30 December 2026. The door for its answers is built (`agents/linkedhelper.py`). To do: put it live, add `LINKEDHELPER_TOKEN_SHA256` in Render, and connect each campaign with a webhook for `messageReplied`. **Done when** one answer from LinkedIn and one from Sales Navigator stand in Conversations.
 - Chats on LinkedIn and Sales Navigator that Pat started by hand do not come yet.
 - Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings is approved by the engine since 30 December 2026. Then decide with him: email addresses, which cost 5 lemlist credits each.
+
+- Campaigns from Pat's own words are built (Your own campaign). Tested with invented companies and a pretend AI, never yet with the real one. **Done when** Pat spoke 3 ideas, the plans needed only light changes, and 7 of the first 10 sets of texts go out with light changes.
+- Not built: a campaign for companies without a signal, and a lemlist campaign of its own for each idea. Ask Pat first.
 
 ## 8. Email addresses and the global sheet: built, the sheet waits for its key
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
