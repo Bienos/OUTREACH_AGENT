@@ -8,6 +8,7 @@ from engine.text import day, slug
 from . import closer, lemlist, store
 
 MAX = 3000
+WAITS = lemlist.WAITS
 
 
 def _message(db, f) -> dict | None:
@@ -36,7 +37,7 @@ def save(db, f, today, approve=False) -> str:
     say, approve = ("Saved, but not approved. " + ". ".join(r["stop"][:4]) + ".", False) if approve and r["stop"] else ("", approve)
     problems = r["stop"] + r["look"] + ([p for p in json.loads(m["problems"]) if p.startswith("Not ")] if fields == old else [])
     with db:
-        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp" if approve else "''") + " where id = ?",
+        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp, note = ''" if approve else "''") + " where id = ?",
                    (json.dumps(fields, ensure_ascii=False), json.dumps(problems, ensure_ascii=False), "approved" if approve else "needs pat" if problems else "draft", m["id"]))
     return say
 
@@ -54,10 +55,18 @@ def again(db, f, today) -> str:
     return ""
 
 
+def push(db, f, today) -> str:
+    """The last click: one person, or everyone who waits, may go into lemlist with the next run."""
+    one = "" if f.get("all") else " and id = ?"
+    with db:
+        n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *([] if f.get("all") else [(_message(db, f) or {}).get("id", 0)]))).rowcount
+    return "" if n else "Nobody is waiting for this step here."
+
+
 def back(db, f, today) -> str:
     """Takes an approval back, as long as nobody was added."""
     with db:
-        n = db.execute("update messages set state = 'draft', approved_at = '' where id = ? and state = 'approved'", ((_message(db, f) or {}).get("id", 0),)).rowcount
+        n = db.execute("update messages set state = 'draft', approved_at = '', note = 'You took the approval back, so this one waits for you.' where id = ? and state = 'approved'", ((_message(db, f) or {}).get("id", 0),)).rowcount
     return "" if n else "Too late, this one is already on its way."
 
 
@@ -171,7 +180,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:

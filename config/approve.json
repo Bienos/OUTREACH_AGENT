@@ -1,0 +1,7 @@
+{
+  "about": "What the engine approves by itself. Pat chose this on 30 December 2026. It approves the person when the company is Ready, best score first, and the texts only when no check found anything. A Later, a Skip or a choice that was taken back always wins. No email goes out before Pat starts the campaign in lemlist. false: every one waits for a person again.",
+  "people": true,
+  "texts": true,
+  "about_week": "Counted apart: 35 people who can get an email, and 35 who can only be reached on LinkedIn, by hand.",
+  "people_per_week": 35
+}

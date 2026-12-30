@@ -3,6 +3,7 @@ It sends nothing. A company that nobody checked in Pipedrive and lemlist is neve
 import collections
 import datetime as dt
 import json
+import re
 
 from engine import company, message
 
@@ -20,6 +21,11 @@ def run(db, today=None) -> dict:
     out = {**n, "changed": changed}
     store.finish(db, run_id, out)
     return out
+
+
+def missing(db) -> dict:
+    """What the companies with one step missing wait for. Only counts."""
+    return dict(collections.Counter(re.sub(r"^(Fill in|Find someone in).*", r"\1", json.loads(r[0])["state_why"]) for r in db.execute("select line from outreach where state = 'One step missing'")).most_common())
 
 
 def set_way(db, account: str, person: str, way: str) -> str:

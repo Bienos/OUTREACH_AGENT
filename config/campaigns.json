@@ -1,5 +1,5 @@
 {
-  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. The days of the emails are the ones set in the four lemlist campaigns (4 and 6 days after the one before). Change them there first, then here.",
+  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. The days of the emails are the ones set in the four lemlist campaigns (the first 2 days after the start, then 4, 6, 6 and 7 days after the one before). With both ways the LinkedIn invitation goes first, on day 1. With email only, day 1 is the day of the first email. Change them there first, then here. liInvite is a step without a text: the invitation goes out without a note.",
   "ways": {
     "both": {"name": "Email and LinkedIn", "short": "Both"},
     "email": {"name": "Email only", "short": "Email"},
@@ -7,8 +7,8 @@
   },
   "by": {"lemlist": "lemlist sends it", "you": "By hand or Linked Helper", "call": "You, if you call"},
   "plans": {
-    "both": [["Day 1", "sigBody1", "lemlist"], ["Day 3", "liConnect", "you"], ["Day 5", "sigBody2", "lemlist"], ["When they accept", "liMessage", "you"], ["Day 11", "sigBody3", "lemlist"], ["Any day", "callLine", "call"]],
-    "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 11", "sigBody3", "lemlist"], ["Any day", "callLine", "call"]],
-    "linkedin": [["Day 1", "liConnect", "you"], ["When they accept", "liMessage", "you"], ["Any day", "callLine", "call"]]
+    "both": [["Day 1", "liInvite", "you"], ["When they accept", "liMessage", "you"], ["Day 3", "sigBody1", "lemlist"], ["Day 7", "sigBody2", "lemlist"], ["Day 13", "sigBody3", "lemlist"], ["Day 19", "sigBody4", "lemlist"], ["Day 26", "sigBody5", "lemlist"], ["Any day", "callLine", "call"]],
+    "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 11", "sigBody3", "lemlist"], ["Day 17", "sigBody4", "lemlist"], ["Day 24", "sigBody5", "lemlist"], ["Any day", "callLine", "call"]],
+    "linkedin": [["Day 1", "liInvite", "you"], ["When they accept", "liMessage", "you"], ["Any day", "callLine", "call"]]
   }
 }

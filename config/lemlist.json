@@ -1,6 +1,10 @@
 {
   "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Every campaign must be paused or a draft, and Pat starts it. The code adds one person and can do nothing else.",
   "on": true,
+  "about_wait": "true: texts that the engine approved by itself stop at the last step, on Messages under Approved, until somebody presses Add to lemlist. Texts that a person approved go in with the next run. false: all go in with the next run.",
+  "wait_for_click": true,
+  "about_clicked": "Pat said on 30 December 2026 that everyone approved so far goes into lemlist. It counts as the click for people the engine approved until this moment (UTC). Later ones wait for the click again.",
+  "clicked_until": "2026-12-30 00:26:00",
   "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. A campaign without a number gets nobody.",
   "campaigns": {
     "modernise": {"name": "Modernise and join systems", "kinds": ["system", "join", "rule", "trouble"]},
@@ -21,7 +25,7 @@
     "emailsUnsubscribed": "stopped", "entityUnsubscribed": "stopped", "variableUnsubscribed": "stopped", "outOfOffice": "away", "meetingBooked": "meeting",
     "linkedinInviteDone": "invited", "linkedinInviteAccepted": "accepted", "linkedinSent": "sent", "linkedinReplied": "answered"
   },
-  "about_stop_lines": "When one is crossed, no new people are added. The code cannot pause a campaign, so the Results page says which one Pat has to pause. Percent of the messages sent in the last days, counted only from min_sent messages.",
+  "about_stop_lines": "They count for the campaign and for each mailbox it sends from. When one is crossed, no new people are added. The code cannot pause a campaign, so the Results page says which one Pat has to pause. Percent of the messages sent in the last days, counted only from min_sent messages.",
   "days": 30,
   "min_sent": 50,
   "stop_at": {"bounced": 2, "stopped": 2},

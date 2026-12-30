@@ -10,7 +10,7 @@ import pathlib
 import statistics
 import urllib.parse as up
 
-from . import enrich, linkedin, message, outreach, score, talks
+from . import alarm, enrich, linkedin, message, outreach, score, talks
 from .text import first_link
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
@@ -82,8 +82,8 @@ def source_state(state: str, last_at) -> tuple[str, str]:
 
 def trust(own: bool, sure: str, check: str) -> str:
     """One answer for every signal, wherever it came from: ok | read | gone | closed | waiting"""
-    if own:
-        return "read" if sure in BY_HEADLINE else "ok"
+    if own:                                                                            # 'named' stands here only after the strict check of agents/checker.py
+        return "read" if sure in BY_HEADLINE and check != "named" else "ok"
     return {"named": "ok", "not named": "read", "gone": "gone", "waiting": "waiting"}.get(check, "closed")
 
 
@@ -358,7 +358,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
-        "mark": mark(db), "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "mark": mark(db), "alarms": [*alarm.agents(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
@@ -397,7 +397,7 @@ def sequences(d: dict) -> list[dict]:
             continue
         out, back = bool(m["sent_at"]), answered.get(m["account_id"], "")
         back = back if out and back >= m["sent_at"][:10] else ""
-        people[lemlist.GROUP.get(m["kind"], "")].append({**{k: m[k] for k in ("id", "account_id", "company", "who", "title", "country", "way", "state", "linkedin", "sent_at", "approved_at")}, "answered": back, "meeting": met.get(m["account_id"], "") if out else ""})
+        people[lemlist.GROUP.get(m["kind"], "")].append({**{k: m[k] for k in ("id", "account_id", "company", "who", "title", "country", "way", "state", "linkedin", "sent_at", "approved_at")}, "waits": m.get("note") == lemlist.WAITS, "answered": back, "meeting": met.get(m["account_id"], "") if out else ""})
     rows = []
     for g, name in [*((g, c["name"]) for g, c in lemlist.CFG["campaigns"].items()), ("", "No campaign for this signal")]:
         who = people[g]
@@ -429,7 +429,7 @@ def _cut(rows: list, q: dict, name: str) -> dict:
 def view(name: str, d: dict, q: dict) -> dict:
     """Only what this page shows. 9,000 signals would be too much for one page, so the server filters and cuts."""
     has = lambda *k: {x: d[x] for x in k}
-    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", "")}
+    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
     if name == "overview":
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
         chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **{k: d["results"]["total"][k] for k in ("sent", "answered", "meeting", "held")}}
@@ -441,12 +441,13 @@ def view(name: str, d: dict, q: dict) -> dict:
         rows.sort(key=lambda x: x["decision"] != "none")                                # still in the order of the score, the open ones first
         return {**out, "plan": message.PLAN, "tab": tab, "tabs": {s: sum(x["state"] == s for x in lines) for s in outreach.ORDER}, "approved": sum(x["decision"] == "approve" for x in lines), "contacts": d["contacts"], "blocks_at": d["blocks_at"], "looked": d["looked"], "days": score.CFG["blocks_valid_days"], "choices": choices, "list": _cut(rows, q, "lines")}
     if name == "messages":
+        from agents.lemlist import WAITS
         rows = d["messages"]
         tabs = {"To read": lambda m: m["state"] in TO_READ, "Approved": lambda m: m["state"] == "approved" and m["route"] == "email", "LinkedIn": lambda m: m["open_step"],
                 "Sent": lambda m: m["state"] in ("in lemlist", "by hand"), "Old": lambda m: m["state"] in ("old", "again")}
         tab = q.get("state") if q.get("state") in tabs else next((t for t, f in tabs.items() if any(map(f, rows))), "To read")
         ready = {x["account_id"] for x in d["lines"] if x["state"] == "Ready" and decision(d, x) == "approve"}
-        return {**out, "tab": tab, "tabs": {t: sum(bool(f(m)) for m in rows) for t, f in tabs.items()}, "fields": message.CFG["names"], "plan": message.PLAN, "helper": {"waiting": sum(m["open_step"] and not m["linkedin"] for m in rows), "given": sum(m["open_step"] and m["linkedin"] == "helper" for m in rows)}, "waiting": len(ready - {m["account_id"] for m in rows if m["state"] != "old"}), "adding": d["adding"], "list": _cut([m for m in rows if tabs[tab](m)], q, "messages")}
+        return {**out, "tab": tab, "tabs": {t: sum(bool(f(m)) for m in rows) for t, f in tabs.items()}, "fields": message.CFG["names"], "plan": message.PLAN, "helper": {"waiting": sum(m["open_step"] and not m["linkedin"] for m in rows), "given": sum(m["open_step"] and m["linkedin"] == "helper" for m in rows)}, "waiting": len(ready - {m["account_id"] for m in rows if m["state"] != "old"}), "to_push": sum(m["state"] == "approved" and m["note"] == WAITS for m in rows), "adding": d["adding"], "list": _cut([m for m in rows if tabs[tab](m)], q, "messages")}
     if name == "sequences":
         return {**out, "plan": message.PLAN, "fields": message.CFG["names"], "adding": d["adding"], "campaigns": sequences(d), "asked": (d["agents"]["lemlist"]["last"] or {}).get("ended", "")}
     if name == "conversations":

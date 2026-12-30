@@ -13,7 +13,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 
 ## 3. Server with a timer: running, still to be watched
 - Runs every hour and reads only what is due. One run at a time. A run that dies is picked up by the next one.
-- Still to do: tell Pat when a source that gave signals before stops working.
+- Built: Pat is told when a source that gave signals before stops working, when a part does not finish, and when the engine stands still (`engine/alarm.py`). Still to do: put it live and check that Render mails on failures.
 - **Done when** it ran for 3 days by itself and the table `runs` shows it.
 - Look at the first days of the Checker: how many links from the sheet are gone or do not name the company.
 
@@ -41,7 +41,9 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
 - The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026.
+- The two paused 2-WAVE campaigns block nobody since 29 December 2026 (`idle` in `config/guard.json`). When one is started, it blocks its companies again after the next daily check.
 - Compare signals and positions only after 100 companies.
 - Done: email, LinkedIn or both for each person, the page Sequences, and a file for Linked Helper.
-- Try the Linked Helper file with 2 or 3 people first. **Done when** both texts arrive in the right places.
+- Five emails and an invitation without a note: Pat chose this on 30 December 2026. The invitation goes first, the first email 2 days later. In lemlist the four drafts wait 2, 4, 6, 6 and 7 days. A draft without emails 4 and 5 gets nobody.
+- Try the Linked Helper file with 2 or 3 people first. **Done when** the invitation goes out without a note and the message arrives in the right place.
 - Pat decides whether the Linked Helper account moves to cloud storage. It costs no extra payment but shortens the licence. Only then can invitations and answers come back by themselves.

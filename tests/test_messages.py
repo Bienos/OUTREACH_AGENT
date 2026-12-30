@@ -5,7 +5,7 @@ from unittest import mock
 
 import requests
 
-from agents import closer, desk, lemlist, store, writer
+from agents import approver, closer, guard, desk, lemlist, store, writer
 from engine import company, dashboard, message, talks
 
 from .test_agents import DAY, db, feed, go
@@ -15,9 +15,10 @@ GOOD = {
     "sigSubject": "The new core banking system",
     "sigBody1": "Northmoor Bank is replacing its core banking system, and a move like that usually comes with a lot of careful checking next to the daily work.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work next to your engineers.\n\nWhich system still has to move?",
     "sigBody2": "One part we could take is the account check. We would move a sample of accounts, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nIs that work already covered?",
-    "sigBody3": "If the move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
-    "liConnect": "Hi Anna, I read about the new core banking system and would like to follow how it goes.",
-    "liMessage": "Thanks for connecting. Is your own team moving the accounts, or do you bring people in for that part?",
+    "sigBody3": "The account check could run as its own small project. We would agree the scope, the test data and the finish line with your team before anyone starts, and your engineers would review each batch.\n\nWho on your side would sign off work like that?",
+    "sigBody4": "There is also the work around the move: the links from the banking system to reporting and payments. We could test those links while your team stays on the move itself.\n\nAre those links part of the same plan?",
+    "sigBody5": "If the move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
+    "liMessage": "Thanks for connecting. I'm Pat from The Codest, a software company. Is your own team moving the accounts, or do you bring people in for that part?",
     "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
 USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
 
@@ -82,10 +83,25 @@ class Writing(Base):
         def bad(kind, f, text): return " ".join(message.check({**GOOD, f: text}, c)[kind])
         self.assertIn("never be named", bad("stop", "sigBody2", GOOD["sigBody2"] + " We did it for MUFG."))
         self.assertIn("No links", bad("stop", "sigBody2", "See https://thecodest.example")); self.assertIn("Curly", bad("stop", "sigBody1", "{{firstName}}"))
-        self.assertIn("empty", bad("stop", "sigBody3", "")); self.assertIn("LinkedIn takes", bad("stop", "liConnect", "a" * 201))
+        self.assertIn("empty", bad("stop", "sigBody5", "")); self.assertIn("greeting", bad("look", "sigBody4", "Hi Anna, " + GOOD["sigBody4"]))
         self.assertIn("40", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "40 pairs"))); self.assertIn("Klarna", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "what Klarna holds")))
         self.assertIn("Long dash", bad("look", "liMessage", "One thing — is it covered?")); self.assertIn("greeting", bad("look", "sigBody1", "Hi Anna, " + GOOD["sigBody1"]))
         self.assertIn("stay empty", " ".join(message.check(GOOD, {**c, "route": "linkedin"})["stop"]))
+
+    def test_the_guidelines(self):
+        c = message.case(company._open(self.d, "A1", DAY))
+        def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
+        self.assertIn("about them", look(sigBody1="I'm Pat from The Codest. We build software.\n\n" + GOOD["sigBody1"]))
+        self.assertIn("same question", look(sigBody2=GOOD["sigBody2"].replace("Is that work already covered?", "Which system still has to move?")))
+        self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liMessage="Congratulations on the new system."))
+        self.assertIn(message.CFG["example"]["sigBody2"][:30], writer.WRITE)
+        e = {f: message.CFG["example"][f] for f in message.FIELDS}
+        self.assertEqual([x for x in message.check(e, c)["look"] if "not in our facts" not in x], [])            # the example keeps our own rules
+
+    def test_polish_endings_are_not_new_names(self):
+        have, text = "Marta Zielna Bank Wierzbowy Kasa Olszowa", "Dzwonię do Pani Marto w sprawie Banku Wierzbowego i Kasy Olszowej"
+        self.assertEqual(message.unknown_names(text, have + " Pani", True), []); self.assertIn("Marto", message.unknown_names(text, have))
+        self.assertEqual(message.unknown_names("Piszę o Klarnie i Martinie", have, True), ["Klarnie", "Martinie"])
 
     def test_a_wrong_key_stops_and_a_busy_service_waits(self):
         calls = []
@@ -126,17 +142,80 @@ class Approving(Base):
         self.assertTrue(desk.act(self.d, {}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "approve", "id": "x"}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "back", "id": "9"}, DAY)[0])
 
 
+class ByItself(Base):
+    """What the engine approves without Pat."""
+    def setUp(self):
+        super().setUp(); self.d.execute("delete from decisions")
+        p = mock.patch.dict(lemlist.CFG, clicked_until=""); p.start(); self.addCleanup(p.stop)
+    def choice(self): r = self.d.execute("select decision, note from decisions").fetchone(); return tuple(r) if r else None
+
+    def test_a_ready_person_and_clean_texts(self):
+        self.assertEqual(approver.people(self.d, DAY)["people"], 1); self.assertEqual(self.choice(), ("approve", approver.MARK)); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
+        self.write(); self.assertEqual(self.m()["approved_at"], ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 1); self.assertEqual(self.m()["state"], "approved")
+
+    def test_the_engine_stops_at_the_last_step_before_lemlist(self):
+        approver.people(self.d, DAY); self.write(); approver.texts(self.d, DAY); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", lemlist.WAITS))
+        env, api = {"LEMLIST_CAMPAIGNS": "modernise=cam_1"}, Fake()
+        lemlist.run(self.d, DAY, api, env); self.assertEqual((api.added, self.m()["state"]), ([], "approved"))
+        page = lambda: dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {"state": "Approved"})
+        self.assertEqual(page()["to_push"], 1)
+        self.assertEqual(self.act("push"), ""); self.assertTrue(self.act("push")); self.assertEqual(page()["to_push"], 0)
+        lemlist.run(self.d, DAY, api, env); self.assertEqual((len(api.added), self.m()["state"]), (1, "in lemlist"))
+
+    def test_all_who_wait_go_with_one_click_and_the_stop_can_be_switched_off(self):
+        approver.people(self.d, DAY); self.write(); approver.texts(self.d, DAY)
+        self.assertEqual(desk.act(self.d, {"do": "push", "all": "1"}, DAY)[0], ""); self.assertEqual(self.m()["note"], "")
+        self.d.execute("delete from messages"); self.write()
+        with mock.patch.dict(lemlist.CFG, wait_for_click=False): approver.texts(self.d, DAY)
+        self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
+
+    def test_what_pat_chose_wins(self):
+        for choice in ("skip", "later", ""):
+            closer.decide(self.d, "A1", "C1", choice, ""); self.assertEqual(approver.people(self.d, DAY)["people"], 0); self.assertEqual(self.choice()[0], choice)
+
+    def test_nobody_who_is_not_ready(self):
+        self.d.execute("update outreach set state = 'Ask first'"); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
+
+    def test_marked_changed_or_taken_back_texts_wait_for_pat(self):
+        approver.people(self.d, DAY); self.write(wrong=[{"sentence": "x", "why": "y"}]); r = approver.texts(self.d, DAY); self.assertEqual((r["texts"], r["for Pat to read"]), (0, 1))
+        self.d.execute("delete from messages"); self.write(); approver.texts(self.d, DAY); self.assertEqual(self.act("back"), ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0); self.assertEqual(self.m()["state"], "draft")
+        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], ""); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
+
+    def test_only_so_many_in_a_week(self):
+        with mock.patch.dict(approver.CFG, people_per_week=0): r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["wait for next week"], r["Ready by email"]), (0, 1, 1))
+
+    def test_linkedin_people_do_not_use_up_the_places_for_email(self):
+        with mock.patch.dict(approver.CFG, people_per_week=1):
+            self.d.execute("insert into outreach(account_id, state, score, person, line) values ('A2', 'Ready', 99, 'X', ?)", (json.dumps({"person": {"name": "Bo", "country": "Norway", "linkedin": "https://www.linkedin.com/in/bo"}, "country": "Norway"}),))
+            r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["by email"], r["Ready by LinkedIn only"]), (2, 1, 1))
+
+    def test_the_click_pat_gave_counts_only_for_who_was_approved_before_it(self):
+        approver.people(self.d, DAY); self.write(); self.d.execute("update decisions set at = '2026-12-30 00:20:00'")
+        with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:10:00"): approver.texts(self.d, DAY); self.assertEqual(self.m()["note"], lemlist.WAITS)
+        with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:26:00"): self.assertEqual(approver.texts(self.d, DAY)["clicked for lemlist"], 1); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
+
+    def test_the_log_says_why_lemlist_refused_and_shows_no_address(self):
+        approver.people(self.d, DAY); self.write(); self.d.execute("update messages set state = 'needs pat', problems = ?", (json.dumps(['lemlist said no (400): Lead "bo@example.com" is in another campaign', "Too long"]),))
+        self.assertEqual(lemlist.said_no(self.d), {'lemlist said no (400): Lead "(address)" is in another campaign': 1})
+
+    def test_texts_that_waited_too_long_are_not_paid_for_again(self):
+        approver.people(self.d, DAY); self.write(); self.d.execute("update messages set made_at = '2026-12-01 10:00:00'"); self.assertEqual(self.write()["written"], 0); self.assertEqual((self.asked, self.m()["state"]), ([], "old"))
+
+    def test_it_can_be_switched_off(self):
+        with mock.patch.dict(approver.CFG, people=False, texts=False): self.assertEqual((approver.people(self.d), approver.texts(self.d)), ({"people": "off"}, {"texts": "off"}))
+
+
 class Fake:
     """lemlist. It has one way in, 'add', and counts it."""
     def __init__(self, status="paused", steps=None, **data):
         self.status, self.data, self.added = status, data, []
-        self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{unsubscribeUrl}}"
+        self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{sigBody4}} {{sigBody5}} {{unsubscribeUrl}}"
     def get(self, path, **k):
         x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
         if isinstance(x, Exception): raise x
         return x[k["offset"]:k["offset"] + k["limit"]] if "offset" in k else x
-    def add(self, campaign, person):
-        self.added.append(person)
+    def add(self, campaign, person, waits=False):
+        self.added.append(person); self.waits = waits
         if e := self.data.get("error"): raise e
         return {"_id": "lea_1", "campaignName": "One", **person}
 
@@ -153,6 +232,21 @@ class Adding(Base):
 
     def go(self, api=None, today=DAY, env=None):
         self.api = api or Fake(); return lemlist.run(self.d, today, self.api, self.ENV if env is None else env)
+
+    def test_a_person_in_another_campaign_is_not_added_and_the_page_names_it(self):
+        api = Fake(error=ValueError("lemlist said no (409): Lead already in other campaign"), **{"v2/campaigns/cam_1/export/leads": [{"email": "C1@northmoor.example"}]})
+        self.assertEqual(self.go(api)["refused"], 1); self.assertEqual(self.m()["state"], "needs pat")
+        self.assertEqual(json.loads(self.m()["problems"]), ["lemlist said no (409): Lead already in other campaign: One (paused)"])
+        self.assertEqual(lemlist.where(self.d, api), 0)                                # looked up once
+
+    def test_refused_for_a_draft_that_blocks_nobody_gets_fresh_texts_and_another_try(self):
+        no = "lemlist said no (409): Lead already in other campaign: "
+        put = lambda *p: self.d.execute("update messages set state = 'needs pat', problems = ?", (json.dumps(list(p)),))
+        with mock.patch.dict(guard.CFG, idle_drafts=["Old draft"]):
+            for p in ([no + "Old draft (running)"], [no + "Old draft (draft), Two (draft)"], [no + "My Old draft (draft)"], [no + "Old draft (draft)", "Too long"], []):
+                put(*p); self.assertEqual(lemlist.free(self.d), 0, p); self.assertEqual(self.m()["state"], "needs pat")
+            put(no + "Old draft (draft)"); self.assertEqual(lemlist.free(self.d), 1); self.assertEqual((self.m()["state"], self.m()["problems"]), ("again", "[]"))
+            self.assertTrue(guard.idle({"name": "Old draft", "status": "draft"})); self.assertFalse(guard.idle({"name": "Old draft", "status": "running"})); self.assertFalse(guard.idle({"name": "Old draft 2", "status": "draft"}))
 
     def test_off_means_off(self):
         with mock.patch.dict(lemlist.CFG, on=False): self.assertEqual(self.go()["adding people"], "off")
@@ -176,9 +270,14 @@ class Adding(Base):
         self.assertEqual(self.go()["added"], 0); self.assertEqual(self.api.added, [])
 
     def test_not_into_a_running_campaign_or_one_without_our_fields(self):
-        for api, why in ((Fake("running"), "running"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}"), "unsubscribe")):
+        for api, why in ((Fake("running"), "running"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{unsubscribeUrl}}"), "sigBody4"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{sigBody4}}{{sigBody5}}"), "unsubscribe")):
             self.assertIn(why, self.go(api)["not adding"][0]); self.assertEqual(api.added, [])
         self.assertEqual(self.m()["state"], "approved")
+
+    def test_a_set_from_before_with_three_emails_goes_back_to_pat(self):
+        old = {k: v for k, v in GOOD.items() if k not in ("sigBody4", "sigBody5")}
+        self.d.execute("update messages set fields = ?", (json.dumps(old),)); self.go()
+        self.assertEqual((self.api.added, self.m()["state"]), ([], "needs pat")); self.assertIn("Email 4: is empty", self.m()["problems"])
 
     def test_everything_is_looked_at_once_more(self):
         self.go(Fake(**{"v2/unsubscribes/exports/variables": [{"value": "C1@northmoor.example"}]})); self.assertEqual(self.api.added, []); self.assertIn("block list", self.m()["problems"])
@@ -197,9 +296,28 @@ class Adding(Base):
     def test_a_no_goes_back_to_pat(self):
         self.go(Fake(error=ValueError("lemlist said no (409): Lead already in other campaign"))); self.assertEqual((self.m()["state"], self.m()["approved_at"]), ("needs pat", "")); self.assertIn("other campaign", self.m()["problems"])
 
+    def test_someone_who_only_waits_in_a_paused_wave_can_still_be_added(self):
+        wave = "BUYING SIGNALS | 2-WAVE | W1"
+        for status, others, waits in (("paused", [], True), ("running", [], False), ("paused", [("old", "Old", "ended")], False)):
+            self.d.execute("delete from messages"); self.d.execute("delete from contacts"); self.d.execute("delete from talks"); closer.run(self.d, DAY); self.write(); self.act("approve")
+            api = Fake(**{"v2/campaigns/w/export/leads": [{"_id": "x", "email": "C1@northmoor.example"}]}); real = api.get
+            for i, n, s in others: api.data[f"v2/campaigns/{i}/export/leads"] = [{"_id": "y", "email": "c1@northmoor.example"}]
+            api.get = lambda path, **k: ([{"_id": i, "name": n, "status": s, "createdAt": "2026-12-01"} for i, n, s in [("cam_1", "One", "paused"), ("w", wave, status), *others]] if k["offset"] == 0 else []) if path == "campaigns" else real(path, **k)
+            self.d.execute("delete from sending"); self.assertEqual(self.go(api)["added"], 1); self.assertEqual(api.waits, waits, (status, others))
+
     def test_the_stop_line(self):
         sent = [{"_id": f"s{n}", "campaignId": "cam_1", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "pat@mail.example"} for n in range(60)]
         r = self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]])); self.assertIn("stop line", r["not adding"][0]); self.assertEqual(self.api.added, [])
+
+    def test_a_mailbox_over_the_stop_line_stops_its_campaigns(self):
+        """The mailbox got its bad numbers in another campaign."""
+        sent = [{"_id": f"s{n}", "campaignId": "other", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "Bad@mail.example"} for n in range(60)]
+        bad = {"emailsSent": sent, "emailsBounced": [{**s, "_id": "b" + s["_id"]} for s in sent[:2]]}
+        for senders, added in (([{"email": "bad@mail.example"}], 0), ([{"id": "u", "mailboxes": [{"email": "ok@mail.example"}, {"email": "bad@mail.example"}]}], 0), ([], 0), ([{"email": "ok@mail.example"}], 1)):
+            api = Fake(**bad); real = api.get
+            api.get = lambda path, **k: {"status": "paused", "senders": senders} if path == "campaigns/cam_1" else real(path, **k)
+            r = self.go(api); self.assertEqual((len(api.added), r["added"]), (added, added), senders)
+            if not added: self.assertIn("bad@mail.example", r["not adding"][0]); self.assertEqual(self.m()["state"], "approved")
 
     def test_no_more_than_the_week_allows(self):
         with mock.patch.dict(lemlist.CFG, per_week=0): self.assertEqual(self.go()["added"], 0)
@@ -211,6 +329,7 @@ class Adding(Base):
         door, seen = lemlist.Door("https://x.example/"), []
         door.s.request = lambda how, url, **k: seen.append((how, url, k["params"])) or mock.Mock(status_code=200, json=lambda: {})
         door.add("cam_1", {}); self.assertEqual(seen, [("POST", "https://x.example/campaigns/cam_1/leads/", {"deduplicate": "true", "updateStrategy": "overwriteIgnoreEmpty"})])
+        door.add("cam_1", {}, True); self.assertEqual(seen[1][2]["deduplicate"], "false")
         door.s.request = lambda *a, **k: mock.Mock(status_code=502)
         with self.assertRaises(lemlist.Unsure): door.add("cam_1", {})
 

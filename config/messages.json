@@ -1,14 +1,13 @@
 {
-  "about": "How the messages are written and checked. Lengths are words, liConnect is characters. 'never' stops an approval, 'avoid' is only pointed out. The writer runs only for people Pat approved on the Outreach page.",
+  "about": "How the messages are written and checked. Lengths are words. The LinkedIn invitation goes out without a note, so liMessage is the first thing the person reads from us there. 'never' stops an approval, 'avoid' is only pointed out. The writer runs only for people Pat approved on the Outreach page.",
   "sender": "Pat from The Codest",
   "expires_days": 7,
   "tries": 2,
   "facts": 2,
-  "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3"],
-  "linkedin_fields": ["liConnect", "liMessage", "callLine"],
-  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "liConnect": "LinkedIn note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
-  "words": {"sigSubject": [3, 7], "sigBody1": [50, 80], "sigBody2": [40, 70], "sigBody3": [25, 45], "liMessage": [8, 50], "callLine": [10, 60]},
-  "note_letters": 200,
+  "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5"],
+  "linkedin_fields": ["liMessage", "callLine"],
+  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
+  "words": {"sigSubject": [3, 7], "sigBody1": [50, 80], "sigBody2": [40, 70], "sigBody3": [35, 60], "sigBody4": [30, 55], "sigBody5": [20, 45], "liMessage": [15, 60], "callLine": [10, 60]},
   "about_positions": "The same signal, seen from the reader's chair. The writer uses the line of the reader's team to choose what the offer and the question are about. It is a direction, never a fact about them.",
   "positions": {
     "C-Level Technology": "Decides on technology for the whole company. Talk about the result and what stays under their control. Ask what comes first or who decides.",
@@ -20,6 +19,18 @@
     "Product Leadership": "Decides what gets built. Talk about what users get and when. Ask what has to be ready first.",
     "AI, Data & Cloud": "Leads data and AI work. Talk about one use case from test to daily use, or one data move. Ask which process comes first.",
     "Security, Risk & Compliance": "Owns the rules the systems must meet. Talk about one change built and tested before the date. Ask if that work is staffed."
+  },
+  "example": {
+    "about": "Invented company, for the tone only. The writer may not use its facts.",
+    "case": "Northmoor Pay. Reader: VP Engineering. Facts: the October results say both brands move to one ledger by summer 2027, and three backend roles on the ledger team have been open since 14 October. Left open: who moves the accounts.",
+    "sigSubject": "One ledger for both brands",
+    "sigBody1": "Northmoor's October results say both brands will run on one ledger by summer 2027. Three backend roles on that team have been open since 14 October, so I wondered how the two fit together.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work alongside your engineers while you keep hiring.\n\nWhich part of the ledger work is waiting for those roles?",
+    "sigBody2": "One part we could take is the account check. We would move a sample of accounts from one brand, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nWould that take something off their list, or is it already covered?",
+    "sigBody3": "The account check could run as its own small project. We would agree the scope, the test data and the finish line with your team before anyone starts, and your engineers would review each batch before the next one.\n\nWho on your side would sign off work like that?",
+    "sigBody4": "There is also the work around the move: the links from the ledger to reporting and payments. We could test those links against the new ledger while your team stays on the move itself.\n\nAre those links part of the summer 2027 plan?",
+    "sigBody5": "If the ledger move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
+    "liMessage": "Thanks for connecting, Anna. I'm Pat from The Codest, a software company. Northmoor plans to run both brands on one ledger. Is your own team moving the accounts to the new ledger, or do you bring people in for that part?",
+    "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the move to one ledger, and I'd like to ask who is doing the account migration."
   },
   "polish_in": ["Poland"],
   "proof": [],
@@ -33,8 +44,10 @@
   ],
   "avoid": [
     ["—", "Long dash"], ["!", "Exclamation mark"],
-    ["\\b(seamless|robust|leverage|unlock|empower|streamline|cutting-edge|innovative|world-class|top-notch|trusted partner|digital transformation|journey|guaranteed?|always)\\b", "Sales word"],
-    ["hope this finds you|came across|following up|quick question|circling back|reaching out", "Standard phrase"],
+    ["\\b(seamless|robust|leverage|unlock|empower|streamline|cutting-edge|innovative|world-class|top-notch|trusted partner|digital transformation|journey|guaranteed?|always|our solutions?|(extra|additional|our) resources)\\b", "Sales word"],
+    ["hope (this|you)|finds you|came across|following up|quick question|circling back|reaching out|touch base|companies like yours|congrat|impress", "Standard phrase"],
+    ["[\\U0001F300-\\U0001FAFF\\u2600-\\u27BF]", "Emoji"],
+    ["^re:", "“Re:” in a new subject"],
     ["\\bnot (just|only)\\b.{0,60}\\bbut\\b", "“Not just, but”"],
     ["you are struggling|you're struggling|struggling to", "A guess about their problem"]
   ],

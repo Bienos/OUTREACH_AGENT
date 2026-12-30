@@ -1,0 +1,9 @@
+{
+  "about": "When the engine warns Pat. The website shows every open problem on top of each page. A new problem also ends the run on the server as failed, so that Render sends its mail. The same problem is mailed once, not every hour.",
+  "silent_hours": 3,
+  "about_silent_hours": "The engine starts every hour. No sign of it for this long means that it stands still. Only the website can see this.",
+  "source_fails": 2,
+  "about_source_fails": "How often in a row a source that gave signals before must fail before it counts as stopped. The second try comes about two days after the first for a daily source.",
+  "names": {"searcher": "The Searcher", "matcher": "The Matcher", "reader": "The AI Reader", "checker": "The Checker", "guard": "The Guard", "closer": "The Closer", "writer": "The Writer", "lemlist": "The lemlist step", "crm": "The Pipedrive log"},
+  "show_sources": 5
+}
