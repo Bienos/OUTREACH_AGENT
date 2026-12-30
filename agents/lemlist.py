@@ -254,6 +254,29 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
     return {**n, **({"not adding": list(shut.values())} if shut else {})}
 
 
+def where(db, api) -> int:
+    """lemlist says 'already in other campaign' but not which one. We look once and write the name down, so Pat can decide. Only reads."""
+    open_ = {}
+    for m in db.execute("select m.id, m.problems, o.line from messages m join outreach o on o.account_id = m.account_id and o.person = m.person where m.state = 'needs pat'").fetchall():
+        why, email = json.loads(m["problems"]), ((json.loads(m["line"]).get("person") or {}).get("email") or "").lower()
+        if email and any(p.startswith("lemlist said no") and p.endswith("in other campaign") for p in why):
+            open_[email] = (m["id"], why, [])
+    if not open_:
+        return 0
+    for c in _all(api, "campaigns"):
+        try:
+            inside = {(p.get("email") or "").lower() for p in api.get(f"v2/campaigns/{c['_id']}/export/leads", state="all", format="json")}
+        except Exception:                                                              # one campaign that can't be read must not stop the rest
+            continue
+        for email in inside & open_.keys():
+            open_[email][2].append(f"{c.get('name')} ({c.get('status')})")
+    with db:
+        for i, why, names in open_.values():
+            say = ": " + ", ".join(sorted(names)) if names else ". It was not found in any campaign that we can read"
+            db.execute("update messages set problems = ? where id = ?", (json.dumps([p + say if p.endswith("in other campaign") else p for p in why], ensure_ascii=False), i))
+    return len(open_)
+
+
 def said_no(db) -> dict:
     """Why lemlist refused the people who now wait on Messages. Only the reason and how often, no address."""
     why = [p for m in db.execute("select problems from messages where state = 'needs pat'") for p in json.loads(m["problems"]) if p.startswith("lemlist said no")]
@@ -276,6 +299,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             out["campaigns"] = {g: not_now(db, api, c, today) or "ready" for g, c in campaigns.items()}
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
+            where(db, api)
         else:
             out["adding people"] = "off"
     except Exception as e:                                                             # the run stays open, so the website shows that it did not finish

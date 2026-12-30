@@ -232,6 +232,12 @@ class Adding(Base):
     def go(self, api=None, today=DAY, env=None):
         self.api = api or Fake(); return lemlist.run(self.d, today, self.api, self.ENV if env is None else env)
 
+    def test_a_person_in_another_campaign_is_not_added_and_the_page_names_it(self):
+        api = Fake(error=ValueError("lemlist said no (409): Lead already in other campaign"), **{"v2/campaigns/cam_1/export/leads": [{"email": "C1@northmoor.example"}]})
+        self.assertEqual(self.go(api)["refused"], 1); self.assertEqual(self.m()["state"], "needs pat")
+        self.assertEqual(json.loads(self.m()["problems"]), ["lemlist said no (409): Lead already in other campaign: One (paused)"])
+        self.assertEqual(lemlist.where(self.d, api), 0)                                # looked up once
+
     def test_off_means_off(self):
         with mock.patch.dict(lemlist.CFG, on=False): self.assertEqual(self.go()["adding people"], "off")
         self.assertEqual(self.go(env={})["adding people"], "off"); self.assertEqual(self.api.added, [])
