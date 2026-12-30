@@ -47,7 +47,7 @@ def set_way(db, account: str, person: str, way: str) -> str:
                 state, problems = "again", []                                          # a text is missing, so the Writer makes the set again
             else:
                 r = message.check(fields, c)
-                problems = r["stop"] + r["look"] + [p for p in json.loads(m["problems"]) if p.startswith("Not ")]
+                problems = r["stop"] + r["look"] + [p for p in json.loads(m["problems"]) if p.startswith(message.KEPT)]
                 state = "needs pat" if problems else "draft"
             db.execute("update messages set given = ?, route = ?, linkedin = ?, state = ?, problems = ?, approved_at = '', note = '', tries = 0 where id = ?", (json.dumps(c, ensure_ascii=False), *message.columns(way), state, json.dumps(problems, ensure_ascii=False), m["id"]))
     return ""

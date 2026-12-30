@@ -643,7 +643,7 @@ def sequences(d: dict) -> list[dict]:
             who.sort(key=lambda p: (STEPS.index(p["step"]), p["until"]))                   # who waits for a click stands first, and there the one whose texts get old first
             n = collections.Counter(p["step"] for p in who)
             rows.append({"id": g, "name": name, "say": BOXES.get(g, {}).get("say", ""), "shares": BOXES.get(shared.get(g), {}).get("name", ""), "kinds": [score.CFG["kinds"][k]["name"].lower() for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])], "state": seen.get(g, ""), "to": shared.get(g, g) if seen.get(g) else "", "key": shared.get(g, g), "plans": ways.get(g, message.PLAN["plans"]), "own_steps": shared.get(g, g) in (d.get("plans") or {}) or "all" in (d.get("plans") or {}), "todo": plans.against(ways[g], waits[shared.get(g, g)]) if g and waits.get(shared.get(g, g)) else None,
-                         "mails": message.CFG["plays"].get(g, {}).get("mails", []), "coming": coming[g],
+                         "mails": message.CFG["shown"] if g else [], "coming": coming[g],
                          "at": collections.Counter(x for p in who for x in p["at"]), "got": {**{f"sigBody{i}": sum(p["mails"] >= i for p in who) for i in range(1, 6)}, "liInvite": sum(p["linkedin"] in ("invited", "written") for p in who), "liMessage": sum(p["linkedin"] == "written" for p in who)}, "people": who[:BOX_SHOWS],
                          "count": {"all": len(who), **{s: n[s] for s in STEPS}, "linkedin": sum(bool(p["open_step"]) for p in who), "met": sum(bool(p["meeting"]) for p in who)}})
     return rows

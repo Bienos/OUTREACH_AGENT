@@ -1,0 +1,108 @@
+{
+  "about": "How Pat sounds. One voice for all campaigns. The Writer learns more from the examples than from the rules, so change the examples first. All companies here are invented.",
+  "voice": [
+    "Write as Pat would type it to somebody he respects. Plain, friendly, a bit dry. Correct, but not polished.",
+    "Think one step further than the news. What does it change for one person at work, on one screen, in one phone call? That small scene is what makes somebody read on.",
+    "The scene has things in it that one can see, such as a customer on the phone, a file that arrives late, a figure that differs. No abstract nouns.",
+    "It is a thought and no fact about them, so say may, could, probably or I'd guess. Never say that something goes wrong at their company, and never teach.",
+    "Use the words the reader uses at lunch. Say developers, not engineering capacity. Say job, not workstream.",
+    "Use I'm, we'd, don't, that's. Short paragraphs of one to three sentences with an empty line between them. Mix short and longer sentences.",
+    "Make it easy to answer. The reader can say yes, or answer in a few words, and knows exactly what happens then.",
+    "No colons and no semicolons. Never build a sentence on a contrast such as not this but that, or it isn't this, it's that. Say what it is."
+  ],
+  "about_good": "Whole sets that sound right. Each is written for another reader and has another shape.",
+  "good": [
+    {
+      "case": "Northmoor Pay, United Kingdom. Reader: VP Engineering. Facts: the October results say both brands move to one ledger by summer 2027, and three backend roles on the ledger team are open since 14 October. Way: both.",
+      "sigSubject": "Two brands on one ledger",
+      "sigBody1": "I saw in your October results that both Northmoor brands move to one ledger by summer 2027.\n\nWith three backend roles still open on that team, I'd guess some of the work around the move is waiting.\n\nI'm Pat from The Codest, a software company in Poland. We could build the check that compares the accounts after they move, so your engineers can stay on the ledger.\n\nWould you be open to a short call to see if that's useful?",
+      "sigBody2": "The first accounts to move will probably be the easy ones.\n\nWhat stays until the end are the old ones, with a closed card, a currency nobody uses any more, or a note that somebody typed in by hand years ago.\n\nIt can help to pull out fifty of those early and move them first. They show quickly what the new ledger can't hold yet.\n\nCan I send you a short list of what we'd check on them?",
+      "sigBody3": "On the day both brands share a ledger, I'd guess the support desk feels it first.\n\nA customer calls about a payment from last year, and the person on the phone has to find it, whichever brand it came from.\n\nThat is easy to build in early and tiresome to add afterwards.\n\nCan your support desk see both brands on one screen today?",
+      "sigBody4": "For those old payments I'd start with one thing, a search that finds a payment in both brands.\n\nTwo of our developers would build it on a copy of the data, let two people from support use it for a few days, and change what gets in their way. Your team decides what they may see.\n\nIt's small enough to find out early if working together suits you.\n\nCan I show you how we'd set it up on a short call?",
+      "sigBody5": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
+      "liMessage": "Thanks for connecting, Anna. I read that both brands are moving to one ledger. Is your own team doing the whole move?",
+      "callLine": "Hi Anna, it's Pat from The Codest, we're a software company. I wrote to you about the ledger. Have you worked with outside engineers on it before?"
+    },
+    {
+      "case": "Brightwater Bank, Sweden. Reader: Head of IT Sourcing. Fact: a notice of 3 November says the bank looks for partners for its new mobile app, start in March 2027. Way: both.",
+      "sigSubject": "Supplier for the mobile app",
+      "sigBody1": "I read that Brightwater is looking for partners for its new mobile app, with a start in March 2027.\n\nWe'd like to be one of the companies you consider.\n\nI'm Pat from The Codest, a software company with developers in Kraków and Warsaw. We could build one part of the app from plan to launch, or add two mobile developers to the project team.\n\nCould we introduce ourselves on a short call?",
+      "sigBody2": "Two offers for the same app can look alike on paper. The difference may show up in the third month, when the people from the first meeting are gone and somebody new asks the same questions again.\n\nOne thing you could ask every supplier is who exactly will write the code, and whether you can talk to them before you sign.\n\nCan I send you our answer to that for the mobile app?",
+      "sigBody3": "An app goes on after the launch, and that's when a contract gets tested.\n\nA phone gets an update, the login stops working on a Friday evening, and three suppliers each check their own part first.\n\nIt helps to know who picks up the phone before anybody signs.\n\nWho would get that call on your side?",
+      "sigBody4": "We could begin with something you can judge yourself, such as one screen of the app.\n\nYour people say what it should do and two of our developers build it. You'd see how they work, what they ask and how they report.\n\nAfter that you'd know more about us than from any presentation.\n\nDo you have 15 minutes to go through it?",
+      "sigBody5": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
+      "liMessage": "Thanks for connecting, Johan. I saw the notice about the mobile app, and we'd like to be considered. How does a new supplier get on your list?",
+      "callLine": "Hi Johan, Pat from The Codest, a software company. I saw your notice about the mobile app. How does a new supplier get on your list?"
+    },
+    {
+      "case": "Falkenried Logistik, Germany. Reader: Engineering Manager. Fact: two Java jobs in his team, open since September. Way: linkedin.",
+      "sigSubject": "",
+      "sigBody1": "",
+      "sigBody2": "",
+      "sigBody3": "",
+      "sigBody4": "",
+      "sigBody5": "",
+      "liMessage": "Thanks for connecting, Jonas. I saw the two Java jobs, open since September. Do you take in outside developers while you look?",
+      "callLine": "Hi Jonas, Pat from The Codest, a software company in Poland. I saw your two Java jobs. Do you take in outside developers while you look?"
+    }
+  ],
+  "about_bad": "Sentences that were really written, with invented names, and what is wrong with them.",
+  "bad": [
+    [
+      "With deals like that, someone has to decide early what gets connected to the group and what is left alone.",
+      "General and empty. There is nothing in it that one can see, and it teaches the reader their own job."
+    ],
+    [
+      "We could take one defined part of the move, with the scope agreed up front, while the design stays with your team.",
+      "Nobody talks like that and nobody can picture it. Say what somebody would do on a Tuesday."
+    ],
+    [
+      "We could build one of those links, such as finance reporting or customer data.",
+      "A menu. Tell one small story."
+    ],
+    [
+      "Do you see any areas where an additional technology partner could bring value to your team in 2027?",
+      "The reader has to do our work. Almost nobody answered it."
+    ],
+    [
+      "Joining one pair of systems could run as its own small project. We would first agree which systems, which data and what counts as finished.",
+      "The third email in a row with the same offer in other words."
+    ],
+    [
+      "I noticed the launch of your new reporting tool. How is that shaping your engineering priorities?",
+      "The news has nothing to do with the offer, and the question needs a page to answer."
+    ],
+    [
+      "If they do, we'd only get in the way.",
+      "It talks us out of the job. A thin line like this is no email."
+    ],
+    [
+      "Vitrum bought two software companies in October 2026: one from the Netherlands and one from Finland.",
+      "A colon. Two sentences do the same."
+    ],
+    [
+      "It's not about more developers, it's about the right ones.",
+      "Not this but that. Every machine writes like this."
+    ],
+    [
+      "The topic is the payouts team's backlog, and where a job from it could go.",
+      "It reads like a form. Say I wrote to you about the payouts roles."
+    ],
+    [
+      "Four roles have been open since October. That's a long time for a team to wait.",
+      "The second sentence tells them something they know. The fact is enough."
+    ],
+    [
+      "Do you ever use outside teams for that kind of work?",
+      "A survey question. Email 1 should ask for a short call about the job it describes."
+    ],
+    [
+      "Our developers can join a team and work the way that team already works, or we take one job and finish it.",
+      "Our leaflet. Say which job we'd take at their company."
+    ],
+    [
+      "I'd guess month-end now brings two more files, and somebody opens both next to a spreadsheet and starts copying.",
+      "In the first email to a CTO. It is a detail from another department and a guess on top. Email 1 stays with the news and the reader's own job."
+    ]
+  ]
+}

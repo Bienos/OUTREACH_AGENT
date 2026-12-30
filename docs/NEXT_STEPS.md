@@ -44,6 +44,8 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Look at the first people in lemlist before starting a campaign. **Done when** 5 approved test people are in a campaign, with the right texts.
 - A running campaign takes new people since 30 December 2026 (`takes` in `config/lemlist.json`). **Done when** a test with Pat's own address shows that a person added to a running campaign waits under Launch and gets nothing before Pat launches them.
 - Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.
+- The rules for writing were made new on 30 December 2026: one voice, then the reason, the person, the channel and the country. Tried outside the engine only, never yet in a live run. **Done when** Pat read the first 10 sets and 7 go out with light changes.
+- From Pat: 3 to 6 client results that may be told (`proof`), about 10 messages he wrote himself and likes (for `good` in `config/voice.json`), something small he can send (`gifts`), and a look at `us`. Empty lists mean that nothing of that kind is written.
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
 - The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026.
 - The two paused 2-WAVE campaigns block nobody since 29 December 2026 (`idle` in `config/guard.json`). When one is started, it blocks its companies again after the next daily check.

@@ -1,5 +1,5 @@
 {
-  "about": "What each kind of role usually decides, cares about and does not care about. It stands on the profile page of a person, marked as our guide and not as a fact about them. Drawn from 'positions' and 'plays' in config/messages.json. Pat can change every line.",
+  "about": "What each kind of role usually decides, cares about and does not care about. It stands on the profile page of a person, marked as our guide and not as a fact about them. Drawn from 'readers' and 'plays' in config/messages.json. Pat can change every line.",
   "roles": {
     "C-Level Technology": {"owns": "Technology for the whole company: the direction, the budget and which big changes come first.", "cares": ["The result and its date", "What stays under their own control", "Risk while old and new systems run side by side"], "not": ["Which framework is used", "Lists of our services", "Hourly rates in a first message"]},
     "Engineering Leadership": {"owns": "The engineers who would work next to us, and what they deliver.", "cares": ["Which part of the work waits", "How a piece of work is handed over and reviewed", "Whether outside engineers slow their team down"], "not": ["Company history and awards", "General words about transformation"]},
