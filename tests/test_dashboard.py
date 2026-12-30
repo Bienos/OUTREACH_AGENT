@@ -71,15 +71,15 @@ class Page(unittest.TestCase):
                 self.assertIn(f'href="{steps[(n + 1) % 5]["pages"][0][0]}"', dashboard.onward(path))
         self.assertEqual((dashboard.crumbs("/"), dashboard.guide("/checks"), dashboard.onward("/checks")), ("", "", ""))
 
-    def test_the_drawing_on_how_to_has_words_for_every_step(self):
-        html = dashboard.page("/how-to", dashboard.collect(db(), DAY, {}))
-        words = html.split("const WORDS = {", 1)[1].split("}};", 1)[0]
-        for s in dashboard.FLOW["steps"]:
-            drawn = re.findall(r"(\w+): \(\) =>", next(x for x in words.split("\n") if x.strip().startswith(s["id"] + ":")))
-            self.assertTrue(drawn); self.assertEqual(set(drawn), set(s["story"]) - {"gate1", "gate2"}, s["id"])
-            self.assertTrue(all(len(w) == 2 and w[0] for w in s["story"].values()))
-            self.assertIn(f"\n  {s['id']}: [['", html)                                  # and says who works in it
-        self.assertLessEqual({"gate1", "gate2"}, set(dashboard.FLOW["steps"][3]["story"]))           # two clicks before anything goes out
+    def test_the_picture_on_how_to_has_words_for_every_step(self):
+        html, words = dashboard.page("/how-to", dashboard.collect(db(), DAY, {})), {s["id"]: s["story"] for s in dashboard.FLOW["steps"]}
+        art = html.split("ART = {", 1)[1].split("const list", 1)[0]
+        for step, story in words.items():
+            used = set(re.findall(r"\bw\.(\w+)", next(x for x in art.split("\n") if x.strip().startswith(step + ":"))))
+            self.assertEqual(used, set(story) - {"does", "yours"}, step)                    # nothing missing in the picture, nothing written for nobody
+            self.assertTrue(story["does"] and story["yours"])
+            self.assertIn(f"\n  {step}: [['", html)                                         # and says who works in it
+        self.assertEqual([words["choose"]["quote"].count("[["), sum(t.count("[[") for t in words["write"]["text"])], [1, 1])          # the reason is marked in the news and in the email
 
     def test_every_page_has_the_same_bar_with_the_steps_and_the_search(self):
         d = dashboard.collect(self.d, DAY, {})
