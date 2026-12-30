@@ -36,14 +36,14 @@ choose('filters', 'trust', 'Can we trust it', 'All', C.trust, v => TRUST[v]);
 choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Newest first');
 $('count').append(L.found ? `${fmt(L.found)} of ${fmt(G.n)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => !['page', 'sort', 'group'].includes(k)) ? [el('a', {href: '/signals?group=' + D.tab}, 'Clear all filters')] : []));
 const site = w => link(/^https?:/.test(w) ? w : 'https://' + w, w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
-const facts = s => [['Size', s.people ? `${fmt(s.people)} people` : 'Not known yet'], ['Sector', s.sector || 'Not known yet'], ['Website', s.website ? site(s.website) : 'Not known yet'], ['How we know the company', s.how || 'It came with your sheet'], ['Does it fit us', s.why || FITS[s.fits]], ['More', el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, 'Open the company page')]].flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, v)]);
+const facts = s => [['Added', stamp(s.saved) + (s.from === 'sheet' ? ', with your sheet' : ', by the engine')], ['Size', s.people ? `${fmt(s.people)} people` : 'Not known yet'], ['Sector', s.sector || 'Not known yet'], ['Website', s.website ? site(s.website) : 'Not known yet'], ['How we know the company', s.how || 'It came with your sheet'], ['Does it fit us', s.why || FITS[s.fits]], ['More', el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, 'Open the company page')]].flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, v)]);
 const text = s => s.body || s.words;
 const full = s => el('div', {class: 'full'}, el('div', {}, text(s) ? el('p', {class: 'txt', tabindex: '0'}, text(s) + (s.body.length >= 1500 ? '…' : '')) : el('p', {}, 'Only the headline is saved. Open the page to read more.'), el('p', {style: 'margin-top:10px'}, link(s.link, 'Open the page'))), el('dl', {}, ...facts(s)));
 $('rows').append(...L.rows.map(s => {
   const li = el('li', {}, el('div', {class: 'row'},
     el('span', {class: 'pt2', style: `--p:${2 * s.points}%`, title: `${s.points} of 50 points`}, el('span', {}, String(s.points))),
     el('div', {}, opener(s.company, () => full(s), () => li), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : ''].filter(Boolean).join(', '))),
-    el('div', {}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', two sources' : ''}`)),
+    el('div', {}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', two sources' : ''}`), el('small', {}, `Added ${stamp(s.saved)}`)),
     el('div', {}, el('span', {class: 'clip', title: s.title}, link(s.link, s.title))),
     chip(tone[s.fits], FITS[s.fits]), chip(sure[s.trust], TRUST[s.trust])));
   return li;

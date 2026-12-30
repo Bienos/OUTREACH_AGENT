@@ -33,6 +33,11 @@ class Page(unittest.TestCase):
         self.assertEqual([(r["title"], r["fits"], r["trust"]) for r in got], [("From the sheet", "yes", "waiting")])
         self.assertGreater(got[0]["points"], 0)
 
+    def test_every_signal_carries_the_time_it_was_added(self):
+        self.sheet(); self.d.execute("update signals set saved_at = '2026-12-29 14:05:09'")
+        d = dashboard.collect(self.d, DAY, {})
+        self.assertEqual({r["saved"] for r in dashboard.view("signals", d, {"group": "all"})["list"]["rows"]} | {r["saved"] for r in dashboard.view("overview", d, {})["fresh"]}, {"2026-12-29 14:05:09"})
+
     def test_every_signal_is_trusted_by_the_same_words(self):
         self.assertEqual([dashboard.trust(*a) for a in ((True, "certain", ""), (True, "likely", ""), (False, "certain", "named"), (False, "certain", "not named"), (False, "certain", "waiting"), (False, "certain", "said no"))], ["ok", "read", "ok", "read", "waiting", "closed"])
 

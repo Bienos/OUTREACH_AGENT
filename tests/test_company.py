@@ -217,6 +217,11 @@ class Example(unittest.TestCase):
         self.assertEqual([g["name"] for g in self.past("E05")["groups"]], ["Date in the future", "No date"])
         self.assertEqual({bool(s["found"]) for g in c["groups"] for s in g["signals"] if s["id"] not in ("6", "7")}, {False})
 
+    def test_every_signal_says_when_it_was_added(self):
+        self.d.execute("update signals set saved_at = '2026-12-29 14:05:09' where account_id = 'E01'"); self.d.commit()
+        c = self.past("E01")
+        self.assertEqual({s["added"] for g in c["groups"] for s in g["signals"]} | {s["added"] for s in self.see("E01")["newest"]}, {"2026-12-29 14:05:09"})
+
     def test_the_chart_ends_at_the_score_of_today(self):
         for i in ("E01", "E02"):
             self.assertEqual(self.past(i)["now"], self.see(i)["parts"][0]["points"])
@@ -354,6 +359,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.web.get("/companies/nobody").status_code, 404)
         self.assertEqual(self.web.get("/companies?page=x&state=%3Cb%3E&sort=;&new=1&q=%25").status_code, 200)
         self.assertEqual([self.web.get(p).status_code for p in ("/assets/brand.css", "/assets/logo-white.svg", "/static/app.css", "/assets/..%2f..%2frun.py")], [200, 200, 200, 404])
+
+    def test_the_pages_show_when_a_signal_was_added(self):
+        for tab in ("", "/signals"):
+            self.assertRegex(self.web.get("/companies/E01" + tab).text, r"Added on \d+ [A-Z][a-z]+ \d{4}, \d\d:\d\d")
 
     def test_a_headline_cannot_run(self):
         for path in ("/companies", "/companies/E12", "/companies/E12/signals"):

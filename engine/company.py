@@ -45,7 +45,7 @@ def signal(r) -> dict:
     return {"id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
             "country": t("country") or t("company_country"), "link": web(t("link")), "ask": t("ask"), "offer": t("offer"), "watch": t("watch"),
             "person": t("person"), "title": t("person_title"), "sure": t("person_sure"), "why": t("why"), "linkedin": t("linkedin"), "email": t("email"),
-            "own": own, "headline": r["title"], "words": t("proof"), "body": t("body"), "how": t("how"), "matched": r["matched"], "page": t("page"), "checked": t("checked"), "answer": t("answer"), "saved": str(r["saved_at"])[:10] if own else ""}
+            "own": own, "headline": r["title"], "words": t("proof"), "body": t("body"), "how": t("how"), "matched": r["matched"], "page": t("page"), "checked": t("checked"), "answer": t("answer"), "saved": str(r["saved_at"])[:10] if own else "", "added": str(r["saved_at"])[:19]}
 
 
 def _by_account(rows) -> dict:
@@ -398,7 +398,7 @@ def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
     origin = (a["origin"] or "").strip()
     origin = origin[:1].upper() + origin[1:]
     why = line and {"text": best["text"], "short": best["short"], "kind": line["kind"], "date": best["date"], "link": best["link"], "means": line["means"], "offer": line["offer"], "ask": line["ask"], "standing": standing(best, today)}
-    newest = [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"], "link": s["link"], "standing": standing(s, today), "points": _points(s, today), "wrong": s["answer"] in WRONG} for s in _newest(w["signals"], today)[:5]]
+    newest = [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"], "link": s["link"], "added": s["added"], "standing": standing(s, today), "points": _points(s, today), "wrong": s["answer"] in WRONG} for s in _newest(w["signals"], today)[:5]]
     roles = [{**s, "people": [_show(p) for p in s["people"]]} for s in w["seats"]]
     return {**_head(w),
             "answer": CFG["answers"][w["state"]], "state_why": w["state_why"], "score": line["score"] if line else None, "parts": parts, "step": next_step(w), "why": why, "newest": newest,
@@ -586,7 +586,7 @@ def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict 
         if (q.get("kind") and q["kind"] != k) or (q.get("useful") and s["id"] not in main) or (q.get("new") and not any(since <= x <= t for x in (s["date"], s["saved"]) if x)):
             continue
         urls = [u for u in dict.fromkeys(web(x) for x in [s["link"], *links[s["id"]]]) if u]
-        out.append({"id": s["id"], "date": s["date"], "short": s["short"], "kind": score.CFG["kinds"][k]["name"], "text": s["text"], "means": s["means"], "words": s["words"], "links": [{"link": u, "say": up.urlparse(u).hostname.removeprefix("www.")} for u in urls], "how": _how(s), "found": s["saved"],
+        out.append({"id": s["id"], "date": s["date"], "short": s["short"], "kind": score.CFG["kinds"][k]["name"], "text": s["text"], "means": s["means"], "words": s["words"], "links": [{"link": u, "say": up.urlparse(u).hostname.removeprefix("www.")} for u in urls], "how": _how(s), "found": s["saved"], "added": s["added"],
                     "points": _points(s, today), "standing": standing(s, today), "answer": s["answer"], "wrong": s["answer"] in WRONG, "month": "No date" if not s["date"] else "Date in the future" if s["date"] > t else s["date"][:7]})
     for s in out:
         if not groups or groups[-1]["name"] != s["month"]:

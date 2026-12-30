@@ -37,7 +37,7 @@ summary{cursor:pointer;font:900 22px/1.3 var(--display);color:var(--navy)}
 </div></section>
 <script>
 {
-const S = D.sources, all = Object.values(S).reduce((a, b) => a + b, 0), top = Math.max(1, ...D.plan.map(p => p.n)), stamp = s => s ? `${short(when(s)[0])}, ${when(s)[1]}` : 'Not yet', F = D.finds, I = D.imports;
+const S = D.sources, all = Object.values(S).reduce((a, b) => a + b, 0), top = Math.max(1, ...D.plan.map(p => p.n)), F = D.finds, I = D.imports;
 head(`It reads ${fmt(all)} places, so that you don’t have to`, `The next batch starts at ${when(D.plan[0].at)[1]} with ${fmt(D.plan[0].n)} of them. So far it has read ${fmt(D.items)} items.`);
 const kept = F.matched + F.new + F.reader + F.line + F.dropped;
 $('flow').append(...[['Read', D.items, 'items', 'News, job adverts and tenders. Each one is read once.'], ['Keep', kept, 'kept', 'Word lists in seven languages keep what sounds like software work. No AI.'], ['Match', F.matched + F.new, 'with a company', 'Which company is it? A name it does not know becomes a new company.'], ['Ask the AI', F.reader, 'waiting', 'Only when the rules find no name. It must copy the proof from the text.'], ['Fill in', I.text, 'with a text', 'Opens the page, saves its text, and reads size, sector and website from it.']].map(([t, n, unit, say]) => el('li', {}, el('b', {}, t), say, el('div', {class: 'num'}, fmt(n)), unit)));
