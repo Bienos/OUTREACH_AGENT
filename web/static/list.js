@@ -8,12 +8,12 @@ if (form) {
   // Back in the browser brings the old page, and its fields have to say the same as its address
   addEventListener('pageshow', e => { if (e.persisted) form.reset(); });
 }
-// The line under the chart says what a dot is, for the mouse and for the keyboard
+// The line under the chart says what a dot is and how many points a week had, for the mouse and for the keyboard
 const tip = document.getElementById('tip');
 if (tip) {
   const first = tip.textContent;
-  for (const a of document.querySelectorAll('.chart a')) {
-    for (const on of ['mouseenter', 'focus']) a.addEventListener(on, () => { tip.textContent = a.getAttribute('aria-label'); });
+  for (const a of document.querySelectorAll('.chart a, .chart .week')) {
+    for (const on of ['mouseenter', 'focus']) a.addEventListener(on, () => { tip.textContent = a.dataset.say || a.getAttribute('aria-label'); });
     for (const off of ['mouseleave', 'blur']) a.addEventListener(off, () => { tip.textContent = first; });
   }
 }
