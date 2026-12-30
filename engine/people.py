@@ -91,7 +91,8 @@ def why(person: dict, kind: str = "") -> str:
     return f"{line} {CFG['why_kind'].get(kind, '')}{since} {chosen}.".strip()
 
 
-def choose(candidates: list[dict], kind: str, signal_country: str, company_people, signal_id: str = "", sector: str = "", text: str = "") -> tuple[dict | None, dict | None]:
+def ranked(candidates: list[dict], kind: str, signal_country: str, company_people, signal_id: str = "", sector: str = "", text: str = "") -> list[dict]:
+    """Everyone we could write to about this signal, the best first, each person once."""
     seen, rated = set(), []
     for c in candidates:
         if c.get("from_signal") in ("In the signal", "Good match") and c.get("for") != signal_id:
@@ -104,7 +105,15 @@ def choose(candidates: list[dict], kind: str, signal_country: str, company_peopl
         if r and k:
             rated.append((k, r))
     rated.sort(key=lambda kr: (not kr[1].get("by_pat"), -kr[1]["points"], kr[1].get("title", "")))
-    rated = [r for k, r in rated if not (k in seen or seen.add(k))]
+    return [r for k, r in rated if not (k in seen or seen.add(k))]
+
+
+def choose(*ask) -> tuple[dict | None, dict | None]:
+    """The first one, and a second from another team. The questions are those of 'ranked'."""
+    return pick(ranked(*ask))
+
+
+def pick(rated: list[dict]) -> tuple[dict | None, dict | None]:
     if not rated:
         return None, None
     first = rated[0]

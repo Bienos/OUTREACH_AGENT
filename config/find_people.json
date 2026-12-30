@@ -3,7 +3,7 @@
   "on": true,
   "size": 50,
   "about_size": "The most people that lemlist gives for one role. When there are more, it is asked once more for the country of the company.",
-  "keep": 6,
+  "keep": 15,
   "about_keep": "The most people that are saved for one role, the best job titles first. A profile is personal data, so nobody is kept who fits no role.",
   "summary": 400,
   "about_summary": "How many letters of what people say about themselves are kept.",
@@ -22,6 +22,8 @@
   },
   "searches_per_day": 1800,
   "about_searches_per_day": "lemlist has a daily limit that the photos need too. One click asks 6 to 12 times. This counts the button and the search by itself together.",
+  "big": 50,
+  "about_big": "A company with this many people is taken without asking when every other entry with its name and website has less than a twentieth of them.",
   "choices": 6,
   "about_choices": "The most companies that are shown when two or more could be meant.",
   "titles": {
@@ -40,10 +42,12 @@
     "keep_back": 0.25,
     "about_keep_back": "A search starts only when this much is still free this month.",
     "searches": 4,
-    "pages": 5,
+    "pages": 8,
+    "before": "\\b(former|formerly|previous|previously|ex|until|outgoing|departing|retired|ehemalig\\w*|tidligare|tidligere|były|była)\\b",
+    "about_before": "One of these words next to the name means that the person had the job before.",
     "text": 60000,
     "about_cents": "What one click costs about, shown next to the button: four searches at one cent each, and the reading.",
-    "cents": 5,
+    "cents": 7,
     "news_days": 540,
     "about_news_days": "A page that is not on the company's own website may be this old. People change jobs."
   }

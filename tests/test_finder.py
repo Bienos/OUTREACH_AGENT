@@ -79,9 +79,9 @@ class Finding(unittest.TestCase):
     def test_an_empty_copy_of_the_company_page_does_not_stop_the_search(self):
         copies = [firm("78", name="Brunnwald Versicherung AG-", country=None, many=None, page="copy"), firm("79", name="Brunnwald Test", many=None, page="test")]
         self.go(api=Lemlist([*copies, firm()])); self.assertEqual((self.last()["state"], self.last()["company_id"], len(self.names())), ("done", "77", 5))
-        for other in (firm("80", many="40", page="second"), firm("80", many=None, page="second")):                                   # a second real one is for Pat, and so is one that only says its country
+        for other, state in ((firm("80", many="400", page="second"), "choose"), (firm("80", many="40", page="second"), "done"), (firm("80", many=None, page="second"), "choose")):      # a second real one is for Pat, and so is one of unknown size. A tiny second page of a big company is not
             with self.d: self.d.execute("delete from lookups")
-            self.go(api=Lemlist([firm(), other])); self.assertEqual(self.last()["state"], "choose", other)
+            self.go(api=Lemlist([firm(), other])); self.assertEqual((self.last()["state"], self.last()["company_id"]), (state, "77" if state == "done" else ""), other)
 
     def test_the_name_alone_must_fit_the_country_and_the_website(self):
         for f, state in ((firm(site="https://bit.ly/x"), "done"), (firm(site="https://else.example"), "choose"), (firm(site="", country="Austria"), "choose"), (firm(site="", name="Brunnwald Stiftung"), "no company")):
@@ -144,17 +144,17 @@ def said(name="Vera Quist", job="Chief Information Officer", link=LINK, words=SA
 class OnTheWeb(unittest.TestCase):
     setUp, go, last, names = Finding.setUp, Finding.go, Finding.last, Finding.names
 
-    def web(self, ask, page=PAGE, **k): self.pages = Pages(page); return self.go(what="web", ask=ask, web=self.pages, **k)
+    def web(self, ask, page=PAGE, **k): self.pages = Pages(page); return self.go(what="web", ask=ask, web=self.pages, **{"api": Lemlist([firm()], []), **k})
 
     def test_a_person_on_the_companys_own_page(self):
         self.assertTrue(self.web(claude(said()), api=Lemlist([firm()], []))); p = company.the_committee(self.d, "E03", {"person": "found:E03:veraquist"}, DAY)["person"]
         self.assertEqual((p["name"], p["found_words"], p["found_at"], p["reach"], p["sure"]), ("Vera Quist", SAID, LINK, ["No way yet"], "Found on a web page")); self.assertEqual(finder.month(self.d, DAY), .04)
 
     def test_lemlist_adds_the_profile(self):
-        self.go(api=Lemlist([firm()], [])); self.web(claude(said()), now=NOW + dt.timedelta(hours=1)); self.assertEqual([r[0] for r in self.d.execute("select linkedin from people where account_id = 'E03'")], ["https://www.linkedin.com/in/vera-quist"])
+        api = Lemlist([firm()], []); self.go(api=api); api.team = TEAM; self.web(claude(said(link="https://paper.example/closed", words="")), api=api, now=NOW + dt.timedelta(hours=1)); self.assertEqual(self.pages.asked, []); self.assertEqual([r[0] for r in self.d.execute("select linkedin from people where account_id = 'E03'")], ["https://www.linkedin.com/in/vera-quist"])
 
     def test_what_the_page_does_not_prove_is_not_kept(self):
-        for p in (said(name="Vera Vale"), said(job="Chief Technology Officer"), said(words="Vera Quist, Chief Information Officer, has joined us."), said(link="https://www.linkedin.com/in/vera"), said(link="https://closed.example/a"), said(link="http://10.0.0.1/"), said(link="https://paper.example/old"), said(name="Quist")):
+        for p in (said(name="Vera Vale"), said(job="Chief Technology Officer"), said(job="Head of Software Engineering", name="Kurt Maas"), said(link="https://www.linkedin.com/in/vera"), said(link="https://closed.example/a"), said(link="http://10.0.0.1/"), said(link="https://paper.example/old"), said(name="Quist")):
             with self.d: self.d.execute("delete from lookups")
             self.web(claude(p), api=Lemlist([firm()], [])); self.assertEqual((self.names(), self.last()["note"]["new"]), (set(), 0), p)
         self.assertNotIn("https://www.linkedin.com/in/vera", self.pages.asked)
@@ -179,6 +179,15 @@ class OnTheWeb(unittest.TestCase):
     def test_the_web_is_searched_when_lemlist_is_down(self):
         self.web(claude(said()), api=Lemlist(error=RuntimeError("lemlist answered 500"))); self.assertEqual((self.last()["state"], self.last()["note"]["new"]), ("done", 1))
 
+    def test_the_free_search_goes_first_and_what_it_finds_is_not_paid_for(self):
+        ask = claude(said()); self.web(ask, api=Lemlist([firm()])); l = self.last()["note"]; self.assertEqual((ask.asked, l["new"], l["free"], l["paid"], finder.month(self.d, DAY)), ([], 5, 5, False, 0))
+        with self.d: self.d.execute("delete from lookups"); self.d.execute("delete from people where account_id = 'E03'")
+        self.web(ask, api=Lemlist([firm()], TEAM[:1])); self.assertEqual((len(ask.asked), self.last()["note"]["free"]), (1, 1)); self.assertNotIn("Holds the budget", ask.asked[0])
+
+    def test_the_name_and_the_job_stand_together_and_not_for_somebody_who_left(self):
+        for text, title, good in (("Our CFO Vera Quist said so.", "CFO", True), ("Former CFO Vera Quist said so.", "CFO", False), ("Vera Quist was here. " + "And much more. " * 20 + "The CFO spoke.", "CFO", False), ("Vera  Quist – Chief Financial Officer", "Chief Financial Officer", True)):
+            self.assertEqual(bool(finder.beside(text, "Vera Quist", title)), good, text)
+
     def test_the_ai_does_not_answer(self):
         def ask(*a, **k): raise requests.ConnectionError()
         self.web(ask); self.assertEqual((self.last()["state"], self.last()["note"]["why"]), ("failed", "The AI did not answer. Try again in a minute."))
@@ -196,7 +205,7 @@ class Button(unittest.TestCase):
             self.ask("POST", path, "what=people", **form); self.ask("POST", path, "what=people", Cookie=self.ticket, Origin="https://other.example", **form); self.assertEqual(self.ask("POST", path, "what=people", Cookie=self.ticket, **form, **{"Sec-Fetch-Site": "cross-site"})[0], 403); self.assertNotIn("Quist", see())
             code, headers, _ = self.ask("POST", path, "what=people", Cookie=self.ticket, **form); self.assertEqual((code, headers["Location"]), (303, "/companies/E03/committee#seek"))
             page = see()
-            for x in ("2 new people found", "Vera Quist", "Still nobody for: Chooses suppliers", ">Search the web with AI<", ">Not this company<", "Found in lemlist’s people database"): self.assertIn(x, page)
+            for x in ("2 new people found", "Vera Quist", "Still nobody for: Chooses suppliers", ">Search the web with AI<", ">Not this company<", "Found in lemlist"): self.assertIn(x, page)
             self.assertIn("What they say about themselves", self.ask("GET", "/companies/E03/committee?person=found:vera-quist", Cookie=self.ticket)[2])
 
     def test_every_state_can_be_shown(self):
