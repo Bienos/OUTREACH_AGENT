@@ -15,7 +15,7 @@ FACT = "We are replacing our core banking system"
 FIVE = message.CFG["fixed"]["sigBody5"]["English"]
 GOOD = {
     "sigSubject": "The new core banking system",
-    "sigBody1": "I read that Northmoor Bank is replacing its core banking system. Every account that moves has to show the same balance the next morning.\n\nI'm Pat from The Codest, a software company in Poland. We could build that check for one group of accounts, so your engineers see only the ones that differ.\n\nCould we talk it through on a short call?",
+    "sigBody1": "I read that Northmoor Bank is replacing its core banking system.\n\nEvery account that moves has to show the same balance the next morning.\n\nI'm Pat from The Codest, a software company in Poland. We could build that check for one group of accounts, so your engineers see only the ones that differ.\n\nCould we talk it through on a short call?",
     "sigBody2": "The first accounts to move will probably be the easy ones.\n\nWhat stays until the end are the old ones, with a closed card or a note that somebody typed in by hand years ago.\n\nIt can help to move a few of those first.\n\nCan I send you a short list of what we'd check on them?",
     "sigBody3": "I'd guess the support desk feels a new system first.\n\nA customer calls about a payment from last year, and the person on the phone has to find it in the old data or in the new one.\n\nCan your support desk see both systems on one screen today?",
     "sigBody4": "For those old payments I'd start with one thing, a search that looks in both systems.\n\nTwo of our developers would build it on a copy, let two people from support use it for a few days, and change what gets in their way.\n\nCan I show you how we'd set it up on a short call?",
@@ -129,7 +129,7 @@ class Writing(Base):
         self.assertNotIn("private", look(sigBody4=GOOD["sigBody4"].replace("Can I show you how we'd set it up on a short call?", "Do you have a move like that ahead?")))
         same = "We could take the accounts and check them. Your team decides when it goes live."
         r = look(sigBody2=same, sigBody3=same + " Is that covered?", sigBody4=same); self.assertIn("what their team keeps", r); self.assertIn("“we could take", r); self.assertIn("start with the same words", r)
-        self.assertIn("stands in Email 1 too", look(liMessage="Thanks for connecting. " + GOOD["sigBody1"].split("\n\n")[2]))
+        self.assertIn("stands in Email 1 too", look(liMessage="Thanks for connecting. " + GOOD["sigBody1"].split("\n\n")[3]))
 
     def test_the_same_sentence_for_many_people_is_seen(self):
         c = message.case(company._open(self.d, "A1", DAY)); line = "{} has a list that somebody has to check every month."

@@ -31,7 +31,7 @@ First the plan
 - reason_holds: does the first fact give somebody in this job a reason to talk to a software company? No when it is about something else, for example an advert for a buyer sent to a technology leader, or when it only proves that the company exists.
 - why: one sentence for Pat about that.
 - question: the question of sigBody3, about the scene in that email. The reader can answer it from memory, in one line, on a phone.
-- picture: the small scene for sigBody1 and the one for sigBody3, and the job that would follow from it in sigBody4. Take scenes from the normal day of somebody at this company, their customer or their support desk.
+- picture: the small scene for sigBody3, and the job that would follow from it in sigBody4. Take scenes from the normal day of somebody at this company, their customer or their support desk.
 - new: for each of the five emails, in a few words, what it says that no other one says.
 
 Then the messages. Each has its own job
