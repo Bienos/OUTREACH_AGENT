@@ -21,7 +21,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, faces, guard, inbox, lemlist, logos, matcher, reader_ai, scout, searcher, store, writer
+from agents import approver, checker, closer, crm, faces, guard, inbox, leads, lemlist, logos, matcher, reader_ai, scout, searcher, store, writer
 from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -41,7 +41,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "logos", "faces", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "logos", "faces", "leads-in", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -58,6 +58,8 @@ if __name__ == "__main__":
             n = searcher.rhythm(db, rows)
         if n:
             print(n, "sources got the rhythm of config/sources.json")
+    if what in ("leads-in", "once"):                                  # first, so that this run already works with the new people
+        print("Leads   ", leads.run(db), flush=True)
     if what in ("search", "once"):
         print("Searcher starts", flush=True)
         print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))

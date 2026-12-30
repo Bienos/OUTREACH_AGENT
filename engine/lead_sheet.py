@@ -1,4 +1,4 @@
-"""The lead database as an Excel download (tab LEADS) -> people.csv, ready for 'run.py people'. It reads a file on this computer and never opens the Google Sheet."""
+"""The lead database as a download (CSV of the tab LEADS, or Excel) -> people.csv, ready for 'run.py people'. It reads a file on this computer and never opens the Google Sheet."""
 import collections
 import csv
 import pathlib
@@ -7,16 +7,27 @@ import openpyxl
 
 COLUMNS = {"person_id": "Contact ID", "account_id": "Account ID", "first_name": "First name", "last_name": "Last name", "job_title": "Job title", "team": "Persona", "level": "Seniority", "country": "Contact country",
            "linkedin": "LinkedIn URL", "email": "Work email", "email_state": "Email status"}          # a heading may go on after these words: 'Employer check (export 21 Dec)'
+DOUBT = "Check first if they still work there"
 CHECKS = {"employer": "Employer check", "mail": "Email verification"}
+
+
+def _lines(path: pathlib.Path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        first = f.readline()
+        f.seek(0)
+        yield from csv.reader(f, delimiter=";" if first.count(";") > first.count(",") else ",")
 
 
 def _table(path: pathlib.Path, tab: str):
     """-> (where each column is, the rows below the headings)"""
-    book = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    name = next((n for n in book.sheetnames if n.strip().lower() == tab.lower()), None)
-    if not name:
-        raise SystemExit(f"{path.name} has no tab {tab}. It has: {', '.join(book.sheetnames)}.")
-    rows = book[name].iter_rows(values_only=True)
+    if path.suffix.lower() == ".csv":
+        name, rows = tab, _lines(path)
+    else:
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        name = next((n for n in book.sheetnames if n.strip().lower() == tab.lower()), None)
+        if not name:
+            raise SystemExit(f"{path.name} has no tab {tab}. It has: {', '.join(book.sheetnames)}.")
+        rows = book[name].iter_rows(values_only=True)
     for n, row in enumerate(rows):
         heads = [str(c or "").strip().lower() for c in row]
         find = lambda words: next((i for i, h in enumerate(heads) if h.startswith(words.lower())), None)
@@ -37,13 +48,13 @@ def person(get) -> dict:
     if get("mail").startswith("Clay:"):                                                           # marked as: do not send to this address
         p["email"] = p["email_state"] = ""
     doubt = get("employer").startswith("Check employer")
-    return {**p, "may_write": "no" if doubt else "yes", "why_not": "Check first if they still work there" if doubt else ""}
+    return {**p, "may_write": "no" if doubt else "yes", "why_not": DOUBT if doubt else ""}
 
 
 def run(source: str, folder: str = "data/", say=print) -> dict:
     path, out = pathlib.Path(source), pathlib.Path(folder) / "people.csv"
-    if not path.exists() or path.suffix.lower() != ".xlsx":
-        raise SystemExit(f"{source} is not an Excel file. In Google Sheets choose File, Download, Microsoft Excel (.xlsx).")
+    if not path.exists() or path.suffix.lower() not in (".xlsx", ".csv"):
+        raise SystemExit(f"{source} is not a CSV or Excel file. In Google Sheets open the tab LEADS and choose File, Download, Comma-separated values (.csv).")
     if out.exists():
         raise SystemExit(f"{out} is already there. Move it away first, so that nothing is lost.")
     where, rows = _table(path, "LEADS")

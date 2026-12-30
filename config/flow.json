@@ -30,7 +30,7 @@
   "tabs": {
     "/signals": "Every reason to talk", "/patterns": "Companies that move most", "/outreach": "Who gets a message next", "/companies": "Everything about each one", "/messages": "The texts, before they go",
     "/sequences": "Ready to go, by reason", "/campaigns": "What happened to everyone", "/conversations": "Who wrote back", "/results": "From message to meeting",
-    "/how-to": "Your morning, step by step", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
+    "/how-to": "Your morning, step by step", "/leads": "People and emails", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
   },
   "stages": [
     {"id": "talk", "name": "Answered", "say": "Somebody there wrote back.", "to": "/conversations"},
@@ -43,5 +43,5 @@
     {"id": "tender", "name": "Tender", "say": "A purchase with its own rules. Answer the notice, no cold message.", "to": "/outreach?state=Tender"},
     {"id": "no", "name": "Not now", "say": "Too small, another market, already a client, or no fresh reason.", "to": "/outreach?state=Not+now"}
   ],
-  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"], ["/ai", "AI use"]]}
+  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/leads", "Lead database"], ["/searches", "Searches"], ["/checks", "Checks"], ["/ai", "AI use"]]}
 }

@@ -91,7 +91,7 @@ columns('days', D.days.map(d => ({day: d.day, parts: [[d.all - d.fits, 'p1', 'ot
 $('week').textContent = D.week ? `${fmt(D.week)} signals in seven days. Choose one to see them.` : 'Nothing in the last seven days.';
 // everything we have, from the same numbers as the other pages
 const B = D.base, share = (a, b) => b ? `${(100 * a / b).toFixed(1)}%` : '', line2 = (n, name, top, href) => el('li', {}, el('a', {class: 'bar1', href}, el('span', {}, name), el('i', {style: `--w:${100 * n / Math.max(1, top)}%`}), el('b', {}, fmt(n)))), T = D.stages.filter(s => s.n), tallest = Math.max(1, ...T.map(s => s.n));
-$('now-lead').textContent = `${fmt(B.accounts)} companies and ${fmt(B.contacts)} people are in the database, ${fmt(B.mails)} of them with a checked email address. The engine looks at all ${fmt(B.checked)} companies with a usable signal again in every hourly run, and moves each one that is complete to Ready.`;
+$('now-lead').textContent = `${fmt(B.accounts)} companies and ${fmt(B.contacts)} people are in the database. ${fmt(B.emails)} of them have an email address, and ${fmt(B.mails)} of those are verified. The engine looks at all ${fmt(B.checked)} companies with a usable signal again in every hourly run, and moves each one that is complete to Ready.`;
 $('stages').append(...T.map(s => line2(s.n, s.name, tallest, '/signals?stage=' + s.id)));
 $('lack-lead').textContent = D.lack.length ? 'The first thing that is open at the companies with one step missing.' : 'Nothing is missing anywhere.';
 $('lack').append(...D.lack.map(([say, n]) => line2(n, say, D.lack[0][1], '/outreach?state=One+step+missing')));
