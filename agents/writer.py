@@ -30,7 +30,7 @@ How Pat sounds
 First the plan
 - reason_holds: does the first fact give somebody in this job a reason to talk to a software company? No when it is about something else, for example an advert for a buyer sent to a technology leader, or when it only proves that the company exists.
 - why: one sentence for Pat about that.
-- question: the question of sigBody2, about the detail in that email. The reader can answer it from memory, in one line, on a phone.
+- question: the question of sigBody3, about the scene in that email. The reader can answer it from memory, in one line, on a phone.
 - picture: the small scene for sigBody1 and the one for sigBody3, and the job that would follow from it in sigBody4. Take scenes from the normal day of somebody at this company, their customer or their support desk.
 - new: for each of the five emails, in a few words, what it says that no other one says.
 
@@ -46,7 +46,7 @@ What stands in the case file
 - way: when it is linkedin, sigSubject and sigBody1 to sigBody5 are empty strings. When it is email, liMessage is an empty string.
 
 Rules
-- One message asks for one thing: one question, no second half after an "or", and no other request next to it. In sigBody1, sigBody3 and sigBody4 that question asks for a short call and says what it is about. Put it in other words each time. Offer no days or times. sigBody2 and liMessage ask about their work. No question comes twice.
+- One message asks for one thing: one question, no second half after an "or", and no other request next to it. Only sigBody1 and sigBody4 ask for a short call, in other words each time and with what it is about. Offer no days or times. sigBody2 asks if Pat may send something in writing that he can type himself in ten minutes. sigBody3 and liMessage ask about their work. No question comes twice.
 - sigBody5 is a fixed text that the engine puts in. Return an empty string for it, unless "write_five" stands in the case file.
 - A thought about their daily work is welcome when one can see it and when it is marked as a thought, with may, could, probably or I'd guess. Never write it as something that happened at their company, never guess why they did something, and do not teach.
 - Say their facts as they are, with names, numbers and dates copied exactly. No name or number that is not in the case file. Do not say the same fact in every email: the first one tells it, later ones name the topic in a word or two, or not at all.

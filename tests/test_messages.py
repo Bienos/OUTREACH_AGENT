@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import re
 import unittest
 from unittest import mock
 
@@ -15,8 +16,8 @@ FIVE = message.CFG["fixed"]["sigBody5"]["English"]
 GOOD = {
     "sigSubject": "The new core banking system",
     "sigBody1": "I read that Northmoor Bank is replacing its core banking system. Every account that moves has to show the same balance the next morning.\n\nI'm Pat from The Codest, a software company in Poland. We could build that check for one group of accounts, so your engineers see only the ones that differ.\n\nCould we talk it through on a short call?",
-    "sigBody2": "The first accounts to move will probably be the easy ones.\n\nWhat stays until the end are the old ones, with a closed card or a note that somebody typed in by hand years ago.\n\nWhich accounts would you move last?",
-    "sigBody3": "I'd guess the support desk feels a new system first.\n\nA customer calls about a payment from last year, and the person on the phone has to find it in the old data or in the new one.\n\nWould 15 minutes be useful to go through how we'd do it?",
+    "sigBody2": "The first accounts to move will probably be the easy ones.\n\nWhat stays until the end are the old ones, with a closed card or a note that somebody typed in by hand years ago.\n\nIt can help to move a few of those first.\n\nCan I send you a short list of what we'd check on them?",
+    "sigBody3": "I'd guess the support desk feels a new system first.\n\nA customer calls about a payment from last year, and the person on the phone has to find it in the old data or in the new one.\n\nCan your support desk see both systems on one screen today?",
     "sigBody4": "For those old payments I'd start with one thing, a search that looks in both systems.\n\nTwo of our developers would build it on a copy, let two people from support use it for a few days, and change what gets in their way.\n\nCan I show you how we'd set it up on a short call?",
     "sigBody5": FIVE,
     "liMessage": "Thanks for connecting. I read about the new core banking system. Is your own team moving the accounts?",
@@ -98,7 +99,7 @@ class Writing(Base):
         self.assertIn("same question", look(sigBody4=GOOD["sigBody4"].replace("Can I show you how we'd set it up on a short call?", "Could we talk it through on a short call?")))
         self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liMessage="Congratulations on the new system."))
         self.assertIn("no question", look(sigBody1=GOOD["sigBody1"].split("\n\nCould we")[0]))
-        first, middle, last = GOOD["sigBody2"].split("\n\n")
+        first, middle, last = GOOD["sigBody4"].split("\n\n")
         self.assertIn("1 paragraph, it should have 3", look(sigBody2=" ".join((first, middle, last)))); self.assertIn("2 paragraphs", look(sigBody2=f"{first}\n\n{last}")); self.assertIn("end with the question", look(sigBody2=f"{first}\n\n{last}\n\n{middle}"))
 
     def test_the_last_email_is_the_free_prototype_word_for_word(self):
@@ -108,7 +109,7 @@ class Writing(Base):
         seen = []; writer.write({**c, "language": "Polish"}, "key", lambda s, content, form, k: seen.append(content) or ({"wrong": []} if form is writer.LOOK else {**GOOD, "uses": USES})); self.assertIn("write_five", seen[0])
 
     def test_a_call_is_one_ask_and_a_call_next_to_a_question_is_two(self):
-        for ok in ("We build it.\n\nWould a 15-minute call be useful?", "Is that worth a call?", "Could we talk it through on a short call?"): self.assertFalse(message.two_asks(ok), ok)
+        for ok in ("We build it.\n\nWould a 15-minute call be useful?", "Is that worth a call?", "Could we talk it through on a short call?", "Can I send you a short list?"): self.assertFalse(message.two_asks(ok), ok)
         for bad in ("Happy to talk next week. Who runs it?", "Who runs it? Could we have a call?", "Let me know. Is that worth a call?"): self.assertTrue(message.two_asks(bad), bad)
 
     def test_the_examples_keep_our_own_rules_and_the_bad_ones_are_shown(self):
@@ -117,6 +118,7 @@ class Writing(Base):
             fields = {f: g[f] for f in message.FIELDS}; way = {} if g["sigBody1"] else {"route": "linkedin", "way": "linkedin"}
             r = message.check(fields, {**c, **way}); self.assertEqual((r["stop"], [x for x in r["look"] if "not in our facts" not in x]), ([], []), g["case"])
             self.assertIn(json.dumps(g["liMessage"], ensure_ascii=False), writer.WRITE)
+        for g in message.VOICE["good"][:2]: self.assertEqual([f for f in message.CFG["email_fields"] if re.search(r"short call|15 minutes", g[f].split("\n\n")[-1])], ["sigBody1", "sigBody4"], g["case"])        # not every email asks for a call
         for x, why in message.VOICE["bad"]: self.assertIn(x, writer.WRITE); self.assertIn(why, writer.WRITE)
 
     def test_what_sounds_like_a_machine(self):
