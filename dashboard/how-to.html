@@ -1,11 +1,40 @@
-<section><div class="in">
-  <h2>Your morning</h2>
-  <p><a href="/">Start</a> shows what waits for you, the nearest to a meeting first. The rest is one path:</p>
-  <ol class="do" id="path"></ol>
-</div></section>
+<style>
+/* the story: the twelve lines of the brand take a new shape in each of the five steps */
+main>section.story.story{position:relative;overflow:hidden;padding-block:0 34px;background:var(--navy);color:var(--on-navy)}
+.story :focus-visible{outline-color:var(--white)}
+.scene{position:relative;height:clamp(340px,41vh,460px)}.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.scene path{fill:var(--navy);fill-opacity:0;stroke:var(--p2);stroke-width:1.7;stroke-linejoin:round;transition:stroke .8s,stroke-width .8s,fill-opacity .35s}
+.scene [data-c="1"]{stroke:var(--p1)}.scene [data-c="2"]{stroke:var(--white);stroke-width:2.6}.scene .sea path{fill-opacity:1}
+.scene circle{fill:var(--p1);stroke:var(--p1);stroke-width:2}.scene .off{fill:var(--navy)}.scene .us{fill:var(--white);stroke:var(--white)}
+.scene .bar2{stroke:var(--white);stroke-width:3;transition:none}.scene .lead{stroke-width:1.7}
+.say{position:absolute;width:max-content;max-width:250px;font-size:15px;line-height:1.35;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}.say b{display:block;font:900 18px/1.25 var(--display);color:var(--white)}
+.w-meet{padding:1px 8px;background:var(--navy)}.say.on{opacity:1;visibility:visible;transition:opacity .6s .9s}.say.quick.on{transition-delay:.1s}
+.scene .press{position:absolute;margin:0;transform:translate(-50%,-50%);padding:14px 22px;white-space:nowrap}.press[hidden]{display:none}
+.rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;align-items:center;gap:0 20px}
+.rail button{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;align-items:center;gap:10px;min-height:52px;font:900 18px/1 var(--display);color:var(--on-navy)}
+.rail i{display:grid;place-items:center;flex:none;width:32px;height:32px;border:2px solid var(--on-navy-line);border-radius:50%;font-style:normal;font-size:15px}
+.rail .step::after{content:"";flex:1;height:2px;background:linear-gradient(var(--white),var(--white)) 0/var(--done,0%) 100% no-repeat var(--on-navy-line)}
+.rail .step:hover,.rail [aria-current]{color:var(--white)}.rail .step:hover i{border-color:var(--white)}.rail [aria-current] i{background:var(--white);border-color:var(--white);color:var(--navy)}
+.rail button:focus-visible{outline:2px solid var(--white);outline-offset:3px}
+.rail .play{justify-content:center;min-width:116px;min-height:44px;padding:0 16px;border:2px solid var(--on-navy-line);color:var(--white);font-size:16px}.rail .play:hover{border-color:var(--white)}
+.tell{display:grid;margin-top:20px}.tell>div{grid-area:1/1;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,5fr);gap:8px 44px;align-items:start;visibility:hidden}.tell>.on{visibility:visible}
+.story h2{font-size:30px;line-height:1.15;color:var(--white)}.tell p{margin:0;line-height:1.5}.tell p b{display:block;color:var(--white)}.tell a{display:inline-block;margin-top:10px;color:var(--white);font-weight:700}
+.story .fine{margin-top:22px;font-size:14px;max-width:none}
+.crew{gap:30px}.crew dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 20px;margin:8px 0 0}.crew dt{font-weight:700;color:var(--navy)}.crew dd{margin:0;max-width:80ch}.crew li>b{line-height:40px;font:900 20px/40px var(--display)}
+.crew li::before{grid-row:span 2}
+@media(max-width:1079px){.say.in-choose{max-width:310px}}
+@media(max-width:900px){.tell>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tell h2{grid-column:1/-1}.rail{gap:0 12px}.rail button{font-size:16px}}
+@media(max-width:700px){.scene{height:350px}.say:not(.in-choose){max-width:230px}.say{font-size:14px}.say.w-many{max-width:142px}.say.in-find.w-hero{max-width:200px}.rail{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}.rail .step{flex-direction:column;gap:6px;min-height:64px;font-size:14px}.rail .step::after{position:absolute;top:15px;left:calc(50% + 20px);width:calc(100% - 40px)}.rail .step:nth-child(5)::after{display:none}.rail .play{grid-column:1/-1;margin-top:12px}
+.tell>div{grid-template-columns:minmax(0,1fr);align-content:start}.story h2{font-size:26px}.crew dl{grid-template-columns:minmax(0,1fr);gap:0}.crew dd{margin-bottom:10px}}
+</style>
+<section class="story" aria-label="How it works, in five steps">
+  <div class="scene" id="scene"></div>
+  <div class="in"><div class="rail" id="rail" role="group" aria-label="Steps"></div><div class="tell" id="tell"></div><p class="fine">Northmoor Bank and Edda are invented. The buttons in the drawing send nothing.</p></div>
+</section>
 <section><div class="in">
   <h2>Where to look something up</h2>
   <dl class="terms">
+    <dt><a href="/">Start</a></dt><dd>Begin here every morning. What waits for you, the nearest to a meeting first.</dd>
     <dt><a href="/patterns">Patterns</a></dt><dd>In step 1. What happens across the market: what grows, what comes together, what comes first, and in which sector.</dd>
     <dt><a href="/companies">Companies</a></dt><dd>In step 2. Everything we know about one company: its signals, its buying committee and our contact so far.</dd>
     <dt><a href="/searches">Searches</a></dt><dd>In the engine room. Is it working, where does it look, and which sources give signals?</dd>
@@ -13,8 +42,9 @@
   </dl>
 </div></section>
 <section><div class="in">
-  <h2>How the engine works</h2>
-  <ol class="do" id="work"></ol>
+  <h2>Who does what inside</h2>
+  <p>The engine is a team of small programs. Most of them work every hour, one after the other. The numbers are the five steps from the drawing.</p>
+  <ol class="do crew" id="work"></ol>
 </div></section>
 <section><div class="in">
   <h2>What it looks for, and what to ask</h2>
@@ -35,9 +65,9 @@
 <section><div class="in">
   <h2>What it does not do</h2>
   <dl class="terms">
-    <dt>It sends nothing</dt><dd>No email and no LinkedIn message. It adds people whose texts you approved to the lemlist campaign of their signal, also when that campaign is running. New people wait there under Launch. You launch them, and only then emails go out. Keep auto-launch off in lemlist.</dd>
-    <dt>It looks for new people only when you ask</dt><dd>By itself it picks from the contacts in the lead database. When nobody there fits, the line says “Find the person”. Open the company, People and buying committee, and press Find people. It searches lemlist, free, and finds no email addresses.</dd>
-    <dt>Approve does not write to anyone</dt><dd>On Outreach you approve the person and choose email, LinkedIn or both. On Messages you approve the texts. Only both together count.</dd>
+    <dt>It sends nothing by itself</dt><dd>It adds people to the lemlist campaign of their signal only after somebody pressed Add to lemlist. New people wait there under Launch. You launch them, and only then emails go out. Keep auto-launch off in lemlist. One thing leaves from this website: a reply to somebody who wrote to us, when you press Send now under the finished email.</dd>
+    <dt>It finds no email addresses</dt><dd>It picks from the contacts in the lead database first. When nobody there fits, it searches lemlist for the right people, free, and they wait for you on Outreach. To search the web with AI too, open the company, People and buying committee, and press the button there.</dd>
+    <dt>Approve does not write to anyone</dt><dd>The engine approves the best people and the clean texts by itself, and you can do it too. Nobody gets a message from that. Your Skip, Later or change always wins.</dd>
     <dt>It does not open LinkedIn</dt><dd>LinkedIn steps are yours. You do them by hand, or give the people to Linked Helper with a file. LinkedIn’s rules forbid tools that click for you, and it can limit an account that uses one.</dd>
     <dt>It does not force its way in</dt><dd>When a site says no, it stops there. Some sites are therefore missing.</dd>
   </dl>
@@ -45,10 +75,100 @@
 <script>
 {
 const all = Object.values(D.sources).reduce((a, b) => a + b, 0), B = D.batch;
-head('How to use it', 'The tool finds companies that are about to buy software work and shows you why. You decide who to write to.');
-$('path').append(...D.steps.map(s => el('li', {}, el('b', {}, el('a', {href: s.pages[0][0]}, `${s.name}: ${s.question}`)), el('span', {}, s.you, el('small', {style: 'display:block;margin-top:6px;padding:8px 12px;background:var(--white);font-size:14px'}, `Example, invented. ${s.example.title}: ${s.example.text}`)))));
-for (const [b, s] of [['The Searcher reads', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['The Scout searches the web', 'It asks Claude where to look, one region, topic and group of sectors at a time. Then the engine opens each page itself. A find counts only when the page names the company and holds the exact words. It also looks up the size, website and sector of new companies.'], ['The Matcher decides which company it is', 'It joins the same news from two places and adds companies we did not have.'], ['The AI Reader helps with unclear headlines', 'It must copy the exact words from the text, or its answer is thrown away.'], ['The Checker opens the links', `Up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], [`The Guard checks ${D.looked}`, 'Once a day it looks for running campaigns, answers, people we wrote to in the last 90 days' + (D.looked === 'lemlist' ? '' : ', clients and open deals') + '. It only reads.' + (D.looked === 'lemlist' ? ' Clients and open deals are the ones we knew on 29 December 2026.' : '') + ' Without a check in the last 7 days no company is Ready.'], ['The Closer picks the person', 'It takes the strongest reason, looks for the right job title among our contacts and writes one line per company. Clients, open deals and people we wrote to lately are kept apart.'], ['Every signal gets points', 'Fresh and strong signals go to the top. Old ones sink by themselves.']])
-  $('work').append(el('li', {}, el('b', {}, b), el('span', {}, s)));
+head('How it works', 'The engine searches and writes. You decide who hears from us.');
+// The story. Twelve lines and a few dots move from shape to shape: a signal in the noise, rings around one person, handwriting, two gates that only a click opens, and two circles that meet.
+{
+  const box = $('scene'), NS = 'http://www.w3.org/2000/svg', TAU = 2 * Math.PI, LINES = 12, P = 361, LONG = 9000, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const make = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const mix = (a, b, e) => a + (b - a) * e, clamp = x => Math.max(0, Math.min(1, x)), soft = x => { x = clamp(x); return x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2; }, some = i => (Math.sin(i * 127.1 + 3.7) * 43758.5453 % 1 + 1) % 1, hill = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+  let W = 0, H = 0, small = false, wide = 0, gate = 0, open = 0, step = 0, t = 0;
+  const X = f => (W - wide) / 2 + f * wide;                                              // a place inside the width of the text
+  // 1 Find. [place, line, height]: the last one is the signal of the story
+  const PEAKS = [[.13, 4, .13], [.36, 10, .15], [.9, 6, .17], [.6, 8, .5]], peak = n => X(small && n === 3 ? .5 : PEAKS[n][0]);
+  const sea = (k, x) => { let y = H * mix(.36, .95, k / 11) + 3 * Math.sin(x * .011 + k * 1.9 + t * .5); PEAKS.forEach(([, line, h], n) => { const near = (x - peak(n)) / wide, w = small ? .07 : .04; y -= H * (small ? .85 : 1) * h * hill(k, line, 1.4) * hill(near, 0, w) * (1 + .16 * (1 - hill(near, 0, w * .5)) * Math.sin(x * (small ? .34 : .2) + k * 2.3 + t * 1.6)); }); return y - 3.5 * Math.abs(Math.sin(x * .09 + k * 5)) * (.5 + .5 * Math.sin(x * .021 + k * 3)); };
+  // the rounded form of the brand's drawing
+  const ring = (cx, cy, r, u, turn, stretch = 1) => { const a = Math.PI + u * TAU, q = r * (1 + .1 * Math.sin(2 * a + turn) + .055 * Math.sin(3 * a - 1.4 * turn)); return [cx + q * stretch * Math.cos(a), cy + q * Math.sin(a)]; };
+  const PAPER = [[0, .24], [1.7, .5], [3.4, .97], [4.4, .9], [5.4, 1], [6.4, .36], [7.7, .94], [8.7, .6], [10.3, .48], [11.9, .15], [12.9, .27], [13.9, .2]], PROOF = 1, ASK = 8;
+  const paper = () => { const w = Math.min(560, W - 40); return [X(.5) - w / 2, H * .07, w, H * .87 / 13.9]; };
+  // words for the handwriting: for every point of a line, how far it is into a word. 0 is the space between two
+  const ink = PAPER.map(() => new Float32Array(P)), spell = () => { const w = paper()[2]; PAPER.forEach(([, long], k) => { let a = 0, n = 0, b = 0; for (let i = 0; i < P; i++) { const x = i / (P - 1) * w * long; if (x > b + 9) { a = b + 9; n++; } if (x >= a && b < a + 1) b = a + 26 + 52 * some(k * 13 + n); ink[k][i] = x > b || a > w * long - 16 ? 0 : clamp(Math.min(x - a, b - x) / 5 + .25); } }); };
+  const gates = () => [X(small ? .28 : .33), X(small ? .72 : .69)], mid = () => H * .5, R = () => Math.min(H * (small ? .3 : .43), W * .26), round = () => H * (small ? .32 : .46);
+  const SHAPE = {
+    find: (k, u) => { const x = mix(-20, W + 20, u); return [x, sea(k, x)]; },
+    choose: (k, u) => ring(X(.5), H * .5, round() * mix(1, .2, k / 11), u, .8 + .16 * t + k * .07, small ? 1 : 1.35),
+    write: (k, u) => { const [x, y, w, row] = paper(), [at, long] = PAPER[k], far = u * w * long, a = far * TAU / 10.5, tall = some(Math.floor(far / 10.5) + k * 31) > .72 ? 1.9 : 1; return [x + far + 1.7 * Math.cos(a), y + at * row - ink[k][Math.round(u * (P - 1))] * row * .2 * (tall * Math.max(0, Math.sin(a)) + Math.min(0, Math.sin(a))) + .6 * Math.sin(t * 1.3 + k + u * 4)]; },
+    send: (k, u) => { const [a, b] = gates(), end = open < 1 ? mix(a, b, open) - 16 : mix(b - 16, W + 30, open - 1), x = mix(-20, end, u), gap = H * .042, out = clamp((x - b) / (W - b)); return [x, mid() + (k - 5.5) * gap * (1 + .45 * out * out) + 3.5 * Math.sin(x * .013 - t * 1.6 + k * .5) * clamp((end - x) / 90 + (open > 1 ? open - 1 : 0))]; },
+    talk: (k, u) => { const r = R(), side = k % 2 ? 1 : -1; return ring(X(.5) + side * r * .6, H * .5, r * mix(1, .2, (k >> 1) / 5), u, side * (.9 + .14 * t) + k * .05); }};
+  const LIGHT = {find: k => k === 8 ? 2 : k > 5 ? 1 : 0, choose: k => k === 11 ? 2 : k > 7 ? 1 : 0, write: k => k === PROOF || k === ASK ? 2 : 0, send: k => k === 5 ? 2 : k % 2, talk: k => k % 2 ? 1 : 0};
+  // dots: [x, y, size, how visible, held back]. The last one is always the company of the story
+  const DOTS = 26, HERO = 25, AROUND = [[.06, .3], [.17, .74], [.25, .22], [.83, .2], [.93, .66], [.77, .82]];
+  const DOT = {
+    find: i => { if (i >= 22) { const k = PEAKS[i - 22][1], x = peak(i - 22); return [x, sea(k, x) - (i === HERO ? 12 : 8), i === HERO ? 8 : 4.5, 1]; } const u = (some(i) + t * .012 * (1 + some(i + 50))) % 1, x = u * W; return [x, sea(i % LINES, x), 2.6, .75 * clamp(12 * Math.min(u, 1 - u))]; },
+    choose: i => i === HERO ? [X(.5), H * .5, 9, 1] : i < 6 && !(small && i > 3) ? [small ? X([.03, .06, .92, .94][i]) : X(AROUND[i][0]), H * (small ? [.8, .19, .84, .19][i] : AROUND[i][1]), i === 1 || i === 3 ? 7 : 4.5, 1, i === 1 || i === 3] : [X(.5), H * .5, 0, 0],
+    write: i => { const [x, y, w, row] = paper(); return i === HERO ? [x - (small ? 11 : 22), y + PAPER[PROOF][0] * row, small ? 5 : 7, 1] : [x + some(i) * w, y + some(i + 9) * H * .8, 0, 0]; },
+    send: i => { const k = i === HERO ? 5 : [0, 2, 3, 7, 8, 9, 11][i % 7], u = open > 1 ? 1 - (.13 + .25 * some(i % 7 + 2)) * clamp(open - 1) : 1, [x, y] = SHAPE.send(k, u); return i === HERO ? [x, y, 8, 1] : [x, y, i < 7 ? 5 : 0, i < 7 ? 1 : 0]; },
+    talk: i => { const r = R() * .6; return i === HERO ? [X(.5), H * .5, 12, 1] : i >= 23 ? [X(.5) + (i === 24 ? -r : r), H * .5, 7, 1] : [X(.5), H * .5, 0, 0]; }};
+  // words: [x, y, which part of the box stands there: 0 left or top, 1 right or bottom]
+  const WORDS = {
+    find: {many: () => [X(0), small ? 12 : H * .08, 0, 0], hero: () => small ? [X(1), 12, 1, 0] : [X(.6) + 58, H * .08, 0, 0]},
+    choose: {hero: () => small ? [X(.5), H * .99, .5, 1] : [X(.5) + round() * 1.62, H * .5, 0, .5], out1: () => small ? [X(0), H * .03, 0, 0] : [X(.17) + 16, H * .74, 0, .5], out2: () => small ? [X(1), H * .03, 1, 0] : [X(.83) + 16, H * .2, 0, .5]},
+    write: {proof: () => { const [x, y, w, row] = paper(); return [x + w * .5 + 16, y + PAPER[PROOF][0] * row, 0, .5]; }, ask: () => { const [x, y, w, row] = paper(); return [x + w * .48 + 16, y + PAPER[ASK][0] * row, 0, .5]; }},
+    send: {wait: () => [small ? X(0) : X(.33) - 24, H * .03, small ? 0 : 1, 0], out: () => [X(1), H * .03, 1, 0]},
+    talk: {us: () => small ? [X(0), H * .99, 0, 1] : [X(.5) - R() * 1.85, H * .5, 1, .5], them: () => small ? [X(1), 4, 1, 0] : [X(.5) + R() * 1.85, H * .5, 0, .5], meet: () => [X(.5), H * .5 + 18, .5, 0]}};
+
+  const svg = make('svg', {'aria-hidden': 'true'}), lines = make('g'), bars = [0, 1, 2, 3].map(() => make('path', {class: 'bar2'})), lead = make('path', {class: 'bar2 lead'}), paths = Array.from({length: LINES}, () => make('path')), dots = Array.from({length: DOTS}, (_, i) => make('circle', i === HERO ? {class: 'us'} : {}));
+  lines.append(...paths); svg.append(lines, ...bars, lead, ...dots); box.append(svg);
+  const all = Object.values(D.sources).reduce((a, b) => a + b, 0), S = D.steps, says = {};
+  for (const s of S) for (const k in WORDS[s.id]) { const [b, more] = s.story[k]; box.append(says[s.id + k] = el('div', {class: `say w-${k} in-${s.id}`}, el('b', {}, all > 1 ? b.replace('{sources}', fmt(all)) : b.replace('{sources} sources', 'Many sources')), more)); }
+  const press = el('button', {class: 'btn press', type: 'button', hidden: ''}), play = el('button', {class: 'play', type: 'button'}); box.append(press);
+  const rail = S.map((s, i) => { const b = el('button', {class: 'step', type: 'button'}, el('i', {}, String(i + 1)), s.name); b.addEventListener('click', () => { auto = false; go(i); }); return b; }), tell = S.map(s => el('div', {}, el('h2', {}, s.question), el('p', {}, el('b', {}, 'The engine'), s.engine), el('p', {}, el('b', {}, 'You'), s.you, el('br'), el('a', {href: s.pages[0][0]}, `Open ${s.pages[0][1]}`))));
+  $('rail').append(...rail, play); $('tell').append(...tell);
+
+  const now = new Float32Array(LINES * P * 2), from = new Float32Array(LINES * P * 2), dot = Array.from({length: DOTS}, () => [0, 0, 0, 0]);
+  let dotFrom = dot, auto = false, began = -1e9, stay = 0, last = 0, pace = 0, ask = 0, seen = false, touched = 0;
+  const id = () => S[step].id, shut = () => id() === 'send' && gate < 2;
+  const words = () => { for (const [k, e] of Object.entries(says)) { const on = k.startsWith(id()) && !(k === 'sendout' && gate < 2) && !(k === 'sendwait' && gate > 1); e.classList.toggle('on', on); e.classList.toggle('quick', id() === 'send' && gate > 0); }
+    press.hidden = !shut(); if (shut()) press.textContent = S[step].story['gate' + (gate + 1)][0];
+    play.textContent = auto ? 'Pause' : step === S.length - 1 ? 'Play again' : 'Play';
+    rail.forEach((b, i) => { i === step ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); b.style.setProperty('--done', i < step ? '100%' : '0%'); }); tell.forEach((e, i) => e.classList.toggle('on', i === step)); };
+  const place = () => { for (const s of S) for (const [k, at] of Object.entries(WORDS[s.id])) { const [x, y, ax, ay] = at(); says[s.id + k].style.cssText = `left:${x.toFixed()}px;top:${y.toFixed()}px;transform:translate(${-100 * ax}%,${-100 * ay}%);text-align:${ax === 1 ? 'right' : ax ? 'center' : 'left'}`; } const g = gates()[Math.min(gate, 1)]; press.style.left = g + 'px'; press.style.top = mid() + 'px'; };
+  const draw = ms => {
+    const shape = SHAPE[id()], d = DOT[id()];
+    for (let k = 0; k < LINES; k++) { const e = calm ? 1 : soft((ms - began - k * 45) / 1300); const pen = id() === 'write' && e > .9; let s = ''; for (let i = 0; i < P; i++) { const n = (k * P + i) * 2, [x, y] = shape(k, i / (P - 1)); now[n] = mix(from[n], x, e); now[n + 1] = mix(from[n + 1], y, e); s += (!i || pen && !ink[k][i] ? 'M' : 'L') + now[n].toFixed(1) + ' ' + now[n + 1].toFixed(1); } paths[k].setAttribute('d', s); }
+    const e = calm ? 1 : soft((ms - began - 150) / 1300);
+    dots.forEach((c, i) => { const [x, y, r, o, off] = d(i), f = dotFrom[i], v = dot[i] = [mix(f[0], x, e), mix(f[1], y, e), mix(f[2], r, e), mix(f[3], o, e)]; c.setAttribute('cx', v[0].toFixed(1)); c.setAttribute('cy', v[1].toFixed(1)); c.setAttribute('r', Math.max(0, v[2]).toFixed(1)); c.style.opacity = v[3].toFixed(2); c.classList.toggle('off', !!off && e > .5); });
+    // from the person to the name
+    const near = id() === 'choose' ? clamp(3 * e - 2) : 0, r = round(); lead.setAttribute('d', small ? `M${X(.5)} ${H * .5 + 14}v${Math.max(0, r * 1.12 - 14) * near}` : `M${X(.5) + 16} ${H * .5}h${(r * 1.62 - 28) * near}`); lead.style.opacity = near;
+    // each gate is two halves that slide apart
+    const come = id() === 'send' ? e : 0; gates().forEach((x, g) => { const gone = soft((open - g) * 1.6), h = H * .36; [-1, 1].forEach((side, n) => { bars[g * 2 + n].setAttribute('d', `M${x} ${mid() + side * mix(2, h - 14, gone)}V${mid() + side * h}`); bars[g * 2 + n].style.opacity = come; }); });
+  };
+  const frame = ms => {
+    ask = 0; const past = Math.min(60, ms - last || 16) / 1000, moves = auto || ms - began < 3500 || ms - touched < 3500; last = ms;
+    pace += ((moves ? 1 : 0) - pace) * Math.min(1, past * 2.5); t += past * pace;
+    open = calm ? gate : Math.min(gate, open + past / 1.3);
+    if (auto && !shut()) { stay += past * 1000; rail[step].style.setProperty('--done', `${100 * clamp(stay / LONG)}%`); if (stay > LONG) { if (step < S.length - 1) go(step + 1); else { auto = false; words(); } } }
+    draw(ms); if (seen && !document.hidden && (auto || moves || pace > .02) && !(calm && !auto)) run();
+  };
+  const run = () => { if (!ask) ask = requestAnimationFrame(frame); };
+  // the next shape starts from where every line is now
+  const go = n => { step = n; from.set(now); dotFrom = dot.map(v => [...v]); began = performance.now(); last = began; stay = 0; gate = 0; open = 0; lines.classList.toggle('sea', id() === 'find'); paths.forEach((p, k) => { p.dataset.c = LIGHT[id()](k); }); words(); place(); run(); };
+  press.addEventListener('click', () => { gate++; touched = last = performance.now(); stay = 0; words(); place(); run(); if (gate < 2) press.focus({preventScroll: true}); else rail[step].focus({preventScroll: true}); });
+  play.addEventListener('click', () => { if (auto) { auto = false; words(); } else { auto = true; box.dataset.open = 'yes'; if (step === S.length - 1) go(0); else { stay = 0; words(); last = performance.now(); run(); } } });
+  const size = () => { if (box.clientWidth === W && box.clientHeight === H) return; W = box.clientWidth; H = box.clientHeight; small = W < 1080; wide = Math.min(W - 40, parseInt(getComputedStyle(document.documentElement).getPropertyValue('--wide')) - 40 || 1200); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); spell(); place(); began = -1e9; draw(performance.now()); };
+  size(); addEventListener('resize', size); lines.classList.add('sea'); go(0); began = -1e9; draw(performance.now());
+  // it starts by itself once, when somebody sees it, and never for people who asked their computer for less motion
+  let first = !calm;
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && first && e.intersectionRatio > .5) { first = false; auto = true; words(); } if (seen) { last = performance.now(); run(); } }, {threshold: [0, .55]}).observe(box);
+  document.addEventListener('visibilitychange', () => { last = performance.now(); if (seen) run(); });
+}
+// the number is the step of the drawing. Every line says who does what
+const CREW = {
+  find: [['Searcher', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['Scout', 'It asks Claude where to look, one region, topic and group of sectors at a time. Then the engine opens each page itself. A find counts only when the page names the company and holds the exact words. It also looks up the size, website and sector of new companies.'], ['Matcher', 'It decides which company it is, joins the same news from two places and adds companies we did not have.'], ['AI Reader', 'It helps with unclear headlines. It must copy the exact words from the text, or its answer is thrown away.'], ['Checker', `It opens the links, up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], ['Points', 'Fresh and strong signals go to the top. Old ones sink by themselves.']],
+  choose: [['Guard', 'Once a day it looks for running campaigns, answers, people we wrote to in the last 90 days' + (D.looked === 'lemlist' ? '' : ', clients and open deals') + '. It only reads.' + (D.looked === 'lemlist' ? ' Clients and open deals are the ones we knew on 29 December 2026.' : '') + ' Without a check in the last 7 days no company is Ready.'], ['Closer', 'It takes the strongest reason, looks for the right job title among our contacts and writes one line per company. Clients, open deals and people we wrote to lately are kept apart.'], ['Approver', 'It approves the best people at companies that are Ready, 35 a week at most for email. Skip or Later by a person always wins.']],
+  write: [['Writer', 'It writes with AI: five emails, a LinkedIn message and a call line for each approved person. Rules check every text, then a second look compares each sentence with the source. What is not proven goes to you.']],
+  send: [['lemlist', 'It adds people to the campaign of their signal after your click, and reads every few hours what happened to them. It never starts, stops or changes a campaign.']],
+  talk: [['Replier', 'It drafts a reply when you ask for one. It goes out only when you press Send now under the finished email.']]};
+$('work').append(...D.steps.map(s => el('li', {}, el('b', {}, s.name), el('dl', {}, ...CREW[s.id].flatMap(([who, what]) => [el('dt', {}, who), el('dd', {}, what)])))));
 $('kinds').append(...D.kinds.map(k => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, k.signals.slice(0, 5).join(', ')), el('td', {'data-l': 'Ask'}, k.ask))));
 }
 </script>
