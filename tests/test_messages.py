@@ -353,6 +353,12 @@ class Campaigns(Base):
         v = self.view(); self.assertEqual(([c["id"] for c in v["campaigns"]], self.r["people in campaigns"]), (["run", "end"], 4))
         self.assertEqual({k: v["campaigns"][0][k] for k in ("people", "sent", "mails", "opened", "answered", "stopped", "bounced")}, {"people": 3, "sent": 2, "mails": 3, "opened": 1, "answered": 1, "stopped": 1, "bounced": 0})
 
+    def test_one_box_goes_and_the_others_stay(self):
+        self.d.execute("delete from messages")
+        for n, kind in enumerate(("system", "hands", "join")): self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values ('A1', ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"P{n}", kind, lemlist.WAITS))
+        self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "modernise"}, DAY)[0], "")
+        self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["join", "system"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "modernise"}, DAY)[0])
+
     def test_the_log_shows_counts_and_no_people(self):
         t = dashboard.totals(self.d); self.assertEqual((t[0][0], t[0][1]["people"], t[0][1]["answered"]), ("run (running)", 3, 1)); self.assertNotIn("Anna", str(t))
 
@@ -419,6 +425,39 @@ class Answering(Base):
 
     def test_never_again_stays(self):
         desk.act(self.d, {"do": "talk", "account": "A1", "state": "Never again"}, DAY); self.go(said("a1", "What exactly do you offer to banks?")); self.assertEqual(self.state()[0], "Never again")
+
+
+def mail(i, kind, text, at="2026-12-28T09:00:00.000Z"): return {"_id": i, "type": kind, "createdAt": at, "subject": "Re: Core", "message": text}
+
+
+class Conversation(Base):
+    """lemlist's list of answers holds only the first line. The whole conversation comes from its inbox."""
+    def go(self, thread, *replies, today=DAY):
+        api = Fake(emailsReplied=[{**r, "contactId": "ctc_1"} for r in replies or [said("a1", "Hi,")]], **{"inbox/ctc_1": thread if isinstance(thread, Exception) else {"data": thread}}); return lemlist.run(self.d, today, api, {})
+    def reply(self, i="a1"): return dict(self.d.execute("select * from replies where id = ?", (i,)).fetchone())
+
+    def test_a_stop_below_the_greeting_is_found(self):
+        self.go([mail("a1", "emailsReplied", "<div>Hi,</div><div><br></div><div>We plan nothing here. Kindly take me off your list.</div><div class='gmail_quote'>On Mon Pat wrote: rates?</div>"), mail("u1", "emailsSent", "<p>Hi Anna,</p><p>One question.</p><p>Best,</p><p>Pat, unsubscribe here</p>", "2026-12-27T09:00:00.000Z"), mail("o1", "emailsOpened", "")])
+        r = self.reply(); self.assertEqual((r["kind"], r["text"], r["state"]), ("stop", "Hi,\n\nWe plan nothing here. Kindly take me off your list.", "open"))
+        self.assertIn(("email", "c1@northmoor.example"), {tuple(x) for x in self.d.execute("select kind, value from blocks")})
+        t = dashboard.view("conversations", dashboard.collect(self.d, DAY, {}), {})["replies"][0]["thread"]; self.assertEqual([(m["side"], m["text"]) for m in t], [("us", "Hi Anna,\n\nOne question."), ("them", r["text"])])
+
+    def test_an_answer_given_in_lemlist_closes_it_and_a_new_one_opens_again(self):
+        first, ours = mail("a1", "emailsReplied", "What exactly do you offer to banks?"), mail("u1", "emailsSent", "Hi Anna, this.", "2026-12-28T10:00:00.000Z")
+        self.go([first]); self.assertEqual((self.reply()["state"], self.reply()["kind"]), ("open", "question")); self.go([first, ours]); self.assertEqual((self.reply()["state"], self.reply()["note"]), ("done", "Answered in lemlist"))
+        self.go([first, ours, mail("a2", "emailsReplied", "Thanks, we are not interested.", "2026-12-28T11:00:00.000Z")], said("a1", "What"), said("a2", "Thanks,", createdAt="2026-12-28T11:00:00.000Z")); self.assertEqual((self.reply("a2")["state"], self.reply("a2")["kind"], self.reply()["state"]), ("open", "no", "done"))
+        self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "Resting")
+
+    def test_what_pat_chose_stays_and_a_conversation_that_cannot_be_read_stops_nothing(self):
+        self.assertEqual(self.go(RuntimeError("answered 500"))["conversations not read"], 1); self.assertEqual(self.reply()["kind"], "read")
+        desk.act(self.d, {"do": "reply", "id": "a1", "kind": "later"}, DAY); self.go([mail("a1", "emailsReplied", "Please remove me")]); self.assertEqual(self.reply()["kind"], "later")
+
+    def test_an_older_answer_does_not_undo_a_later_one(self):
+        old, new = mail("a1", "emailsReplied", "What exactly do you offer to banks?", "2026-11-20T09:00:00.000Z"), mail("a2", "emailsReplied", "Not interested, thanks.", "2026-12-28T09:00:00.000Z")
+        self.go([old, new], said("a2", "Hi,")); self.go([old, new], said("a1", "Hi,", createdAt="2026-11-20T09:00:00.000Z"), said("a2", "Hi,")); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "Resting")
+
+    def test_the_legal_lines_below_the_name_do_not_count(self):
+        t = talks.letter("<p>We don&#8217;t outsource.</p><p>Best regards</p><p>Bo</p><p>If this reached you by mistake, do not contact us</p>"); self.assertEqual(talks.sort(talks.body(t), True), "covered")
 
 
 class Meeting(Base):

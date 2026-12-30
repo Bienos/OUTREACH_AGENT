@@ -40,6 +40,18 @@ def read(text: str) -> dict:
     return out
 
 
+def save(db, a: str, found: dict) -> None:
+    """found: {field: (value, the words that prove it, link)}. What we know decides again if the company fits."""
+    with db:
+        for field, (value, words, link) in found.items():
+            db.execute(f"update accounts set {field} = ? where id = ?", (value, a))              # field comes from read(), never from outside
+            db.execute("insert into facts(account_id, field, value, words, link) values (?,?,?,?,?) on conflict (account_id, field) do update set value = excluded.value, words = excluded.words, link = excluded.link, at = current_timestamp", (a, field, str(value), words[:400], link))
+        row = dict(db.execute("select * from accounts where id = ?", (a,)).fetchone())
+        for s in db.execute("select s.id, s.signal, f.company_country from signals s left join finds f on f.id = s.find_id where s.account_id = ? and s.source_id is not null", (a,)).fetchall():
+            fits, why = enrich.target(row, score.kind({"short": s["signal"]})[1], s["company_country"] or "")
+            db.execute("update signals set fits = ?, fits_why = ? where id = ?", (fits, why, s["id"]))
+
+
 def run(db) -> dict:
     """Fills only empty fields of companies that the Searcher found. A value from the lead database is never touched."""
     n, best = {"companies": 0}, {}
@@ -55,14 +67,8 @@ def run(db) -> dict:
     for a, found in best.items():
         if not found:
             continue
-        with db:
-            for field, (value, words, link) in found.items():
-                n[field] = n.get(field, 0) + 1
-                db.execute(f"update accounts set {field} = ? where id = ?", (value, a))              # field comes from read(), never from outside
-                db.execute("insert into facts(account_id, field, value, words, link) values (?,?,?,?,?) on conflict (account_id, field) do update set value = excluded.value, words = excluded.words, link = excluded.link, at = current_timestamp", (a, field, str(value), words[:400], link))
-            row = dict(db.execute("select * from accounts where id = ?", (a,)).fetchone())
-            for s in db.execute("select s.id, s.signal, f.company_country from signals s left join finds f on f.id = s.find_id where s.account_id = ? and s.source_id is not null", (a,)).fetchall():
-                fits, why = enrich.target(row, score.kind({"short": s["signal"]})[1], s["company_country"] or "")
-                db.execute("update signals set fits = ?, fits_why = ? where id = ?", (fits, why, s["id"]))
+        for field in found:
+            n[field] = n.get(field, 0) + 1
+        save(db, a, found)
         n["companies"] += 1
     return n

@@ -118,7 +118,9 @@ class Matcher:
                 hits, state = self.companies(f)
                 if f["note"] == AI:
                     hits = [(a, "Named by the AI Reader" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, how, sure in hits]
-                if f["note"] in (inbox.FOUND, inbox.WAIT):                                               # AI again. 'check' and this wording stay until a person says Right
+                if f["note"] == inbox.PROVEN:                                                            # the engine has opened the page itself, so only the match can be in doubt
+                    hits = [(a, inbox.PROVEN if sure != "check" else how, sure) for a, how, sure in hits]
+                if f["note"] in (inbox.FOUND, inbox.WAIT):                                               # AI again. This wording stays until the engine has found the proof, or a person says Right
                     hits = [(a, inbox.WAIT, "check") if f["note"] == inbox.WAIT else (a, "Found by the AI search" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, _, sure in hits]
                 for a, how, sure in hits:
                     r = self.save(f, a, how, sure, bool(f["account_id"]))

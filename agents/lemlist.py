@@ -120,22 +120,77 @@ def took(db, account: str, reply: dict, today: dt.date) -> None:
         talks.put(db, account, k["state"], today, k["name"], days=k["days"], who=reply.get("who", "rules"))
 
 
+def conversation(api, contact: str) -> list[dict]:
+    """Every message with one person, both sides, oldest first. Only reads, and marks nothing as read in lemlist."""
+    out, seen = [], set()
+    while True:
+        a = api.get(f"inbox/{contact}", limit=100, skip=len(out))
+        a = a.get("data", []) if isinstance(a, dict) else a
+        new = [x for x in a if x.get("_id") and x["_id"] not in seen]
+        seen |= {x["_id"] for x in new}
+        out += new
+        if len(a) < 100 or not new:
+            break
+    mails = []
+    for x in out:
+        kind = x.get("type") or ""
+        side = "them" if kind in ANSWERS else "us" if kind.endswith("Sent") else ""       # opened, clicked and the like are no messages
+        if side and x.get("createdAt"):
+            mails.append({"id": x["_id"], "side": side, "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "at": x["createdAt"][:19].replace("T", " "), "subject": (x.get("subject") or "")[:300], "text": (talks.body if side == "us" else str)(talks.letter(x.get("message") or x.get("text") or ""))[:20000]})
+    return sorted(mails, key=lambda m: m["at"])
+
+
+def read_whole(db, api, contacts: dict[str, set], today: dt.date) -> dict:
+    """contacts: {contact in lemlist: its answers}. Saves the conversations, sorts each answer by all of its words, and closes those that somebody answered in lemlist. What Pat chose stays."""
+    n = collections.Counter()
+    for contact, ids in contacts.items():
+        try:
+            mails = conversation(api, contact)
+        except (RuntimeError, AttributeError, KeyError, requests.RequestException):
+            n["conversations not read"] += 1
+            continue
+        if not mails:
+            continue
+        with db:
+            db.executemany("insert into mails(id, contact_id, side, way, at, subject, text) values (?,?,?,?,?,?,?) on conflict (id) do update set contact_id = excluded.contact_id, text = excluded.text, subject = excluded.subject", [(m["id"], contact, m["side"], m["way"], m["at"], m["subject"], m["text"]) for m in mails])
+            ours = max((m["at"] for m in mails if m["side"] == "us"), default="")
+            newest = max((m["at"] for m in mails if m["side"] == "them"), default="")
+            for r in [dict(x) for x in db.execute(f"select * from replies where id in ({','.join('?' * len(ids))}) order by at", sorted(ids))]:
+                m = next((m for m in mails if m["id"] == r["id"]), None) or next((m for m in mails if m["side"] == "them" and m["at"] == r["at"]), None)
+                if m and m["text"] and r["kind_by"] == "rules" and m["text"] != r["text"]:
+                    kind = talks.sort(talks.body(m["text"]), True)
+                    db.execute("update replies set text = ?, kind = ? where id = ?", (m["text"], kind, r["id"]))
+                    if kind != r["kind"] and (kind == "stop" or r["at"] >= newest):      # an older answer must not undo what they said later, but a stop always counts
+                        took(db, r["account_id"], {**r, "kind": kind}, dt.date.fromisoformat(r["at"][:10]))
+                        n["sorted again"] += 1
+                if r["state"] == "open" and (ours > r["at"] or r["at"] < newest):
+                    db.execute("update replies set state = 'done', note = case when note = '' then ? else note end where id = ?", ("Answered in lemlist" if ours > r["at"] else "They wrote again later", r["id"]))
+                    n["answered in lemlist"] += ours > r["at"]
+        n["conversations read"] += 1
+    return dict(n)
+
+
 def answers(db, api, today: dt.date) -> dict:
     since, n = (today - dt.timedelta(days=CFG["reply_days"])).isoformat() + "T00:00:00Z", collections.Counter()
     known, find = {r[0] for r in db.execute("select id from replies")}, guard.Finder(db)
-    new = [(x, way) for t, way in ANSWERS.items() for x in _all(api, "activities", type=t, minDate=since) if x["_id"] not in known and not x.get("bot")]
-    for x, way in sorted(new, key=lambda p: p[0]["createdAt"]):
+    every = [(x, way) for t, way in ANSWERS.items() for x in _all(api, "activities", type=t, minDate=since) if not x.get("bot")]
+    for x, way in sorted((p for p in every if p[0]["_id"] not in known), key=lambda p: p[0]["createdAt"]):
         v = (x.get("lead") or {}).get("variables") or {}
         mail, link, preview = (x.get("leadEmail") or v.get("email") or "").lower(), v.get("linkedinUrl") or "", x.get("messagePreview") or x.get("text") or ""
         ids = sorted(find.find(x.get("leadCompanyName") or v.get("companyName") or "", v.get("companyDomain") or "", mail, link))
-        r = {"kind": talks.sort(preview), "email": mail, "linkedin": link}
+        r, at = {"kind": talks.sort(preview), "email": mail, "linkedin": link}, x["createdAt"][:19].replace("T", " ")
         n["answers"] += 1
         with db:
             db.execute("insert into replies(id, account_id, first, last, email, linkedin, company, campaign, channel, at, preview, kind) values (?,?,?,?,?,?,?,?,?,?,?,?)",
-                       (x["_id"], ids[0] if ids else "", x.get("leadFirstName") or v.get("firstName") or "", x.get("leadLastName") or v.get("lastName") or "", mail, link, x.get("leadCompanyName") or v.get("companyName") or "", x.get("campaignName") or x.get("name") or "", way, x["createdAt"][:19].replace("T", " "), preview[:2000], r["kind"]))
+                       (x["_id"], ids[0] if ids else "", x.get("leadFirstName") or v.get("firstName") or "", x.get("leadLastName") or v.get("lastName") or "", mail, link, x.get("leadCompanyName") or v.get("companyName") or "", x.get("campaignName") or x.get("name") or "", way, at, preview[:2000], r["kind"]))
             for a in ids or [""]:                                                      # when in doubt all of them, a wrong pause costs less than a wrong message
-                took(db, a, r, today)
-    return dict(n)
+                if r["kind"] == "stop" or not a or not db.execute("select 1 from replies where account_id = ? and at > ?", (a, at)).fetchone():
+                    took(db, a, r, dt.date.fromisoformat(at[:10]))
+    contacts = collections.defaultdict(set)
+    for x, _ in every:
+        if x.get("contactId"):
+            contacts[x["contactId"]].add(x["_id"])
+    return {**n, **read_whole(db, api, contacts, today)}
 
 
 def mailboxes(c: dict) -> set[str]:

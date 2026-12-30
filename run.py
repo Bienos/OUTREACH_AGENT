@@ -19,7 +19,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
+from agents import approver, checker, closer, crm, guard, inbox, lemlist, matcher, reader_ai, scout, searcher, store, writer
 from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -39,7 +39,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "match", "check", "guard", "close", "lemlist", "write", "log", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -60,16 +60,22 @@ if __name__ == "__main__":
         print("Searcher starts", flush=True)
         print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
         print("Sources ", searcher.line(db), flush=True)
-    if what in ("match", "once"):
+    if what in ("scout", "once"):
+        print("Scout   ", scout.run(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
+    if what in ("match", "scout", "once"):
         print("Matcher ", matcher.Matcher(db).run())
         r = reader_ai.run(db, limit=int(os.environ.get("READER_LIMIT", 200)))
         print("Reader  ", r)
         if r.get("sent back to the Matcher"):
             print("Matcher ", matcher.Matcher(db).run())
+    if what in ("check", "scout", "once"):
+        print("Proof   ", inbox.confirm(db), flush=True)
     if what in ("check", "once"):
         print("Checker ", checker.run(db), flush=True)
     if what in ("match", "check", "once"):
         print("Facts   ", facts.run(db), flush=True)
+    if what in ("scout", "once"):
+        print("Look-up ", scout.fill(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
     if what in ("guard", "once"):
         print("Guard   ", guard.run(db, force=what == "guard"), flush=True)
     if what == "people":

@@ -3,6 +3,8 @@
 #rows .row{grid-template-columns:48px minmax(0,3fr) minmax(0,3fr) minmax(0,6fr) 136px 170px}.pt2{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--navy) var(--p),var(--grey-light) 0);font:900 15px/1 var(--display);color:var(--navy)}.pt2 span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--white)}
 .full{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:10px 40px;padding-top:10px}.full p{max-width:none}.full .txt{max-height:300px;overflow:auto;background:var(--blue-tint);padding:14px 18px;color:var(--navy);overflow-wrap:anywhere}.full dl{margin:0}.full dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:10px}.full dd{margin:0}
 @media(max-width:1000px){.full{grid-template-columns:minmax(0,1fr)}}
+#list>.in>#filters:not([method]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){#list>.in>#filters:not([method]){grid-template-columns:repeat(2,minmax(0,1fr))}#filters label:last-of-type,#filters label[for=q]{grid-column:1/-1}}
 </style>
 <section id="list"><div class="in">
   <nav class="gtabs" id="groups" aria-label="Kind of reason"></nav>
@@ -26,6 +28,7 @@ const T = D.total, L = D.list, C = D.choices, G = D.tabs.find(g => g.id === D.ta
 head(`${fmt(T.all)} reasons to talk to somebody`, `${fmt(T.fits)} are at companies that fit us. You start with those who change a system or look for outside help. Press a name to read the text.`);
 $('groups').append(...D.tabs.map(g => el('a', {href: '/signals?group=' + g.id, title: g.say, ...(g.id === D.tab ? {'aria-current': 'page'} : {})}, el('b', {}, fmt(g.n)), g.name)));
 $('say').textContent = G.say + ' Points go up to 50: the kind of signal, its age and its proof.';
+const BY = {search: 'AI web search', sources: 'Our sources', sheet: 'Your sheet'};
 $('filters').append(el('input', {type: 'hidden', name: 'group', value: D.tab}));
 search('filters', 'Company or words');
 choose('filters', 'fits', 'Fits us', 'All', C.fits, v => FITS[v]);
@@ -33,6 +36,7 @@ choose('filters', 'reason', 'Reason', 'All', C.reason, v => D.names[v] || v);
 choose('filters', 'signal', 'Signal', 'All', C.signal);
 choose('filters', 'country', 'Country', 'All', C.country);
 choose('filters', 'trust', 'Can we trust it', 'All', C.trust, v => TRUST[v]);
+choose('filters', 'by', 'Found by', 'All', C.by, v => BY[v]);
 choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Newest first');
 $('count').append(L.found ? `${fmt(L.found)} of ${fmt(G.n)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => !['page', 'sort', 'group'].includes(k)) ? [el('a', {href: '/signals?group=' + D.tab}, 'Clear all filters')] : []));
 const site = w => link(/^https?:/.test(w) ? w : 'https://' + w, w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));

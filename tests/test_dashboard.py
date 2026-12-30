@@ -75,9 +75,9 @@ class Page(unittest.TestCase):
         d = dashboard.collect(self.d, DAY, {})
         d["lines"] = [{"account_id": a, "state": s, "person": {"contact_id": "C" + a}} for a, s in (("1", "Ready"), ("2", "Ready"), ("3", "Wait"))]
         d["decided"] = {"1": {"account_id": "1", "person": "C1", "decision": "approve", "note": ""}}
-        d["messages"], d["replies"], d["talks"] = [{"state": "draft"}, {"state": "approved"}], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False}]
+        d["messages"], d["replies"], d["talks"] = [{"state": "draft"}, {"state": "approved", "route": "email", "waits": True}], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False}]
         n = dashboard.view("overview", d, {})["count"]
-        self.assertEqual((n["choose"], n["write"], n["talk"], n["due"], n["learn"]), (1, 1, 1, 1, 0))
+        self.assertEqual((n["choose"], n["write"], n["talk"], n["due"], n["send"]), (1, 1, 1, 1, 1))
 
     def test_the_plan_reads_each_source_once_and_keeps_the_batch_size(self):
         now = dt.datetime(2026, 12, 29, 12, 30)

@@ -73,6 +73,9 @@ create table if not exists messages (
 create table if not exists replies (
   id text primary key, account_id text not null default '', first text not null default '', last text not null default '', email text not null default '', linkedin text not null default '', company text not null default '', campaign text not null default '', channel text not null default '',
   at text not null, preview text not null default '', text text not null default '', kind text not null default 'read', kind_by text not null default 'rules', state text not null default 'open', note text not null default '');   -- state: open | done
+-- the whole conversation with everyone who answered, both sides, as it stands in lemlist. id: the same as in 'replies' when it is an answer. side: them | us
+create table if not exists mails (id text primary key, contact_id text not null, side text not null, way text not null default 'Email', at text not null, subject text not null default '', text text not null default '');
+create index if not exists mails_contact on mails(contact_id, at);
 -- one state and one next date per company we are in touch with
 create table if not exists talks (account_id text primary key references accounts(id), state text not null, next_at text not null default '', why text not null default '', by_who text not null default 'rules', at text not null default current_timestamp);
 create table if not exists meetings (

@@ -29,5 +29,6 @@
   "days": 30,
   "min_sent": 50,
   "stop_at": {"bounced": 2, "stopped": 2},
-  "reply_days": 14
+  "about_reply_days": "Answers of the last days are read again in every run, with the whole conversation.",
+  "reply_days": 60
 }
