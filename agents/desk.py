@@ -56,10 +56,13 @@ def again(db, f, today) -> str:
 
 
 def push(db, f, today) -> str:
-    """The last click: one person, or everyone who waits, may go into lemlist with the next run."""
-    one = "" if f.get("all") else " and id = ?"
+    """The last click: one person, one campaign box, or everyone who waits, may go into lemlist with the next run."""
+    box = lemlist.CFG["campaigns"].get(f.get("box", ""), {}).get("kinds", [])
+    if f.get("box") and not box:
+        return "This box does not exist."
+    one, what = (f" and kind in ({','.join('?' * len(box))})", box) if box else ("", []) if f.get("all") else (" and id = ?", [(_message(db, f) or {}).get("id", 0)])
     with db:
-        n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *([] if f.get("all") else [(_message(db, f) or {}).get("id", 0)]))).rowcount
+        n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).rowcount
     return "" if n else "Nobody is waiting for this step here."
 
 

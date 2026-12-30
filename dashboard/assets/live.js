@@ -4,7 +4,7 @@
   if (!box) return;
   let touched = false, wait = 0;
   const fmt = n => n.toLocaleString('en-GB'), clock = s => { const d = new Date(s.replace(' ', 'T').slice(0, 19) + 'Z'); return isNaN(d) ? '' : (Date.now() - d > 72e6 ? d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + ', ' : '') + d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); };
-  const marks = c => { for (const [id, n] of Object.entries({find: c.find, choose: c.auto ? 0 : c.choose, write: c.write, talk: (c.talk || 0) + (c.due || 0)})) { const a = document.querySelector(`.path [data-step="${id}"]`); if (!a) continue; let b = a.querySelector('em'); if (!n) { if (b) b.remove(); continue; } if (!b) a.append(b = document.createElement('em')); b.textContent = n > 99 ? '99+' : n; b.title = `${fmt(n)} new or waiting`; } };
+  const marks = c => { for (const [id, n] of Object.entries({find: c.find, choose: c.auto ? 0 : c.choose, write: c.write, send: c.send, talk: (c.talk || 0) + (c.due || 0)})) { const a = document.querySelector(`.path [data-step="${id}"]`); if (!a) continue; let b = a.querySelector('em'); if (!n) { if (b) b.remove(); continue; } if (!b) a.append(b = document.createElement('em')); b.textContent = n > 99 ? '99+' : n; b.title = `${fmt(n)} new or waiting`; } };
   const say = (words, tone) => { box.className = 'live ' + tone; box.textContent = words; };
   // somebody is in the middle of something: never take the page away from them
   const busy = () => touched || document.querySelector('[data-open="yes"], dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');

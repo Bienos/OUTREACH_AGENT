@@ -1,5 +1,6 @@
 """What happens after the first message: which kind of answer it was, the state of the company with its next date, the ready answers and the page for a meeting. Rules only, no AI, and nothing is sent."""
 import datetime as dt
+import html
 import json
 import pathlib
 import re
@@ -20,6 +21,33 @@ def own_words(text: str) -> str:
             break
         out.append(line)
     return "\n".join(out).strip()
+
+
+BREAK = re.compile(r"<(?:br|/p|/div|/li|/tr|/h[1-6])\b[^>]*>", re.I)
+OLD = re.compile(r"""<blockquote\b|<div[^>]*class\s*=\s*["'][^"']*(?:gmail_quote|moz-cite|yahoo_quoted)|<div[^>]*id\s*=\s*["'](?:appendonsend|divRplyFwdMsg|mail-editor-reference)""", re.I)
+BYE = re.compile(r"^\W*((best|kind|warm|many|with)?\s*(regards|wishes)|best|cheers|sincerely|br|thanks( and regards)?|mit freundlichen|viele grüße|freundliche grüsse|pozdrawiam|z poważaniem|med vänlig|vänliga|med venlig|venlig hilsen|mvh|vennlig hilsen|ystävällisin)\b.{0,30}$", re.I)
+
+
+def letter(page: str) -> str:
+    """An email as lemlist keeps it, a page in HTML -> only what this person wrote, line by line, without the messages below it."""
+    t = page or ""
+    if re.search(r"<\w+[^>]*>", t):
+        t = re.sub(r"<!--.*?-->|<(style|script|head|title)\b.*?</\1>", " ", t, flags=re.S | re.I)
+        cut = OLD.search(t)
+        t = t[:cut.start()] if cut and re.sub(r"<[^>]+>|&nbsp;|\s", "", t[:cut.start()]) else t
+        t = html.unescape(re.sub(r"<[^>]+>", "", BREAK.sub("\n", re.sub(r"</p>", "\n</p>" if "MsoNormal" not in page else "</p>", re.sub(r"\s+", " ", t), flags=re.I))))
+    lines = [re.sub(r"[ \t\xa0\u200b\ufeff]+", " ", x).strip() for x in t.replace("\r", "").split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", own_words("\n".join(lines))).strip()
+
+
+def body(text: str) -> str:
+    """The answer without the name, the address and the legal lines below it. They hold words like 'please contact'."""
+    out = []
+    for line in text.splitlines():
+        if out and BYE.match(line):
+            break
+        out.append(line)
+    return "\n".join(out).strip() or text
 
 
 def sort(text: str, whole: bool = False) -> str:
