@@ -49,6 +49,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
 - The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026.
 - The two paused 2-WAVE campaigns block nobody since 29 December 2026 (`idle` in `config/guard.json`). When one is started, it blocks its companies again after the next daily check.
+- The draft `BUYING SIGNALS | W1 | READY | 5 emails | Automatic` blocks nobody since 30 December 2026 (`idle_drafts` in `config/guard.json`). Don't start it: people from it can now get into the campaigns of the engine.
 - Compare signals and positions only after 100 companies.
 - Done: email, LinkedIn or both for each person, the page Sequences, and a file for Linked Helper.
 - Five emails and an invitation without a note: Pat chose this on 30 December 2026. The invitation goes first, the first email 2 days later. In lemlist the four drafts wait 2, 4, 6, 6 and 7 days. A draft without emails 4 and 5 gets nobody.
