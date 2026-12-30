@@ -561,6 +561,27 @@ def rows(seats: list[dict], known_: set) -> list[dict]:
     return [{**{k: s[k] for k in ("id", "name", "does", "look_for", "link")}, "people": [see(p, s) for p in s["people"]], "more": [_show(p) for p in s["more"][:MORE]], "even_more": max(0, len(s["more"]) - MORE)} for s in seats]
 
 
+def tree(rows_: list[dict]) -> dict:
+    """The same rows as a tree. One person with two roles is one card, at the first place. -> {top, middle, under, below}; below: the card that 'under' hangs on"""
+    cards, at = {}, {}
+    for r in rows_[:-1]:
+        p = r["people"][0] if r["people"] else None
+        if p and p["id"] in at:
+            cards[at[p["id"]]]["roles"].append(r)
+        else:
+            cards[r["id"]] = {"id": r["id"], "roles": [r], "person": p}
+            if p:
+                at[p["id"]] = r["id"]
+    last = rows_[-1]
+    under = [p for p in last["people"] if p["id"] not in at]
+    for p in last["people"]:
+        if p["id"] in at:
+            cards[at[p["id"]]]["roles"].append({**last, "more": [], "even_more": 0})
+    middle = [c for i, c in cards.items() if i != "budget"]
+    place = next((n for n, c in enumerate(middle) if any(r["id"] == "problem" for r in c["roles"])), None)
+    return {"top": cards["budget"], "middle": middle, "under": {"role": last, "people": under, "show": bool(under or last["more"]) or not last["people"]}, "below": "top" if place is None else str(place + 1)}
+
+
 def _person(w: dict, i: str, today: dt.date) -> dict | None:
     """The panel for one person."""
     p = next((p for p in w["everyone"] if p["id"] == i), None)
@@ -668,7 +689,7 @@ def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) ->
     slugs = sorted({profile(p) for p in shown.values()} - {""})
     asked = {r[0] for r in db.execute(f"select slug from faces where slug in ({', '.join('?' * len(slugs))})", slugs)} if slugs else set()
     table = rows(seats, asked)
-    return {**_head(w), "late": sorted({p["profile"] for r in table for p in r["people"] if p["late"]}), "first": (w["line"] and w["line"]["person"] or {}).get("contact_id", ""), "seats": [{"id": s["id"], "name": s["name"], "found": bool(s["people"])} for s in seats], "rows": table, "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
+    return {**_head(w), "late": sorted({p["profile"] for r in table for p in r["people"] if p["late"]}), "first": (w["line"] and w["line"]["person"] or {}).get("contact_id", ""), "seats": [{"id": s["id"], "name": s["name"], "found": bool(s["people"])} for s in seats], "rows": table, "tree": tree(table), "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
             "rest": {"rows": found[(n - 1) * SOMEONE:n * SOMEONE], "found": len(found), "all": len(rest), "page": n, "pages": pages, "teams": teams.most_common()}}
 
 
