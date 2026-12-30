@@ -1,4 +1,5 @@
 """The messages for one person: what the writer may know, and the rules that every text has to pass. The same rules count for the writer and for what Pat changes."""
+import collections
 import datetime as dt
 import json
 import pathlib
@@ -59,7 +60,7 @@ def way_now(db, account: str, person: str) -> str:
 
 def _fact(s: dict) -> dict:
     d = score.day(s["date"])
-    return {"kind": s["short"], "text": s["text"], "exact_words": s["words"], "more": s["body"][:1200], "reported_on": f"{d.day} {d:%B %Y}" if d else "", "link": s["link"]}
+    return {"kind": s["short"], "text": s["text"], "exact_words": s["words"], "more": s["body"][:1200], "from_profile": s["proof"] == "LinkedIn profile", "reported_on": f"{d.day} {d:%B %Y}" if d else "", "link": s["link"]}
 
 
 def case(w: dict) -> dict | None:
@@ -89,14 +90,19 @@ def words(text: str) -> int:
     return len(re.findall(r"[\w'’&/-]+", text))
 
 
-def unknown_names(text: str, known: str) -> list[str]:
+def _other_ending(name: str, have: str) -> bool:
+    """Polish changes the end of a name: Marta, Marto. Bank, Banku. Wierzbowy, Wierzbowego. The start has to stay the same."""
+    return any(len(name) - cut >= least and re.search(rf"\b{re.escape(name[:-cut])}\w{{0,3}}\b", have) for cut, least in ((1, 3), (2, 4), (3, 5)))
+
+
+def unknown_names(text: str, known: str, polish: bool = False) -> list[str]:
     """Names and numbers in a text that the facts do not hold."""
     have = plain(known)
     out = [n for n in re.findall(r"\d[\d.,]*", text) if not re.search(rf"(?<!\d){re.escape(n.rstrip('.,'))}(?!\d)", known)]
     for sentence in re.split(r"(?<=[.?!:])\s+|\n+", text):
         for w in re.findall(r"(?<=\s)[^\W\d_][\w&-]*", sentence):                     # the first word of a sentence always has a capital
             bare = plain(re.sub(r"['’]s$", "", w))
-            if w[0].isupper() and len(w) > 1 and bare not in have and not (len(bare) > 5 and bare[:-2] in have):      # Polish changes the end of a name
+            if w[0].isupper() and len(w) > 1 and bare not in have and not (len(bare) > 5 and bare[:-2] in have) and not (polish and _other_ending(bare, have)):
                 out.append(w)
     return list(dict.fromkeys(out))
 
@@ -129,10 +135,21 @@ def check(fields: dict, c: dict) -> dict:
                 look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
             if "?" not in t:
                 look.append(f"{name}: no question")
-        if strange := unknown_names(t, known):
+        if strange := unknown_names(t, known, c.get("language") == "Polish"):
             look.append(f"{name}: not in our facts: {', '.join(strange[:5])}")
     if "sigBody1" in need and "codest" not in (fields.get("sigBody1") or "").lower():
         look.append("Email 1: does not say who we are")
+    asked = collections.defaultdict(list)
+    for f in need:
+        t = (fields.get(f) or "").strip()
+        if f == "sigBody1" and t:
+            first = re.split(r"\n\s*\n", t)[0]
+            if "codest" in first.lower() or "?" in first:
+                look.append("Email 1: the first paragraph has to be about them, without a question or our name")
+        if f != "callLine":
+            for q in re.findall(r"[^.?!\n]+\?", t):
+                asked[plain(q).strip()].append(CFG["names"][f])
+    look += [f"The same question stands in {' and '.join(names)}" for names in asked.values() if len(names) > 1]
     return {"stop": stop, "look": look}
 
 

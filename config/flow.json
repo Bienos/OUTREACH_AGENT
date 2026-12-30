@@ -13,7 +13,7 @@
      "example": {"label": "A person and a question", "title": "Edda Fennimore, Chief Technology Officer", "text": "Ask: which part of the old system has to move first?", "foot": "You press Approve"}},
     {"id": "write", "name": "Write", "agents": [["writer", "Writer"]], "question": "What do we say?",
      "engine": "Writes emails, a LinkedIn note and a call line for each person you approved, and compares each sentence with the source.",
-     "you": "Read only the texts that a check marked. The clean ones are approved for you.",
+     "you": "Read only the texts that a check marked. The clean ones are approved for you and wait on Messages, Approved, for your click on Add to lemlist.",
      "pages": [["/messages", "Messages"], ["/sequences", "Sequences"]],
      "example": {"label": "A first email", "title": "Your old payment system", "text": "Hi Edda, I read that the current payment system goes by the end of next year. Which part has to move first?", "foot": "You approve the texts"}},
     {"id": "talk", "name": "Talk", "agents": [["lemlist", "lemlist"]], "question": "Who answered?",

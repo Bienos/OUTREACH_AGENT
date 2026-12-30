@@ -8,6 +8,7 @@ from engine.text import day, slug
 from . import closer, lemlist, store
 
 MAX = 3000
+WAITS = lemlist.WAITS
 
 
 def _message(db, f) -> dict | None:
@@ -52,6 +53,14 @@ def again(db, f, today) -> str:
     with db:
         db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = ? where id = ?", (f.get("note", "")[:500], m["id"]))
     return ""
+
+
+def push(db, f, today) -> str:
+    """The last click: one person, or everyone who waits, may go into lemlist with the next run."""
+    one = "" if f.get("all") else " and id = ?"
+    with db:
+        n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *([] if f.get("all") else [(_message(db, f) or {}).get("id", 0)]))).rowcount
+    return "" if n else "Nobody is waiting for this step here."
 
 
 def back(db, f, today) -> str:
@@ -171,7 +180,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:

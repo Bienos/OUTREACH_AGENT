@@ -87,6 +87,21 @@ class Writing(Base):
         self.assertIn("Long dash", bad("look", "liMessage", "One thing — is it covered?")); self.assertIn("greeting", bad("look", "sigBody1", "Hi Anna, " + GOOD["sigBody1"]))
         self.assertIn("stay empty", " ".join(message.check(GOOD, {**c, "route": "linkedin"})["stop"]))
 
+    def test_the_guidelines(self):
+        c = message.case(company._open(self.d, "A1", DAY))
+        def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
+        self.assertIn("about them", look(sigBody1="I'm Pat from The Codest. We build software.\n\n" + GOOD["sigBody1"]))
+        self.assertIn("same question", look(sigBody2=GOOD["sigBody2"].replace("Is that work already covered?", "Which system still has to move?")))
+        self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liConnect="Congratulations on the new system."))
+        self.assertIn(message.CFG["example"]["sigBody2"][:30], writer.WRITE)
+        e = {f: message.CFG["example"][f] for f in message.FIELDS}
+        self.assertEqual([x for x in message.check(e, c)["look"] if "not in our facts" not in x], [])            # the example keeps our own rules
+
+    def test_polish_endings_are_not_new_names(self):
+        have, text = "Marta Zielna Bank Wierzbowy Kasa Olszowa", "Dzwonię do Pani Marto w sprawie Banku Wierzbowego i Kasy Olszowej"
+        self.assertEqual(message.unknown_names(text, have + " Pani", True), []); self.assertIn("Marto", message.unknown_names(text, have))
+        self.assertEqual(message.unknown_names("Piszę o Klarnie i Martinie", have, True), ["Klarnie", "Martinie"])
+
     def test_a_wrong_key_stops_and_a_busy_service_waits(self):
         calls = []
         def no(*a): calls.append(1); raise writer.Refused("answered 401")
@@ -135,6 +150,22 @@ class ByItself(Base):
     def test_a_ready_person_and_clean_texts(self):
         self.assertEqual(approver.people(self.d, DAY)["people"], 1); self.assertEqual(self.choice(), ("approve", approver.MARK)); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
         self.write(); self.assertEqual(self.m()["approved_at"], ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 1); self.assertEqual(self.m()["state"], "approved")
+
+    def test_the_engine_stops_at_the_last_step_before_lemlist(self):
+        approver.people(self.d, DAY); self.write(); approver.texts(self.d, DAY); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", lemlist.WAITS))
+        env, api = {"LEMLIST_CAMPAIGNS": "modernise=cam_1"}, Fake()
+        lemlist.run(self.d, DAY, api, env); self.assertEqual((api.added, self.m()["state"]), ([], "approved"))
+        page = lambda: dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {"state": "Approved"})
+        self.assertEqual(page()["to_push"], 1)
+        self.assertEqual(self.act("push"), ""); self.assertTrue(self.act("push")); self.assertEqual(page()["to_push"], 0)
+        lemlist.run(self.d, DAY, api, env); self.assertEqual((len(api.added), self.m()["state"]), (1, "in lemlist"))
+
+    def test_all_who_wait_go_with_one_click_and_the_stop_can_be_switched_off(self):
+        approver.people(self.d, DAY); self.write(); approver.texts(self.d, DAY)
+        self.assertEqual(desk.act(self.d, {"do": "push", "all": "1"}, DAY)[0], ""); self.assertEqual(self.m()["note"], "")
+        self.d.execute("delete from messages"); self.write()
+        with mock.patch.dict(lemlist.CFG, wait_for_click=False): approver.texts(self.d, DAY)
+        self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
 
     def test_what_pat_chose_wins(self):
         for choice in ("skip", "later", ""):

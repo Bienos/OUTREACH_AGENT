@@ -16,6 +16,7 @@ from . import guard, store
 
 CFG = json.loads((store.ROOT / "config" / "lemlist.json").read_text())
 GROUP = {k: g for g, c in CFG["campaigns"].items() for k in c["kinds"]}                 # kind of signal -> campaign
+WAITS = "Ready. Press Add to lemlist."                                                  # approved by the engine: the last step before lemlist is a click
 ANSWERS = {"emailsReplied": "Email", "linkedinReplied": "LinkedIn"}
 
 
@@ -204,7 +205,7 @@ def only_waits(db, api) -> set:
 def add(db, api, campaigns: dict, today: dt.date) -> dict:
     n, shut = collections.Counter({"added": 0}), {}
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
-    todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' order by approved_at, id").fetchall()
+    todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' and note <> ? order by approved_at, id", (WAITS,)).fetchall()
     room = max(0, min(CFG["per_run"], CFG["per_week"] - week))
     if not todo or not room:
         return dict(n)

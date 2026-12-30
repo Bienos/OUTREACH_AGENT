@@ -21,6 +21,17 @@
     "AI, Data & Cloud": "Leads data and AI work. Talk about one use case from test to daily use, or one data move. Ask which process comes first.",
     "Security, Risk & Compliance": "Owns the rules the systems must meet. Talk about one change built and tested before the date. Ask if that work is staffed."
   },
+  "example": {
+    "about": "Invented company, for the tone only. The writer may not use its facts.",
+    "case": "Northmoor Pay. Reader: VP Engineering. Facts: the October results say both brands move to one ledger by summer 2027, and three backend roles on the ledger team have been open since 14 October. Left open: who moves the accounts.",
+    "sigSubject": "One ledger for both brands",
+    "sigBody1": "Northmoor's October results say both brands will run on one ledger by summer 2027. Three backend roles on that team have been open since 14 October, so I wondered how the two fit together.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work alongside your engineers while you keep hiring.\n\nWhich part of the ledger work is waiting for those roles?",
+    "sigBody2": "One part we could take is the account check. We would move a sample of accounts from one brand, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nWould that take something off their list, or is it already covered?",
+    "sigBody3": "If the ledger move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
+    "liConnect": "Hi Anna, I read about the plan to bring both Northmoor brands onto one ledger. I'd like to follow how it goes.",
+    "liMessage": "Thanks for connecting, Anna. Is your own team moving the accounts to the new ledger, or do you bring people in for that part?",
+    "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the move to one ledger, and I'd like to ask who is doing the account migration."
+  },
   "polish_in": ["Poland"],
   "proof": [],
   "about_proof": "Client names and results that may be written, each one cleared by sales leadership. Empty: the writer names no client and no result.",
@@ -33,8 +44,10 @@
   ],
   "avoid": [
     ["—", "Long dash"], ["!", "Exclamation mark"],
-    ["\\b(seamless|robust|leverage|unlock|empower|streamline|cutting-edge|innovative|world-class|top-notch|trusted partner|digital transformation|journey|guaranteed?|always)\\b", "Sales word"],
-    ["hope this finds you|came across|following up|quick question|circling back|reaching out", "Standard phrase"],
+    ["\\b(seamless|robust|leverage|unlock|empower|streamline|cutting-edge|innovative|world-class|top-notch|trusted partner|digital transformation|journey|guaranteed?|always|our solutions?|(extra|additional|our) resources)\\b", "Sales word"],
+    ["hope (this|you)|finds you|came across|following up|quick question|circling back|reaching out|touch base|companies like yours|congrat|impress", "Standard phrase"],
+    ["[\\U0001F300-\\U0001FAFF\\u2600-\\u27BF]", "Emoji"],
+    ["^re:", "“Re:” in a new subject"],
     ["\\bnot (just|only)\\b.{0,60}\\bbut\\b", "“Not just, but”"],
     ["you are struggling|you're struggling|struggling to", "A guess about their problem"]
   ],
