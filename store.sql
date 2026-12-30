@@ -85,3 +85,10 @@ create table if not exists campaign_people (
   result text not null default 'waiting', events text not null default '[]', last_at text not null default '', primary key (campaign_id, lead_id));
 -- what lemlist sent in the last days, per campaign and per mailbox. Counted again every day
 create table if not exists sending (kind text not null, value text not null, name text not null default '', status text not null default '', sent integer not null default 0, bounced integer not null default 0, stopped integer not null default 0, replied integer not null default 0, at text not null default current_timestamp, primary key (kind, value));
+
+-- what new companies say about themselves in the texts we read, with the words that prove it. Written by engine/facts.py
+create table if not exists facts (account_id text not null references accounts(id), field text not null, value text not null, words text not null default '', link text not null default '', at text not null default current_timestamp, primary key (account_id, field));
+-- which pages the Checker opened to fetch the text of a new signal. Apart from 'checks', which says if the page proves the company
+create table if not exists texts (signal_id integer primary key references signals(id), state text not null, note text not null default '', tries integer not null default 1, at text not null default current_timestamp);
+-- small things Pat writes once on the website, such as the footer of the emails
+create table if not exists settings (name text primary key, value text not null default '', at text not null default current_timestamp);

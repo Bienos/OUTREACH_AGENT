@@ -17,8 +17,8 @@ GOOD = {
     "sigBody2": "One part we could take is the account check. We would move a sample of accounts, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nIs that work already covered?",
     "sigBody3": "The account check could run as its own small project. We would agree the scope, the test data and the finish line with your team before anyone starts, and your engineers would review each batch.\n\nWho on your side would sign off work like that?",
     "sigBody4": "There is also the work around the move: the links from the banking system to reporting and payments. We could test those links while your team stays on the move itself.\n\nAre those links part of the same plan?",
-    "sigBody5": "If the move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
-    "liMessage": "Thanks for connecting. I'm Pat from The Codest, a software company. Is your own team moving the accounts, or do you bring people in for that part?",
+    "sigBody5": "This is my last email about the banking system. If the move is fully staffed, there is nothing you need to do.\n\nIf it isn't, who is the right person to ask?",
+    "liMessage": "Thanks for connecting. I'm Pat from The Codest, a software company. Is your own team moving the accounts?",
     "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
 USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
 

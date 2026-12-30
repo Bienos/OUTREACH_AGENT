@@ -24,17 +24,22 @@
     "about": "Invented company, for the tone only. The writer may not use its facts.",
     "case": "Northmoor Pay. Reader: VP Engineering. Facts: the October results say both brands move to one ledger by summer 2027, and three backend roles on the ledger team have been open since 14 October. Left open: who moves the accounts.",
     "sigSubject": "One ledger for both brands",
-    "sigBody1": "Northmoor's October results say both brands will run on one ledger by summer 2027. Three backend roles on that team have been open since 14 October, so I wondered how the two fit together.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work alongside your engineers while you keep hiring.\n\nWhich part of the ledger work is waiting for those roles?",
-    "sigBody2": "One part we could take is the account check. We would move a sample of accounts from one brand, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nWould that take something off their list, or is it already covered?",
+    "sigBody1": "Northmoor's October results say both brands will run on one ledger by summer 2027. Three backend roles on that team have been open since 14 October.\n\nI'm Pat from The Codest. We could take one defined part of the move, agree the scope up front, and work next to your engineers while you keep hiring.\n\nWhich part of the ledger work is waiting for those roles?",
+    "sigBody2": "One part we could take is the account check. We would move a sample of accounts from one brand, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nWho does the account check today?",
     "sigBody3": "The account check could run as its own small project. We would agree the scope, the test data and the finish line with your team before anyone starts, and your engineers would review each batch before the next one.\n\nWho on your side would sign off work like that?",
     "sigBody4": "There is also the work around the move: the links from the ledger to reporting and payments. We could test those links against the new ledger while your team stays on the move itself.\n\nAre those links part of the summer 2027 plan?",
-    "sigBody5": "If the ledger move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
-    "liMessage": "Thanks for connecting, Anna. I'm Pat from The Codest, a software company. Northmoor plans to run both brands on one ledger. Is your own team moving the accounts to the new ledger, or do you bring people in for that part?",
+    "sigBody5": "This is my last email about the ledger move. If it is fully staffed, there is nothing you need to do.\n\nIf it isn't, who is the right person to ask?",
+    "liMessage": "Thanks for connecting, Anna. I'm Pat from The Codest, a software company. Northmoor plans to run both brands on one ledger. Who is moving the accounts to the new ledger?",
     "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the move to one ledger, and I'd like to ask who is doing the account migration."
   },
   "polish_in": ["Poland"],
   "proof": [],
   "about_proof": "Client names and results that may be written, each one cleared by sales leadership. Empty: the writer names no client and no result.",
+  "about_one_ask": "Every message asks for one thing. 'double' finds two questions inside one sentence, 'second' finds another request next to the question. The booking link in the footer is not counted, so the text itself never asks for a meeting.",
+  "one_ask": {
+    "double": ",? or (is|are|do|does|did|has|have|would|should|will|can|could|who|what|which|when|how|whether|already|somebody|someone)\\b[^?]*\\?",
+    "second": "(one-word|short|quick) (reply|answer|yes|no)|\\breply (is|with|to|if)\\b|let me know|tell me (if|when|which|who|what)|happy to (talk|send|share|call|explain)|worth a (call|chat|look)|\\b(book|schedule|arrange|set up) (a|some|15|20|30)\\b|(15|20|30) minutes|\\bcalendar\\b|send you (a|an|more|the)"
+  },
   "never": [
     ["\\b(MUFG|Allegro)\\b", "This client may never be named"],
     ["https?://|www\\.", "No links in a first message"],

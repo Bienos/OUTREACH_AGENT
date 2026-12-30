@@ -198,15 +198,29 @@ def _one(v, langs=("eng",)):
     return v[0] if isinstance(v, list) and v else v or ""
 
 
+PUBLIC_BUYER = "Buyer: public body."
+WEBSITE = "Buyer website: "
+
+
+def _tender_text(n: dict, end: str) -> str:
+    """What the notice says, in one text: the closing date, the value, who buys and what they want."""
+    langs = ("eng", "deu", "swe", "dan", "nor", "nob", "fin", "pol", "fra")
+    what = list(dict.fromkeys(t for t in (plain(str(_one(n.get(k), langs))) for k in ("description-proc", "description-lot")) if t))
+    value, money, site = _one(n.get("estimated-value-proc")), _one(n.get("estimated-value-cur-proc")), str(_one(n.get("buyer-internet-address")))
+    value = f"{float(value):,.0f} {money}" if re.fullmatch(r"\d+(\.\d+)?", str(value)) and float(value) > 1 else ""
+    legal = str(_one(n.get("buyer-legal-type")))                                       # pub-undert and its kind are companies that a state or town owns, so they are not called a public body
+    return " ".join(x for x in (f"Closing date: {end}." if end else "", f"Value: {value}." if value else "", PUBLIC_BUYER if legal in ("cga", "ra", "la", "body-pl", "body-pl-cga", "body-pl-la", "body-pl-ra") else "", f"{WEBSITE}{site} ." if re.match(r"https?://[^\s]+$", site) else "", *what) if x)
+
+
 def ted(web, s):
     """EU tenders. The address is the country code."""
     since = (dt.date.today() - dt.timedelta(days=10)).strftime("%Y%m%d")
     q = f"classification-cpv IN (72000000 72200000 72210000 72220000 72230000 72240000 72250000 72260000 72262000 72263000 48000000) AND buyer-country = {s['address']} AND publication-date >= {since} AND notice-type IN (cn-standard cn-social pin-only pin-cfc-standard) SORT BY publication-date DESC"
-    data, _ = web.get("https://api.ted.europa.eu/v3/notices/search", method="POST", json={"query": q, "fields": ["publication-number", "notice-title", "buyer-name", "deadline-receipt-tender-date-lot", "publication-date", "notice-type"], "limit": 100})
+    data, _ = web.get("https://api.ted.europa.eu/v3/notices/search", method="POST", json={"query": q, "fields": ["publication-number", "notice-title", "buyer-name", "deadline-receipt-tender-date-lot", "publication-date", "notice-type", "description-proc", "description-lot", "estimated-value-proc", "estimated-value-cur-proc", "buyer-legal-type", "buyer-internet-address"], "limit": 100})
     out = []
     for n in json.loads(data)["notices"]:
         end = date(_one(n.get("deadline-receipt-tender-date-lot")))
-        x = item(n["publication-number"], _one(n.get("notice-title")), f"Closing date: {end}." if end else "", f"https://ted.europa.eu/en/notice/-/detail/{n['publication-number']}", n.get("publication-date"), str(_one(n.get("buyer-name"), ("eng", "deu", "swe", "dan", "nor", "nob", "fin", "pol", "fra"))), COUNTRY[s["address"]])
+        x = item(n["publication-number"], _one(n.get("notice-title")), _tender_text(n, end), f"https://ted.europa.eu/en/notice/-/detail/{n['publication-number']}", n.get("publication-date"), str(_one(n.get("buyer-name"), ("eng", "deu", "swe", "dan", "nor", "nob", "fin", "pol", "fra"))), COUNTRY[s["address"]])
         x["plan"] = str(n.get("notice-type", "")).startswith("pin")
         out.append(x)
     return out
@@ -234,5 +248,23 @@ def find_a_tender(web, s):
     return out
 
 
-READERS = {f.__name__: f for f in (rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender)}
+def verama(web, s):
+    """Teams and people that companies look for through the broker Ework. Its public list. A request that does not name the client can't be given to a company, so it is left out."""
+    out = []
+    for n in range(5):
+        data, _ = web.get(f"https://app.verama.com/api/public/job-requests?page={n}&size=100")
+        d = json.loads(data)
+        for j in d["content"]:
+            where, who = (j.get("locations") or [{}])[0].get("country") or "", (j.get("client") or {}).get("name") or ""
+            if not who or where not in COUNTRY.values() and where != "United Kingdom":
+                continue
+            skills = ", ".join(x["skill"]["name"] for x in j.get("skills") or [] if x.get("skill"))
+            body = f"Asked for through the broker Ework (Verama). Skills: {skills or 'not named'}. From {date(j.get('startDate')) or 'an open date'} to {date(j.get('endDate')) or 'an open date'}. Closing date: {date(j.get('lastDayOfApplications')) or 'not known'}. " + plain((j.get("legalEntityClient") or {}).get("aboutUs") or "")
+            out.append(item(j["systemId"], j["title"], body, f"https://app.verama.com/app/job-requests/{j['id']}", j.get("firstDayOfApplications") or j.get("createdDate"), who, where))
+        if d.get("last", True):
+            break
+    return out
+
+
+READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender)}
 JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "teamtailor", "personio", "recruitee", "workable"}
