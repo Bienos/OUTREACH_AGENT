@@ -126,11 +126,9 @@ def check(fields: dict, c: dict) -> dict:
         n = words(t)
         if not low <= n <= high:
             look.append(f"{name}: {n} words, it should have {low} to {high}")
-        if f == "liConnect" and len(t) > CFG["note_letters"]:
-            stop.append(f"{name}: {len(t)} letters, LinkedIn takes {CFG['note_letters']}")
         if t.count("?") > 1:
             look.append(f"{name}: more than one question")
-        if f in ("sigBody1", "sigBody2", "sigBody3"):
+        if f.startswith("sigBody"):
             if GREETING.search(t) or GOODBYE.search(t):
                 look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
             if "?" not in t:

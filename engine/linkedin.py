@@ -36,13 +36,13 @@ def queue(db) -> list[dict]:
 
 
 def file(db) -> str:
-    """The people given to Linked Helper. It finds them by profile_url. The columns that begin with cs_ are its own variables for the two texts."""
+    """The people given to Linked Helper. It finds them by profile_url. The columns that begin with cs_ are its own variables. The invitation has no note, so there is one text: the message for after they accept."""
     f = io.StringIO()
     w = csv.writer(f)
-    w.writerow(["profile_url", "cs_note", "cs_message", "name", "company"])
+    w.writerow(["profile_url", "cs_message", "name", "company"])
     plain = lambda t: "'" + t if t[:1] in "=+-@" else t                                # a name must not become a formula in Excel
     for m in queue(db):
         if m["linkedin"] == "helper":
             p = m["given"]["person"]
-            w.writerow([m["profile"], m["fields"]["liConnect"], m["fields"]["liMessage"], plain(f"{p['first']} {p['last']}".strip()), plain(m["company"])])
+            w.writerow([m["profile"], m["fields"]["liMessage"], plain(f"{p['first']} {p['last']}".strip()), plain(m["company"])])
     return f.getvalue()

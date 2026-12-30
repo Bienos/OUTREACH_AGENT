@@ -15,9 +15,10 @@ GOOD = {
     "sigSubject": "The new core banking system",
     "sigBody1": "Northmoor Bank is replacing its core banking system, and a move like that usually comes with a lot of careful checking next to the daily work.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work next to your engineers.\n\nWhich system still has to move?",
     "sigBody2": "One part we could take is the account check. We would move a sample of accounts, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nIs that work already covered?",
-    "sigBody3": "If the move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
-    "liConnect": "Hi Anna, I read about the new core banking system and would like to follow how it goes.",
-    "liMessage": "Thanks for connecting. Is your own team moving the accounts, or do you bring people in for that part?",
+    "sigBody3": "The account check could run as its own small project. We would agree the scope, the test data and the finish line with your team before anyone starts, and your engineers would review each batch.\n\nWho on your side would sign off work like that?",
+    "sigBody4": "There is also the work around the move: the links from the banking system to reporting and payments. We could test those links while your team stays on the move itself.\n\nAre those links part of the same plan?",
+    "sigBody5": "If the move is fully staffed, a one-word reply is enough and I'll stop here.\n\nIf someone else runs it, who would be the right person to ask?",
+    "liMessage": "Thanks for connecting. I'm Pat from The Codest, a software company. Is your own team moving the accounts, or do you bring people in for that part?",
     "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
 USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
 
@@ -82,7 +83,7 @@ class Writing(Base):
         def bad(kind, f, text): return " ".join(message.check({**GOOD, f: text}, c)[kind])
         self.assertIn("never be named", bad("stop", "sigBody2", GOOD["sigBody2"] + " We did it for MUFG."))
         self.assertIn("No links", bad("stop", "sigBody2", "See https://thecodest.example")); self.assertIn("Curly", bad("stop", "sigBody1", "{{firstName}}"))
-        self.assertIn("empty", bad("stop", "sigBody3", "")); self.assertIn("LinkedIn takes", bad("stop", "liConnect", "a" * 201))
+        self.assertIn("empty", bad("stop", "sigBody5", "")); self.assertIn("greeting", bad("look", "sigBody4", "Hi Anna, " + GOOD["sigBody4"]))
         self.assertIn("40", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "40 pairs"))); self.assertIn("Klarna", bad("look", "sigBody2", GOOD["sigBody2"].replace("a sample", "what Klarna holds")))
         self.assertIn("Long dash", bad("look", "liMessage", "One thing — is it covered?")); self.assertIn("greeting", bad("look", "sigBody1", "Hi Anna, " + GOOD["sigBody1"]))
         self.assertIn("stay empty", " ".join(message.check(GOOD, {**c, "route": "linkedin"})["stop"]))
@@ -92,7 +93,7 @@ class Writing(Base):
         def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
         self.assertIn("about them", look(sigBody1="I'm Pat from The Codest. We build software.\n\n" + GOOD["sigBody1"]))
         self.assertIn("same question", look(sigBody2=GOOD["sigBody2"].replace("Is that work already covered?", "Which system still has to move?")))
-        self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liConnect="Congratulations on the new system."))
+        self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liMessage="Congratulations on the new system."))
         self.assertIn(message.CFG["example"]["sigBody2"][:30], writer.WRITE)
         e = {f: message.CFG["example"][f] for f in message.FIELDS}
         self.assertEqual([x for x in message.check(e, c)["look"] if "not in our facts" not in x], [])            # the example keeps our own rules
@@ -208,7 +209,7 @@ class Fake:
     """lemlist. It has one way in, 'add', and counts it."""
     def __init__(self, status="paused", steps=None, **data):
         self.status, self.data, self.added = status, data, []
-        self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{unsubscribeUrl}}"
+        self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{sigBody4}} {{sigBody5}} {{unsubscribeUrl}}"
     def get(self, path, **k):
         x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
         if isinstance(x, Exception): raise x
@@ -260,9 +261,14 @@ class Adding(Base):
         self.assertEqual(self.go()["added"], 0); self.assertEqual(self.api.added, [])
 
     def test_not_into_a_running_campaign_or_one_without_our_fields(self):
-        for api, why in ((Fake("running"), "running"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}"), "unsubscribe")):
+        for api, why in ((Fake("running"), "running"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{unsubscribeUrl}}"), "sigBody4"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{sigBody4}}{{sigBody5}}"), "unsubscribe")):
             self.assertIn(why, self.go(api)["not adding"][0]); self.assertEqual(api.added, [])
         self.assertEqual(self.m()["state"], "approved")
+
+    def test_a_set_from_before_with_three_emails_goes_back_to_pat(self):
+        old = {k: v for k, v in GOOD.items() if k not in ("sigBody4", "sigBody5")}
+        self.d.execute("update messages set fields = ?", (json.dumps(old),)); self.go()
+        self.assertEqual((self.api.added, self.m()["state"]), ([], "needs pat")); self.assertIn("Email 4: is empty", self.m()["problems"])
 
     def test_everything_is_looked_at_once_more(self):
         self.go(Fake(**{"v2/unsubscribes/exports/variables": [{"value": "C1@northmoor.example"}]})); self.assertEqual(self.api.added, []); self.assertIn("block list", self.m()["problems"])

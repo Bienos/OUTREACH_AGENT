@@ -17,7 +17,7 @@ const L = D.list, C = D.choices, P = D.plan, SAY = {
   'One step missing': 'A good reason, but something is still open. The missing step stands in each line.', 'Ask first': 'A colleague, an open deal or a sister company. Ask before you write.', 'In lemlist': 'Already in one of the campaigns. The reason is here so that you can answer well.',
   Wait: 'Someone there got a message from us less than 90 days ago.', 'Not now': 'Too small, outside our markets, not a main sector, or already a client.'};
 const DEC = {approve: 'Approve', later: 'Later', skip: 'Skip'}, DONE = {approve: 'Approved', later: 'Later', skip: 'Skipped', none: 'Not decided'};
-const F = {sigBody1: 'Email 1', sigBody2: 'Email 2', sigBody3: 'Email 3', liConnect: 'LinkedIn invitation', liMessage: 'LinkedIn message', callLine: 'Call'};
+const F = {sigBody1: 'Email 1', sigBody2: 'Email 2', sigBody3: 'Email 3', sigBody4: 'Email 4', sigBody5: 'Email 5', liInvite: 'Invitation without a note', liMessage: 'LinkedIn message', callLine: 'Call'};
 head(D.counts.choose ? `${fmt(D.counts.choose)} ${D.counts.choose === 1 ? 'company waits' : 'companies wait'} for your decision` : 'Who to write to, and why', `Picked from ${fmt(D.contacts)} contacts. You approved ${fmt(D.approved)} so far. Press a name to see everything about the line.`);
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
 const old = D.blocks_at ? Math.floor((new Date(D.today) - new Date(D.blocks_at)) / 864e5) : 99;
