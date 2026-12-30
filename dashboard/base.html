@@ -153,6 +153,7 @@ const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag)
 const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const day = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : 'No date', short = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1].slice(0, 3)} ${s.slice(0, 4)}` : 'No date';
 const when = s => { const d = new Date(s.replace(' ', 'T') + 'Z'), p = n => String(n).padStart(2, '0'); return isNaN(d) ? ['', ''] : [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`]; };   // the reader's own time
+const stamp = s => s ? `${short(when(s)[0])}, ${when(s)[1]}` : 'Not yet';
 const chip = (tone, say) => el('span', {class: 'chip ' + tone}, say);
 const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, words) : words;
 const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};

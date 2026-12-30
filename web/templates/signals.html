@@ -43,7 +43,7 @@
     {% if s.means %}<p><b>What it means:</b> {{ s.means }}</p>{% endif %}
     {% if s.words %}<blockquote>{{ s.words }}</blockquote>{% else %}<p class="meta">No exact words saved.</p>{% endif %}
     <p class="meta">{% if s.links %}{{ "Sources:" if s.links|length > 1 else "Source:" }}{% for x in s.links %} {{ out(x.link, x.say) }}{% endfor %}{% else %}No link saved{% endif %}</p>
-    <p class="meta">{{ s.how }}{% if s.found %} Found on {{ s.found|date }}.{% endif %}</p>
+    <p class="meta">{{ s.how }} Added on {{ s.added|moment }}{% if not s.found %}, with your sheet{% endif %}.</p>
     <div class="judge" role="group" aria-label="Is this signal right?">
     {% for v, words in c.answers.items() %}
       <form method="post" action="{{ here }}/{{ s.id }}{{ query }}"><button name="answer" value="{{ '' if s.answer == v else v }}" aria-pressed="{{ 'true' if s.answer == v else 'false' }}">{{ words }}{% if s.answer == v %}. Undo{% endif %}</button></form>
