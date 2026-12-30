@@ -82,7 +82,7 @@ def show(c: dict) -> dict:
 
 
 def which(w: dict, api, wrong=()) -> tuple[dict | None, list[dict]]:
-    """-> (the company when we are sure, the ones that could be meant). Sure: the only one with our website, or the only one with exactly our name in our country and no other website.
+    """-> (the company when we are sure, the ones that could be meant). Sure: the only one with our website (empty copies do not count), or the only one with exactly our name in our country and no other website.
     wrong: what Pat said it is not. After that nothing is sure any more, and he chooses."""
     if wrong:
         sure, more = which(w, Without(api, set(wrong)))
@@ -93,8 +93,10 @@ def which(w: dict, api, wrong=()) -> tuple[dict | None, list[dict]]:
         there = [c for c in map(show, api.search("companies", {"currentCompanyWebsiteUrl": [w["website"]]}, FIRM)[0]) if c["site"] == w["website"]]
         if len(there) == 1:
             return there[0], []
-        if len(exact := [c for c in there if called(c)]) == 1:
-            return exact[0], []
+        exact = [c for c in there if called(c)]
+        real = [c for c in exact if c["many"] and c["country"]]                            # people make empty copies of a company page: our name and our website, but no country and nobody who works there
+        if len(exact) == 1 or (len(real) == 1 and not any(c["many"] or c["country"] for c in exact if c is not real[0])):
+            return (real or exact)[0], []
         if there:                                                                          # several entries with one website, such as the branches of a group
             return None, sorted(there, key=lambda c: -c["many"])[:CFG["choices"]]
     asked = {"currentCompany": list(dict.fromkeys(w["names"]))[:5]}
@@ -180,20 +182,21 @@ def proven(p: dict, w: dict, web, today: dt.date) -> dict | None:
     link, words, name = p["link"].strip(), p["exact_words"], p["name"].strip()
     if not scout.usable(link) or len(name.split()) < 2 or not p["job_title"].strip() or not all(scout.squash(x) in scout.squash(words) for x in (name, p["job_title"])):
         return None
-    state, _, text, day = checker.story(web, link, "", AI["text"], whole=True)
+    state, _, text, day = checker.story(web, link, "", AI["text"], whole=True)             # an old page may name somebody who has left
     host = domain(link)
     own = bool(w["website"]) and (host == w["website"] or host.endswith("." + w["website"]))
     day = company.day(day)
-    fresh = own or bool(day) and 0 <= (today - day).days <= AI["news_days"]
+    fresh = 0 <= (today - day).days <= AI["news_days"] if day else own                     # the page about the leaders often has no date, an old press release has one
     if state != "read" or not fresh or not scout.on_page(words, text) or not (own or any(scout.named(n, text) for n in w["names"])):
         return None
     first, last = lookup.split(name)
     return {"first": first, "last": last, "title": p["job_title"].strip()[:150], "country": "", "linkedin": "", "since": "", "source": PAGE, "link": link, "words": words.strip()[:300], "headline": "", "about": ""}
 
 
-def ask_web(w: dict, firm: dict | None, api, ask, web, today: dt.date, key_: str, bill) -> list[dict]:
-    jobs = "\n".join(f"- {w['look_for'][r]} ({ROLE[r].lower()})" for r in w["empty"])
-    said = ask(SEARCH, f"Today is {today}. The company: {w['name']}. Its website: {w['website'] or 'not known'}. Country: {w['seat'] or 'not known'}.\nThe jobs:\n{jobs}\nAt most {AI['searches']} searches and {AI['pages']} people.", FORM, key_, bill, scout.search(AI["searches"]))["people"]
+def ask_web(w: dict, firm: dict | None, api, ask, web, today: dt.date, key_: str, bill) -> tuple[list[dict], int]:
+    """-> (the people whose page proves it, how many the AI named)"""
+    jobs = "\n".join(f"- {ROLE[r]}: {', '.join(dict.fromkeys([w['look_for'][r], *CFG['titles'][r]]))}" for r in w["empty"])          # every title that can fill the role: a company without a CIO still has a CFO
+    said = ask(SEARCH, f"Today is {today}. The company: {w['name']}. Its website: {w['website'] or 'not known'}. Country: {w['seat'] or 'not known'}.\nWhat each person must do, and the job titles that count, the best first:\n{jobs}\nAt most {AI['searches']} searches and {AI['pages']} people.", FORM, key_, bill, scout.search(AI["searches"]))["people"]
     out = []
     for p in said[:AI["pages"]]:
         p = proven(p, w, web, today)
@@ -202,7 +205,7 @@ def ask_web(w: dict, firm: dict | None, api, ask, web, today: dt.date, key_: str
             same = [person(*x) for x in lookup.works_at({"results": rows}, firm["id"], firm["page"]) if key(x[0].get("full_name") or "") == key(p["first"] + p["last"])]
             p = {**same[0], "words": p["words"]} if len(same) == 1 else p
         out += [p] if p else []
-    return out
+    return out, len(said)
 
 
 # ---- the button ----
@@ -275,11 +278,20 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
         elif chosen and not firm:
             note = {"why": "That company is not on the list any more. Press Find people again."}
         else:
-            if not firm and what == "people":
-                firm, choices = which(w, api, [x for r in db.execute("select note from lookups where account_id = ? and state = 'wrong'", (account_id,)) for x in [json.loads(r[0]).get("wrong")] if x])
+            choices, named = [], 0
+            if not firm and api:
+                try:
+                    firm, choices = which(w, api, [x for r in db.execute("select note from lookups where account_id = ? and state = 'wrong'", (account_id,)) for x in [json.loads(r[0]).get("wrong")] if x])
+                except (RuntimeError, requests.RequestException):                          # the search of the web works without lemlist too
+                    if what == "people":
+                        raise
                 state, note = ("done", {}) if firm else ("choose", {"choices": choices}) if choices else ("no company", {})
             if firm or what == "web":
-                found = best(ask_lemlist(w, firm, api), w) if what == "people" else [p for p in ask_web(w, firm, api, ask, web or Web(), today, env.get("ANTHROPIC_API_KEY", "").strip(), bill) if fits(p, w)]
+                if what == "people":
+                    found = best(ask_lemlist(w, firm, api), w)
+                else:
+                    found, named = ask_web(w, firm, api, ask, web or Web(), today, env.get("ANTHROPIC_API_KEY", "").strip(), bill)
+                    found = [p for p in found if fits(p, w)]
                 new, got = save(db, w, found)
                 here = {r[0] for r in db.execute("select id from people where account_id = ? and id like 'found:%'", (w["home"],))}
                 for p in found:                                                            # the page of each person is complete at once
@@ -289,7 +301,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
                     for i in dict.fromkeys((account_id, w["home"])):
                         company.refresh(db, i, today)
                 left = company.wanted(db, account_id, today)["empty"]
-                state, note = "done", {"new": new, "profiles": got, "seen": len(found), "left": [ROLE[r] for r in left]}
+                state, note = "done", {"new": new, "profiles": got, "seen": len(found), "left": [ROLE[r] for r in left], **({"named": named} if what == "web" else {}), **({"choices": choices} if choices else {})}
     except (RuntimeError, ValueError, KeyError, IndexError, TypeError, AttributeError, requests.RequestException) as e:
         code = str(getattr(getattr(e, "response", None), "status_code", "") or e)
         print("Finder  ", type(e).__name__, code[:200], flush=True)
