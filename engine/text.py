@@ -1,5 +1,6 @@
 """Names, domains and dates. Everything that compares two companies goes through here, so there is one meaning of "the same name"."""
 import datetime as dt
+import functools
 import re
 import unicodedata
 
@@ -7,6 +8,7 @@ LEGAL = r"\b(plc|ltd|limited|llp|llc|gmbh|ag|se|kgaa|kg|ohg|mbh|ab|publ|asa|as|a
 SHARED_HOSTS = {"linkedin.com", "google.com", "facebook.com", "medium.com", "github.com", "notion.site", "youtube.com", "gmail.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me"}
 
 
+@functools.lru_cache(maxsize=50000)
 def key(name: str) -> str:
     """'Nordea Bank Abp' and 'nordea bank' give the same key."""
     s = unicodedata.normalize("NFKD", (name or "").replace("ß", "ss").replace("ø", "o").replace("Ø", "O").replace("æ", "ae").replace("ł", "l").replace("Ł", "L"))

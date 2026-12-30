@@ -6,7 +6,6 @@ import pathlib
 import re
 import threading
 import urllib.parse as up
-from contextlib import contextmanager
 
 import jinja2
 import markupsafe
@@ -62,13 +61,7 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
         pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
     busy, drawing, drawn = threading.Lock(), threading.Lock(), {}                                                    # drawn: logos that were shown lately, so that a list with 50 of them asks the database once or never
 
-    @contextmanager
-    def opened():
-        db = store.connect(where)
-        try:
-            yield db
-        finally:
-            db.close()
+    opened = store.Pool(where).open
 
     def show(page: str, code: int = 200, **values) -> HTMLResponse:
         return HTMLResponse(pages.get_template(page).render(**{"tone": TONE, "fits_words": FITS, **values}), code)
@@ -128,6 +121,8 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
         r = await call(request)
         for k, v in SAFE.items():
             r.headers[k] = v
+        if request.url.path.startswith("/static/") and request.url.query and r.status_code == 200:                    # the address changes with the file
+            r.headers["Cache-Control"] = "private, max-age=604800"
         r.headers.setdefault("Cache-Control", "no-store")
         return r
 
