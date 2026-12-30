@@ -16,7 +16,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, inbox, replier, store
+from agents import closer, desk, inbox, picture, replier, store
 from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds a page is kept, wrong passwords per address in 15 minutes
@@ -26,11 +26,11 @@ LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token=""):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
         self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
-        self.reply = reply
+        self.reply, self.picture = reply, picture
         self.finds, self.finds_token = finds, finds_token.strip().lower()                    # the SHA-256 of the token, never the token
         self.key = hashlib.sha256(b"signal engine session " + self.password).digest()       # a new password logs everyone out
         self.busy = threading.Lock()
@@ -161,6 +161,8 @@ def make(site: Site):
                 except Exception as e:
                     print(path, "failed:", type(e).__name__, str(e)[:200], flush=True)
                     return self.send(503, "<p>The database did not answer. Please try again in a minute.</p>")
+            if path == "/picture":
+                return self.pictured(up.parse_qs(url.query).get("n", [""])[0]) if self.inside() else self.send(401)
             if site.companies and of_companies(path):
                 return self.company(path, url.query) if self.inside() else self.login()
             if path not in dashboard.PAGES:
@@ -248,6 +250,15 @@ def make(site: Site):
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
             self.send(303, Location=here + "#list")
 
+        def pictured(self, number):
+            """A picture of the saved signature, for the last look on Conversations."""
+            try:
+                got = site.picture and site.picture(number)
+            except Exception as e:
+                print("picture failed:", type(e).__name__, str(e)[:200], flush=True)
+                got = None
+            return self.send(200, got[0], Content_Type=got[1]) if got else self.send(404)
+
         def replied(self, form):
             """The reply box on Conversations. It answers without a new page, so that a text is never lost."""
             try:
@@ -327,6 +338,11 @@ def ask(what):
         db.close()
 
 
+def pictured(number: str):
+    sign = ask(lambda db: (db.execute("select value from settings where name = 'signature'").fetchone() or [""])[0])      # the database is closed again before the picture is fetched
+    return picture.show(sign, number)
+
+
 def pulse(db) -> dict:
     newest = next(iter(dashboard.runs_of(db, "", 1)), None)
     at_work = dashboard._stage(newest, newest["id"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))["tone"] == "now" if newest else False
@@ -351,7 +367,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""))
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))
     print("The site is up on port", port, flush=True)
     threading.Thread(target=first_look, args=(site,), daemon=True).start()
