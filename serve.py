@@ -132,7 +132,7 @@ def make(site: Site):
                 self.wfile.write(data)
 
         def login(self, code=200, say=""):
-            self.send(code, LOGIN.read_text().replace("<!--SAY-->", say))
+            self.send(code, LOGIN.read_text().replace("<!--SAY-->", say).replace("<!--LOOK-->", dashboard.LOOK))
 
         def inside(self) -> bool:
             try:

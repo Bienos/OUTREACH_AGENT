@@ -50,7 +50,17 @@ def menu(path: str) -> str:
     _, here = _place(path)
     link = lambda s, words: f'<a href="{s["pages"][0][0]}"{" aria-current=step" if s is here else ""} data-step="{s['id']}">{words}</a>'
     steps = "".join(f"<li>{link(s, f'<i>{i}</i>' + s['name'])}</li>" for i, s in enumerate(FLOW["steps"], 1))
-    return f'<a href="/"{" aria-current=page" if path == "/" else ""}>Start</a><ol>{steps}</ol>{link(FLOW["room"], FLOW["room"]["name"])}'
+    icon = lambda d: f'<i class="icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2">{d}</svg></i>'
+    first, _, rest = FLOW["room"]["name"].partition(" ")                                  # a phone has room for one word
+    return f'<a href="/"{" aria-current=page" if path == "/" else ""}>{icon('<path d="M2 9l7-6 7 6M4 8v7h10V8"/>')}Start</a><ol>{steps}</ol>{link(FLOW["room"], icon('<path d="M2 5h14M2 13h14"/><circle cx="6" cy="5" r="2"/><circle cx="12" cy="13" r="2"/>') + f'<span>{first}<span class="long"> {rest}</span></span>')}'
+
+
+FIND = '''<form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form>'''
+
+
+def bar(path: str) -> str:
+    """The white bar on top of every page: the logo, the steps and one place to find a company. On a phone the steps stand at the bottom of the screen."""
+    return f'<header class="bar"><div class="in"><a class="logo" href="/"><img src="/assets/logo-navy.svg" width="144" height="36" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps">{menu(path)}</nav>{FIND}</div></header>'
 
 
 def crumbs(path: str, inside: bool = False) -> str:
@@ -514,7 +524,7 @@ def _cut(rows: list, q: dict, name: str) -> dict:
 def view(name: str, d: dict, q: dict) -> dict:
     """Only what this page shows. 9,000 signals would be too much for one page, so the server filters and cuts."""
     has = lambda *k: {x: d[x] for x in k}
-    out = {**has("as_of", "today"), "q": q, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
+    out = {**has("as_of", "today"), "q": q, "box_of": message.BOXES, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
     if name == "overview":
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
         chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **{k: d["results"]["total"][k] for k in ("sent", "answered", "meeting", "held")}}
@@ -604,7 +614,7 @@ def page(path: str, d: dict, query: str = "") -> str:
         q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
     html = (HERE / "base.html").read_text()
-    for mark, text in {"<!--TITLE-->": title, "<!--NAV-->": menu(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--LIVE-->": LIVE, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
+    for mark, text in {"<!--TITLE-->": title, "<!--BAR-->": bar(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--LIVE-->": LIVE, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
         html = html.replace(mark, text, 1)
     return html
 
