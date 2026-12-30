@@ -7,6 +7,8 @@
   "draft_days": 14,
   "about_idle": "Campaigns that hold people but never wrote to them. Pat chose on 29 December 2026 that these two block nobody. It counts only while they are paused: when one is started, its companies are left alone again. Whoever got a message in the last days is held back anyway.",
   "idle": "^BUYING SIGNALS \\| 2-WAVE \\|",
+  "about_idle_drafts": "Drafts that block nobody, by exact name. Pat chose these two on 30 December 2026. It counts only while they are drafts. Don't start them while people from the new campaigns are still inside.",
+  "idle_drafts": ["Nordics | CTO & CIO | 2027", "Buying Signals"],
   "written": ["emailsSent", "linkedinSent"],
   "answered": ["replied", "interested", "warmed", "meetingbooked"],
   "client_field": "3604b95676c210adc8bbec351c540559d45fde6b",

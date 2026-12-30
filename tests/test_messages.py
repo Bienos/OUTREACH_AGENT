@@ -5,7 +5,7 @@ from unittest import mock
 
 import requests
 
-from agents import approver, closer, desk, lemlist, store, writer
+from agents import approver, closer, guard, desk, lemlist, store, writer
 from engine import company, dashboard, message, talks
 
 from .test_agents import DAY, db, feed, go
@@ -238,6 +238,15 @@ class Adding(Base):
         self.assertEqual(self.go(api)["refused"], 1); self.assertEqual(self.m()["state"], "needs pat")
         self.assertEqual(json.loads(self.m()["problems"]), ["lemlist said no (409): Lead already in other campaign: One (paused)"])
         self.assertEqual(lemlist.where(self.d, api), 0)                                # looked up once
+
+    def test_refused_for_a_draft_that_blocks_nobody_gets_fresh_texts_and_another_try(self):
+        no = "lemlist said no (409): Lead already in other campaign: "
+        put = lambda *p: self.d.execute("update messages set state = 'needs pat', problems = ?", (json.dumps(list(p)),))
+        with mock.patch.dict(guard.CFG, idle_drafts=["Old draft"]):
+            for p in ([no + "Old draft (running)"], [no + "Old draft (draft), Two (draft)"], [no + "My Old draft (draft)"], [no + "Old draft (draft)", "Too long"], []):
+                put(*p); self.assertEqual(lemlist.free(self.d), 0, p); self.assertEqual(self.m()["state"], "needs pat")
+            put(no + "Old draft (draft)"); self.assertEqual(lemlist.free(self.d), 1); self.assertEqual((self.m()["state"], self.m()["problems"]), ("again", "[]"))
+            self.assertTrue(guard.idle({"name": "Old draft", "status": "draft"})); self.assertFalse(guard.idle({"name": "Old draft", "status": "running"})); self.assertFalse(guard.idle({"name": "Old draft 2", "status": "draft"}))
 
     def test_off_means_off(self):
         with mock.patch.dict(lemlist.CFG, on=False): self.assertEqual(self.go()["adding people"], "off")

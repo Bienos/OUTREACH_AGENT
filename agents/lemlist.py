@@ -277,6 +277,17 @@ def where(db, api) -> int:
     return len(open_)
 
 
+def free(db) -> int:
+    """Refused only because of a campaign that blocks nobody by now: the texts are written fresh and the person gets another try."""
+    names, n = {f"in other campaign: {name} (draft)" for name in guard.CFG["idle_drafts"]}, 0
+    for m in db.execute("select id, problems from messages where state = 'needs pat'").fetchall():
+        why = json.loads(m["problems"])
+        if why and all(p.startswith("lemlist said no") and any(p.endswith(x) for x in names) for p in why):
+            with db:
+                n += db.execute("update messages set state = 'again', problems = '[]', approved_at = '', note = '', tries = 0 where id = ?", (m["id"],)).rowcount
+    return n
+
+
 def said_no(db) -> dict:
     """Why lemlist refused the people who now wait on Messages. Only the reason and how often, no address."""
     why = [p for m in db.execute("select problems from messages where state = 'needs pat'") for p in json.loads(m["problems"]) if p.startswith("lemlist said no")]
@@ -299,6 +310,8 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             out["campaigns"] = {g: not_now(db, api, c, today) or "ready" for g, c in campaigns.items()}
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
+            if n := free(db):
+                out["free again"] = n
             where(db, api)
         else:
             out["adding people"] = "off"

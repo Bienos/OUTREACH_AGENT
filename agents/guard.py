@@ -66,7 +66,9 @@ def pipedrive(api) -> dict:
 
 
 def idle(c) -> bool:
-    """A paused campaign that blocks nobody, by Pat's choice."""
+    """A paused campaign or a draft that blocks nobody, by Pat's choice."""
+    if c["status"] == "draft":
+        return c["name"] in CFG["idle_drafts"]
     return bool(CFG["idle"]) and c["status"] == "paused" and bool(re.search(CFG["idle"], c["name"] or ""))
 
 
