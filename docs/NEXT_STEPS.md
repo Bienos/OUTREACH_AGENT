@@ -57,7 +57,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Try the Linked Helper file with 2 or 3 people first. **Done when** the invitation goes out without a note and the message arrives in the right place.
 - Pat's Linked Helper account is in cloud storage since 30 December 2026. The door for its answers is built (`agents/linkedhelper.py`). To do: put it live, add `LINKEDHELPER_TOKEN_SHA256` in Render, and connect each campaign with a webhook for `messageReplied`. **Done when** one answer from LinkedIn and one from Sales Navigator stand in Conversations.
 - Chats on LinkedIn and Sales Navigator that Pat started by hand do not come yet.
-- Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings waits for Pat on Outreach. Then decide with him: `approve_by_itself`, and email addresses, which cost 5 lemlist credits each.
+- Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, and whom it brings is approved by the engine since 30 December 2026. Then decide with him: email addresses, which cost 5 lemlist credits each.
 
 ## 8. Email addresses and the global sheet: built, the sheet waits for its key
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
@@ -70,4 +70,4 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - A link that proved nothing: the page of a second source is opened too. After 14 days without proof (`link_days` in `config/scoring.json`) the signal is no reason any more. Right on the company page brings it back.
 - The weekly places of the Approver follow who was really written to. Texts for LinkedIn wait 21 days. LinkedIn has no weekly limit any more (`linkedin_per_week` in `config/approve.json`), email keeps 35.
 - Each sentence of a quote may stand by itself on the page (Scout).
-- **Still to do, with Pat:** look at 10 people the Finder brought, then decide on `approve_by_itself`. Email addresses for Ready people in the UK and Sweden, 5 lemlist credits each. Start the campaigns after a test with his own address.
+- **Still to do, with Pat:** look at some of the people the Finder brought. They are approved by the engine since 30 December 2026 (`approve_by_itself`), and nothing goes out without Send. Email addresses for Ready people in the UK and Sweden, 5 lemlist credits each. Start the campaigns after a test with his own address.
