@@ -9,6 +9,7 @@ from . import enrich, outreach, people, score
 from .text import plain
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "messages.json").read_text())
+BOXES = {k: g for g, c in json.loads((pathlib.Path(__file__).parent.parent / "config" / "lemlist.json").read_text())["campaigns"].items() for k in c["kinds"]}          # kind of signal -> campaign box
 PLAN = json.loads((pathlib.Path(__file__).parent.parent / "config" / "campaigns.json").read_text())
 FIELDS = CFG["email_fields"] + CFG["linkedin_fields"]
 NEVER, AVOID = ([(re.compile(p, re.I), say) for p, say in CFG[k]] for k in ("never", "avoid"))
@@ -32,6 +33,11 @@ def ways(person: dict, country: str) -> list[str]:
     if route(person, country) == "email":
         return ["both", "email", "linkedin"] if link else ["email"]
     return ["linkedin"] if link else []
+
+
+def play(kind: str, team: str) -> dict:
+    """How Pat writes about this kind of reason. Purchasing has its own way, because they choose suppliers and not software."""
+    return CFG["plays"]["supplier" if team == "Procurement & Vendor Management" else BOXES[kind]]
 
 
 def way_of(c: dict) -> str:
@@ -78,14 +84,15 @@ def case(w: dict) -> dict | None:
     main, support = outreach.usable(w["now"])
     more = [s for s in sorted(main + support, key=lambda s: s["date"], reverse=True) if s["id"] != best["id"] and s["proof"] == "Page opened" and s["text"] != best["text"]]
     first, _, last = p["name"].partition(" ")
-    return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": p["team"] or people.team(p["title"]), "route": way, "way": w["way"] if w.get("way") in can else can[0], "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
-            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "position": CFG["positions"].get(p["team"] or people.team(p["title"]), ""),
+    team = p["team"] or people.team(p["title"])
+    return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": team, "route": way, "way": w["way"] if w.get("way") in can else can[0], "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
+            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "position": CFG["positions"].get(team, ""), "play": play(w["kind"], team),
             "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "proof": CFG["proof"]}
 
 
 def _all_words(c: dict) -> str:
     f = " ".join(" ".join(x[k] for k in ("text", "exact_words", "more", "reported_on")) for x in c["facts"])
-    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], *c["proof"], CFG["known_words"]])
+    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *c["proof"], CFG["known_words"]])
 
 
 def words(text: str) -> int:

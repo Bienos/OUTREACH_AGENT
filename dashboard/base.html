@@ -19,10 +19,10 @@ h2+p{margin-top:6px}
 .tint{background:var(--blue-tint)}.pinkish{background:var(--pink-tint)}
 .top :focus-visible,footer :focus-visible{outline-color:var(--white)}
 
-.top{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy)}
+.top{background:linear-gradient(90deg,var(--navy) 60%,rgba(13,18,76,.7)),var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--white)}
 .bar{display:flex;align-items:center;gap:12px 32px;flex-wrap:wrap;padding-block:14px}
-.bar img{display:block;width:144px;height:36px;margin-right:auto}
-.small{padding-block:10px 22px}.small p{margin-top:6px;font-size:16px;max-width:90ch}
+.bar img{display:block;width:144px;height:36px}.bar>a{margin-right:auto}
+.small{padding-block:20px 24px}.small p{margin-top:8px;font-size:17px;max-width:86ch}
 .hero{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;justify-content:space-between;padding-block:22px 34px}.hero p{margin-top:6px;font-size:17px}.hero h1{font-size:36px}.hero .btn{margin:0}
 
 .steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:44px 0 0;padding:0;list-style:none}
@@ -108,6 +108,8 @@ dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 
 .rows{margin:10px 0 0;padding:0;list-style:none;background:var(--white);border-top:2px solid var(--navy)}.rows>li{border-bottom:1px solid var(--line)}.rows>li:hover{background:var(--blue-tint)}.rows>li[data-open=yes]{background:var(--white);box-shadow:inset 4px 0 var(--navy),4px 4px 30px #00000014}
 .row{display:grid;gap:4px 18px;align-items:center;padding:9px 12px;font-size:15px;line-height:1.35}.row small{display:block;font-size:14px}.row b{color:var(--navy)}.row .pt{font:900 20px/1 var(--display);color:var(--navy);text-align:right}
 .open{all:unset;cursor:pointer;font-weight:700;color:var(--navy);display:block}.open::after{content:" ▾";font-weight:400}.open[aria-expanded=true]::after{content:" ▴"}.open:hover{text-decoration:underline}.open:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
+.firm{font-weight:700;color:var(--navy);text-decoration-color:var(--line);text-decoration-thickness:2px}.firm:hover{text-decoration-color:var(--pink)}
+.firm~.open{display:inline-block;margin-top:4px;font-size:14px;color:var(--pink-hover)}
 .rest{padding:6px 16px 20px;border-top:1px dashed var(--line)}
 .act{display:flex;gap:6px;justify-content:flex-end}.act button,.mini{font:700 14px/1 var(--body);color:var(--navy);background:var(--white);border:1px solid var(--grey);padding:9px 11px;margin:0;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}.act button:hover,.mini:hover{border-color:var(--navy);background:var(--blue-tint)}.act .yes,.mini.yes{color:var(--white);background:var(--pink-hover);border-color:var(--pink-hover)}.act .yes:hover,.mini.yes:hover{background:var(--navy);border-color:var(--navy)}.act .on{background:var(--navy);border-color:var(--navy);color:var(--white)}
 .ways{display:inline-flex;justify-self:start;margin:0;padding:0;border:1px solid var(--grey)}.ways label{position:relative;cursor:pointer;font-size:14px;line-height:1;padding:9px 10px;color:var(--navy)}.ways label+label{border-left:1px solid var(--line)}.ways input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ways label:has(:checked){background:var(--navy);color:var(--white);font-weight:700}.ways label:has(:disabled){color:var(--grey);text-decoration:line-through;cursor:not-allowed}.ways label:has(:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
@@ -138,8 +140,8 @@ section{padding-block:26px}h1,.hero h1{font-size:26px}h2{font-size:22px}
 </head>
 <body>
 <header class="top">
-  <div class="in bar"><a href="/" style="margin-right:auto"><img src="/assets/logo-white.svg" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps"><!--NAV--></nav></div>
-  <div class="in sub"><!--CRUMBS--><span class="live" id="live" role="status"></span></div>
+  <div class="in bar"><a href="/"><img src="/assets/logo-white.svg" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps"><!--NAV--></nav></div>
+  <div class="in sub"><!--CRUMBS--><div class="side2"><form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Find a company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form><span class="live" id="live" role="status"></span></div></div>
   <div class="in" id="head"></div>
 </header>
 <!--GUIDE-->
@@ -184,6 +186,10 @@ const did = (agent, n) => { const v = k => fmt(n[k] || 0); return {
   checker: () => `Opened ${v('links opened')} links: ${v('named')} name the company, ${v('not named')} do not, ${v('gone')} are gone`, reader: () => `Read ${v('read')} unclear finds, sent ${v('sent back to the Matcher')} back to the Matcher, dropped ${v('dropped')}`,
   searcher: () => `Read ${v('sources read')} sources, ${v('new items')} new items, ${v('finds')} finds`, scout: () => `Searched the web ${v('searches')} times, opened ${v('opened')} pages, kept ${v('saved')} finds`, matcher: () => `Took ${v('finds taken')} finds, saved ${v('signals saved')} signals, ${v('new companies')} new companies`,
   writer: () => `Wrote ${fmt((n.written || 0) + (n['for Pat to read'] || 0))} sets of texts, ${v('for Pat to read')} with a question for you`, lemlist: () => `Fetched ${v('answers')} ${n.answers === 1 ? 'answer' : 'answers'}, added ${v('added')} ${n.added === 1 ? 'person' : 'people'}`}[agent]?.() || 'Finished'; };
+// the name of a company always leads to its page
+const firm = (id, name) => id ? el('a', {class: 'firm', href: '/companies/' + encodeURIComponent(id)}, name) : el('b', {}, name);
+const ago = s => { const n = Math.round((new Date(D.today) - new Date(s)) / 864e5); return !s ? 'No date' : n < 0 ? 'Date in the future' : n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`; };
+const STAGE = {talk: 'good', sent: 'good', texts: 'good', ready: 'good', missing: 'look', ask: 'look', tender: 'look', rest: 'off', no: 'off'};
 const who = s => [el('b', {}, s.company), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : ''].filter(Boolean).join(', '))];
 const nb = (n, top, tone) => el('div', {class: 'nb'}, el('i', {style: `--w:${top ? Math.max(n ? 3 : 0, 100 * n / top) : 0}%${tone ? `;--c:var(--${tone})` : ''}`}), el('b', {}, fmt(n)));
 // days: [{day, parts: [[number, colour, name]], say}]

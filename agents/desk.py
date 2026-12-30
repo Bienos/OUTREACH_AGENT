@@ -70,6 +70,7 @@ def signature(db, f, today) -> str:
     """The signature under replies from Conversations, pasted once from an email that was sent."""
     with db:
         db.execute("insert into settings(name, value) values ('signature', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (letter.signature(f.get("html", "")[:60000]),))
+        db.execute("delete from settings where name = 'signature_from'")
     return ""
 
 
@@ -86,6 +87,7 @@ def footer(db, f, today) -> str:
     """What stands under every email in lemlist. Only for the picture on Messages: lemlist adds its own."""
     with db:
         db.execute("insert into settings(name, value) values ('footer', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (f.get("footer", "").replace("\r\n", "\n").strip()[:MAX],))
+        db.execute("delete from settings where name = 'footer_from'")
     return ""
 
 

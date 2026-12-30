@@ -5,12 +5,16 @@
   "wait_for_click": true,
   "about_clicked": "Pat said on 30 December 2026 that everyone approved so far goes into lemlist. It counts as the click for people the engine approved until this moment (UTC). Later ones wait for the click again.",
   "clicked_until": "2026-12-30 00:26:00",
-  "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. A campaign without a number gets nobody.",
+  "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. 'until': as long as a box has no number of its own, its people go into the campaign of that other box. A box without a number and without 'until' gets nobody. 'say' is shown on Signals and on Campaign boxes: the same categories are used everywhere.",
   "campaigns": {
-    "modernise": {"name": "Modernise and join systems", "kinds": ["system", "join", "rule", "trouble"]},
-    "capacity": {"name": "Capacity", "kinds": ["hands", "money", "product", "outside"]},
-    "leader": {"name": "New leader", "kinds": ["leader"]},
-    "ai": {"name": "AI", "kinds": ["ai"]}
+    "outside": {"name": "Looks for outside help", "kinds": ["outside"], "until": "capacity", "say": "They ask for contractors, work with outside teams or change how they buy."},
+    "modernise": {"name": "Replaces or builds a system", "kinds": ["system"], "say": "An old system goes, a new platform comes, or something moves to the cloud."},
+    "capacity": {"name": "Not enough hands", "kinds": ["hands"], "say": "Jobs that stay open, or many at once for the same kind of work."},
+    "join": {"name": "Companies join or split", "kinds": ["join"], "until": "modernise", "say": "A takeover, a merger or a sale. Two sets of systems have to become one, or one has to become two."},
+    "leader": {"name": "New leader", "kinds": ["leader"], "say": "Somebody new decides on technology, and new people bring new plans."},
+    "growth": {"name": "New money, product or market", "kinds": ["money", "product"], "until": "capacity", "say": "Fresh money, a new product or a new country. Something has to be built soon."},
+    "ai": {"name": "AI in daily work", "kinds": ["ai"], "say": "An AI plan, a test or a new AI team."},
+    "rules": {"name": "Rules and trouble", "kinds": ["rule", "trouble"], "until": "modernise", "say": "A rule with a date, or a system that fails."}
   },
   "about_takes": "The states in which a campaign takes new people. Pat added running on 30 December 2026. In a running campaign lemlist keeps new people under Launch until Pat launches them there, as long as auto-launch is off. Leave it off. lemlist's API does not promise to show this setting. When it does show it as on, nobody is added.",
   "takes": ["draft", "paused", "running"],

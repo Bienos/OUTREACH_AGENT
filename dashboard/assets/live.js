@@ -23,7 +23,7 @@
           if (!busy()) return location.reload();
           const a = document.createElement('a'); a.href = ''; a.textContent = 'New numbers are in. Show them'; a.addEventListener('click', e => { e.preventDefault(); location.reload(); });
           box.className = 'live now'; box.replaceChildren(a);
-        } else say(n.working ? `${SAY[n.working] || 'The engine'} is working now` : `${fmt(n.signals)} signals, ${fmt(n.counts.choose)} ${n.counts.auto ? 'ready to write to' : 'to decide'}. Last run ${clock(n.last)}`, n.working ? 'now' : 'good');
+        } else say(n.working ? `${SAY[n.working] || 'The engine'} is working now` : n.last ? `Up to date. The engine last ran at ${clock(n.last)}` : 'Up to date', n.working ? 'now' : 'good');
       }
       wait = setTimeout(ask, n.stamp ? 30000 : 4000);
     } catch { say('No connection. Trying again', 'look'); wait = setTimeout(ask, 60000); }

@@ -1,14 +1,21 @@
+<style>
+.firms{display:grid;gap:18px;margin:20px 0 0;padding:0;list-style:none}.firms>li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);background:var(--white);box-shadow:4px 4px 30px #00000014;border-top:4px solid var(--navy)}
+.firms .left{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px 22px;background:var(--pink-tint)}.firms h3{font-size:20px;overflow-wrap:anywhere}.firms h3 a{text-decoration-color:var(--line)}.firms .left p{font-size:15px;line-height:1.4}.firms .left .mini{margin-top:auto}
+.reasons{margin:0;padding:6px 24px;list-style:none}.reasons li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:2px 20px;padding:14px 0}.reasons li+li{border-top:1px solid var(--line)}.reasons time{font-weight:700;color:var(--navy);font-size:15px}.reasons time small{display:block;font-weight:400;font-size:14px;color:var(--text)}
+.reasons b{display:block;font-size:17px;color:var(--navy)}.reasons span{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:800px){.firms>li{grid-template-columns:minmax(0,1fr)}.reasons{padding-inline:20px}}@media(max-width:460px){.reasons li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="companies"><div class="in">
+  <h2>Start with these companies</h2>
+  <p id="top-lead" style="max-width:82ch"></p>
+  <ol class="firms" id="top"></ol>
+  <div class="pages" id="pages"></div>
+</div></section>
 <section><div class="in">
   <h2>What grows and what slows down</h2>
   <p id="moves-lead"></p>
   <div class="scroll"><table><thead><tr><th>Reason</th><th class="r" id="h-now"></th><th class="r" id="h-before"></th><th>Change</th><th id="h-weeks"></th></tr></thead><tbody id="moves"></tbody></table></div>
   <p class="note">Read a change with care. The hourly search only started on 29 December 2026, so part of a change comes from when signals were collected. After a month the comparison is fair.</p>
-</div></section>
-<section id="companies"><div class="in">
-  <h2>Start with these companies</h2>
-  <p id="top-lead"></p>
-  <table class="cards"><thead><tr><th style="width:26%">Company</th><th>Reasons to talk now</th></tr></thead><tbody id="top"></tbody></table>
-  <div class="pages" id="pages"></div>
 </div></section>
 <section><div class="in two" style="margin-top:0">
   <div class="card"><h2 style="font-size:26px">Reasons that come together</h2><p style="margin-top:8px">How many companies that fit show both. Choose a pair to see the ones with several reasons in the list above.</p><ul class="bars" id="pairs"></ul></div>
@@ -23,12 +30,15 @@
 <script>
 {
 const N = D.names, L = D.list, two = (a, b) => `${N[a]} + ${N[b].toLowerCase().replace('ai ', 'AI ')}`;
-head(`${fmt(D.all)} companies that fit show ${D.several} or more reasons at once`, `From the last ${D.days} days: ${fmt(D.used.signals)} signals, put into ${Object.keys(N).length} reasons. ${fmt(D.used.weak)} weak ones, such as a single open job, do not count.`);
+head(`${fmt(D.all)} companies that fit show ${D.several} or more reasons at once`, `From the last ${D.days} days: ${fmt(D.used.signals)} signals, put into ${Object.keys(N).length} reasons. Weak ones, such as a single open job, don’t count (${fmt(D.used.weak)}).`);
 $('moves-lead').textContent = `How many companies show each reason. Ten headlines about one company count once.`;
 $('h-now').textContent = `Last ${D.compare} days`; $('h-before').textContent = `The ${D.compare} days before`; $('h-weeks').textContent = `Last ${D.moves[0]?.weeks.length || 0} weeks`;
 $('moves').append(...D.moves.map(m => { const top = Math.max(1, ...m.weeks), d = m.now - m.before; return el('tr', {}, el('td', {}, el('a', {href: '/signals?reason=' + m.kind}, el('b', {}, N[m.kind]))), el('td', {class: 'r'}, el('b', {}, fmt(m.now))), el('td', {class: 'r'}, fmt(m.before)), el('td', {}, m.before < 10 ? 'Too few to compare' : d === 0 ? 'Same' : `${d > 0 ? '▲ +' : '▼ −'}${Math.round(100 * Math.abs(d) / m.before)}%`), el('td', {}, el('div', {class: 'spark', role: 'img', 'aria-label': m.weeks.join(', ')}, ...m.weeks.map((n, i) => el('i', {style: `--h:${100 * n / top}%`, title: `${i === m.weeks.length - 1 ? 'This week' : m.weeks.length - 1 - i + ' weeks ago'}: ${fmt(n)} companies`}))))); }));
-$('top-lead').append(D.pair.length === 2 ? `${fmt(L.found)} of the ${fmt(D.all)} show both “${N[D.pair[0]]}” and “${N[D.pair[1]]}”. ` : 'Most reasons first. Big companies are in the news more, so they lead the list. Open the link before you write.', D.pair.length ? el('a', {href: '/patterns#companies'}, 'Show all') : '');
-$('top').append(...L.rows.map(f => el('tr', {}, el('td', {}, el('b', {}, f.company), el('small', {}, [f.country, f.sector, f.people ? `${fmt(f.people)} people` : ''].filter(Boolean).join(', ')), chip(tone[f.fits], FITS[f.fits])), el('td', {}, el('ul', {class: 'why'}, ...f.why.map(w => el('li', {}, el('b', {}, N[w.kind]), ': ', link(w.link, cut(w.title, 130)), ` (${short(w.date)})`)))))));
+$('top-lead').append(D.pair.length === 2 ? `${fmt(L.found)} of the ${fmt(D.all)} show both “${N[D.pair[0]]}” and “${N[D.pair[1]]}”. ` : `One signal can be chance. ${D.several} different reasons at the same company within ${D.days} days mean that something is moving there. The companies with the most reasons stand first, and in each one the strongest reason stands on top. Big companies are in the news more, so they lead the list. `, D.pair.length ? el('a', {href: '/patterns#companies'}, 'Show all') : '');
+const S = Object.fromEntries(D.stages.map(s => [s.id, s]));
+$('top').append(...L.rows.map(f => el('li', {}, el('div', {class: 'left'}, el('h3', {}, firm(f.account_id, f.company)), el('p', {}, [f.country, f.sector, f.people ? `${fmt(f.people)} people` : 'size not known'].filter(Boolean).join(', ')), el('p', {}, el('b', {style: 'color:var(--navy)'}, `${f.why.length} reasons`), `, the newest ${ago(f.why.map(w => w.date).sort().pop()).toLowerCase()}`), chip(STAGE[f.stage], S[f.stage].name), f.fits === 'yes' ? '' : chip(tone[f.fits], FITS[f.fits]), el('a', {class: 'mini', href: '/companies/' + encodeURIComponent(f.account_id)}, 'Open the company')),
+  el('ol', {class: 'reasons'}, ...f.why.slice(0, 4).map(w => el('li', {}, el('time', {}, ago(w.date), el('small', {}, short(w.date))), el('div', {}, el('b', {}, N[w.kind]), el('span', {}, link(w.link, cut(w.title, 170)))))), f.why.length > 4 ? el('li', {}, el('time'), el('a', {href: `/companies/${encodeURIComponent(f.account_id)}/signals`}, `${f.why.length - 4} more ${f.why.length === 5 ? 'reason' : 'reasons'}: ${f.why.slice(4).map(w => N[w.kind].toLowerCase().replace('ai ', 'AI ')).join(', ')}`)) : ''))));
+if (!L.found) $('top').append(el('li', {style: 'display:block;padding:18px'}, 'No company shows that many reasons yet.'));
 pager('pages', L, 'companies', '#companies');
 const most = Math.max(1, ...D.pairs.map(p => p.n));
 $('pairs').append(...D.pairs.map(p => { const on = D.pair.join() === [p.a, p.b].join(); return el('li', {}, el('a', {class: 'bar1', href: to({pair: on ? '' : `${p.a}+${p.b}`}) + '#companies', ...(on ? {'aria-current': 'true'} : {})}, el('span', {}, two(p.a, p.b)), el('i', {style: `--w:${100 * p.n / most}%`}), el('b', {}, fmt(p.n)))); }));

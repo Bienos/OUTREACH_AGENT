@@ -2,19 +2,21 @@
 {% from "marks.html" import state, out %}
 {% block title %}Buying committee, {{ c.name }}{% endblock %}
 {% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
+{% macro band(roles) %}<span class="band"><b>{% for r in roles %}{{ r.name if loop.first else " and " ~ r.name|lower }}{% endfor %}</b>{% if roles|length == 1 %}<small>{{ roles[0].does }}</small>{% endif %}</span>{% endmacro %}
+{% macro ways(p) %}<span class="ways"><i class="{{ 'on' if p.linkedin }}">{{ "LinkedIn" if p.linkedin else "No LinkedIn" }}</i><i class="{{ 'on' if p.email and p.email_state == 'Verified' else 'maybe' if p.email }}">{{ "Email checked" if p.email and p.email_state == "Verified" else "Email not checked" if p.email else "No email" }}</i></span>{% endmacro %}
 {% macro person(p, roles) %}
-<a class="card{% if c.person and c.person.id == p.id %} open{% endif %}" href="{{ to(person=p.id) }}#person"{% if c.person and c.person.id == p.id %} aria-current="true"{% endif %}>
-  {% if roles %}<span class="role">{% for r in roles %}{{ r if loop.first else ", " ~ r|lower }}{% endfor %}</span>{% endif %}
-  <b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span>
-  <span class="meta">{{ p.country or "Country not known yet" }}</span>
-  <span class="meta">{{ reach(p) }}</span><span class="meta">{{ p.sure }}</span>
-  {% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}
+<a class="card{% if c.person and c.person.id == p.id %} open{% endif %}{% if p.id == c.first and not p.stop %} first-one{% endif %}" href="{{ to(person=p.id) }}#person"{% if c.person and c.person.id == p.id %} aria-current="true"{% endif %}>
+  {% if roles %}{{ band(roles) }}{% endif %}
+  <span class="face" aria-hidden="true">{{ p.name|initials }}</span>
+  <span class="about"><b>{{ p.name }}</b><span>{{ p.title or "Job title not known yet" }}</span><span class="meta">{{ p.country or "Country not known yet" }}. {{ p.sure }}</span>
+  {{ ways(p) }}
+  {% if p.stop %}<span class="chip look">Don’t write to this person</span>{% elif p.id == c.first %}<span class="flag">Write to this person first</span>{% endif %}</span>
 </a>
 {% endmacro %}
 {% macro nobody(role) %}
-<div class="card none"><span class="role">{{ role.name }}</span><b>Nobody found yet</b><span class="meta">Look for: {{ role.look_for }}</span>{{ out(role.link if role.link is defined else "", "Search on LinkedIn") }}</div>
+<div class="card none">{{ band([role]) }}<span class="face" aria-hidden="true">?</span><span class="about"><b>Nobody found yet</b><span>Look for: {{ role.look_for }}</span>{{ out(role.link if role.link is defined else "", "Search on LinkedIn") }}</span></div>
 {% endmacro %}
-{% macro cell(x) %}{% if x.person %}{{ person(x.person, x.roles|map(attribute="name")|list) }}{% else %}{{ nobody(x.roles[0]) }}{% endif %}{% endmacro %}
+{% macro cell(x) %}{% if x.person %}{{ person(x.person, x.roles) }}{% else %}{{ nobody(x.roles[0]) }}{% endif %}{% endmacro %}
 {% macro change(what, words, role="", cls="plain") %}
 <form method="post" action="{{ here }}"><input type="hidden" name="person" value="{{ c.person.id }}"><input type="hidden" name="what" value="{{ what }}"><input type="hidden" name="role" value="{{ role }}"><button class="{{ cls }}">{{ words }}</button></form>
 {% endmacro %}
@@ -22,17 +24,18 @@
 {% block main %}
 {% include "tabs.html" %}
 <h2 class="first">{% if c.filled == 5 %}Someone is known for all five roles{% elif c.filled %}{{ c.filled }} of 5 roles {{ "has" if c.filled == 1 else "have" }} someone{% else %}Nobody found yet. Start with the person who has the problem{% endif %}</h2>
+<ol class="five" aria-label="The five roles">{% for s in c.seats %}<li class="{{ 'on' if s.found }}">{{ s.name }}<span class="hide">: {{ "found" if s.found else "nobody found yet" }}</span></li>{% endfor %}</ol>
 <div class="{{ 'with' if c.person }}">
 <div>
 {% set t = c.tree %}
 <div class="tree m{{ t.middle|length }} below-{{ t.below }}">
-  {% for x in t.middle if x.id == "problem" %}<div class="cell mid at1 problem">{{ cell(x) }}</div>{% endfor %}
-  <div class="cell budget{% if t.below == 'top' %} both{% endif %}">{{ cell(t.top) }}</div>
-  {% for x in t.middle if x.id != "problem" %}<div class="cell mid at{{ loop.index + (1 if t.middle[0].id == 'problem' else 0) }}">{{ cell(x) }}</div>{% endfor %}
+  {% for x in t.middle if x.id == "problem" %}<div class="cell mid at1 r-problem">{{ cell(x) }}</div>{% endfor %}
+  <div class="cell budget r-budget{% if t.below == 'top' %} both{% endif %}">{{ cell(t.top) }}</div>
+  {% for x in t.middle if x.id != "problem" %}<div class="cell mid at{{ loop.index + (1 if t.middle[0].id == 'problem' else 0) }} r-{{ x.id }}">{{ cell(x) }}</div>{% endfor %}
   {% if t.below == "top" and t.under.show %}<i class="through" aria-hidden="true"></i>{% endif %}
   {% if t.under.show %}
-  <div class="cell shapes"><div class="group">
-    {% if t.under.people %}<h3>{{ t.under.role.name }}</h3><div class="three">{% for p in t.under.people %}{{ person(p, []) }}{% endfor %}</div>{% else %}{{ nobody(t.under.role) }}{% endif %}
+  <div class="cell shapes r-shapes"><div class="group">
+    {% if t.under.people %}<h3>{{ t.under.role.name }}<small>{{ t.under.role.does }}</small></h3><div class="three">{% for p in t.under.people %}{{ person(p, []) }}{% endfor %}</div>{% else %}{{ nobody(t.under.role) }}{% endif %}
   </div></div>
   {% endif %}
 </div>

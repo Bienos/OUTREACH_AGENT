@@ -1,5 +1,5 @@
 <nav class="tabs" aria-label="About this company">
-{% for path, words in (("", "Overview"), ("committee", "Buying committee"), ("signals", "Signal history")) %}
+{% for path, words in (("", "Overview"), ("committee", "People and buying committee"), ("signals", "Signals (" ~ c.signals|number ~ ")")) %}
 <a href="/companies/{{ c.id|urlencode }}{{ '/' ~ path if path }}"{% if tab == path %} aria-current="page"{% endif %}>{{ words }}</a>
 {% endfor %}
 </nav>

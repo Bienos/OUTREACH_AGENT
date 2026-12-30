@@ -55,6 +55,8 @@ create table if not exists lines (
   state text not null, state_why text not null default '', score integer, fits text not null default 'unknown', kinds text not null default '', best text not null default '', best_text text not null default '', best_date text not null default '',
   seats text not null default '00000', last_contact text not null default '', new_at text not null default '', at text not null default current_timestamp);
 create index if not exists lines_score on lines(signals, score);
+-- the same company under another entry, which has the people. Worked out by engine/same.py together with 'lines'
+create table if not exists same_company (account_id text primary key references accounts(id), other_id text not null references accounts(id), how text not null default '');
 -- one line per company, for the Outreach page. Written together with 'lines', by the same code
 create table if not exists outreach (account_id text primary key, state text not null, score real not null, person text not null default '', line text not null, made_at text not null default current_timestamp);
 -- what a person decided on the website. It counts only for the person who was shown

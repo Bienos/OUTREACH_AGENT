@@ -44,7 +44,7 @@ const count = (t, n) => { const c = el('small', {'aria-live': 'polite'}), f = ()
 const field = (m, n) => { const id = `f${m.id}-${n}`, t = el(n === 'sigSubject' ? 'input' : 'textarea', {id, name: n, ...(n === 'sigSubject' ? {class: 't'} : {rows: '2'})}); t.value = m.fields[n] || ''; return el('div', {}, el('label', {for: id}, F[n], t), count(t, n)); };
 const copy = (m, n) => { const b = el('button', {class: 'mini', type: 'button'}, 'Copy'); b.addEventListener('click', () => navigator.clipboard.writeText(m.fields[n]).then(() => b.textContent = 'Copied')); return m.fields[n] ? el('div', {}, el('b', {style: 'color:var(--navy)'}, F[n]), el('div', {class: 'copy'}, m.fields[n]), b) : ''; };
 // the texts stand in the order in which the person gets them. An email is drawn as the reader sees it: lemlist adds the greeting, "Best," and the footer
-const footer = () => D.footer ? el('details', {class: 'sig'}, el('summary', {}, D.footer.split('\n')[0]), D.footer.split('\n').slice(1).join('\n')) : el('div', {class: 'sig'}, 'Your lemlist signature stands here. Paste it once at the end of this page to see it.');
+const footer = () => D.footer ? el('details', {class: 'sig'}, el('summary', {}, D.footer.split('\n')[0]), D.footer.split('\n').slice(1).join('\n')) : el('div', {class: 'sig'}, 'Your lemlist signature stands here. The engine takes it from your running campaigns with its next run.');
 const mail = (m, f, when, edit) => {
   const box = n => { const t = el(n === 'sigSubject' ? 'input' : 'textarea', {id: `f${m.id}-${n}`, name: n, 'aria-label': F[n], ...(n === 'sigSubject' ? {class: 't'} : {rows: '4'})}); t.value = m.fields[n] || ''; return t; };
   const t = edit ? box(f) : '', whole = `Hi ${m.who.split(' ')[0]},\n\n${m.fields[f] || ''}\n\nBest,`, b = el('button', {class: 'mini', type: 'button'}, 'Copy');
@@ -66,7 +66,7 @@ $('lines').append(...L.rows.map((m, n) => {
   const first = m.way === 'linkedin' || hand(m) ? m.fields.liMessage : m.fields.sigBody1, free = !hand(m) && (edit(m) || m.state === 'approved');
   const turn = free && m.ways.length ? el('form', {method: 'post', action: '/do', style: 'margin:0'}, ...hid({...base(m), do: 'way'})) : '';
   if (turn) turn.append(waysOf(m, P, () => turn.requestSubmit()));
-  const li = el('li', {}, el('div', {class: 'row' + (hand(m) ? ' hand2' : '')}, el('div', {}, opener(m.who, () => rest(m), () => li), el('small', {}, `${m.title}, ${m.company}`)),
+  const li = el('li', {}, el('div', {class: 'row' + (hand(m) ? ' hand2' : '')}, el('div', {}, opener(m.who, () => rest(m), () => li), el('small', {}, `${m.title}, `, firm(m.account_id, m.company))),
     el('div', {}, m.way !== 'linkedin' && !hand(m) ? el('b', {}, m.fields.sigSubject) : '', el('small', {class: 'clip'}, first)), turn || el('small', {}, P.ways[m.way].name), el('div', {}, state(m), m.note && m.state !== 'sending' ? el('small', {}, m.note) : ''),
     hand(m) ? el('div', {class: 'act'}, m.linkedin === 'invited' ? step(m, 'written', 'Message sent', 'yes') : step(m, 'invited', 'Invited', m.linkedin ? '' : 'yes'), m.linkedin ? '' : step(m, 'helper', 'To Linked Helper')) : ''));
   if (!n && D.tab === 'To read') setTimeout(() => { li.querySelector('.open').click(); li.dataset.open = 'first'; });
@@ -75,6 +75,6 @@ $('lines').append(...L.rows.map((m, n) => {
 if (!L.found) $('lines').append(el('li', {style: 'padding:14px'}, D.tab === 'To read' ? 'Nothing to read. Approve people on the Outreach page, then the writer makes their texts.' : 'Nothing here.'));
 pager('pages', L, 'sets of texts', '#list');
 const area = el('textarea', {name: 'footer', rows: '6', 'aria-label': 'Your footer', style: 'display:block;width:100%;margin-top:10px;padding:12px 14px;font:15px/1.5 var(--body);color:var(--navy);border:2px solid var(--line);field-sizing:content'}); area.value = D.footer;
-$('foot2').append(el('details', D.footer ? {} : {open: ''}, el('summary', {style: 'cursor:pointer;font:900 22px/1.2 var(--display);color:var(--navy)'}, 'Your footer'), el('p', {style: 'margin-top:8px'}, 'lemlist puts your signature under every email by itself. Paste it here as plain text once, so that you see the whole email on this page. It changes nothing in lemlist.'), el('form', {method: 'post', action: '/do', style: 'max-width:760px'}, ...hid({do: 'footer', back: location.search.slice(1)}), area, el('button', {class: 'mini yes', style: 'margin-top:10px;padding:12px 18px'}, 'Save the footer'))));
+$('foot2').append(el('details', D.footer ? {} : {open: ''}, el('summary', {style: 'cursor:pointer;font:900 22px/1.2 var(--display);color:var(--navy)'}, 'Your footer'), el('p', {style: 'margin-top:8px'}, (D.footer_from ? 'Taken from your lemlist campaigns. ' : '') + 'lemlist puts your signature under every email by itself. Paste another one here as plain text once, so that you see the whole email on this page. It changes nothing in lemlist.'), el('form', {method: 'post', action: '/do', style: 'max-width:760px'}, ...hid({do: 'footer', back: location.search.slice(1)}), area, el('button', {class: 'mini yes', style: 'margin-top:10px;padding:12px 18px'}, 'Save the footer'))));
 }
 </script>

@@ -9,13 +9,13 @@ import re
 
 import requests
 
-from engine import company, message, talks
+from engine import company, letter, message, talks
 from engine.text import slug
 
 from . import guard, store
 
 CFG = json.loads((store.ROOT / "config" / "lemlist.json").read_text())
-GROUP = {k: g for g, c in CFG["campaigns"].items() for k in c["kinds"]}                 # kind of signal -> campaign
+GROUP = message.BOXES                                                                   # kind of signal -> campaign
 WAITS = "Ready. Press Add to lemlist."                                                  # approved by the engine: the last step before lemlist is a click
 HERE = "here:"                                                                          # a reply sent from the website, until lemlist shows its own copy
 ANSWERS = {"emailsReplied": "Email", "linkedinReplied": "LinkedIn"}
@@ -43,6 +43,12 @@ def numbers(text: str) -> dict:
     """'capacity=cam_2,ai=cam_4' -> {'capacity': 'cam_2', 'ai': 'cam_4'}. A name we don't know is left out."""
     pairs = [p.strip().split("=", 1) for p in (text or "").split(",") if "=" in p]
     return {g.strip().lower(): c.strip() for g, c in pairs if g.strip().lower() in CFG["campaigns"] and c.strip()}
+
+
+def filled(own: dict) -> tuple[dict, dict]:
+    """A box without its own campaign uses the one that config/lemlist.json names. -> ({box: campaign}, {box: the box whose campaign it uses})"""
+    shared = {g: c["until"] for g, c in CFG["campaigns"].items() if g not in own and c.get("until") in own}
+    return {**own, **{g: own[u] for g, u in shared.items()}}, shared
 
 
 def _all(api, path: str, slim=lambda x: x, **k) -> list[dict]:
@@ -200,6 +206,11 @@ def names(db, api, contact: str, ids: set) -> int:
     return len(empty)
 
 
+def _wrote(db, ids: list[str]) -> str:
+    """One answer can belong to two entries of the same company. It is shown at the one that we wrote to."""
+    return next((i for i in ids if db.execute("select 1 from messages where account_id = ? and sent_at <> ''", (i,)).fetchone()), ids[0] if ids else "")
+
+
 def answers(db, api, today: dt.date) -> dict:
     since, n = (today - dt.timedelta(days=CFG["reply_days"])).isoformat() + "T00:00:00Z", collections.Counter()
     known, find = {r[0] for r in db.execute("select id from replies")}, guard.Finder(db)
@@ -212,7 +223,7 @@ def answers(db, api, today: dt.date) -> dict:
         n["answers"] += 1
         with db:
             db.execute("insert into replies(id, account_id, first, last, email, linkedin, company, campaign, channel, at, preview, kind) values (?,?,?,?,?,?,?,?,?,?,?,?)",
-                       (x["_id"], ids[0] if ids else "", x.get("leadFirstName") or v.get("firstName") or "", x.get("leadLastName") or v.get("lastName") or "", mail, link, x.get("leadCompanyName") or v.get("companyName") or "", x.get("campaignName") or x.get("name") or "", way, at, preview[:2000], r["kind"]))
+                       (x["_id"], _wrote(db, ids), x.get("leadFirstName") or v.get("firstName") or "", x.get("leadLastName") or v.get("lastName") or "", mail, link, x.get("leadCompanyName") or v.get("companyName") or "", x.get("campaignName") or x.get("name") or "", way, at, preview[:2000], r["kind"]))
             for a in ids or [""]:                                                      # when in doubt all of them, a wrong pause costs less than a wrong message
                 if r["kind"] == "stop" or not a or not db.execute("select 1 from replies where account_id = ? and at > ?", (a, at)).fetchone():
                     took(db, a, r, dt.date.fromisoformat(at[:10]))
@@ -364,6 +375,41 @@ def where(db, api) -> int:
     return len(open_)
 
 
+def _texts(x) -> list[str]:
+    """Every email text inside the steps of a campaign, in whatever shape lemlist sends them."""
+    if isinstance(x, dict):
+        return [x.get("message")] * (isinstance(x.get("message"), str) and x.get("type") == "email") + [t for v in x.values() for t in _texts(v)]
+    return [t for v in x for t in _texts(v)] if isinstance(x, list) else []
+
+
+def signed(db, api) -> bool:
+    """Pat's signature, as it stands under the emails of his running campaigns. It is the default for replies and for the picture on Messages. lemlist's API has no other place where it can be read.
+    It is kept in our database and never in Git. What Pat saved by hand on the website stays."""
+    own = {r["name"]: r["value"] for r in db.execute("select name, value from settings where name in ('signature', 'footer', 'signature_from', 'footer_from')")}
+    if all(k in own and own.get(k + "_from") != "lemlist" for k in ("signature", "footer")):
+        return False
+    found = collections.Counter()
+    for c in db.execute("select id from campaigns order by case status when 'running' then 0 else 1 end, created_at desc limit 15").fetchall():
+        try:
+            texts = _texts(api.get(f"campaigns/{c['id']}/sequences"))
+        except (RuntimeError, AttributeError, ValueError, requests.RequestException):
+            continue
+        for t in texts:
+            if tail := letter.under(t):
+                found[tail] += 1
+        if found:                                                                      # the newest running campaign that has one
+            break
+    if not found:
+        return False
+    sign = found.most_common(1)[0][0]
+    with db:
+        for k, v in (("signature", sign), ("footer", talks.letter(sign).strip())):
+            if k not in own or own.get(k + "_from") == "lemlist":
+                for name, value in ((k, v), (k + "_from", "lemlist")):
+                    db.execute("insert into settings(name, value) values (?, ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (name, value))
+    return True
+
+
 def free(db) -> int:
     """Refused only because of a campaign that blocks nobody by now: the texts are written fresh and the person gets another try."""
     names, n = {f"in other campaign: {name} (draft)" for name in guard.CFG["idle_drafts"]}, 0
@@ -390,11 +436,17 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
     api, run_id, out = api or Door(guard.LEMLIST, auth=("", key)), store.start(db, "lemlist"), {"now resting": rest}
     try:
         out.update(answers(db, api, today))
-        if people := read_campaigns(db, api, dt.datetime.combine(today, dt.datetime.now(dt.timezone.utc).time())):
+        people = read_campaigns(db, api, dt.datetime.combine(today, dt.datetime.now(dt.timezone.utc).time()))
+        if people:
             out["people in campaigns"] = people
-        campaigns = numbers(env.get("LEMLIST_CAMPAIGNS", ""))
+        if people or not db.execute("select 1 from settings where name = 'signature'").fetchone():
+            signed(db, api)
+        campaigns, shared = filled(numbers(env.get("LEMLIST_CAMPAIGNS", "")))
         if CFG["on"] and campaigns:
-            out["campaigns"] = {g: not_now(db, api, c, today) or "ready" for g, c in campaigns.items()}
+            seen = {c: not_now(db, api, c, today) or "ready" for c in dict.fromkeys(campaigns.values())}
+            out["campaigns"] = {g: seen[c] for g, c in campaigns.items()}
+            if shared:
+                out["shared"] = shared
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
             if n := free(db):

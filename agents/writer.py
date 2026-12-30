@@ -21,12 +21,13 @@ SIZE = "\n".join(f"- {f}: {a} to {b} words" for f, (a, b) in CFG["words"].items(
 WRITE = f"""You write the messages from Pat at The Codest, a software company, to one person. You get a case file and nothing else counts.
 
 What each field does
-- sigSubject: names their project in plain words
-- sigBody1: the fact, one line on what The Codest would do, one question. Say once: "I'm Pat from The Codest."
+- sigSubject: names their project in plain words. For somebody in purchasing: the project or the kind of work, and the word suppliers
+- sigBody1: the fact, one line on what The Codest does, one question. Say once: "I'm Pat from The Codest." The line after it is "we" from the play, cut down to what fits this project
 - sigBody2: one concrete small piece of work from the offer, what stays with their team, one question
 - sigBody3: how that piece of work would run as its own small project: what is agreed first, what their team decides or reviews, one question
 - sigBody4: a different part of the same project, from the offer or a second fact, and what The Codest would do there, one question
-- sigBody5: the last email. Say that it is the last one and that they need not do anything if the work is staffed. Then the one question: who is the right person to ask
+- sigBody5: the last email. Say that it is the last one and that they need not do anything if the work is covered. Then the one question: who is the right person to ask, or when to ask again
+- "mails" in the play has one line for each of the five emails: what this one is about for this kind of reason. When it says something else than the list above, the play wins
 - liMessage: for after they accept. The invitation had no note, so this is the first thing they read from Pat on LinkedIn. Who he is in half a sentence, one fact, one question
 - callLine: what Pat says in the first 15 seconds, two sentences
 - uses: for each sentence about their company, the sentence and the words from the case file that prove it, copied letter by letter
@@ -44,6 +45,8 @@ Rules
 - Copy numbers, dates, product names and titles exactly. Use no name or number that is not in the case file.
 - About The Codest say only how one piece of work would be done. No clients, results, speed, seniority, prices or experience, except what stands in "proof".
 - No links, no meeting request, no exclamation marks, no long dashes, no sales words. Short sentences, British English, words you would say aloud.
+- "play" is how Pat writes about this kind of reason. It is a direction for you. Put the facts of this company into it. Never write it down as something the facts say, and never copy a line of "mails".
+- Three short paragraphs are enough for sigBody1: their fact, who we are and what we do, the question. One or two for the others.
 - "position" says how the reader sees the signal. Let it choose which part of the offer you name and what you ask. It is a direction for you: never write it down as a fact about them.
 - One angle for all texts. A second fact may support it in one sentence at most. Emails 2 to 5 must make sense alone, and none repeats what an earlier one offered. When the facts are too thin for a new part in sigBody4, stay general about the work and invent nothing about them.
 - One message, one ask. Each text ends with exactly one question about one thing, and nothing else is asked for. No second half such as "or is it already covered?", no "let me know", no "a short reply is enough", no offer of a call. The footer holds a booking link already, so never mention a meeting.
