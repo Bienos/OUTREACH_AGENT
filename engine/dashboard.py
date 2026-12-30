@@ -699,7 +699,7 @@ def view(name: str, d: dict, q: dict) -> dict:
     looks = collections.defaultdict(list)
     for s, (k, _) in score.CFG["signals"].items():
         looks[k].append(s)
-    return {**out, **has("batch", "checker", "total", "sources", "looked"), "steps": FLOW["steps"], "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
+    return {**out, **has("batch", "checker", "total", "sources", "looked"), "steps": FLOW["steps"], "story": FLOW["story"], "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
 
 
 def page(path: str, d: dict, query: str = "") -> str:
