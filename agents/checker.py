@@ -16,7 +16,7 @@ from engine import score
 from engine.text import LEGAL, domain, first_link
 from engine.text import plain as bare
 
-from . import store
+from . import inbox, store
 from .readers import Refused, Web, plain
 from .searcher import CFG, sentence
 
@@ -128,6 +128,7 @@ def look(web, link: str, names: list[str], site: str = "", fact: str = "") -> tu
     return "not named", LOOKED, ""
 
 
+BY_PERSON = ("Two companies in the headline", inbox.WAIT)                                # no link can clear these, only a person
 TWO = "Two companies in the headline"                                                  # how agents/matcher.py says it. Which of the two it is about, no link can tell
 
 
@@ -169,8 +170,8 @@ def stuck(db) -> dict:
     rows = {r["id"]: r for r in db.execute("select id, link, how, source_id from signals")}
     def say(i):
         r = rows.get(i)
-        what = seen.get(i) or ("no link" if not r or not first_link(r["link"]) else "two companies in the headline" if (r["how"] or "").startswith(TWO) else "not opened yet")
-        return what + (", found in a headline" if r and r["source_id"] is not None and what != "two companies in the headline" else "")
+        what = seen.get(i) or ("no link" if not r or not first_link(r["link"]) else "two companies in the headline" if (r["how"] or "").startswith(TWO) else "a person has to look" if (r["how"] or "").startswith(inbox.WAIT) else "not opened yet")
+        return what + (", found in a headline" if r and r["source_id"] is not None and what not in ("two companies in the headline", "a person has to look") else "")
     return dict(collections.Counter(map(say, ids)).most_common())
 
 
@@ -179,7 +180,7 @@ def todo(db, today: dt.date, limit: int) -> list[dict]:
     first = waiting(db)
     rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, s.source_id, s.how, d.text, c.state, c.note, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
                                        "where (s.source_id is null or s.sure in ('likely', 'check')) and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and c.note = ''))")]
-    rows = [r for r in rows if r["source_id"] is None or (r["id"] in first and not (r["how"] or "").startswith(TWO))]        # a headline is opened only when a company waits for it
+    rows = [r for r in rows if r["source_id"] is None or (r["id"] in first and not (r["how"] or "").startswith(BY_PERSON))]        # a headline is opened only when a company waits for it
     rows = [r for r in rows if r["state"] is None or r["id"] in first or (r["state"] == "no answer" and r["week"])]
     rows.sort(key=lambda r: (r["id"] not in first, -score.points({"short": r["signal"], "date": r["published"]}, today)["points"], r["id"]))
     sites, out = collections.Counter(), []

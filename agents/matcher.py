@@ -9,7 +9,7 @@ from engine import enrich, score
 from engine.match import Accounts, match
 from engine.text import GENERIC, key
 
-from . import store
+from . import inbox, store
 
 BOTH = {"Takeover done", "Takeover planned", "Many systems become one", "Part of the company sold"}      # two companies in one headline both have the signal
 SAME_FACT_DAYS = 30
@@ -98,7 +98,7 @@ class Matcher:
             if f["link"] and f["link"] != old["link"]:
                 self.db.execute("insert or ignore into proofs(signal_id, link, source_id) values (?,?,?)", (old["id"], f["link"], f["source_id"]))
             return "second proof"
-        p = score.points({"short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or (f["company"] and f["note"] != AI) else "Not opened yet"}, self.today)
+        p = score.points({"short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or (f["company"] and f["note"] not in (AI, inbox.FOUND, inbox.WAIT)) else "Not opened yet"}, self.today)
         fits, why = enrich.target(a, p["base"], f["company_country"] or "")
         self.db.execute("insert into signals(account_id, signal, title, body, proof, link, published, source_id, find_id, how, sure, fits, fits_why, points) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (a["id"], f["signal"], f["title"], f["body"], f["proof"], f["link"], f["published"], f["source_id"], f["id"] if not self.db.execute("select 1 from signals where find_id = ?", (f["id"],)).fetchone() else None, how, sure, fits, why, p["points"]))
@@ -118,6 +118,8 @@ class Matcher:
                 hits, state = self.companies(f)
                 if f["note"] == AI:
                     hits = [(a, "Named by the AI Reader" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, how, sure in hits]
+                if f["note"] in (inbox.FOUND, inbox.WAIT):                                               # AI again. 'check' and this wording stay until a person says Right
+                    hits = [(a, inbox.WAIT, "check") if f["note"] == inbox.WAIT else (a, "Found by the AI search" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, _, sure in hits]
                 for a, how, sure in hits:
                     r = self.save(f, a, how, sure, bool(f["account_id"]))
                     n["signals saved" if r == "new" else "second proof added"] += 1
