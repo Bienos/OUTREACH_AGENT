@@ -540,6 +540,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
+        "left_out": [dict(r) for r in db.execute("select link, title, source, country, published from left_out order by day desc, link limit 40")],
         "patterns": patterns(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": known["people"], "mails": known["verified"], "leads": known, "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
     }
 
@@ -800,7 +801,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         return {**out, **{k: v for k, v in p.items() if k != "top"}, "pair": pair, "stages": FLOW["stages"], "all": len(p["top"]), "list": _cut(top, q, "companies")}
     if name == "checks":
         doubt = sorted((r for r in d["rows"] if r["trust"] == "read"), key=lambda r: (r["fits"] != "yes", r["sure"] != "check"))
-        return {**out, **has("trust", "states", "future", "total", "checker"), "doubt": doubt[:50], "doubts": len(doubt)}
+        return {**out, **has("trust", "states", "future", "total", "checker"), "doubt": doubt[:50], "doubts": len(doubt), "left_out": d["left_out"]}
     from agents import searcher
     looks = collections.defaultdict(list)
     for s, (k, _) in score.CFG["signals"].items():

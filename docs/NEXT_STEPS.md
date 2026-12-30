@@ -74,3 +74,12 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - The weekly places of the Approver follow who was really written to. Texts for LinkedIn wait 21 days. LinkedIn has no weekly limit any more (`linkedin_per_week` in `config/approve.json`), email keeps 35.
 - Each sentence of a quote may stand by itself on the page (Scout).
 - **Still to do, with Pat:** look at some of the people the Finder brought. They are approved by the engine since 30 December 2026 (`approve_by_itself`), and nothing goes out without Send. Email addresses for Ready people in the UK and Sweden, 5 lemlist credits each. Start the campaigns after a test with his own address.
+
+## Searching wider, 30 December 2026
+- Tried on about 590 real feeds and searches. 23 of 26 news searches for new IT leaders in Norway and Finland had no answer, because they asked for a sector, an exact phrase and 14 days at once. 450 of them are retired. 45 wide ones came: one for each country and topic, every day, 30 days back.
+- A news search may have 30 words at most. Google cuts longer ones, and the limit on the date goes with it. A test watches this.
+- The word rules know more words in all seven languages and leave out funds, share news, talk about AI and guides about e-invoicing.
+- Notices in the feed of EU-Supply count as tenders. Before, they went through the rules for news.
+- Every source has its own hour of the day, so reading does not come in one wave.
+- Checks shows fresh headlines that sound right but that no rule took. **To do each week:** look at them and add the missing words.
+- **Done when** a week of runs shows more signals that Pat calls Right, and not only more signals.

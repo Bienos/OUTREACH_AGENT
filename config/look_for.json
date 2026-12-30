@@ -1,145 +1,29 @@
 {
+  "about_news_days": "News may be this old when a source is read. The points go down with the age, see config/scoring.json.",
+  "news_days": 30,
   "about": "What the Searcher looks for. A news item counts when every line of 'all' is found in the title or summary, and nothing from 'never'. Languages: English, German, Swedish, Danish, Norwegian, Finnish, Polish. Names in 'signal' match config/scoring.json.",
-  "never": "webinar|white ?paper|podcast episode|\\bawards?\\b|winner of|shortlist|best employer|top employer|share buy-?back|own shares|voting rights|holding\\(s\\)|net asset value|Aktienrückkauf|Stimmrecht|Directors' Dealings|flaggning|återköp|aktietilbagekøb|tilbakekjøp|omien osakkeiden|liputusilmoitus|Form 8\\.|TR-1|horoscope|football|Fußball|Bundesliga|fotboll|fodbold|piłk|\\bbest .{0,40}(?:providers|tools|companies|platforms)|\\bhow to\\b|\\bSchritte\\b|\\bTipps\\b|\\bguide\\b|\\?$|\\bwhy\\b|\\bwarum\\b|explained|vacancy|\\(m/w/|\\(w/m/|all genders|honou?red|horoskop",
+  "never": "webinar|white ?paper|podcast episode|\\bawards?\\b|winner of|shortlist|best employer|top employer|share buy-?back|own shares|voting rights|holding\\(s\\)|net asset value|Aktienrückkauf|Stimmrecht|Directors' Dealings|flaggning|återköp|aktietilbagekøb|tilbakekjøp|omien osakkeiden|liputusilmoitus|Form 8\\.|TR-1|horoscope|football|Fußball|Bundesliga|fotboll|fodbold|piłk|\\bbest .{0,40}(?:providers|tools|companies|platforms)|\\bhow to\\b|\\bSchritte\\b|\\bTipps\\b|\\bguide\\b|\\?$|\\bwhy\\b|\\bwarum\\b|explained|vacancy|\\(m/w/|\\(w/m/|all genders|honou?red|horoskop|₹|\\bIndia(?:n|’s|'s)?\\b|\\bPhilippin|\\bPakistan|\\bNigeria|\\bKenya|\\bVietnam|\\bAir Force\\b|\\bstep-by-step\\b",
   "news": [
-    {
-      "signal": "New technology chief",
-      "all": [
-        "\\b(?:CIO|CTO|CDO|chief (?:information|technology|digital|data) officer|IT[- ]?(?:director|chef|direktør|direktör|sjef|leiter(?:in)?|vorstand)|teknologidirektør|teknikchef|tietohallintojohtaja\\w*|teknologiajohtaja\\w*|dyrektor\\w* (?:ds\\. )?IT|leiter(?:in)? (?:der )?IT|head of (?:technology|engineering|IT)|VP (?:of )?engineering)\\b",
-        "appoint|\\bjoins\\b|\\bnamed\\b|\\bhires\\b|\\bnew (?:CIO|CTO|CDO|chief|IT|head|group)|\\bneue[rn]?\\b|ernenn|ernannt|\\bwird\\b|übernimmt|wechselt|beruft|\\bny\\b|utses|utsedd|utnämn|rekryterar|udnævn|ansætter|tiltræder|tilsatt|\\bansatt|uusi|uudeksi|nimitet|\\bnow[ya]m?\\b|powoł|obejm|został"
-      ],
-      "not": "steps down|leaves|verlässt|lämnar|forlader|slutter|jättää|odchodzi"
-    },
-    {
-      "signal": "Leader leaves",
-      "all": [
-        "\\b(?:CIO|CTO|CDO|chief (?:information|technology|digital) officer|IT[- ]?(?:director|chef|direktør|direktör|sjef|leiter(?:in)?|vorstand)|tietohallintojohtaja|teknologiajohtaja|dyrektor\\w* IT)\\b",
-        "steps? down|\\bleaves\\b|\\bto leave\\b|departs|departure|resign|verlässt|\\bgeht\\b|scheidet|tauscht|lämnar|slutar|avgår|forlader|fratræder|stopper|\\bslutter\\b|går av|jättää|eroaa|odchodzi|rezygnuj"
-      ],
-      "title_only": true,
-      "not": "interim ceo"
-    },
-    {
-      "signal": "New purchasing leader",
-      "all": [
-        "chief procurement officer|\\bCPO\\b|head of procurement|procurement director|Einkaufsleiter|Leiter(?:in)? Einkauf|inköps(?:chef|direktör)|indkøbs(?:chef|direktør)|innkjøps(?:sjef|direktør)|hankintajohtaja|ostojohtaja|dyrektor\\w* zakupów",
-        "appoint|joins|named|\\bnew\\b|neue|ernannt|wird|\\bny\\b|utses|udnævn|ansatt|uusi|nimitet|now[ya]|powoł"
-      ]
-    },
-    {
-      "signal": "System with a chosen supplier",
-      "all": [
-        "core banking|core system|core insurance|\\bERP\\b|S/4HANA|policy administration|payment platform|commerce platform|order management|warehouse management|patient record|billing (?:system|platform)|Kernbank|Kernsystem|Warenwirtschaft|affärssystem|kärnsystem|journalsystem|kernesystem|kjernesystem|toiminnanohjaus|potilastietojärjestelmä|system\\w* (?:ERP|centraln)",
-        "\\bselects?\\b|\\bchooses?\\b|\\bpicks\\b|goes live with|entscheidet sich|setzt auf|\\bwählt\\b|\\bväljer\\b|\\bvælger\\b|\\bvelger\\b|valits|wybra[lł]|postawi"
-      ]
-    },
-    {
-      "signal": "Replacing an old system",
-      "all": [
-        "legacy|old (?:IT |core |computer )?systems?|mainframe|core banking|core system|\\bERP\\b|S/4HANA|Altsystem|Kernbank|Kernsystem|Großrechner|affärssystem|kärnsystem|stordator|kernesystem|kjernesystem|stormaskin|toiminnanohjaus|ydinjärjestelmä|system\\w* centraln|stary system|systemu ERP",
-        "replac|migrat|moderni[sz]|switch(?:es|ing)? to|implementation|overhaul|phase[sd]? out|ersetz|\\bablös|löst .{3,40} \\bab\\b|umstell|Umstieg|Einführung|\\bbyter\\b|\\binför|udskift|indfør|innfør|\\bbytter\\b|vaihta|uudist|käyttöönot|wdraż|wdroż|wymian|migracj"
-      ]
-    },
-    {
-      "signal": "Move to the cloud",
-      "all": [
-        "\\bcloud\\b|\\bmolnet\\b|\\bskyen\\b|pilveen|\\bchmur",
-        "migrat|\\bmoves? (?:its|to|all|core)|moving (?:its|to)|verlager|Umzug|zieht .{3,60}cloud|flyttar|flytter|siirt|przeno|migracj"
-      ]
-    },
-    {
-      "signal": "Many systems become one",
-      "all": [
-        "one platform|single platform|common platform|shared platform|consolidat\\w+ .{0,40}(?:systems|platforms|IT)|unif(?:y|ies|ied) .{0,40}(?:systems|platforms)|einheitliche\\w* (?:Plattform|IT|System)|gemeinsame\\w* (?:Plattform|IT|System)|gemensam (?:plattform|it)|fælles (?:platform|it)|felles (?:plattform|IT)|yhteinen (?:järjestelmä|alusta)|jedn\\w+ (?:platform|system)",
-        "bank|insur|group|retail|company|brands|Versicher|Konzern|Gruppe|Händler|koncern|selskab|selskap|konserni|grup|spół"
-      ]
-    },
-    {
-      "signal": "Takeover done",
-      "all": [
-        "acqui(?:res|red|sition)|takeover|merger|merged|übernahme|Fusion|förvärv|opkøb|oppkjøp|fusjon|yrityskaup|fuusio|przejęci|fuzj",
-        "\\bcomplet(?:es|ed|ion)|\\bcloses\\b|\\bclosed\\b|finali[sz]ed|abgeschlossen|vollzogen|\\bslutför|gennemført|fullført|toteutu|sfinaliz|zakończ|dopię"
-      ]
-    },
-    {
-      "signal": "Takeover planned",
-      "all": [
-        "agrees? to (?:buy|acquire|merge)|to acquire\\b|\\bacquires\\b|plans? to (?:buy|acquire|merge)|in talks to (?:buy|acquire|merge)|\\btakeover (?:bid|offer)|merger (?:talks|plan)|\\bübernimmt\\b|will .{3,40}übernehmen|\\bfusionieren|schließen sich zusammen|\\bförvärvar\\b|\\bköper upp|går samman|\\bopkøber\\b|\\bfusionerer\\b|kjøper opp|\\bfusjonerer|\\bostaa\\b|\\bfuusioitu|\\bprzejmuje\\b|przejmie|połącz\\w+ się",
-        "bank|insur|software|fintech|payment|retail|logist|shop|tech|energy|telecom|\\bIT\\b|versicher|händler|handel|digital|försäkring|energi|forsikring|vakuutus|kauppa|ubezpiecz|handlow|sieć|telekom"
-      ]
-    },
-    {
-      "signal": "Part of the company sold",
-      "all": [
-        "carve-?out|spin-?off|spins? off|demerg|divest|\\bsells (?:its|a|the)\\b|disposal of|sale of (?:its|the) .{0,40}(?:business|division|unit|arm)|Abspaltung|Ausgliederung|trennt sich von|verkauft .{0,40}(?:Sparte|Geschäft|Tochter)|avyttrar|avyttring|särnoter|frasælg|frasalg|udskil|selger .{0,30}virksomhet|skiller ut|\\bmyy\\b .{0,40}liiketoimin|jakautu|wydziel|sprzeda\\w+ .{0,40}(?:dział|część|spółk)",
-        "business|division|unit|arm|group|company|Sparte|Geschäft|Tochter|Konzern|verksamhet|affärsområde|forretning|virksomhet|divisjon|liiketoimin|dział|spółk"
-      ]
-    },
-    {
-      "signal": "New money from investors",
-      "all": [
-        "raises|funding round|\\bseries [A-F]\\b|growth investment|Finanzierungsrunde|sammelt .{0,40}(?:Mio|Million)|tar in .{0,30}(?:miljon|mkr)|kapitalrunda|rejser .{0,30}mio|henter .{0,30}million|rahoituskierro|runda finansowania|pozyska\\w* .{0,30}(?:mln|milion)",
-        "€|£|\\$|\\bmio\\b|million|mln|milj|mkr"
-      ]
-    },
-    {
-      "signal": "Large change programme",
-      "all": [
-        "transformation (?:programme|program|plan)|digital transformation|moderni[sz]ation programme|Digitalisierungsprogramm|Transformationsprogramm|digitaliserings(?:program|satsning|strategi)|digitaalinen muutos|digitalisaatio-ohjelma|program\\w* (?:cyfryzacji|transformacji)|transformacj\\w+ cyfrow",
-        "bank|insur|council|retail|group|invest|€|£|million|Mio|Versicher|Konzern|Stadt|koncern|kommun|region|selskap|konserni|spół|mln|urząd|sieć"
-      ]
-    },
-    {
-      "signal": "Purchase in planning",
-      "all": [
-        "\\btender\\b|\\bRFP\\b|framework agreement|procurement (?:process|exercise)|Ausschreibung|schreibt .{3,60}\\baus\\b|upphandl|\\budbud|\\banbud|konkurranse om|kilpailut|przetarg|zamówieni\\w+ publiczn",
-        "software|\\bIT\\b|\\bit-|\\bdigital|platform|plattform|\\bsystem|järjestelm|oprogramowani"
-      ]
-    },
-    {
-      "signal": "Works with outside teams",
-      "all": [
-        "nearshor|offshoring|outsourc|software development partner|IT-Dienstleister|externe (?:Entwickler|Dienstleister)|\\bit-leverantör|it-leverandør|IT-toimittaja|ulkoist|dostawc\\w+ IT",
-        "\\bIT\\b|software|technology|\\btech|system|Entwickl|utveckl|udvikl|utvikl|kehity|informatyczn"
-      ],
-      "not": "attack|angriff|hacker|angrep|atak|breach|ransomware|failles"
-    },
-    {
-      "signal": "Company writes off software",
-      "all": [
-        "impairment|writes? (?:off|down)|written (?:off|down)|write-?(?:off|down)|Abschreibung|Wertberichtigung|nedskriv|alaskirjau|odpis",
-        "software|IT[- ](?:system|project|platform)|IT-Projekt|it-projekt|IT-prosjekt|tietojärjestelm|oprogramowani|system\\w* informatyczn"
-      ]
-    },
-    {
-      "signal": "Problems with a system",
-      "all": [
-        "outage|IT (?:failure|glitch|problems|chaos)|system (?:failure|crash|error)|online banking (?:down|problems)|app (?:down|not working)|IT-(?:Panne|Störung|Ausfall|Probleme)|Systemausfall|Störung|driftstörning|it-haveri|ligger nere|it-nedbrud|driftsforstyrr|IT-trøbbel|tietojärjestelmäongelm|järjestelmähäiriö|\\bawari\\w+|nie działa",
-        "bank|payment|\\bapp\\b|shop|customer|airline|\\brail|online|Kund|Zahlung|\\bkund|betaln|betaling|kunde|asiakka|maksu|klient|płatno|aplikacj"
-      ],
-      "not": "hacker|attack|angriff"
-    },
-    {
-      "signal": "Rule with a date",
-      "all": [
-        "\\bDORA\\b|\\bNIS-?2\\b|\\bPSD3\\b|\\bT\\+1\\b|\\bKSeF\\b|E-Rechnung|e-invoic|instant payments?|Echtzeitüberweis|verification of payee|Solvency II|\\bAI Act\\b|Cyber Resilience|\\bMHHS\\b|half-hourly settlement|\\bMiCAR?\\b|digital euro",
-        "project|programme|system|implement|upgrade|\\bready|deadline|Umstellung|Umsetzung|Frist|projekt|wdroż|termin|integrac|käyttöön"
-      ]
-    },
-    {
-      "signal": "AI project",
-      "all": [
-        "\\bAI\\b|\\bKI\\b|artificial intelligence|Künstliche\\w* Intelligenz|\\btekoäly|sztuczn\\w+ inteligencj",
-        "rolls? out|\\bdeploys?\\b|AI (?:programme|platform|agents?|assistant|strategy)|KI-(?:Plattform|Strategie|Assistent|Agent)|AI-(?:plattform|agent|assistent|satsning)|führt .{3,50}\\bein\\b|\\binför|indfører|innfører|ottaa käyttöön|wdraża|wdrożył"
-      ]
-    },
-    {
-      "signal": "New platform planned",
-      "all": [
-        "new (?:digital |online |customer |e-commerce |mobile )?(?:platform|portal|app|online shop|webshop|website|marketplace)|neue\\w* (?:digitale\\w* )?(?:Plattform|App|Portal|Onlineshop|Marktplatz)|\\bny\\w* (?:digital\\w* )?(?:plattform|platform|app|e-handel\\w*|webshop|nettbutikk|marknadsplats)|uusi (?:alusta|sovellus|verkkokauppa)|now\\w+ (?:platform\\w*|aplikacj\\w*|sklep\\w* internetow\\w*)",
-        "\\bplans?\\b|\\bto launch|\\bwill launch|\\bbuilds?\\b|develop|\\bplant\\b|\\bbaut\\b|entwickel|planerar|bygger|udvikler|utvikler|planlegger|kehittää|rakentaa|planuje|buduje|przygotow"
-      ]
-    }
+    {"signal": "New technology chief", "all": ["\\b(?:CIO|CTO|CDO|chief (?:information|technology|technical|digital|data) officer|IT[- ]?(?:director|chef|direktør|direktör|sjef|leiter(?:in)?|vorstand)|teknologidirektør|teknikchef|digitaliserings(?:chef|direktør|direktör)|digital(?:direktør|direktör|chef)|IKT[- ]?sjef|digijohtaja\\w*|tietohallintojohtaja\\w*|teknologiajohtaja\\w*|dyrektor\\w* (?:ds\\. )?(?:IT|technologii|informatyki|cyfryzacji)|szef\\w* IT|(?:wiceprezes\\w*|członk\\w+ zarządu|członek zarządu|zarządu) (?:ds\\. |odpowiedzialn\\w+ za )(?:IT|technologi\\w+|informatyk\\w+|cyfryzacj\\w+|transformacj\\w+)|leiter(?:in)? (?:der )?IT|head of (?:technology|engineering|IT)|VP (?:of )?engineering)\\b", "appoint|\\bjoins\\b|\\bnamed\\b|\\bhires\\b|\\bnew (?:CIO|CTO|CDO|chief|IT|head|group)|\\bneue[rn]?\\b|ernenn|ernannt|\\bwird\\b|übernimmt|wechselt|beruft|\\bny\\b|utses|utsedd|utnämn|rekryterar|udnævn|ansætter|tiltræder|tilsatt|\\bansatt|uusi|uudeksi|nimitet|\\bnow[ya]m?\\b|powoł|obejm|został|\\bnames (?:new|former|[A-Z][a-z]+ [A-Z][a-z]+)|\\btaps\\b .{2,60}\\bas\\b|promot(?:es|ed) .{2,60}\\bto\\b|steigt .{0,30}\\bauf\\b|\\bfolgt .{2,40}\\bals\\b|\\bzieht in den Vorstand|\\bblir\\b|\\bbliver\\b|\\bnytt? ledarskap|\\bbytter\\b|nimitt|nimitys|valittu|aloittaa|\\bnow(?:ego|emu)\\b|zostan|zosta[lł]|dołącz|\\bdyrektorem IT w\\b|szefem IT w"], "not": "steps down|leaves|verlässt|lämnar|forlader|slutter|jättää|odchodzi|\\bavgår\\b|\\bgår av\\b|innrømmer|\\bopfer\\b|erwartet|\\brät\\b|\\bwarnt\\b|\\bwarns?\\b|\\bsays\\b|\\bskämtar"},
+    {"signal": "Leader leaves", "all": ["\\b(?:CIO|CTO|CDO|chief (?:information|technology|digital) officer|IT[- ]?(?:director|chef|direktør|direktör|sjef|leiter(?:in)?|vorstand)|tietohallintojohtaja|teknologiajohtaja|teknologidirektør|teknikchef|dyrektor\\w* IT)\\b", "steps? down|\\bleaves\\b|\\bto leave\\b|departs|departure|resign|verlässt|\\bgeht\\b|scheidet|tauscht|lämnar|slutar|avgår|forlader|fratræder|stopper|\\bslutter\\b|går av|jättää|eroaa|odchodzi|rezygnuj|trekker seg|\\bretires?\\b|rezygnacj|żegna się"], "title_only": true, "not": "interim ceo"},
+    {"signal": "New purchasing leader", "all": ["chief procurement officer|\\bCPO\\b|head of procurement|procurement director|Einkaufsleiter|Leiter(?:in)? Einkauf|inköps(?:chef|direktör)|indkøbs(?:chef|direktør)|innkjøps(?:sjef|direktør)|hankintajohtaja|ostojohtaja|dyrektor\\w* zakupów", "appoint|joins|named|\\bnew\\b|neue|ernannt|wird|\\bny\\b|utses|udnævn|ansatt|uusi|nimitet|now[ya]|powoł"]},
+    {"signal": "System with a chosen supplier", "all": ["core banking|core system|core insurance|\\bERP\\b|S/4HANA|policy administration|payment platform|commerce platform|order management|warehouse management|patient record|billing (?:system|platform)|Kernbank|Kernsystem|Warenwirtschaft|affärssystem|kärnsystem|journalsystem|kernesystem|kjernesystem|toiminnanohjaus|potilastietojärjestelmä|system\\w* (?:ERP|centraln)", "\\bselects?\\b|\\bchooses?\\b|\\bpicks\\b|goes live with|entscheidet sich|setzt auf|\\bwählt\\b|\\bväljer\\b|\\bvælger\\b|\\bvelger\\b|valits|wybra[lł]|postawi"]},
+    {"signal": "Replacing an old system", "all": ["legacy|old (?:IT |core |computer )?systems?|mainframe|core banking|core system|\\bERP\\b|S/4HANA|Altsystem|Kernbank|Kernsystem|Großrechner|affärssystem|kärnsystem|stordator|kernesystem|kjernesystem|stormaskin|toiminnanohjaus|ydinjärjestelmä|system\\w* centraln|stary system|systemu ERP|S/4 ?HANA|\\bSAP (?:landscape|systems|estate)|kernebank|kjernebank|kärnbank|peruspankki|perusjärjestelm|verksamhetssystem|journalsystem|vårdinformationssystem|fagsystem|\\b[Ii][Tt][- ]?system\\b|tietojärjestelm|system\\w* (?:informatyczn|transakcyjn|bankow)\\w*|bankowość mobiln|IT-Modernisierung", "replac|migrat|moderni[sz]|switch(?:es|ing)? to|implementation|overhaul|phase[sd]? out|ersetz|\\bablös|löst .{3,40} \\bab\\b|umstell|Umstieg|Einführung|\\bbyter\\b|\\binför|udskift|indfør|innfør|\\bbytter\\b|vaihta|uudist|käyttöönot|wdraż|wdroż|wymian|migracj|transformiert|\\bconsolidat|\\bwechselt (?:auf|zu)|stellt .{3,50}\\bum\\b|modernisier|\\bskifter\\b|\\berstatte|ersätt|\\bi gång\\b|\\bwymieni|zastąpi|zastępuj|transformation to"], "not": "consultanc?y|consulting|\\bAktie\\b|\\bStudie\\b|\\bstudy\\b|crisis|dødsfall|dödsfall|Konsultant|\\bJob\\b|radar|konsultti"},
+    {"signal": "Move to the cloud", "all": ["\\bcloud\\b|\\bmolnet\\b|\\bskyen\\b|pilveen|\\bchmur|SAP-Cloud", "migrat|\\bmoves? (?:its|to|all|core)|moving (?:its|to)|verlager|Umzug|zieht .{3,60}cloud|flyttar|flytter|siirt|przeno|migracj|migrier|Umstellung|wechselt|in die (?:SAP-)?Cloud"], "not": "\\bAktie\\b|\\bstock\\b|\\bhow\\b"},
+    {"signal": "Many systems become one", "all": ["one platform|single platform|common platform|shared platform|consolidat\\w+ .{0,40}(?:systems|platforms|IT)|unif(?:y|ies|ied) .{0,40}(?:systems|platforms)|einheitliche\\w* (?:Plattform|IT|System)|gemeinsame\\w* (?:Plattform|IT|System)|gemensam (?:plattform|it)|fælles (?:platform|it)|felles (?:plattform|IT)|yhteinen (?:järjestelmä|alusta)|jedn\\w+ (?:platform|system)", "bank|insur|group|retail|company|brands|Versicher|Konzern|Gruppe|Händler|koncern|selskab|selskap|konserni|grup|spół"]},
+    {"signal": "Takeover done", "all": ["acqui(?:res|red|sition)|takeover|merger|merged|übernahme|Fusion|förvärv|opkøb|oppkjøp|fusjon|yrityskaup|fuusio|przejęci|fuzj", "\\bcomplet(?:es|ed|ion)|\\bcloses\\b|\\bclosed\\b|finali[sz]ed|abgeschlossen|vollzogen|\\bslutför|gennemført|fullført|toteutu|sfinaliz|zakończ|dopię"]},
+    {"signal": "Takeover planned", "all": ["agrees? to (?:buy|acquire|merge)|to acquire\\b|\\bacquires\\b|plans? to (?:buy|acquire|merge)|in talks to (?:buy|acquire|merge)|\\btakeover (?:bid|offer)|merger (?:talks|plan)|\\bübernimmt\\b|will .{3,40}übernehmen|\\bfusionieren|schließen sich zusammen|\\bförvärvar\\b|\\bköper\\b|\\bkøber\\b|\\boverta(?:r|ger)\\b|\\bkjøper\\b|går samman|\\bopkøber\\b|\\bfusionerer\\b|kjøper opp|\\bfusjonerer|\\bostaa\\b|\\bfuusioitu|\\bprzejmuje\\b|przejmie|połącz\\w+ się|\\bkupuje\\b", "bank|insur|software|fintech|payment|retail|logist|shop|tech|energy|telecom|\\bIT\\b|versicher|händler|handel|digital|försäkring|energi|forsikring|vakuutus|kauppa|ubezpiecz|handlow|sieć|telekom|betal|płatnicz|programvare|programvara|spółk"], "not": "fastighet|ejendom|eiendom|\\baktier?\\b|nieruchomo|Immobil|wind(?:park| farm| project)|solar|Radar|radar|hotel|\\bstake in\\b.{0,60}(?:mine|resources|energy)|lätt industri|\\bfabrik\\b"},
+    {"signal": "Part of the company sold", "all": ["carve-?out|spin-?off|spins? off|demerg|divest|\\bsells (?:its|a|the)\\b|disposal of|sale of (?:its|the) .{0,40}(?:business|division|unit|arm)|Abspaltung|Ausgliederung|trennt sich von|verkauft .{0,40}(?:Sparte|Geschäft|Tochter)|avyttrar|avyttring|särnoter|frasælg|frasalg|udskil|selger .{0,30}virksomhet|skiller ut|\\bmyy\\b .{0,40}liiketoimin|jakautu|wydziel|sprzeda(?:je|ł|ła|ż|wać) .{0,40}(?:dział|część|spółk)", "business|division|unit|arm|group|company|Sparte|Geschäft|Tochter|Konzern|verksamhet|affärsområde|forretning|virksomhet|divisjon|liiketoimin|dział|spółk"], "not": "Sprzedawc|\\bseries\\b|\\bTV\\b|\\bstock\\b|\\bshares?\\b|Game of|\\bIPO\\b|Aktie"},
+    {"signal": "New money from investors", "all": ["raises|funding round|\\bseries [A-F]\\b|growth investment|Finanzierungsrunde|sammelt .{0,40}(?:Mio|Million)|tar in .{0,30}(?:miljon|mkr)|kapitalrunda|rejser .{0,30}mio|henter .{0,30}million|rahoituskierro|runda finansowania|pozyska\\w* .{0,30}(?:mln|milion)", "€|£|\\$|\\bmio\\b|million|mln|milj|mkr"], "not": "\\bfund\\b(?!ing)|private (?:credit|debt|equity)|funding rounds|valuation|\\bFonds\\b|\\bfond\\b"},
+    {"signal": "Large change programme", "all": ["transformation (?:programme|program|plan)|digital transformation|moderni[sz]ation programme|Digitalisierungsprogramm|Transformationsprogramm|digitaliserings(?:program|satsning|strategi)|digitaalinen muutos|digitalisaatio-ohjelma|program\\w* (?:cyfryzacji|transformacji)|transformacj\\w+ cyfrow|\\bto invest\\b .{0,40}(?:technology|digital)\\b|\\binvests\\b .{0,40}(?:technology|digital)\\b|investiert .{0,60}Digitalisierung|investera\\w* .{0,40}digital|investerer .{0,40}digital|inwest\\w+ .{0,50}(?:technologi|cyfry|platform)", "bank|insur|council|retail|group|invest|€|£|million|Mio|Versicher|Konzern|Stadt|koncern|kommun|region|selskap|konserni|spół|mln|urząd|sieć"], "not": "Kenya|Vietnam|\\bAktie\\b|obligation|\\bfund\\b|\\bEIB\\b|\\bEBRD\\b"},
+    {"signal": "Purchase in planning", "all": ["\\btender\\b|\\bRFP\\b|framework agreement|procurement (?:process|exercise)|Ausschreibung|schreibt .{3,60}\\baus\\b|upphandl|\\budbud|\\banbud|konkurranse om|kilpailut|przetarg|zamówieni\\w+ publiczn", "software|\\bIT\\b|\\bit-|\\bdigital|platform|plattform|\\bsystem|järjestelm|oprogramowani"]},
+    {"signal": "Works with outside teams", "all": ["nearshor|offshoring|outsourc|software development partner|externe (?:Entwickler|Dienstleister)|(?:wählt|beauftragt|setzt auf|wechselt) .{0,60}IT-(?:Dienstleister|Partner)|übernimmt (?:den )?IT-Betrieb|(?:väljer|vælger|velger|valgt|byter|bytter) .{0,60}(?:it|IT|teknologi)-?(?:leverantör|leverandør|partner|kumppani)|IT-(?:toimittaja|kumppani)\\w*|ulkoist|(?:wybra[lł]\\w*|now\\w+) .{0,40}(?:dostawc\\w+ IT|partner\\w* technologiczn\\w*)", "\\bIT\\b|software|technology|\\btech|system|Entwickl|utveckl|udvikl|utvikl|kehity|informatyczn"], "not": "attack|angriff|hacker|angrep|atak|breach|ransomware|failles|\\bAktie\\b|dataintrång|dataangrep|\\bCyber|Recruitment|Account Manager|\\bIndia"},
+    {"signal": "Company writes off software", "all": ["impairment|writes? (?:off|down)|written (?:off|down)|write-?(?:off|down)|Abschreibung|Wertberichtigung|nedskriv|alaskirjau|odpis", "software|IT[- ](?:system|project|platform)|IT-Projekt|it-projekt|IT-prosjekt|tietojärjestelm|oprogramowani|system\\w* informatyczn"]},
+    {"signal": "Problems with a system", "all": ["outage|IT (?:failure|glitch|problems|chaos)|system (?:failure|crash|error)|online banking (?:down|problems)|app (?:down|not working)|IT-(?:Panne|Störung|Ausfall|Probleme)|Systemausfall|Störung|driftstörning|it-haveri|ligger nere|it-nedbrud|driftsforstyrr|IT-trøbbel|tietojärjestelmäongelm|järjestelmähäiriö|\\bawari\\w+|nie działa|IT-trøbbel|(?:avbryter|stoppar|stopper|stoppt|pauses?) .{0,20}(?:IT|it)-?(?:prosjekt|projekt|project)|IT-Projekt (?:gescheitert|gestoppt)", "bank|payment|\\bapp\\b|shop|customer|airline|\\brail|online|Kund|Zahlung|\\bkund|betaln|betaling|kunde|asiakka|maksu|klient|płatno|aplikacj|(?:IT|it)-?pro[sj]+e[ck]t"], "not": "hacker|attack|angriff|beendet|behoben|wieder in Betrieb|wieder nutzbar|wieder abrufbar"},
+    {"signal": "Rule with a date", "all": ["\\bDORA\\b|\\bNIS-?2\\b|\\bPSD3\\b|\\bT\\+1\\b|\\bKSeF\\b|E-Rechnung|e-invoic|instant payments?|Echtzeitüberweis|verification of payee|Solvency II|\\bAI Act\\b|Cyber Resilience|\\bMHHS\\b|half-hourly settlement|\\bMiCAR?\\b|digital euro", "project|programme|system|implement|upgrade|\\bready|deadline|Umstellung|Umsetzung|Frist|projekt|wdroż|termin|integrac|käyttöön"], "not": "od 1 stycznia|od 2027|\\bzmian[ay]\\b|ekspert|poradnik|Pflicht (?:ab|2027)|wird Pflicht|\\bWas\\b .{0,40}(?:muss|müssen|jetzt)|Ratgeber|\\bab (?:1\\. Januar )?2027|Übergangsfrist|obejmie|W 2027|\\bManager\\b|Philippin|Fristen"},
+    {"signal": "AI project", "all": ["\\bAI\\b|\\bKI\\b|artificial intelligence|Künstliche\\w* Intelligenz|\\btekoäly|sztuczn\\w+ inteligencj", "rolls? out|\\bdeploys?\\b|introduces .{0,40}\\bAI\\b|AI (?:programme|strategy) |KI-(?:Strategie|Assistent)|(?:mit|setzt auf) KI .{0,40}(?:im Einsatz|Kunden)|AI-(?:assistent|satsning)|führt .{3,50}\\bein\\b|\\binför|indfører|innfører|ottaa käyttöön|wdraża|wdrożył|im Einsatz|uruchamia .{0,40}(?:AI|asystent)"], "not": "\\bengineer\\b|\\bmanager\\b|\\bdeveloper\\b|OpenAI|Anthropic|Google|Nvidia|consulting services|\\bcourse|\\bAktie\\b|Start-up|startup"},
+    {"signal": "New platform planned", "all": ["new (?:digital |online |customer |e-commerce |mobile )?(?:platform|portal|app|online shop|webshop|website|marketplace)|neue\\w* (?:digitale\\w* )?(?:Plattform|App|Portal|Onlineshop|Marktplatz)|\\bny\\w* (?:digital\\w* )?(?:plattform|platform|app|e-handel\\w*|webshop|nettbutikk|marknadsplats)|uusi (?:alusta|sovellus|verkkokauppa)|now\\w+ (?:platform\\w*|aplikacj\\w*|sklep\\w* internetow\\w*)|now\\w+ aplikacj\\w*", "\\bplans?\\b|\\bto launch|\\bwill launch|\\bbuilds?\\b|develop|\\bplant\\b|\\bbaut\\b|entwickel|planerar|bygger|udvikler|utvikler|planlegger|kehittää|rakentaa|planuje|buduje|przygotow|lanserar|lancerer|lanserer|lanseeraa|uruchamia|wprowadza|już dostępn|ułatwi"], "not": "\\bApple\\b|Vietnam|\\bIndia|rządow|liga|handboll|\\bGoogle\\b"},
+    {"signal": "New site or team", "all": ["(?:tech|technology|engineering|software|development|digital|\\bIT) (?:hub|cent(?:re|er)|office)|Entwicklungszentrum|Tech-?(?:Hub|Zentrum)|IT-Standort|teknologisenter|udviklingscenter|utvecklingscenter|teknikcenter|kehityskesku|centrum (?:IT|technologiczn\\w+|kompetencji)|hub technologiczn", "\\bopens?\\b|\\bto open|\\bopening|eröffnet|öppnar|åbner|åpner|\\bavaa\\b|otwier|otworzy"]}
   ],
   "jobs": {
     "tech_title": "software|developer|\\b(?:devops|data|cloud|platform|backend|frontend|security|systems?|test|QA|integration|site reliability|machine learning|AI) engineer|engineering (?:manager|lead|director)|head of engineering|entwickler|programmierer|programist|utvecklare|udvikler|utvikler|kehittäjä|(?:solution|software|enterprise|IT|cloud|data|technical|system)s?[- ]?(?:architect|architekt|arkitekt)|devops|\\bSRE\\b|backend|frontend|full[- ]?stack|test automation|\\bSAP\\b|\\bIT\\b|\\bERP\\b|informati[ky]|product owner|\\bCTO\\b|\\bCIO\\b|technical (?:lead|programme|program|project)|\\bJava\\b|\\bPython\\b|\\bRuby\\b|\\bPHP\\b|\\.NET|\\bReact\\b",
@@ -156,6 +40,10 @@
     "long_open_count": 2
   },
   "tender_topic": "software|information technology|\\bIT\\b|computer|programming|internet|web|database|data (?:processing|management)|information systems?|application",
+  "about_tender_feed": "Feeds with purchases that say until when an answer is taken. deadline: how such a notice is known. topic: the title has to be about software or IT, in the language of the feed. never comes on top of tender_never.",
+  "tender_feed": {"deadline": "Response deadline[^:]*: *(\\d{2})/(\\d{2})/(\\d{4})", "topic": "\\bIT[- ]|\\bIT\\b|\\bIKT\\b|\\bICT\\b|software|programvar|\\b(?:fag|journal|afregnings|styrings|flådestyrings|økonomi|ekonomi|informations|informasjons|sags|booking|ERP|CRM|affärs|verksamhets)-?system|flådestyringssystem|tietojärjestelm|ohjelmisto|system\\w* informatyczn|oprogramowani|webseite|hjemmeside|nettside|webbplats|\\bportal|\\bapp\\b|\\bcloud\\b|digital\\w* (?:løsning|lösning|plattform|platform|Lösung)|database|Fachverfahren|IT-?løsning", "never": "dynamisk indkøbssystem|dörrsystem|door system|revision|audit"},
+  "about_near": "Rejected titles with one of these words are kept for 30 days, a few from each run, so that a person can see on Checks what the rules left out.",
+  "near": {"words": "\\b(?:CTO|CIO|CDO|ERP|SAP|S/4HANA)\\b|core bank|Kernbank|kernesystem|kärnsystem|\\bIT[- ](?:direk|chef|sjef|leiter|vorstand|system|proje|prosje|outsourc|partner|dienst|lever)|tietohallinto|teknologi(?:direk|ajoht)|dyrektor\\w* IT|legacy|digital transformation|Digitalisierung|cyfryzacj|\\bacquir|übernimmt|przejmuje|opkøb|oppkjøp|förvärv", "per_run": 15, "days": 30},
   "tender_never": "gigabit|breitband|broadband|bredbånd|bredband|fibre|glasfaser|hydraulik|licen[sc]e|lizenz|licens|hardware|printer|drucker|laptop|video ?surveillance|telefon",
   "reader": {"answer_tokens": 3000},
   "about_batch": "The engine starts every hour at this minute. One batch reads at most this many sources, those that waited longest first. A company page that never gave a signal is read every quiet_hours.",
@@ -163,8 +51,5 @@
   "about_checker": "How many links from the sheet are opened in one run, and at most how many on one site.",
   "about_fact": "A page on the company's own website counts only when the fact is there too: at least fact_words of its longer words, and at least this share of them. common_words say nothing about a fact.",
   "checker": {"per_run": 500, "per_site": 15, "stories": 60, "thin": 300, "story": 4000, "fact_words": 3, "fact_share": 0.5, "common_words": ["about", "after", "company", "group", "their", "there", "these", "which", "where", "while", "would", "other", "people", "business", "services", "looking", "looks", "wants", "plans"]},
-  "per_run": {
-    "news.google.com": 30,
-    "workable": 40
-  }
+  "per_run": {"news.google.com": 30, "workable": 40}
 }

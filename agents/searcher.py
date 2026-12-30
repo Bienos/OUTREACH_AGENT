@@ -6,6 +6,7 @@ import datetime as dt
 import itertools
 import json
 import re
+import zlib
 
 from engine.text import tender_name
 
@@ -17,7 +18,9 @@ NEVER = re.compile(CFG["never"], re.I)
 NEWS = [(r["signal"], [re.compile(x, re.I) for x in r["all"]], re.compile(r["not"], re.I) if r.get("not") else None, r.get("title_only", False)) for r in CFG["news"]]
 J = {k: re.compile(v, re.I) if isinstance(v, str) else v for k, v in CFG["jobs"].items()}
 TOPIC, NOT_TENDER = re.compile(CFG["tender_topic"], re.I), re.compile(CFG["tender_never"], re.I)
-OLD_NEWS_DAYS = 14
+OLD_NEWS_DAYS = CFG["news_days"]
+FEED = {k: re.compile(v, re.I) for k, v in CFG["tender_feed"].items()}
+NEAR = re.compile(CFG["near"]["words"], re.I)
 
 
 def sentence(text: str, spots: list[int]) -> str:
@@ -112,11 +115,23 @@ def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict]
                 if hit:
                     out.append(dict(i, signal=hit[0], proof=sentence(i["body"], [hit[1].start(), hit[1].end()])))
             continue
+        if end := FEED["deadline"].search(i["body"]):                                              # a notice of a purchase, not news. The feed does not say which country it is from
+            if FEED["topic"].search(i["title"]) and not NOT_TENDER.search(i["title"]) and not FEED["never"].search(i["title"]) and dt.date(int(end[3]), int(end[2]), int(end[1])) >= today:
+                out.append(dict(i, title=tender_name(i["title"]), signal="Open tender", proof=i["title"]))
+            continue
         a = age(i["published"], today)
         if a is not None and not -2 <= a <= OLD_NEWS_DAYS or a is None and first_visit:            # no date on a first visit: it may be years old
             continue
         out += [dict(i, signal=s, proof=p) for s, p in news(i["title"], i["body"])]
     return out, [i["item"] for i in fresh]
+
+
+def left_out(source: dict, items: list[dict], finds: list[dict], new: list[str], today) -> list[dict]:
+    """Fresh news that no rule took although the title sounds like our topics. Only to look at, nothing else uses it."""
+    if source["reader"] not in ("rss", "page") or source.get("kind") == "Job adverts":
+        return []
+    took, first = {f["title"] for f in finds}, set(new)
+    return [i for i in items if i["item"] in first and i["title"] not in took and NEAR.search(i["title"]) and not NEVER.search(i["title"]) and (a := age(i["published"], today)) is not None and -2 <= a <= OLD_NEWS_DAYS]
 
 
 def pick(rows, limit: int) -> list[dict]:
@@ -132,11 +147,22 @@ def pick(rows, limit: int) -> list[dict]:
     return out
 
 
-def pause(source, found: bool) -> int:
+def pause(source, found: bool, empty: bool = False) -> int:
     """Hours until the next visit. A company's own page that never gave a signal is read less often."""
     if source["account_id"] and not found and not source["find_count"]:
         return max(source["every_hours"], CFG["batch"]["quiet_hours"])
+    if empty and "news.google.com" in source["address"] and not source["read_count"]:                  # a news search that never had an answer keeps its place, but once a week is enough
+        return max(source["every_hours"], 24 * 7)
     return source["every_hours"]
+
+
+def turn(source_id: str, now: dt.datetime, wait: int) -> str:
+    """The next visit. Each source has its own hour of the day, so that they come all day long and not in one wave: up to 12 hours sooner or later than the wait."""
+    if wait < 24:
+        return (now + dt.timedelta(hours=wait)).isoformat(timespec="seconds")
+    start, minute = now + dt.timedelta(hours=wait - 12), zlib.crc32(source_id.encode()) % 1440
+    at = start.replace(hour=minute // 60, minute=minute % 60, second=0, microsecond=0)
+    return (at if at >= start else at + dt.timedelta(days=1)).isoformat(timespec="seconds")
 
 
 def due(db, now: str, limit: int, readers: list[str] | None = None) -> list[dict]:
@@ -159,6 +185,20 @@ def rhythm(db, rows) -> int:
             turn = min(turn, (dt.datetime.fromisoformat(s["last_at"]) + dt.timedelta(hours=hours)).isoformat(timespec="seconds"))
         db.execute("update sources set every_hours = ?, next_at = ? where id = ?", (hours, turn, s["id"]))
         n += 1
+    return n
+
+
+def home(source: dict) -> str:
+    """The country of a find when the item says none. A news search in English also brings companies from America and Asia, so there it stays open."""
+    return "" if "news.google.com" in source["address"] and source["country"] == "United Kingdom" else source["country"]
+
+
+def retire(db, gone: list[str]) -> int:
+    """Sources that config/sources.json does not want any more. Their finds stay."""
+    n = 0
+    for i in range(0, len(gone), 200):
+        part = gone[i:i + 200]
+        n += db.execute(f"update sources set active = 0, last_state = 'retired' where active = 1 and id in ({','.join('?' * len(part))})", part).rowcount
     return n
 
 
@@ -198,21 +238,26 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
             except Exception as e:
                 state = f"failed: {type(e).__name__} {str(e)[:80]}"
             ok = state == "read"
-            wait = pause(s, bool(finds)) if ok else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
+            wait = pause(s, bool(finds), not items) if ok else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
             with db:                                                                                   # one source, one step: seen and finds are saved together
                 db.executemany("insert or ignore into seen(source_id, item) values (?, ?)", [(s["id"], i) for i in new])
                 saved = 0
+                for x in left_out(s, items, finds, new, today):
+                    if n["rejected, kept to look at"] < CFG["near"]["per_run"]:
+                        n["rejected, kept to look at"] += db.execute("insert or ignore into left_out(link, title, source, country, published, day) values (?,?,?,?,?,?)", (x["link"], x["title"][:300], s["name"], s["country"] or "", x["published"], today.isoformat())).rowcount
                 if s["reader"] == "ted" and ok:                                                        # notices from before the whole text was read get it now
                     db.executemany("update signals set body = ? where source_id = ? and link = ? and length(coalesce(body, '')) < 60", [(i["body"][:3000], s["id"], i["link"]) for i in items if len(i["body"]) >= 60])
                 for x in finds:
-                    saved += db.execute("insert or ignore into finds(source_id, item, title, body, link, published, company, company_country, signal, proof) values (?,?,?,?,?,?,?,?,?,?)", (s["id"], x["item"], x["title"], x["body"][:3000], x["link"], x["published"], x["company"], x["country"] or s["country"], x["signal"], x["proof"][:600])).rowcount
+                    saved += db.execute("insert or ignore into finds(source_id, item, title, body, link, published, company, company_country, signal, proof) values (?,?,?,?,?,?,?,?,?,?)", (s["id"], x["item"], x["title"], x["body"][:3000], x["link"], x["published"], x["company"], x["country"] or home(s), x["signal"], x["proof"][:600])).rowcount
                 db.execute("update sources set last_at = ?, last_state = ?, next_at = ?, fails = case when ? then 0 else fails + 1 end, active = case when ? or fails < 5 then active else 0 end, read_count = read_count + ?, find_count = find_count + ? where id = ?",
-                           (now, state, (dt.datetime.now() + dt.timedelta(hours=wait)).isoformat(timespec="seconds"), ok, ok, len(items), saved, s["id"]))
+                           (now, state, turn(s["id"], dt.datetime.now(), wait), ok, ok, len(items), saved, s["id"]))
             n["sources read" if ok else "sources that said no" if state.startswith("said") else "sources that failed"] += 1
             n["items"] += len(items)
             n["new items"] += len(new)
             n["finds"] += saved
             if k % 250 == 0:
                 say(k, dict(n), flush=True)
+    with db:
+        db.execute("delete from left_out where day < ?", ((today - dt.timedelta(days=CFG["near"]["days"])).isoformat(),))
     store.finish(db, run_id, n)
     return dict(n)

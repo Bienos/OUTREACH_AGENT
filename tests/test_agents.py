@@ -1,3 +1,4 @@
+import collections
 import datetime as dt
 import os
 import unittest
@@ -43,6 +44,49 @@ class Searching(unittest.TestCase):
     def test_noise_is_left_out(self):
         for t in ("Northmoor wins award for its core banking replacement", "Northmoor opens a new branch", "Share buyback: Northmoor bank to acquire own shares"):
             self.assertEqual(searcher.news(t, ""), [], t)
+
+    def test_real_kinds_of_headlines_that_were_missed_or_were_noise(self):
+        first = lambda t: next((n for n, _ in searcher.news(t, "")), "")
+        for t, s in {"Northmoor Bank names Anna Reed chief technology officer": "New technology chief", "Alder-sjef blir teknologidirektør i Nordkraft": "New technology chief", "Eira Groupille uusi teknologiajohtaja": "New technology chief", "Volker Alder steigt zum IT-Vorstand auf": "New technology chief", "Nowy szef IT w Banku Morskim": "New technology chief", "Bank Morski powołał nowego członka zarządu ds. technologii": "New technology chief",
+                     "Bank Morski wymienia system centralny": "Replacing an old system", "Alder+Sohn transformiert IT auf SAP S/4HANA": "Replacing an old system", "Nordbank skifter kernebanksystem": "Replacing an old system", "Northmoor plans a ten-year process to consolidate its SAP landscape": "Replacing an old system", "Nordbank migriert in die Cloud": "Move to the cloud", "Eira avbryter IT-prosjekt etter to år": "Problems with a system",
+                     "Eirabanken köper fintechbolaget Alder": "Takeover planned", "Grupa Morska przejmuje spółkę płatniczą Alder": "Takeover planned", "Retailer Northmoor opens new tech hub in Leeds": "New site or team", "Northmoor Insurance to invest £50m in digital technology": "Large change programme", "Alder: KI-Assistent im Einsatz": "AI project"}.items():
+            self.assertEqual(first(t), s, t)
+        for t in ("KSeF od 1 stycznia 2027 r. - zmiany dla firm", "Alder Capital raises $827m for third private credit fund", "Top AI agent companies for 2027", "Sprzedawca / Sprzedawczyni Działu Mięsnego w spółce", "Emil köper tio logistikfastigheter", "Störung beendet: Online-Banking wieder nutzbar für Kunden", "IT-Dienstleister Alder Aktie steigt", "Alder Bank India stock: demerger of its unit"):
+            self.assertEqual(first(t), "", t)
+
+    def test_a_notice_of_a_purchase_in_a_feed_is_a_tender(self):
+        see = lambda t, end="20/01/2027": [x["signal"] for x in searcher.look({"reader": "rss", "kind": "Tenders"}, [dict(item="1", title=t, body=f"Published: 28/12/2026 11:33:00 | Response deadline (CET): {end} 12:00:00", link="l", published="2026-12-28", company="", country="")], {"x"}, DAY)[0]]
+        for t in ("Udbud af Bilflådestyringssystem til Fjordstyrelsen", "Rammeavtale konsulenttjenester for IT- og organisasjonsutvikling", "Anskaffelse af fremtidens afregningssystem"): self.assertEqual(see(t), ["Open tender"], t)
+        for t in ("Udbud af MR-skannere 3T", "Cyclotron, incl. associated door system", "Travaux de remise en état"): self.assertEqual(see(t), [], t)
+        self.assertEqual(see("Anskaffelse af nyt IT-system", "20/12/2026"), [])
+
+    def test_the_visits_come_all_day_long_and_near_their_time(self):
+        now = dt.datetime(2026, 12, 29, 20, 10); hours = collections.Counter()
+        for n in range(2400):
+            at = dt.datetime.fromisoformat(searcher.turn(f"s{n}", now, 24)); hours[at.hour] += 1
+            self.assertTrue(12 <= (at - now).total_seconds() / 3600 <= 36)
+            self.assertEqual(dt.datetime.fromisoformat(searcher.turn(f"s{n}", at, 24)) - at, dt.timedelta(days=1))          # from then on always the same hour
+        self.assertEqual(len(hours), 24); self.assertLess(max(hours.values()), 150)
+        self.assertEqual(searcher.turn("x", now, 12), "2026-12-30T08:10:00")
+
+    def test_a_news_search_without_an_answer_comes_once_a_week(self):
+        s = {"account_id": None, "every_hours": 24, "find_count": 0, "read_count": 0, "address": "https://news.google.com/rss/search?q=x"}
+        self.assertEqual([searcher.pause(s, False, True), searcher.pause({**s, "read_count": 4}, False, True), searcher.pause({**s, "address": "https://paper.example"}, False, True)], [168, 24, 24])
+
+    def test_a_news_search_in_english_does_not_say_which_country(self):
+        s = {"address": "https://news.google.com/rss/search?q=x", "country": "United Kingdom"}
+        self.assertEqual([searcher.home(s), searcher.home({**s, "country": "Finland"}), searcher.home({**s, "address": "https://paper.example"})], ["", "Finland", "United Kingdom"])
+
+    def test_what_the_rules_left_out_is_kept_to_look_at(self):
+        d = db(); go(d); d.execute("update sources set next_at = ''"); go(d, feed("Nordbank and its CTO talk about the year", "Football club wins again"))
+        self.assertEqual([tuple(r) for r in d.execute("select title, source from left_out")], [("Nordbank and its CTO talk about the year", "Paper")])
+
+    def test_retired_sources_rest_and_no_search_is_too_long(self):
+        import json, re, urllib.parse
+        d = db(); self.assertEqual(searcher.retire(d, ["news", "not here"]), 1); self.assertEqual(searcher.retire(d, ["news"]), 0); self.assertEqual(d.execute("select count(*) from sources where active = 0").fetchone()[0], 1)
+        c = json.loads((store.ROOT / "config" / "sources.json").read_text()); self.assertFalse({r[0] for r in c["sources"]} & set(c["retired"])); self.assertEqual(len({r[0] for r in c["sources"]}), len(c["sources"]))
+        for r in c["sources"]:
+            if "news.google" in r[3]: self.assertLessEqual(len(re.findall(r"[^\W_]+", urllib.parse.unquote_plus(re.search("q=([^&]*)", r[3])[1]))), 30, r[1])
 
     def test_a_wish_for_the_person_is_not_a_signal(self):
         ad = lambda b: [dict(item="1", title="Senior Software Engineer", body=b, link="l", published="2026-12-20", company="", country="", place="London")]
