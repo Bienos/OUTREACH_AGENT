@@ -33,6 +33,13 @@ class ByItself(unittest.TestCase):
         n = self.ask(api=Lemlist(error=RuntimeError("lemlist answered 500"))); self.assertEqual((n["did not work"], n["companies"]), (1, 1)); self.assertIn("E03", finder.alone(self.d, NOW))
         with mock.patch.dict(finder.CFG["auto"], searches_per_day=0): self.assertIn("the searches for today are used", self.ask()); self.assertEqual(self.api.asked, [])
 
+    def test_it_leaves_searches_for_the_button(self):
+        for free, companies in ((299, 1), (300, 2)):
+            with self.d: self.d.execute("delete from lookups")
+            api = Lemlist([], team=[]); search = api.search; api.search = lambda *a: {**search(*a), "limitation": free}
+            with mock.patch.object(finder, "alone", lambda *a: ["E03", "E05"]): n = self.ask(api=api)
+            self.assertEqual((n["companies"], n["left today, says lemlist"]), (companies, free))
+
     def test_whom_it_brought_waits_for_pat(self):
         chosen = lambda: self.d.execute("select 1 from decisions where account_id = 'E03'").fetchone()
         self.ask(); self.d.execute("update outreach set state = 'Ready' where account_id = 'E03'"); self.d.commit(); approver.people(self.d, DAY); self.assertIsNone(chosen())

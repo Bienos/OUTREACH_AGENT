@@ -48,13 +48,15 @@ def door(env=os.environ) -> Door | None:
 
 
 class Counted:
-    """Counts the questions, so that the photos of the hourly run still get their share of the daily limit."""
-    def __init__(self, api): self.api, self.n = api, 0
+    """Counts the questions, so that the photos of the hourly run still get their share of the daily limit. free: how many lemlist itself says are left today, None when it does not say."""
+    def __init__(self, api): self.api, self.n, self.free = api, 0, None
 
     def search(self, *a) -> tuple[list[dict], int]:
         """-> (the rows, how many there are in all)"""
         self.n += 1
         a = self.api.search(*a)
+        if type(a.get("limitation")) is int:
+            self.free = a["limitation"]
         return a.get("results") or [], a.get("total") or 0
 
 
@@ -308,7 +310,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
         who = "The AI" if what == "web" else "lemlist"
         state, note = "failed", {"why": f"{who} has no more searches for today. Try again tomorrow." if "429" in code else f"{who} did not answer. Try again in a minute."}
     finally:
-        numbers = {"searches": api.n if api else 0, **({"auto": 1} if by_itself else {}), **({"model": scout.MODEL, "usd": round(bill.usd, 4), "found": note.get("new", 0), "input_tokens": bill.n["input_tokens"], "output_tokens": bill.n["output_tokens"], "asked": 1} if what == "web" else {})}
+        numbers = {"searches": api.n if api else 0, **({"free": api.free} if api and api.free is not None else {}), **({"auto": 1} if by_itself else {}), **({"model": scout.MODEL, "usd": round(bill.usd, 4), "found": note.get("new", 0), "input_tokens": bill.n["input_tokens"], "output_tokens": bill.n["output_tokens"], "asked": 1} if what == "web" else {})}
         with db:
             db.execute("update lookups set state = ?, company_id = ?, note = ?, numbers = ? where id = ?", (state, firm["id"] if firm else "", json.dumps({**note, **({"firm": firm} if firm else {})}, ensure_ascii=False), json.dumps(numbers), mine[0]))
     return True
@@ -346,8 +348,12 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
         n["companies"] += 1
         n["people found"] += l["note"].get("new", 0)
         n[{"done": "with somebody new" if l["note"].get("new") else "nobody fits", "choose": "Pat has to say which company", "no company": "not in lemlist"}.get(l["state"], "did not work")] += 1
-        if l["state"] == "failed":
+        free = json.loads(db.execute("select numbers from lookups where account_id = ? order by id desc limit 1", (i,)).fetchone()[0]).get("free")
+        if free is not None:
+            n["left today, says lemlist"] = free
+        if l["state"] == "failed" or (free is not None and free < CFG["auto"]["leave_free"]):
             break
+    n["searches"] = today()
     n["still waiting"] = len(alone(db, now))
     store.finish(db, run_id, dict(n))
     return dict(n)
