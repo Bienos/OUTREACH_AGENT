@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "marks.html" import out %}
+{% from "touches.html" import touched, others %}
 {% block title %}{{ c.p.name }}, {{ c.name }}{% endblock %}
 {% set p = c.p %}{% set me = c.profile %}
 {% block head %}
@@ -64,7 +65,8 @@
   <p>{% if p.linkedin %}{{ out(p.linkedin, "LinkedIn profile") }}{% else %}No LinkedIn profile yet{% endif %}</p>
   <p class="mail">{% if p.email %}{{ p.email }}<span class="meta">{{ "Verified" if p.email_state == "Verified" else "Not checked" }}</span>{% else %}No email yet{% endif %}</p>
   <h3>Contact so far</h3>
-  {% if p.contacts %}<ul>{% for x in p.contacts %}<li>{{ x.say }}{% if x.text %}: “{{ x.text }}”{% endif %}, {{ x.date|date(true) if x.date else "date not known yet" }}{% if x.what %}<span class="meta">{{ x.what }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p>No contact with this person saved.</p>{% endif %}
+  <div class="talked">{{ touched(p.touches.people, c.id, false) }}{{ others(p.touches.other, []) }}</div>
+  {% if not p.touches.people and not p.touches.other %}<p>No contact with this person saved.</p>{% endif %}
   <h3>Signals that name them</h3>
   {% if p.signals %}<ul>{% for s in p.signals %}<li><a href="/companies/{{ c.id|urlencode }}/signals#s{{ s.id }}">{{ s.short }}</a>, {{ s.date|date(true) }}</li>{% endfor %}</ul>{% else %}<p>No signal names them.</p>{% endif %}
   <p><a class="plain wide-one" href="/companies/{{ c.id|urlencode }}/committee?person={{ p.id|urlencode }}#person">Change their role in the committee</a></p>

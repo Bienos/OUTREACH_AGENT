@@ -22,7 +22,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, logos, matcher, reader_ai, scout, searcher, store, writer
+from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, store, writer
 from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -42,7 +42,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "logos", "faces", "find", "leads-in", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "leads-in", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -111,6 +111,8 @@ if __name__ == "__main__":
             print("Refused ", no, flush=True)
         for name, n in dashboard.totals(db):                          # only counts, to compare with the numbers in lemlist
             print("Campaign", name, n, flush=True)
+    if what in ("letters", "once"):                                   # what our emails said, for Contact so far
+        print("Letters ", letters.run(db), flush=True)
     if what in ("write", "once"):
         print("Writer  ", writer.run(db, int(os.environ.get("WRITER_LIMIT") or 0)), dict(writer.USED), flush=True)
         print("Approver", approver.texts(db), flush=True)

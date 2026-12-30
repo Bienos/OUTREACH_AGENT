@@ -82,7 +82,8 @@ def _message(kind: str, x: dict) -> dict:
     v = (x.get("lead") or {}).get("variables") or {}
     return {"id": x["_id"], "email": x.get("leadEmail") or "", "linkedinUrl": v.get("linkedinUrl") or "", "companyName": x.get("leadCompanyName") or "", "companyDomain": v.get("companyDomain") or "", "day": x["createdAt"][:10],
             "name": f"{x.get('leadFirstName') or v.get('firstName') or ''} {x.get('leadLastName') or v.get('lastName') or ''}".strip(), "title": v.get("jobTitle") or "", "sender": x.get("sendUserName") or "",
-            "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "subject": x.get("subject") or "", "campaign": x.get("campaignName") or ""}
+            "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "subject": x.get("subject") or "", "campaign": x.get("campaignName") or "",
+            "contact": x.get("contactId") or "", "campaign_id": x.get("campaignId") or "", "lead": x.get("leadId") or "", "step": x.get("stepId") or "", "paused": int(bool((x.get("lead") or {}).get("isPaused")))}
 
 
 def lemlist(api, today: dt.date) -> dict:
@@ -219,6 +220,9 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
         db.executemany("delete from contacts where kind = 'campaign' and what = ?", [(x,) for x in mail.get("idle", [])])      # also the rows that an older file brought
         db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE) for r in sorted(rows)])
         db.execute("delete from wrote")
+        db.execute("delete from touches")
+        db.executemany("insert or ignore into touches(id, contact_id, campaign_id, lead_id, step, paused) values (?,?,?,?,?,?)", [(x["id"], x["contact"], x["campaign_id"], x["lead"], x["step"], x["paused"]) for x in mail["sent"]])
+        db.execute("delete from letters where id not in (select id from touches)")                # nobody can see them any more
         db.executemany("insert into wrote(id, account_id, person, name, title, sender, way, subject, campaign, date) values (?,?,?,?,?,?,?,?,?,?)", wrote(find, mail["sent"]))
         db.execute("delete from company_checks")
         db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])

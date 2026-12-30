@@ -1,0 +1,9 @@
+{
+  "about": "The texts of the emails and LinkedIn messages that went out, read back from lemlist for Contact so far on the company pages. It only reads, uses no AI and marks nothing as read. per_run: the most people per hourly run. seconds: when this time is over the run goes on with its next job, and the rest waits for the next hour. per_page: the most people that are read at once when somebody opens a company.",
+  "per_run": 600,
+  "seconds": 240,
+  "per_page": 12,
+  "about_touches": "Which steps of a campaign count as a touch, that means something that reaches the person. A visit on LinkedIn or a condition does not. plan_hours: how often the steps of a campaign are read again.",
+  "touches": ["email", "linkedinInvite", "linkedinSend", "linkedinVoiceNote", "linkedinInMail", "linkedinInmail", "whatsappMessage", "sms", "phone", "manual"],
+  "plan_hours": 20
+}

@@ -9,7 +9,7 @@
   "idle": "^BUYING SIGNALS \\| 2-WAVE \\|",
   "about_idle_drafts": "Drafts that block nobody, by exact name. Pat chose these two on 30 December 2026. It counts only while they are drafts. Don't start them while people from the new campaigns are still inside.",
   "idle_drafts": ["Nordics | CTO & CIO | 2027", "Buying Signals"],
-  "about_written": "What counts as a message from us. Since 30 December 2026 the check also keeps who wrote, to whom, the subject and the campaign, for Contact so far on the company pages.",
+  "about_written": "What counts as a message from us. Since 30 December 2026 the check also keeps who wrote, to whom, the subject, the campaign and the step in it, for Contact so far on the company pages.",
   "written": ["emailsSent", "linkedinSent"],
   "answered": ["replied", "interested", "warmed", "meetingbooked"],
   "client_field": "3604b95676c210adc8bbec351c540559d45fde6b",
