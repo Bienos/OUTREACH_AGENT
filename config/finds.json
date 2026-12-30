@@ -1,0 +1,10 @@
+{
+  "about": "Finds of the hourly AI web search, tab New finds. They come in through the website (POST /finds) and go into the table finds, where the Matcher takes them. AI is never certain: a company from here is not Ready before the Checker or a person has confirmed it.",
+  "source": {"id": "ai-search", "name": "AI web search, tab New finds", "kind": "AI web search"},
+  "about_wait": "These wait for a person, whatever the Checker sees: every find that is not marked Yes, and these kinds of reason. Someone in the middle of an attack or an outage should not get a sales text by itself.",
+  "wait_kinds": ["trouble"],
+  "about_signals": "The number of the topic in the search -> the name of the signal. The words are tried first, trouble before everything else. Topic 7 is always trouble.",
+  "words": [["incident|attack|outage|breach|hack|switched off|\\bdown\\b|\\bfail", "Problems with a system"], ["contractor|freelanc|nearshore", "Looks for contractors"], ["platform|\\bapps?\\b|digital product", "New platform planned"], ["cloud", "Move to the cloud"]],
+  "topics": {"0": "Works with outside teams", "1": "Replacing an old system", "2": "New technology chief", "3": "Takeover done", "4": "New money from investors", "5": "Rule with a date", "6": "New country or market", "7": "Problems with a system"},
+  "most_rows": 50
+}
