@@ -1,5 +1,5 @@
 """Agent helper, the Approver. It presses Approve where Pat would only say yes: people at companies that are Ready, and texts in which no check found anything.
-It never overrules what a person chose, and it sends nothing. Its texts stop at the last step before lemlist until somebody presses Add to lemlist. An email goes out only after Pat starts the campaign in lemlist."""
+It never overrules what a person chose, and it sends nothing. Its texts stop at the last step before lemlist until somebody presses Add to lemlist. An email goes out only after Pat launches the person in lemlist."""
 import collections
 import datetime as dt
 import json

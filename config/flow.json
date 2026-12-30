@@ -18,7 +18,7 @@
      "example": {"label": "A first email", "title": "Your old payment system", "text": "Hi Edda, I read that the current payment system goes by the end of next year. Which part has to move first?", "foot": "You approve the texts"}},
     {"id": "send", "name": "Send", "agents": [["lemlist", "lemlist"]], "question": "Which campaign goes out?",
      "engine": "Puts everyone with finished texts into the box of their campaign. The reason to write decides which one.",
-     "you": "Look into a box and press Add to lemlist. Then start the campaign in lemlist.",
+     "you": "Look into a box and press Add to lemlist. Then launch the new people in lemlist.",
      "pages": [["/sequences", "Campaign boxes"], ["/campaigns", "In lemlist"]],
      "example": {"label": "A campaign box", "title": "Modernise and join systems", "text": "8 people with finished texts. Edda is one of them.", "foot": "You press Add to lemlist"}},
     {"id": "talk", "name": "Talk", "agents": [], "question": "Who answered?",

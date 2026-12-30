@@ -1,6 +1,6 @@
 """python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, once a day look in Pipedrive and lemlist, then write one line per company (close)
 python3 run.py search|match|check|guard|close|status
-python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to one campaign that is not running (off in config/lemlist.json)
+python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to the campaign of their signal (on or off in config/lemlist.json)
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
