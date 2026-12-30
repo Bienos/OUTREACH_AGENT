@@ -48,7 +48,7 @@
 </style>
 <section><div class="in"><ol class="todo" id="todo"></ol></div></section>
 <section id="list"><div class="in">
-  <h2>The campaigns</h2><p id="say"></p>
+  <h2>The campaigns</h2><p id="say"></p><p id="held" style="margin-top:10px"></p>
   <div class="boxes"><ul class="pick2" id="names" aria-label="Campaign boxes"></ul><div class="inbox2" id="box"></div></div>
 </div></section>
 <script>
@@ -202,6 +202,7 @@ const show = (c, keep) => {
 $('names').append(...B.map(c => { const b = el('button', {type: 'button', 'data-box': name(c), class: c.count.all ? '' : 'none2'}, icon(c.id === 'all' ? 'best' : c.id), el('span', {}, el('b', {}, c.name), el('small', {}, c === all ? people(c.count.all) : near(c))), c.count.wait ? el('em', {title: `${fmt(c.count.wait)} ready for lemlist`}, fmt(c.count.wait)) : el('span', {})); b.addEventListener('click', () => { if (leave()) { picked = ''; show(c, true); } }); return el('li', {}, b); }));
 $('say').textContent = 'The reason to write decides the box, and each box goes into a campaign in lemlist. Choose a box to see its campaign step by step and who stands where.';
 if (D.q.tab === 'people') tab = 'people'; if (P.ways[D.q.way]) way = D.q.way;
+if (D.counts.write) $('held').append(el('b', {}, `${are(D.counts.write, 'set of texts is', 'sets of texts are')} held back. `), 'Something in them needs a look, so they do not go out. They stop nobody else. ', el('a', {href: '/messages?state=To+read'}, 'Read them'));
 show(B.find(c => name(c) === D.q.box) || all);
 }
 </script>

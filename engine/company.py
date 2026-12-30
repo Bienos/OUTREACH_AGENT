@@ -329,6 +329,72 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
             "choices": {"state": [(s, states[s]) for s in STATES if s in states], "country": count("country"), "sector": count("sector"), "fits": count("fits"), "kind": [(k, v["name"], int(c or 0)) for (k, v), c in zip(score.CFG["kinds"].items(), kinds)]}}
 
 
+
+STANDS = {"send": ("approved",), "held": ("draft", "needs pat", "sending"), "out": ("in lemlist", "by hand")}           # filter on Leads -> states of their texts
+EMAIL = {"verified": "p.email <> '' and p.email_state = 'Verified'", "other": "p.email <> '' and p.email_state <> 'Verified'", "none": "p.email = ''"}
+IN_LEMLIST = "p.email <> '' and lower(p.email) in (select lower(email) from campaign_people where email <> '')"
+
+
+def _stands(p: dict, texts: list[dict], line: dict | None) -> tuple[str, str]:
+    """Where one person stands on the way to a message, in a few words. -> (words, tone)"""
+    have = {m["state"]: m for m in texts}
+    if p["stop"]:
+        return "Don’t write", "look"
+    if "in lemlist" in have or p["in_lemlist"]:
+        return "In lemlist", "good"
+    if "by hand" in have:
+        return "Written to on LinkedIn", "good"
+    if "approved" in have:
+        return ("Ready to send", "good") if have["approved"]["route"] == "email" else ("LinkedIn step is open", "good")
+    if any(s in have for s in STANDS["held"]):
+        return "Texts held back", "look"
+    if "again" in have or line and line["state"] == "Ready" and line["decision"] == "approve":
+        return "Texts come next", "off"
+    return ("", "") if not line or line["state"] != "Ready" or line["decision"] else ("Next in line", "off")
+
+
+def leads(db, q: dict) -> dict:
+    """One page of the people we know, those at the best companies first, and there the one whom the engine picked. q: q, at, email, country, state, page. Anything we don't know is left out."""
+    where, args = ["1 = 1"], []
+    for w in plain(q.get("q", "")).split()[:6]:                                                                      # each word in the name, the job title or the company
+        where.append("(p.search like ? escape '!' or lower(p.title) like ? escape '!' or l.search like ? escape '!')")
+        args += [_like(w)] * 3
+    if q.get("at") in STANDS:
+        has = STANDS[q["at"]]
+        mine = f"exists (select 1 from messages m where m.account_id = p.account_id and m.person = p.id and m.state in ({', '.join('?' * len(has))}))"
+        where.append(f"({mine} or {IN_LEMLIST})" if q["at"] == "out" else mine)
+        args += has
+    if q.get("email") in EMAIL:
+        where.append(EMAIL[q["email"]])
+    for f, column in (("country", "p.country"), ("state", "l.state")):
+        if q.get(f):
+            where.append(f"{column} = ?")
+            args.append("" if q[f] == "-" else q[f])
+    cond = " from people p join accounts a on a.id = p.account_id left join lines l on l.account_id = p.account_id left join outreach o on o.account_id = p.account_id and o.person = p.id where " + " and ".join(where)
+    found = db.execute("select count(*)" + cond, args).fetchone()[0]
+    pages, page = max(1, -(-found // PER_PAGE)), q.get("page", "")
+    n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
+    rows = [dict(r) for r in db.execute(f"""select p.id, p.account_id, p.first, p.last, p.title, p.country, p.linkedin, p.email, p.email_state, p.may_write, a.name as company, coalesce(l.state, '') as state, l.score, case when {IN_LEMLIST} then 1 else 0 end as in_lemlist
+      {cond} order by l.score is null, l.score desc, a.name, p.account_id, o.person is null, p.last, p.first, p.id limit {PER_PAGE} offset {(n - 1) * PER_PAGE}""", args)]
+    ids = sorted({r["account_id"] for r in rows})
+    some = f"({', '.join('?' * len(ids))})"
+    of = lambda sql: _by_account(db.execute(sql.format(some), ids)) if ids else {}
+    texts = of("select account_id, person, state, route from messages where account_id in {} and state <> 'old'")
+    lines = of("select o.account_id, o.person, o.state, coalesce(d.decision, '') as decision from outreach o left join decisions d on d.account_id = o.account_id and d.person = o.person where o.account_id in {}")
+    never = of("select account_id, email, linkedin from people where account_id in {} and may_write = 'no'")
+    blocked = {r[0] for r in db.execute("select value from blocks")}
+    for r in rows:
+        no = blocked | {x for p in never.get(r["account_id"], []) for x in (p["email"].lower(), slug(p["linkedin"])) if x}
+        r["stop"] = r["may_write"] == "no" or (r["email"].lower() or "-") in no or (slug(r["linkedin"]) or "-") in no     # the same rule as in everyone()
+        line = next((x for x in lines.get(r["account_id"], []) if x["person"] == r["id"]), None)
+        r["at"], r["tone"] = _stands(r, [m for m in texts.get(r["account_id"], []) if m["person"] == r["id"]], line)
+        r["name"], r["linkedin"] = f"{r['first']} {r['last']}".strip() or "Name not known", web(r["linkedin"])
+    count = lambda f, more: [(r[0], r[1]) for r in db.execute(f"select {f}, count(*) from people p {more} group by {f} order by 2 desc, 1")]
+    states = dict(count("l.state", "join lines l on l.account_id = p.account_id"))
+    total = db.execute("select count(*), count(distinct account_id) from people").fetchone()
+    return {"rows": rows, "found": found, "page": n, "pages": pages, "all": total[0], "companies": total[1], "choices": {"country": count("p.country", ""), "state": [(s, states[s]) for s in STATES if s in states]}}
+
+
 # ---- one company ----
 
 def standing(s: dict, today: dt.date) -> str:

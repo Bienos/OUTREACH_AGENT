@@ -62,14 +62,21 @@ class Page(unittest.TestCase):
 
     def test_every_page_stands_on_the_path_and_leads_to_the_next_step(self):
         steps = dashboard.FLOW["steps"]
-        placed = [p for s in [*steps, dashboard.FLOW["room"]] for p, _ in s["pages"]]
-        self.assertEqual(sorted(placed), sorted([*(set(dashboard.PAGES) - {"/"}), "/companies"]))          # no page is lost, none stands twice
+        placed = [p for s in [*steps, dashboard.FLOW["book"], dashboard.FLOW["room"]] for p, _ in s["pages"]]
+        self.assertEqual(sorted(placed), sorted([*(set(dashboard.PAGES) - {"/"}), "/companies", "/people"]))          # no page is lost, none stands twice
         for n, s in enumerate(steps):
             for path, _ in s["pages"]:
                 self.assertEqual(dashboard.menu(path).count("aria-current=step"), 1)
-                self.assertIn(f"Step {n + 1} of 5: {s['name']}", dashboard.crumbs(path))
-                self.assertIn(f'href="{steps[(n + 1) % 5]["pages"][0][0]}"', dashboard.onward(path))
+                self.assertIn(f"Step {n + 1} of 3: {s['name']}", dashboard.crumbs(path))
+                self.assertIn(f'href="{steps[(n + 1) % 3]["pages"][0][0]}"', dashboard.onward(path))
         self.assertEqual((dashboard.crumbs("/"), dashboard.guide("/checks"), dashboard.onward("/checks")), ("", "", ""))
+
+    def test_choosing_and_writing_are_no_steps_and_companies_and_leads_are_always_in_the_menu(self):
+        self.assertEqual([s["name"] for s in dashboard.FLOW["steps"]], ["Find", "Send", "Talk"])
+        for path in [*dashboard.PAGES, "/companies", "/people"]:
+            self.assertEqual([dashboard.menu(path).count(f'href="{p}"') for p in ("/companies", "/people")], [1, 1], path); self.assertEqual(dashboard.menu(path).count("aria-current="), 1, path)
+        for path, on in (("/companies", "/companies"), ("/people", "/people"), ("/leads", "/people")): self.assertIn(f'href="{on}" aria-current=page', dashboard.menu(path))
+        self.assertEqual({a[0] for s in dashboard.FLOW["steps"] for a in s["agents"]} >= {"closer", "writer", "guard"}, True)          # the start page still shows what they did
 
     def test_the_picture_on_how_to_has_words_for_every_stage_and_keeps_to_the_rules(self):
         html, story = dashboard.page("/how-to", dashboard.collect(db(), DAY, {})), {s["id"]: s for s in dashboard.FLOW["story"]}
@@ -92,7 +99,7 @@ class Page(unittest.TestCase):
         d = dashboard.collect(self.d, DAY, {})
         for path in dashboard.PAGES:
             html = dashboard.page(path, d); self.assertEqual((html.count('class="bar"'), html.count('class="find"') * html.count('class="waves"'), dashboard.bar(path).count("aria-current=")), (1, 1, 1), path)
-        self.assertEqual(dashboard.menu("/").count('class="icon"'), 2)                     # on a phone Start and the engine room have no number
+        self.assertEqual(dashboard.menu("/").count('class="icon"'), 4)                     # on a phone Start, Companies, Leads and the engine room have a sign and no number
 
     def test_the_start_page_counts_what_waits(self):
         d = dashboard.collect(self.d, DAY, {})

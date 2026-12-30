@@ -21,6 +21,7 @@ from engine import company, dashboard
 
 HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page"]
+LEADS = ["q", "at", "email", "country", "state", "page"]
 FITS = {"yes": "Fits", "check": "Check first", "unknown": "Not known yet", "no": "Does not fit"}
 LOGOS = 300                                                                        # how many logos stay in memory
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
@@ -56,7 +57,7 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
     pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}", initials=lambda n: "".join(w[0] for w in (n.split()[:1] + n.split()[1:][-1:])).upper(),
                          letters=lambda n: "".join(w[0] for w in re.findall(r"\w+", n)[:2]).upper())
-    pages.globals.update(site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f("/companies", *a)) for f in (dashboard.bar, dashboard.crumbs, dashboard.guide, dashboard.onward)})
+    pages.globals.update(site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f(*a)) for f in (dashboard.bar, dashboard.crumbs, dashboard.guide, dashboard.onward)})
     if online:
         pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
     busy, drawing, drawn = threading.Lock(), threading.Lock(), {}                                                    # drawn: logos that were shown lately, so that a list with 50 of them asks the database once or never
@@ -64,7 +65,7 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
     opened = store.Pool(where).open
 
     def show(page: str, code: int = 200, **values) -> HTMLResponse:
-        return HTMLResponse(pages.get_template(page).render(**{"tone": TONE, "fits_words": FITS, **values}), code)
+        return HTMLResponse(pages.get_template(page).render(**{"tone": TONE, "fits_words": FITS, "here": "/companies", **values}), code)
 
     def again() -> None:
         """Points go down with every day, so lines from yesterday are worked out once more, behind the page."""
@@ -173,6 +174,16 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
             """The same list with other choices. A new choice starts at the first page again."""
             return address("/companies", q, **{"page": "", **change})
         return show("companies.html", d=d, q=q, to=to, filtered=any(f in q for f in FILTERS[:8]), roles=company.committee.ROLES, committee=company.COMMITTEE)
+
+    @app.get("/people")
+    def everyone(request: Request):
+        q = given(request, LEADS)
+        with opened() as db:
+            d = company.leads(db, q)
+
+        def to(**change) -> str:
+            return address("/people", q, **{"page": "", **change})
+        return show("people.html", d=d, q=q, to=to, filtered=any(f in q for f in LEADS[:-1]), here="/people")
 
     @app.get("/companies/{account_id}")
     def one(account_id: str):

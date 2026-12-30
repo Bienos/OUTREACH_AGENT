@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "marks.html" import out %}
+{% block title %}Leads{% endblock %}
+{% macro choose(name, label, all, list) %}
+<label>{{ label }}<select name="{{ name }}"><option value="">{{ all }}</option>
+{% for value, words, n in list %}
+<option value="{{ value }}"{% if q.get(name) == value %} selected{% endif %}>{{ words }}{% if n is not none %} ({{ n|number }}){% endif %}</option>
+{% endfor %}
+</select></label>
+{% endmacro %}
+{% block head %}
+<h1>{% if d.all %}{{ d.all|number }} {{ "person" if d.all == 1 else "people" }} at {{ d.companies|number }} {{ "company" if d.companies == 1 else "companies" }}{% else %}No people yet{% endif %}</h1>
+<p class="lead">{% if d.all %}Everyone the engine can choose from, those at the best companies first. Press a name to see more.{% else %}Bring in a file on <a href="/leads">Lead database</a>.{% endif %}</p>
+{% endblock %}
+{% block main %}
+
+<form class="filters four" id="filters" action="/people">
+  <label class="wide">Search<input type="search" name="q" value="{{ q.get('q', '') }}" placeholder="Name, job title or company" autocomplete="off"></label>
+  {% set ns = namespace(country=[], state=[]) %}
+  {% for v, n in d.choices.country %}{% set _ = ns.country.append((v or "-", v or "Not known yet", n)) %}{% endfor %}
+  {% for v, n in d.choices.state %}{% set _ = ns.state.append((v, v, n)) %}{% endfor %}
+  {{ choose("at", "Where they stand", "All", [("send", "Texts are ready", none), ("held", "Texts held back", none), ("out", "In lemlist or written to", none)]) }}
+  {{ choose("email", "Email", "All", [("verified", "Verified", none), ("other", "Not verified", none), ("none", "No email", none)]) }}
+  {{ choose("country", "Country", "All", ns.country) }}
+  {{ choose("state", "State of the company", "All", ns.state) }}
+  <button class="plain">Show</button>
+</form>
+
+<p class="count" role="status">{% if d.found %}{{ d.found|number }} {{ "person" if d.found == 1 else "people" }}{% else %}Nobody matches.{% endif %}{% if filtered %} <a href="/people">Clear all filters</a>{% endif %}</p>
+
+{% if d.rows %}
+<table class="list leads">
+<thead><tr><th scope="col">Person</th><th scope="col">Company</th><th scope="col">Email</th><th scope="col">LinkedIn</th><th scope="col">Where they stand</th></tr></thead>
+<tbody>
+{% for r in d.rows %}
+<tr>
+  <td><a class="name" href="/companies/{{ r.account_id|urlencode }}/people/{{ r.id|urlencode }}">{{ r.name }}</a><small>{{ [r.title or "Job title not known yet", r.country]|select|join(", ") }}</small></td>
+  <td><a href="/companies/{{ r.account_id|urlencode }}">{{ r.company }}</a>{% if r.state %}<small>{{ r.state }}{% if r.score is not none %}, {{ r.score }} points{% endif %}</small>{% endif %}</td>
+  <td data-l="Email">{% if r.email %}{{ r.email }}<small>{{ "Verified" if r.email_state == "Verified" else r.email_state if r.email_state not in ("", "Unverified") else "Not verified" }}</small>{% else %}None{% endif %}</td>
+  <td data-l="LinkedIn">{% if r.linkedin %}{{ out(r.linkedin, "Profile") }}{% else %}None{% endif %}</td>
+  <td>{% if r.at %}<span class="chip {{ r.tone }}">{{ r.at }}</span>{% else %}<span class="meta">Not picked</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% if d.pages > 1 %}
+<nav class="pages" aria-label="Pages of the list">
+  {% if d.page > 1 %}<a class="plain" href="{{ to(page=d.page - 1) }}" rel="prev">Back</a>{% endif %}
+  <span>Page {{ d.page|number }} of {{ d.pages|number }}</span>
+  {% if d.page < d.pages %}<a class="plain" href="{{ to(page=d.page + 1) }}" rel="next">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+<script src="/static/list.js?{{ look }}" defer></script>
+{% endblock %}

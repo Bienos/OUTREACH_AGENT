@@ -32,6 +32,8 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Done: Right, Wrong company and Not a real reason on every signal in the company pages. The dashboard counts them.
 - Done: separate pages, all signals from the sheet and the engine in one list, the plan of the next batches, patterns over time and a how-to.
 - Done: the list of companies and one page per company, on the website behind the same password. Still to do: the campaign step.
+- Done: three steps instead of five (Find, Send, Talk), and Companies and Leads always in the menu. Pat asked for it on 30 December 2026: he wants to choose nobody and write nothing, only press one button at the end.
+- Open, ask Pat: may the button on Send also launch the people in lemlist? Today he presses Add to lemlist here and launches them there. The rules in CLAUDE.md don't allow it yet.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
 ## 7. From the text to the meeting: built, texts and lemlist are on

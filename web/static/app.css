@@ -34,6 +34,7 @@ main input[type=search],select{display:block;width:100%;height:40px;margin-top:3
 .list tbody tr{position:relative}.list tbody tr:hover{background:var(--blue-tint)}
 .row{font-weight:700;text-decoration:none;overflow-wrap:anywhere;hyphens:auto}.row::after{content:"";position:absolute;inset:0}
 .row:focus-visible{outline:0}.row:focus-visible::after{outline:2px solid var(--navy);outline-offset:-2px}tr:hover .row{text-decoration:underline}
+.leads td{overflow-wrap:anywhere}.leads .name{font-weight:700}.leads th:nth-child(1){width:27%}.leads th:nth-child(2){width:24%}.leads th:nth-child(3){width:25%}.filters.four{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.filters.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .when{white-space:nowrap}.cut{display:-webkit-box!important;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .hit{color:var(--navy)}
 .marks{display:inline-flex;gap:3px;margin-right:6px;vertical-align:-1px}.marks i{width:12px;height:12px;border:2px solid var(--grey)}.marks .on{background:var(--p3);border-color:var(--p3)}

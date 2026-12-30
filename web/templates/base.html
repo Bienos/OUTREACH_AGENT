@@ -11,20 +11,20 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
-{% if site %}{{ bar() }}{% else %}<header class="bar"><div class="in"><a class="logo" href="/companies"><img src="/assets/logo-navy.svg" width="144" height="36" alt="The Codest. In code we trust"></a></div></header>{% endif %}
+{% if site %}{{ bar(here) }}{% else %}<header class="bar"><div class="in"><a class="logo" href="/companies"><img src="/assets/logo-navy.svg" width="144" height="36" alt="The Codest. In code we trust"></a></div></header>{% endif %}
 
 <div class="top"><div class="waves" aria-hidden="true"></div><div class="in">
-  {% if site %}<div class="sub">{{ crumbs(tab is defined) }}<span class="live" id="live" role="status"></span></div>{% endif %}
+  {% if site %}<div class="sub">{{ crumbs(here, tab is defined) }}<span class="live" id="live" role="status"></span></div>{% endif %}
 
   <div class="small">
 {% block head %}{% endblock %}
   </div>
 </div></div>
-{% if site and tab is not defined %}{{ guide() }}{% endif %}
+{% if site and tab is not defined %}{{ guide(here) }}{% endif %}
 <main id="main" class="in">
 {% block main %}{% endblock %}
 </main>
-{% if site %}{{ onward() }}{% endif %}
+{% if site %}{{ onward(here) }}{% endif %}
 <footer><div class="in"><img src="/assets/logo-white.svg" width="144" height="36" alt=""><p>Company data. Share it only inside The Codest.</p>{% if site %}<a href="/logout">Log out</a>{% endif %}</div></footer>
 {% if site %}<script src="/assets/live.js?{{ look }}" defer></script>
 {% endif %}

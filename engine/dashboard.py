@@ -19,7 +19,7 @@ from .text import first_link, key, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
 PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaign boxes"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
-FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the five steps, their words and their pages. /companies is its own program: web/app.py
+FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the three steps, their words and their pages. /companies and /people are their own program: web/app.py
 AI = json.loads((HERE.parent / "config" / "ai.json").read_text())
 KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["kinds"]
 PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 25, "messages": 25, "people": 50}
@@ -43,21 +43,25 @@ def group_of(kind: str, signal: str) -> str:
 
 
 def _place(path: str) -> tuple[int, dict | None]:
-    """-> (number of the step, the step). The engine room has no number, the start page has no step."""
+    """-> (number of the step, the step). The companies and the engine room have no number, the start page has no step."""
     for n, s in enumerate(FLOW["steps"], 1):
         if any(p == path for p, _ in s["pages"]):
             return n, s
-    return 0, FLOW["room"] if any(p == path for p, _ in FLOW["room"]["pages"]) else None
+    return 0, next((g for g in (FLOW["book"], FLOW["room"]) if any(p == path for p, _ in g["pages"])), None)
 
 
 def menu(path: str) -> str:
-    """The path of five steps at the top of every page."""
+    """The path of three steps at the top of every page, then the companies and the people, which are no step and always there."""
     _, here = _place(path)
     link = lambda s, words: f'<a href="{s["pages"][0][0]}"{" aria-current=step" if s is here else ""} data-step="{s['id']}">{words}</a>'
     steps = "".join(f"<li>{link(s, f'<i>{i}</i>' + s['name'])}</li>" for i, s in enumerate(FLOW["steps"], 1))
     icon = lambda d: f'<i class="icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2">{d}</svg></i>'
+    signs = {"/companies": '<path d="M3 16V3h7v13M10 7h5v9M1 16h16M6 6v0M6 9v0M6 12v0"/>', "/people": '<circle cx="9" cy="6" r="3"/><path d="M3 16c0-4 2-6 6-6s6 2 6 6"/>'}
+    book = FLOW["book"]["pages"]
+    at = next((p for p, _ in book[:2] if p == path), book[1][0]) if here is FLOW["book"] else ""          # the pages behind the first two belong to the people
+    books = "".join(f'<a href="{p}"{" aria-current=page" if p == at else ""}>{icon(signs[p])}{t}</a>' for p, t in book[:2])
     first, _, rest = FLOW["room"]["name"].partition(" ")                                  # a phone has room for one word
-    return f'<a href="/"{" aria-current=page" if path == "/" else ""}>{icon('<path d="M2 9l7-6 7 6M4 8v7h10V8"/>')}Start</a><ol>{steps}</ol>{link(FLOW["room"], icon('<path d="M2 5h14M2 13h14"/><circle cx="6" cy="5" r="2"/><circle cx="12" cy="13" r="2"/>') + f'<span>{first}<span class="long"> {rest}</span></span>')}'
+    return f'<a href="/"{" aria-current=page" if path == "/" else ""}>{icon('<path d="M2 9l7-6 7 6M4 8v7h10V8"/>')}Start</a><ol>{steps}</ol>{books}{link(FLOW["room"], icon('<path d="M2 5h14M2 13h14"/><circle cx="6" cy="5" r="2"/><circle cx="12" cy="13" r="2"/>') + f'<span>{first}<span class="long"> {rest}</span></span>')}'
 
 
 FIND = '''<form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form>'''
