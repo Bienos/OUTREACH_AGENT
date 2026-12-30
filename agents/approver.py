@@ -1,5 +1,5 @@
 """Agent helper, the Approver. It presses Approve where Pat would only say yes: people at companies that are Ready, and texts in which no check found anything.
-It never overrules what a person chose, and it sends nothing. Its texts stop at the last step before lemlist until somebody presses Add to lemlist. An email goes out only after Pat launches the person in lemlist."""
+It never overrules what a person chose, and it sends nothing. Its texts stop at the last step before lemlist until somebody presses Send."""
 import collections
 import datetime as dt
 import json
@@ -41,9 +41,6 @@ def texts(db, today: dt.date | None = None) -> dict:
     for m in db.execute("select id, made_at, state, problems, note from messages where state in ('draft', 'needs pat') and fields = first order by id").fetchall():
         good = m["state"] == "draft" and not json.loads(m["problems"]) and not m["note"]
         good = good and not desk.approve(db, {"id": str(m["id"]), "made_at": str(m["made_at"]), "state": m["state"]}, today)
-        if good and lemlist.CFG["wait_for_click"]:
-            with db:
-                db.execute("update messages set note = ? where id = ? and state = 'approved' and route = 'email'", (desk.WAITS, m["id"]))
         n["texts" if good else "for Pat to read"] += 1
     with db:                                                                           # Pat gave the click for everyone who was approved until then
         n["clicked for lemlist"] = db.execute("""update messages set note = '' where state = 'approved' and route = 'email' and note = ? and exists

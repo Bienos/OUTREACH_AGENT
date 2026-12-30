@@ -78,15 +78,18 @@ main>section.story.story{padding:0;background:linear-gradient(90deg,#f7f8ff 10%,
   <h2>Where to look something up</h2>
   <dl class="terms">
     <dt><a href="/">Start</a></dt><dd>Begin here every morning. What waits for you, the nearest to a meeting first.</dd>
-    <dt><a href="/patterns">Patterns</a></dt><dd>In step 1. What happens across the market: what grows, what comes together, what comes first, and in which sector.</dd>
-    <dt><a href="/companies">Companies</a></dt><dd>In step 2. Everything we know about one company: its signals, its buying committee and our contact so far.</dd>
+    <dt><a href="/patterns">Patterns</a></dt><dd>In step 1, Find. What happens across the market: what grows, what comes together, what comes first, and in which sector.</dd>
+    <dt><a href="/companies">Companies</a></dt><dd>Always in the menu. Everything we know about one company: its signals, its buying committee and our contact so far.</dd>
+    <dt><a href="/people">Leads</a></dt><dd>Always in the menu. Every person we know, with the company, the email and where they stand.</dd>
+    <dt><a href="/outreach">Outreach</a></dt><dd>In step 1, Find. Whom the engine picked and why. Here you say Skip or Later.</dd>
+    <dt><a href="/messages">Messages</a></dt><dd>In step 2, Send. All texts, also the ones that a check held back.</dd>
     <dt><a href="/searches">Searches</a></dt><dd>In the engine room. Is it working, where does it look, and which sources give signals?</dd>
     <dt><a href="/checks">Checks</a></dt><dd>In the engine room. What is proven, and what should you read twice?</dd>
   </dl>
 </div></section>
 <section><div class="in">
   <h2>Who does what inside</h2>
-  <p>The engine is a team of small programs. Most of them work every hour, one after the other. The numbers are the five steps at the top of the page.</p>
+  <p>The engine is a team of small programs. Most of them work every hour, one after the other. The numbers are the three steps at the top of the page.</p>
   <ol class="do crew" id="work"></ol>
 </div></section>
 <section><div class="in">
@@ -108,7 +111,7 @@ main>section.story.story{padding:0;background:linear-gradient(90deg,#f7f8ff 10%,
 <section><div class="in">
   <h2>What it does not do</h2>
   <dl class="terms">
-    <dt>It sends nothing by itself</dt><dd>It adds people to the lemlist campaign of their signal only after somebody pressed Add to lemlist. New people wait there under Launch. You launch them, and only then emails go out. Keep auto-launch off in lemlist. One thing leaves from this website: a reply to somebody who wrote to us, when you press Send now under the finished email.</dd>
+    <dt>It sends nothing by itself</dt><dd>It adds people to the lemlist campaign of their signal and launches them there only after you pressed Send. Before each launch it looks once more: the campaign runs, nobody at the company answered, and the text in lemlist is the one you sent. You start every campaign yourself. Keep auto-launch off in lemlist. One thing leaves from this website: a reply to somebody who wrote to us, when you press Send now under the finished email.</dd>
     <dt>It finds no email addresses by itself</dt><dd>On <a href="/leads">Lead database</a> you download everyone who is Ready but has no checked address, your email tool fills in the file, and you drop it there again. To find people, it picks from the contacts in the lead database first. When nobody there fits, it searches lemlist for the right people, free, and they wait for you on Outreach. To search the web with AI too, open the company, People and buying committee, and press the button there.</dd>
     <dt>Approve does not write to anyone</dt><dd>The engine approves the best people and the clean texts by itself, and you can do it too. Nobody gets a message from that. Your Skip, Later or change always wins.</dd>
     <dt>It does not open LinkedIn</dt><dd>LinkedIn steps are yours. You do them by hand, or give the people to Linked Helper with a file. LinkedIn’s rules forbid tools that click for you, and it can limit an account that uses one.</dd>
@@ -146,10 +149,10 @@ head('How it works', 'From a piece of news to a booked meeting. The engine does 
 }
 // the number is the step at the top of the page. Every line says who does what
 const CREW = {
-  find: [['Searcher', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['Scout', 'It asks Claude where to look, one region, topic and group of sectors at a time. Then the engine opens each page itself. A find counts only when the page names the company and holds the exact words. It also looks up the size, website and sector of new companies.'], ['Matcher', 'It decides which company it is, joins the same news from two places and adds companies we did not have.'], ['AI Reader', 'It helps with unclear headlines. It must copy the exact words from the text, or its answer is thrown away.'], ['Checker', `It opens the links, up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], ['Points', 'Fresh and strong signals go to the top. Old ones sink by themselves.']],
-  choose: [['Guard', 'Once a day it looks for running campaigns, answers, people we wrote to in the last 90 days' + (D.looked === 'lemlist' ? '' : ', clients and open deals') + '. It only reads.' + (D.looked === 'lemlist' ? ' Clients and open deals are the ones we knew on 29 December 2026.' : '') + ' Without a check in the last 7 days no company is Ready.'], ['Closer', 'It takes the strongest reason, looks for the right job title among our contacts and writes one line per company. Clients, open deals and people we wrote to lately are kept apart.'], ['Approver', 'It approves the best people at companies that are Ready, 35 a week at most for email. Skip or Later by a person always wins.']],
-  write: [['Writer', 'It writes with AI: five emails, a LinkedIn message and a call line for each approved person. Rules check every text, then a second look compares each sentence with the source. What is not proven goes to you.']],
-  send: [['lemlist', 'It adds people to the campaign of their signal after your click, and reads every few hours what happened to them. It never starts, stops or changes a campaign.']],
+  find: [['Searcher', `Every hour at ${B.minute} past it takes the sources whose turn it is, ${fmt(B.sources)} at most, out of ${fmt(all)}. Most have their turn once a day, web searches once a week, tenders twice a day. Company pages that never gave a signal are read every ${B.quiet_hours / 24} days. It uses no AI.`], ['Scout', 'It asks Claude where to look, one region, topic and group of sectors at a time. Then the engine opens each page itself. A find counts only when the page names the company and holds the exact words. It also looks up the size, website and sector of new companies.'], ['Matcher', 'It decides which company it is, joins the same news from two places and adds companies we did not have.'], ['AI Reader', 'It helps with unclear headlines. It must copy the exact words from the text, or its answer is thrown away.'], ['Checker', `It opens the links, up to ${fmt(D.checker.per_run)} an hour, the strongest first, until all are tried.`], ['Points', 'Fresh and strong signals go to the top. Old ones sink by themselves.'],
+    ['Guard', 'Once a day it looks for running campaigns, answers, people we wrote to in the last 90 days' + (D.looked === 'lemlist' ? '' : ', clients and open deals') + '. It only reads.' + (D.looked === 'lemlist' ? ' Clients and open deals are the ones we knew on 29 December 2026.' : '') + ' Without a check in the last 7 days no company is Ready.'], ['Closer', 'It takes the strongest reason, looks for the right job title among our contacts and writes one line per company. Clients, open deals and people we wrote to lately are kept apart.'], ['Approver', 'It approves the best people at companies that are Ready, 35 a week at most for email. Skip or Later by a person always wins.'],
+    ['Writer', 'It writes with AI: five emails, a LinkedIn message and a call line for each approved person. Rules check every text, then a second look compares each sentence with the source. What is not proven is held back, and you can read it on Messages.']],
+  send: [['lemlist', 'After you pressed Send it adds these people to the campaign of their signal, launches them there, and reads every few hours what happened to them. It never starts, stops or changes a campaign.']],
   talk: [['Replier', 'It drafts a reply when you ask for one. It goes out only when you press Send now under the finished email.']]};
 $('work').append(...D.steps.map(s => el('li', {}, el('b', {}, s.name), el('dl', {}, ...CREW[s.id].flatMap(([who, what]) => [el('dt', {}, who), el('dd', {}, what)])))));
 $('kinds').append(...D.kinds.map(k => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, k.signals.slice(0, 5).join(', ')), el('td', {'data-l': 'Ask'}, k.ask))));

@@ -37,8 +37,8 @@ def save(db, f, today, approve=False) -> str:
     say, approve = ("Saved, but not approved. " + ". ".join(r["stop"][:4]) + ".", False) if approve and r["stop"] else ("", approve)
     problems = r["stop"] + r["look"] + ([p for p in json.loads(m["problems"]) if p.startswith(message.KEPT)] if fields == old else [])
     with db:
-        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp, note = ''" if approve else "''") + " where id = ?",
-                   (json.dumps(fields, ensure_ascii=False), json.dumps(problems, ensure_ascii=False), "approved" if approve else "needs pat" if problems else "draft", m["id"]))
+        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp, note = ?" if approve else "''") + " where id = ?",
+                   (json.dumps(fields, ensure_ascii=False), json.dumps(problems, ensure_ascii=False), "approved" if approve else "needs pat" if problems else "draft", *([WAITS if m["route"] == "email" and lemlist.CFG["wait_for_click"] else ""] if approve else []), m["id"]))
     return say
 
 
@@ -56,14 +56,21 @@ def again(db, f, today) -> str:
 
 
 def push(db, f, today) -> str:
-    """The last click: one person, one campaign box, or everyone who waits, may go into lemlist with the next run."""
+    """The button Send: one person, one campaign box, or everyone who waits. They go into lemlist with the next run and are launched there.
+    until and n: the newest approval and the number of people that the page showed. Somebody who came in after that was not seen, so nobody is sent."""
     box = lemlist.CFG["campaigns"].get(f.get("box", ""), {}).get("kinds", [])
     if f.get("box") and not box:
         return "This box does not exist."
     one, what = (f" and kind in ({','.join('?' * len(box))})", box) if box else ("", []) if f.get("all") else (" and id = ?", [(_message(db, f) or {}).get("id", 0)])
     with db:
-        n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).rowcount
-    return "" if n else "Nobody is waiting for this step here."
+        who = db.execute("select id, approved_at from messages where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).fetchall()
+        if any(str(m["approved_at"]) > f.get("until", "") for m in who) or f.get("n", "").isdigit() and len(who) > int(f["n"]):
+            return "New people or new texts came in since you opened this page. Nobody was sent. Look again, then press Send."
+        for m in who:
+            db.execute("update messages set note = '' where id = ?", (m["id"],))
+            if lemlist.CFG["send_launches"]:
+                db.execute("insert into launches(message_id, approved_at) values (?,?) on conflict (message_id) do update set approved_at = excluded.approved_at, state = 'asked', say = '', done_at = '', asked_at = current_timestamp", (m["id"], str(m["approved_at"])))
+    return "" if who else "Nobody is waiting for this step here."
 
 
 def plan(db, f, today) -> str:

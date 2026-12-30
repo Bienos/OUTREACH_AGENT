@@ -154,7 +154,7 @@ def only_this_script(html: str) -> str:
 
 
 def of_companies(path: str) -> bool:
-    return path == "/companies" or path.startswith(("/companies/", "/static/"))
+    return path in ("/companies", "/people") or path.startswith(("/companies/", "/static/"))
 
 
 def make(site: Site):

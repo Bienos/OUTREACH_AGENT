@@ -1,6 +1,6 @@
 <style>
-.todo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
-.todo>li{position:relative;display:flex;flex-direction:column;padding:20px 18px 18px}.todo>li+li{border-left:1px solid var(--line)}
+.todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
+.todo>li{position:relative;display:flex;flex-direction:column;padding:20px 24px 22px}.todo>li+li{border-left:1px solid var(--line)}
 .todo>li:not(:last-child)::after{content:"";position:absolute;z-index:1;right:-9px;top:30px;width:14px;height:14px;background:var(--white);border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
 .todo>li.next{background:var(--p5);color:var(--on-navy)}.todo>li.next::after{background:var(--p5);border-color:var(--p5)}.todo>li.next h3,.todo>li.next .num,.todo>li.next b{color:var(--white)}
 .todo h3{display:flex;align-items:center;gap:8px;font-size:18px}.todo h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font:900 14px/1 var(--display)}
@@ -14,7 +14,7 @@
 .agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 0;padding:0;list-style:none}.agents li{padding:14px 16px;background:var(--white);font-size:14px;line-height:1.4;box-shadow:0 0 0 1px var(--edge)}.agents .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.agents b{color:var(--navy);font-size:16px}.agents em{display:block;font-style:normal;color:var(--navy)}
 .hours{display:flex;align-items:end;gap:1px;height:26px;margin:8px 0 6px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--p3)}
 .news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 0;padding:0;list-style:none}.news li{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p2)}.news .why2{display:flex;gap:12px;align-items:center;margin-bottom:4px}.news small{font-size:14px;display:block}.news .when{margin-top:auto;padding-top:8px}
-@media(max-width:1000px){.now{grid-template-columns:minmax(0,1fr)}.todo{grid-template-columns:repeat(2,minmax(0,1fr))}.todo>li::after{display:none}.todo>li{border-top:1px solid var(--line)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.now{grid-template-columns:minmax(0,1fr)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.todo{grid-template-columns:minmax(0,1fr)}.todo>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px}.todo>li+li{border-left:0}.todo .num{grid-area:1/2;justify-self:end;margin:0;font-size:32px}.todo .num+b{grid-area:2/1;margin:0}.todo .mini{grid-area:2/2;margin:0}.todo p{display:none}}
 @media(max-width:560px){.todo,.agents,.news{grid-template-columns:minmax(0,1fr)}.todo>li+li{border-left:0}}
 </style>
@@ -50,22 +50,21 @@
 <script>
 {
 const N = D.count, S = D.steps, A = D.agents, C = D.chain, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`;
-// the nearest to a meeting comes first: answers, dates, texts, the click before lemlist, people, news
+// the nearest to a meeting comes first: answers, dates, the click before lemlist, people, news. Texts that a check marked are held back and wait on the card Send: nobody has to read them
 const [next, title, why, href, press] = N.talk ? ['talk', `${many(N.talk, 'answer waits', 'answers wait')} for you`, 'Answer the same day. This is the closest you are to a meeting.', '/conversations', 'Open the answers']
   : N.due ? ['talk', `${many(N.due, 'date is', 'dates are')} due`, 'You wanted to come back to them about now.', '/conversations#dates', 'See who is due']
-  : N.write ? ['write', `${many(N.write, 'set of texts waits', 'sets of texts wait')} for you`, 'A check marked something in them. Read, change, approve.', '/messages?state=To+read', 'Read the texts']
-  : N.send ? ['send', `${many(N.send, 'person is', 'people are')} one click from lemlist`, 'Look into the campaign boxes and press Add to lemlist.', '/sequences', 'Open the boxes']
-  : N.choose && !N.auto ? ['choose', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask.', '/outreach?state=Ready&decision=none', 'Choose who to write to']
+  : N.send ? ['send', `${many(N.send, 'person is', 'people are')} ready to send`, 'The people are chosen and the texts are written. One press on Send for all of them, and the engine does the rest in lemlist.', '/sequences', 'Go to Send']
+  : N.choose && !N.auto ? ['find', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask.', '/outreach?state=Ready&decision=none', 'Choose who to write to']
+  : N.write ? ['send', 'Nothing to send right now', `${many(N.write, 'set of texts is', 'sets of texts are')} held back, because something in them needs a look. Read them if you want these people to get a message.`, '/messages?state=To+read', 'Read them']
   : ['find', N.find ? `${many(N.find, 'new signal fits', 'new signals fit')} us` : 'Nothing waits for you', N.auto && N.choose ? `Nothing to approve. The engine takes the best of ${many(N.choose, 'company that is', 'companies that are')} ready, and writes the texts.` : 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?group=best&sort=new', 'See the newest signals'];
 // today in the reader's own time
 const today = when(new Date().toISOString().slice(0, 19).replace('T', ' '))[0], found = D.found_at.filter(x => when(x[0])[0] === today), runs = D.run_at.filter(s => when(s)[0] === today).length, web = found.filter(x => x[2]).length;
 const say = `${many(found.length, 'signal', 'signals')} found today in ${many(runs, 'run', 'runs')}`, more = [`${fmt(found.filter(x => x[1]).length)} fit us`, web ? `${fmt(web)} from the AI web search` : ''].filter(Boolean).join(', ');
 $('head').append(el('div', {class: 'hero'}, el('div', {}, el('h1', {}, title), el('p', {}, why)), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))));
+const held = N.write ? ` ${many(N.write, 'set of texts is', 'sets of texts are')} held back, because something in them needs a look. They stop nobody else.` : '';
 const TODO = {
-  find: [N.find, 'new and fit us', `Found since yesterday. ${fmt(D.total.all)} signals in all: ${fmt(D.total.all - D.from_engine)} from your sheet, ${fmt(D.from_engine)} found by the engine.`, '/signals', 'Look at them'],
-  choose: N.auto ? [C.ready, 'companies ready', `Each has a fresh reason, the right person and a way to reach them. The engine approves the best ones by itself, ${fmt(C.approved)} so far. Say no if you don’t want one.`, '/outreach', 'Look at them'] : [N.choose, 'open for your choice', `${fmt(C.ready)} companies are ready, with a reason and a person. ${fmt(C.approved)} are approved.`, '/outreach', 'Choose'],
-  write: [N.write, 'texts to read', `Only the ones that a check marked. ${fmt(D.waits)} are finished for email, ${fmt(D.by_hand)} wait for a LinkedIn step.`, N.write ? '/messages?state=To+read' : '/messages', N.write ? 'Read' : 'Open'],
-  send: [N.send, 'in the campaign boxes', `One click from lemlist. ${many(C.firms_sent, 'company was', 'companies were')} written to so far, in ${many(C.running, 'running campaign', 'running campaigns')} and before.`, '/sequences', 'Open the boxes'],
+  find: [N.find, 'new signals that fit us', `Found since yesterday. ${fmt(C.ready)} ${C.ready === 1 ? 'company is' : 'companies are'} ready to write to. ` + (N.auto ? `The engine takes the best ones and writes the texts by itself, ${fmt(C.approved)} so far.` : `${fmt(N.choose)} wait for your choice on Outreach.`), N.auto || !N.choose ? '/signals' : '/outreach?state=Ready&decision=none', N.auto || !N.choose ? 'Look at them' : 'Choose'],
+  send: [N.send, N.send === 1 ? 'person ready to send' : 'people ready to send', `Chosen and written by the engine. Only your press is missing.${held} ${fmt(D.by_hand)} wait for a LinkedIn step.`, '/sequences', 'Open'],
   talk: [N.talk, 'open answers', `${many(N.due, 'date is', 'dates are')} due. ${many(C.answered, 'person', 'people')} answered so far, ${many(C.held, 'meeting', 'meetings')} held.`, '/conversations', 'Open']};
 $('todo').append(...S.map((s, i) => { const [n, what, more, go, press] = TODO[s.id]; return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('b', {}, what), el('p', {}, more), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
 // everything the engine read runs together into a meeting. One bundle of lines, and it carries the numbers

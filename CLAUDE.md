@@ -13,8 +13,9 @@ A tool for The Codest, a software company. It finds companies that are about to 
 - Every signal keeps its link, its exact words and how it was matched.
 - Follow robots.txt. When a site says no or slow down, stop there. Don't look for a way around it. One exception, only for logos: a store of files without any robots.txt, when the company's own page names the picture there (`stores_without_rules` in `config/logos.json`). Pat allowed it on 30 December 2026.
 - The engine may approve people at Ready companies, and texts in which no check found anything, by itself. Pat chose this on 30 December 2026. The limits are in `config/approve.json`. A Skip, a Later, a change or a take-back by a person always wins.
-- Nobody goes into lemlist or to Linked Helper without Pat's click. What the engine approved for email waits until he presses Add to lemlist (`wait_for_click` in `config/lemlist.json`). Don't switch this off without asking him.
-- The code may add a person to a campaign that is a draft, paused or running. Pat allowed running on 30 December 2026. It never pauses, changes or launches anything in lemlist. Pat starts every campaign and launches every person, so auto-launch stays off there.
+- Nobody goes into lemlist or to Linked Helper without Pat's click. Approved emails wait until he presses Send (`wait_for_click` in `config/lemlist.json`). Don't switch this off without asking him.
+- The code may add a person to a campaign that is a draft, paused or running. Pat allowed running on 30 December 2026. Pat starts every campaign: the code never starts, pauses or changes one, and auto-launch stays off there.
+- Send also launches people in lemlist (`send_launches` in `config/lemlist.json`). Pat allowed it on 30 December 2026. Only the people he sent with that button (table `launches`), one by one, only while the campaign runs, and only when the texts in lemlist are the ones he sent. Nobody else is ever launched by the code.
 - One thing may go out through lemlist from the website: a reply to somebody who wrote to us (`agents/replier.py`). Pat asked for it on 30 December 2026. It needs his Send now under the finished email, each time. The AI only drafts. Nothing sends a reply by itself.
 - All countries in `config/target.json` count. None is parked.
 - One signal is enough to write to a company.

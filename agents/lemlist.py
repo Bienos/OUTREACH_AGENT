@@ -1,8 +1,9 @@
-"""Agent 5, lemlist. Three jobs: read what happened to everyone in the campaigns, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, also when it is running.
-The class Door can add one person to one campaign. It cannot start, pause, change or delete anything, so whatever has to stop in lemlist is shown to Pat on the website.
+"""Agent 5, lemlist. Four jobs: read what happened to everyone in the campaigns, fetch the answers, add the people whom Pat sent to the campaign of their signal, and launch exactly these people there.
+The class Door can add one person to one campaign and launch one person. It cannot start, pause, change or delete a campaign, so whatever has to stop in lemlist is shown to Pat on the website.
 Adding needs "on": true in config/lemlist.json and LEMLIST_CAMPAIGNS. Pat switched it on on 29 December 2026."""
 import collections
 import datetime as dt
+import html
 import json
 import os
 import re
@@ -16,7 +17,7 @@ from . import guard, store
 
 CFG = json.loads((store.ROOT / "config" / "lemlist.json").read_text())
 GROUP = message.BOXES                                                                   # kind of signal -> campaign
-WAITS = "Ready. Press Add to lemlist."                                                  # approved by the engine: the last step before lemlist is a click
+WAITS = "Ready. Press Add to lemlist."                                                  # the last step before lemlist is the button Send. These words stand in the database, so they stay as they are: other words would let everyone who waits go in without a click
 HERE = "here:"                                                                          # a reply sent from the website, until lemlist shows its own copy
 ANSWERS = {"emailsReplied": "Email", "linkedinReplied": "LinkedIn"}
 
@@ -37,6 +38,27 @@ class Door(guard.Api):
         if r.status_code != 200:
             raise ValueError(f"lemlist said no ({r.status_code}): {r.text[:160]}")
         return r.json()
+
+    def launch(self, lead: str) -> tuple[str, str]:
+        """Launches one person who waits for it. lemlist refuses somebody who was launched already, so a second try writes to nobody twice. -> (done | wait | no, why)"""
+        try:
+            r = self.s.request("POST", f"{self.base}leads/review/{lead}", timeout=90, allow_redirects=False)
+        except requests.RequestException as e:
+            return "wait", f"lemlist gave no clear answer ({type(e).__name__})"
+        try:
+            a = r.json()
+        except ValueError:
+            a = {}
+        if r.status_code == 200 and isinstance(a, dict) and a.get("launched"):
+            return "done", ""
+        for code, (state, say) in LAUNCH.items():
+            if code in r.text:
+                return state, say
+        return "wait", f"lemlist did not launch this person ({r.status_code})"
+
+
+LAUNCH = {"LEAD_ALREADY_REVIEWED": ("done", ""), "LEAD_PAUSED": ("no", "This person is paused in lemlist"), "LEAD_NOT_FOUND": ("no", "This person is not in lemlist any more"), "AI_VARIABLE_INVALID": ("no", "The campaign wants an AI text that this person does not have"),
+          "LEAD_NOT_SCANNED": ("wait", "lemlist is still reading this person in"), "NO_SENDER_AVAILABLE": ("wait", "The campaign has no free mailbox"), "CAMPAIGN_NOT_RUNNING": ("wait", "The campaign does not run"), "CAMPAIGN_STEP_ERRORS": ("wait", "A step of the campaign has an error"), "CAMPAIGN_END_DATE_PASSED": ("wait", "The end date of the campaign is over")}
 
 
 def numbers(text: str) -> dict:
@@ -253,7 +275,7 @@ def _why_not(db, api, campaign: str, today: dt.date, mails: int) -> str:
     c = api.get(f"campaigns/{campaign}")
     if c.get("status") not in CFG["takes"]:
         return f"The campaign is {c.get('status') or 'in an unknown state'}. People go only into one that is {', '.join(CFG['takes'][:-1])} or {CFG['takes'][-1]}"
-    if c.get("status") == "running" and c.get("autoReview"):                            # new people wait under Launch until Pat launches them, unless this is on
+    if c.get("status") == "running" and c.get("autoReview"):                            # new people wait under Launch until they are sent from here, unless this is on
         return "The campaign is running and auto-launch is on, so lemlist would write to new people at once. Switch auto-launch off there"
     steps = json.dumps(api.get(f"campaigns/{campaign}/sequences"))
     if lost := [f for f in ["sigSubject", *plans.MAILS[:mails]] if "{{" + f + "}}" not in steps]:         # Pat can plan fewer than five emails
@@ -301,9 +323,15 @@ def only_waits(db, api) -> set:
     return inside - others
 
 
+def _mails(have: dict, campaigns: dict, g: str) -> int:
+    """How many emails the campaign of this box has. A box without its own campaign uses the steps of the one it goes into."""
+    until = CFG["campaigns"].get(g, {}).get("until")
+    return plans.mails(plans.of(have, until if until and campaigns.get(until) == campaigns.get(g) else g))
+
+
 def add(db, api, campaigns: dict, today: dt.date) -> dict:
     n, shut, have = collections.Counter({"added": 0}), {}, plans.saved(db)
-    planned = lambda g: plans.mails(plans.of(have, until if (until := CFG["campaigns"].get(g, {}).get("until")) and campaigns.get(until) == campaigns.get(g) else g))      # a box without its own campaign uses the steps of the one it goes into
+    planned = lambda g: _mails(have, campaigns, g)
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
     todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' and note <> ? order by approved_at, id", (WAITS,)).fetchall()
     room = max(0, min(CFG["per_run"], CFG["per_week"] - week))
@@ -352,6 +380,76 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
             talks.put(db, m["account_id"], "In sequence", today, "Added to lemlist")
             company.refresh(db, m["account_id"], today)
     return {**n, **({"not adding": list(shut.values())} if shut else {})}
+
+
+def _plain(text) -> str:
+    """Only the words, so that another way to write a line break is no difference."""
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(text or ""))).split())
+
+
+def _stop(db, m, stopped: set, today: dt.date) -> str:
+    """'' when this person may still get the first email. A few days can lie between the press and the launch, when the campaign was not started yet."""
+    if message.too_old(m["asked_at"], today):
+        return "The campaign did not run for too many days after you pressed Send. Read the texts in lemlist, and launch this person there if they still fit"
+    d = db.execute("select decision, person from decisions where account_id = ?", (m["account_id"],)).fetchone()
+    if not d or d["decision"] != "approve" or d["person"] != m["person"]:
+        return "You said no to this person after you pressed Send"
+    if db.execute("select 1 from replies where account_id = ? and kind <> 'away' and at >= ?", (m["account_id"], str(m["approved_at"])[:10])).fetchone():
+        return "Somebody at this company answered"
+    if busy := db.execute("select kind from contacts where account_id = ? and kind in ('client', 'open deal', 'in talks')", (m["account_id"],)).fetchone():
+        return f"This company is with us already: {busy['kind']}"
+    p = db.execute("select email, linkedin, may_write from people where id = ?", (m["person"],)).fetchone()
+    if p:
+        mine = {p["email"].lower(), slug(p["linkedin"]) or ""} - {""}
+        no = {r[0].lower() for r in db.execute("select value from blocks")} | stopped | {slug(s) for s in stopped if "linkedin.com/in/" in s}
+        if p["may_write"] == "no" or mine & no or "@" + p["email"].lower().split("@")[-1] in stopped:
+            return "We must not write to this person"
+    return ""
+
+
+def _launch(db, api, m, campaigns: dict, stopped: set, today: dt.date) -> tuple[str, str]:
+    """One person. Everything is looked at once more, in lemlist too: from here on nobody reads the texts again. -> (done | wait | no, why)"""
+    if m["note"] or not m["lead_id"]:
+        return "no", m["note"] or "We don’t know which entry in lemlist this is. Launch this person there"
+    if why := _stop(db, m, stopped, today):
+        return "no", why
+    lead = next((x for x in api.get("leads", id=m["lead_id"], version="v2") if x.get("_id") == m["lead_id"]), None)
+    if not lead:
+        return "no", "This person is not in lemlist any more"
+    group = GROUP.get(m["kind"], "")
+    campaign = (lead.get("campaign") or {}).get("id") or ""
+    if not campaign or campaign != campaigns.get(group):
+        return "no", "This person is in another campaign than the one of this box"
+    if lead.get("isPaused"):
+        return LAUNCH["LEAD_PAUSED"]
+    has, given, fields = lead.get("variables") or {}, json.loads(m["given"]), json.loads(m["fields"])
+    want = {f: fields.get(f, "") if f in message.needed(given) else "" for f in message.CFG["email_fields"]}
+    if any(_plain(has.get(f)) != _plain(message.html(t)) for f, t in want.items()):
+        return "no", "The text in lemlist is not the one you sent. Read it there, and launch this person if it is right"
+    if why := not_now(db, api, campaign, today, _mails(plans.saved(db), campaigns, group)):
+        return "wait", why
+    if api.get(f"campaigns/{campaign}").get("status") != "running":
+        return "wait", "The campaign does not run yet. Start it in lemlist, then the next hourly run launches this person"
+    return api.launch(m["lead_id"])
+
+
+def launch(db, api, campaigns: dict, today: dt.date) -> dict:
+    """Launches the people whom Pat sent with the button, and nobody else. Who can't be launched yet is tried again with every run."""
+    todo = db.execute("select m.*, l.asked_at from launches l join messages m on m.id = l.message_id and m.approved_at = l.approved_at where l.state = 'asked' and m.state = 'in lemlist' order by l.asked_at, m.id").fetchall()
+    if not todo or not CFG["send_launches"]:
+        return {}
+    n, stopped = collections.Counter({"launched": 0}), {x["value"].strip().lower() for x in api.get("v2/unsubscribes/exports/variables", format="json")}
+    for m in todo:
+        if n["launched"] >= CFG["per_run"]:
+            break
+        try:
+            state, say = _launch(db, api, m, campaigns, stopped, today)
+        except (RuntimeError, AttributeError, TypeError, ValueError, requests.RequestException) as e:
+            state, say = "wait", f"lemlist could not be read ({str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__})"
+        n[{"done": "launched", "wait": "wait for their launch", "no": "not launched"}[state]] += 1
+        with db:
+            db.execute("update launches set state = ?, say = ?, done_at = " + ("current_timestamp" if state == "done" else "''") + " where message_id = ?", ("asked" if state == "wait" else state, say, m["id"]))
+    return dict(n)
 
 
 def where(db, api) -> int:
@@ -461,6 +559,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
                 out["shared"] = shared
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
+            out.update(launch(db, api, campaigns, today))
             if n := free(db):
                 out["free again"] = n
             where(db, api)

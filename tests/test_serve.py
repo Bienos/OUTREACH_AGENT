@@ -117,11 +117,11 @@ class Companies(unittest.TestCase):
 
     def test_every_company_page_needs_the_password(self):
         one = f"/companies/{self.account}"
-        for path in ("/companies", one, one + "/committee", one + "/signals", "/static/app.css"):
+        for path in ("/companies", "/people", one, one + "/committee", one + "/signals", "/static/app.css"):
             shut, open_ = self.ask("GET", path), self.ask("GET", path, Cookie=self.ticket)
             self.assertIn('name="password"', shut[2], path); self.assertEqual(open_[0], 200, path); self.assertNotIn('name="password"', open_[2], path)
         code, headers, html = self.ask("GET", "/companies?sort=name", Cookie=self.ticket)
-        self.assertIn(f'href="{one}"', html); self.assertIn('href="/outreach"', html); self.assertIn(" UTC", html)
+        self.assertIn(f'href="{one}"', html); self.assertIn('href="/sequences"', html); self.assertIn(" UTC", html)
         self.assertEqual((headers["Cache-Control"], headers["X-Frame-Options"]), ("no-store", "DENY")); self.assertIn("script-src 'self'", headers["Content-Security-Policy"])
         self.assertEqual(self.ask("GET", "/companies/nobody", Cookie=self.ticket)[0], 404)
         self.assertEqual(self.ask("GET", "/companies/", Cookie=self.ticket)[0], 200)

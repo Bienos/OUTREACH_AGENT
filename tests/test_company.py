@@ -85,6 +85,32 @@ class Example(unittest.TestCase):
         self.assertIsNone(c["write_to"])
         self.assertEqual([p["stop"] for p in c["seats"][1]["people"]], [True])
 
+    def leads(self, **q): return company.leads(self.d, q)
+    def stands(self, i): return next(r["at"] for r in self.leads(q=self.d.execute("select search from people where id = ?", (i,)).fetchone()[0])["rows"] if r["id"] == i)
+    def texts(self, i, person, state, route="email"): self.d.execute("delete from messages"); self.d.execute("insert into messages(account_id, person, signal_id, route, state, given, fields) values (?,?,'1',?,?,'{}','{}')", (i, person, route, state))
+
+    def test_leads_shows_everybody_and_the_filters_add_up(self):
+        self.assertEqual((self.leads()["found"], self.leads()["all"]), (n(self.d, "people"),) * 2)
+        first = self.leads()["rows"][0]; self.assertEqual((first["company"], first["name"]), ("Northmoor Bank plc", "Edda Fennimore"))       # the best company, and there the one the engine picked
+        self.assertEqual(sum(self.leads(email=k)["found"] for k in company.EMAIL), n(self.d, "people"))
+        for name, choices in self.leads()["choices"].items():
+            for v, many in choices: self.assertEqual(self.leads(**{name: v or "-"})["found"], many, (name, v))
+        self.assertEqual({r["company"] for r in self.leads(q="fennimore northmoor")["rows"]}, {"Northmoor Bank plc"}); self.assertEqual({r["title"] for r in self.leads(q="scrum master")["rows"]}, {"Scrum Master"})
+        seen = [r["id"] for p in range(1, self.leads()["pages"] + 1) for r in self.leads(page=str(p))["rows"]]; self.assertEqual((len(seen), len(set(seen))), (n(self.d, "people"),) * 2)
+        for q in ({"q": "%"}, {"q": "_"}, {"at": "x", "email": ";", "page": "²"}, {"country": "Atlantis"}): self.leads(**q)
+        self.assertEqual(self.leads(country="Atlantis")["rows"], [])
+
+    def test_leads_says_where_each_one_stands(self):
+        self.assertEqual(self.stands("P0001"), "Next in line")
+        for state, route, say, at in (("approved", "email", "Ready to send", "send"), ("approved", "linkedin", "LinkedIn step is open", "send"), ("needs pat", "email", "Texts held back", "held"), ("again", "email", "Texts come next", ""), ("in lemlist", "email", "In lemlist", "out"), ("by hand", "linkedin", "Written to on LinkedIn", "out"), ("old", "email", "Next in line", "")):
+            self.texts("E01", "P0001", state, route); self.assertEqual(self.stands("P0001"), say)
+            for k in company.STANDS: self.assertEqual("P0001" in {r["id"] for r in self.leads(at=k)["rows"]}, k == at, (state, k))
+
+    def test_leads_marks_everyone_we_must_not_write_to(self):
+        self.assertEqual({r["name"]: r["at"] for r in self.leads(q="hvidsten hojbjerg")["rows"]}, {"Astrid Højbjerg": "Don’t write"})
+        mail = self.d.execute("select email from people where id = 'P0001'").fetchone()[0]; self.texts("E01", "P0001", "approved")
+        self.d.execute("insert into blocks(kind, value) values ('email', ?)", (mail.lower(),)); self.assertEqual(self.stands("P0001"), "Don’t write")
+
     def test_a_wrong_signal_stays_and_no_longer_counts(self):
         before = self.see("E01")
         self.d.execute("insert into signal_reviews(signal_id, answer) values (1, 'wrong company')")
@@ -385,6 +411,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.web.get("/companies/nobody").status_code, 404)
         self.assertEqual(self.web.get("/companies?page=x&state=%3Cb%3E&sort=;&new=1&q=%25").status_code, 200)
         self.assertEqual([self.web.get(p).status_code for p in ("/assets/brand.css", "/assets/logo-white.svg", "/static/app.css", "/assets/..%2f..%2frun.py")], [200, 200, 200, 404])
+
+    def test_the_list_of_leads_opens_and_leads_on(self):
+        r = self.web.get("/people?q=fennimore&email=verified"); self.assertEqual(r.status_code, 200); self.assertIn('href="/companies/E01/people/P0001"', r.text); self.assertNotRegex(r.text, r">\s*(None|null)\s*</(small|a|b)>")
+        self.assertEqual(self.web.get("/companies/E01/people/P0001").status_code, 200)
+        self.assertIn('href="/people?country=Norway&amp;page=2"', self.web.get("/people?country=Norway").text)
+        for q in ("page=x&at=%3Cb%3E&q=%25", "q=nobodyatall"): self.assertEqual(self.web.get("/people?" + q).status_code, 200)
 
     def test_the_pages_show_when_a_signal_was_added(self):
         for tab in ("", "/signals"):
