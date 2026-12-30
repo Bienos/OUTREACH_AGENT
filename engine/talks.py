@@ -54,14 +54,25 @@ def letter(page: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", own_words("\n".join(lines))).strip()
 
 
+def _only_hello(lines: list[str]) -> bool:
+    """'Dear Pat,' or 'Pat,' and nothing else so far."""
+    said = [x for x in lines if x.strip()]
+    return len(said) == 1 and bool(re.fullmatch(HELLO, said[0] + "\n") or re.fullmatch(r"\W*[^\W\d_][\w'’-]*(?: [^\W\d_][\w'’-]*){0,2}\s*[,!]", said[0]) and said[0].strip()[0].isupper())
+
+
 def body(text: str) -> str:
-    """The answer without the name, the address and the legal lines below it. They hold words like 'please contact'."""
-    out = []
-    for line in text.splitlines():
-        if any(out) and goodbye(line):
-            break
-        out.append(line)
-    return "\n".join(out).strip() or text
+    """The answer without the name, the address and the legal lines below it. They hold words like 'please contact'.
+    'Many thanks.' can also open a letter: right below the greeting, or when a sentence and a real goodbye still follow. Then it ends nothing."""
+    lines = text.splitlines()
+    for n, line in enumerate(lines):
+        if not any(lines[:n]) or not goodbye(line):
+            continue
+        if not BYE.match(line):
+            end = next((i for i in range(n + 1, len(lines)) if BYE.match(lines[i])), n)
+            if (_only_hello(lines[:n]) and any(x.strip() for x in lines[n + 1:])) or any(len(x.split()) >= 6 for x in lines[n + 1:end]):
+                continue
+        return "\n".join(lines[:n]).strip() or text
+    return text.strip() or text
 
 
 def gist(text: str, most: int = 200) -> str:

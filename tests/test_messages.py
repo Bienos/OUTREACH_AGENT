@@ -6,7 +6,7 @@ from unittest import mock
 import requests
 
 from agents import approver, closer, guard, desk, lemlist, store, writer
-from engine import company, dashboard, message, talks
+from engine import company, dashboard, letter, message, talks
 
 from .test_agents import DAY, db, feed, go
 
@@ -371,7 +371,7 @@ class Campaigns(Base):
         for bad in ("Hi,<br>Best,<br>{{signature}}", f"Hi,<br>Best,<br>{self.SIGN}<a href='{{{{unsubscribeUrl}}}}'>x</a>", "Hi there", "Best,"):       # a field that only lemlist can fill is no signature
             self.api.data["campaigns/run/sequences"] = step(bad); self.assertFalse(lemlist.signed(self.d, self.api), bad)
         self.api.data["campaigns/run/sequences"] = step(f"<p>Hi {{{{firstName}}}},</p><p>Best,</p><p><br></p>{self.SIGN}")
-        self.assertTrue(lemlist.signed(self.d, self.api)); self.assertEqual((saved()["signature"], saved()["footer"]), (self.SIGN, "Pat Example\ncodest.example"))
+        self.assertTrue(lemlist.signed(self.d, self.api)); self.assertEqual((saved()["signature"], saved()["footer"]), (self.SIGN, self.SIGN))
         self.assertEqual(dashboard.collect(self.d, DAY, {})["signature"], self.SIGN)
         desk.act(self.d, {"do": "signature", "html": "<b>My own signature</b>"}, DAY); desk.act(self.d, {"do": "footer", "footer": ""}, DAY)
         self.assertFalse(lemlist.signed(self.d, self.api)); self.assertEqual((saved()["signature"], saved()["footer"]), ("<b>My own signature</b>", ""))
@@ -498,6 +498,42 @@ class Conversation(Base):
     def test_an_older_answer_does_not_undo_a_later_one(self):
         old, new = mail("a1", "emailsReplied", "What exactly do you offer to banks?", "2026-11-20T09:00:00.000Z"), mail("a2", "emailsReplied", "Not interested, thanks.", "2026-12-28T09:00:00.000Z")
         self.go([old, new], said("a2", "Hi,")); self.go([old, new], said("a1", "Hi,", createdAt="2026-11-20T09:00:00.000Z"), said("a2", "Hi,")); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "Resting")
+
+    def test_many_thanks_below_the_greeting_does_not_end_the_answer(self):
+        rest = "Currently we are highly focused on preferred suppliers. In case we change this we might approach you again."
+        for start in ("Dear Pat,\n\nMany thanks.", "Pat,\n\nThanks!", "Dear Pat,\n\nI read your mail to our team.\n\nThank you."):
+            t = f"{start}\n\n{rest}\n\nKind regards,\n\nBo\n\nInternal"; self.assertEqual(talks.body(t), f"{start}\n\n{rest}", start); self.assertIn("preferred suppliers", talks.gist(t))
+        self.go([mail("a1", "emailsReplied", f"<p>Dear Pat,</p><p>Many thanks.</p><p>{rest}</p><p>Kind regards,</p><p>Bo</p>")]); self.assertEqual(self.reply()["kind"], "covered")
+        self.go([mail("a1", "emailsReplied", "<p>Dear Pat,</p><p>Many thanks.</p><p>Please take me off your list.</p><p>Bo</p>")]); self.assertEqual(self.reply()["kind"], "stop")
+        self.assertEqual(talks.body("Dear Pat,\n\nWe have our own team.\n\nMany thanks\nBo Lind\nIf this reached you by mistake, do not contact us"), "Dear Pat,\n\nWe have our own team.")
+
+    def test_their_email_keeps_its_fonts_and_nothing_that_could_run(self):
+        page = ("<html><head><style>p.MsoNormal, li.MsoNormal {margin:0cm; font-size:10.0pt; font-family:\"Aptos\",sans-serif;}</style></head><body><div><p class=MsoNormal>Hi Pat,</p><p class=MsoNormal onclick='x()'>No need.</p>"
+                "<p style='font-size:8pt;color:#888888;position:fixed;margin-left:-900px;background:url(https://x.example/a)'>Example Bank<br>Legal &lt;b&gt; lines</p><script>x()</script><img src='https://x.example/track.gif'><img src='cid:1' alt='Example Bank'><a href='javascript:x()'>one</a> <a href='https://bank.example'>two</a><p>&nbsp;</p></div>"
+                "<div style='border-top:solid 1pt'><p class=MsoNormal><b>From:</b> Pat</p><p>rates?</p></div></body></html>")
+        out = letter.theirs(page)
+        for w in ("font-size:10.0pt", "Aptos", "font-size:8pt;color:#888888", "Legal &lt;b&gt; lines", "[Example Bank]", 'href="https://bank.example"'): self.assertIn(w, out)
+        for w in ("script", "onclick", "position", "url", "-900", "<img", "track", "From:", "rates", "border-top"): self.assertNotIn(w, out)
+        self.assertTrue(out.endswith("two</a></div>"), out[-60:])
+        for bad in ("background:image-set('https://x' 1x)", "col\\6fr:red", "font-size:expression(1)", "color:red}a{b:c", "z-index:9"): self.assertNotIn("style", letter.theirs(f'<p style="{bad}">a</p>'), bad)
+        self.assertEqual((letter.theirs("Only words"), letter.theirs("<p>" + "a" * 70000 + "</p>")), ("", ""))
+        self.go([mail("a1", "emailsReplied", page), mail("u1", "emailsSent", "<p>Hi Anna,</p>", "2026-12-27T09:00:00.000Z")])
+        self.assertEqual([(m["side"], m["page"]) for m in dashboard.view("conversations", dashboard.collect(self.d, DAY, {}), {})["replies"][0]["thread"]], [("us", ""), ("them", out)])
+
+    def test_answers_are_ticked_off_and_come_back_with_undo(self):
+        self.go([mail("a1", "emailsReplied", "Not interested, thanks.")]); self.d.execute("insert into replies(id, at) values ('a2', '2026-12-28')")
+        see = lambda: {r[0]: (r[1], r[2]) for r in self.d.execute("select id, state, note from replies")}; tick = lambda **k: desk.act(self.d, {"do": "tick", **k}, DAY)
+        self.d.execute("update replies set note = 'Call in May' where id = 'a2'")
+        self.assertEqual(tick(ids="a1,a2"), ("", "/conversations")); self.assertEqual(see(), {"a1": ("done", "Ticked off"), "a2": ("done", "Call in May")})
+        self.go([mail("a1", "emailsReplied", "Not interested, thanks.")]); self.assertEqual(see()["a1"][0], "done")                         # the next run does not open it again
+        self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "Resting")                                              # a tick changes nothing for the company
+        tick(ids="a1", undo="1"); self.assertEqual(see()["a1"], ("open", "")); self.assertTrue(tick(ids="nobody")[0]); self.assertTrue(tick()[0])
+
+    def test_the_list_of_answers_says_who_it_is_and_what_comes_next(self):
+        self.go([mail("a1", "emailsReplied", "Not interested, thanks.")])
+        self.d.execute("insert into campaigns(id, name) values ('x', 'One')"); self.d.execute("insert into campaign_people(campaign_id, lead_id, email, title, company) values ('x', 'l', 'C1@northmoor.example', 'Head of Payments', 'Northmoor')")
+        r = dashboard.view("conversations", dashboard.collect(self.d, DAY, {}), {})["replies"][0]
+        self.assertEqual((r["title"], r["country"], r["talk"], r["next_at"]), ("Head of Payments", "United Kingdom", "Resting", self.d.execute("select next_at from talks").fetchone()[0])); self.assertTrue(r["next_at"]); self.assertIn("linkedin.com/in/c1", r["linkedin"])
 
     def test_the_legal_lines_below_the_name_do_not_count(self):
         t = talks.letter("<p>We don&#8217;t outsource.</p><p>Best regards</p><p>Bo</p><p>If this reached you by mistake, do not contact us</p>"); self.assertEqual(talks.sort(talks.body(t), True), "covered")

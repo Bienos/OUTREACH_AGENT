@@ -37,6 +37,7 @@
     } catch { say('No connection. Trying again', 'look'); wait = setTimeout(ask, 60000); }
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  D.marks = marks;                                                                    // a page that changes a number by itself says so here
   if (D.counts) marks(D.counts);
   ask();
   // after a button the list stays where it was

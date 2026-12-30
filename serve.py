@@ -162,7 +162,7 @@ def make(site: Site):
                     print(path, "failed:", type(e).__name__, str(e)[:200], flush=True)
                     return self.send(503, "<p>The database did not answer. Please try again in a minute.</p>")
             if path == "/picture":
-                return self.pictured(up.parse_qs(url.query).get("n", [""])[0]) if self.inside() else self.send(401)
+                return self.pictured(*(up.parse_qs(url.query).get(k, [""])[0] for k in ("n", "of"))) if self.inside() else self.send(401)
             if site.companies and of_companies(path):
                 return self.company(path, url.query) if self.inside() else self.login()
             if path not in dashboard.PAGES:
@@ -250,10 +250,10 @@ def make(site: Site):
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
             self.send(303, Location=here + "#list")
 
-        def pictured(self, number):
-            """A picture of the saved signature, for the last look on Conversations."""
+        def pictured(self, number, of):
+            """A picture of the saved signature or footer, for Conversations and Messages."""
             try:
-                got = site.picture and site.picture(number)
+                got = site.picture and site.picture(number, of)
             except Exception as e:
                 print("picture failed:", type(e).__name__, str(e)[:200], flush=True)
                 got = None
@@ -338,8 +338,8 @@ def ask(what):
         db.close()
 
 
-def pictured(number: str):
-    sign = ask(lambda db: (db.execute("select value from settings where name = 'signature'").fetchone() or [""])[0])      # the database is closed again before the picture is fetched
+def pictured(number: str, of: str = ""):
+    sign = ask(dashboard.signatures)["footer" if of == "footer" else "signature"]        # the database is closed again before the picture is fetched
     return picture.show(sign, number)
 
 

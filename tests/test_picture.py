@@ -66,9 +66,9 @@ class Shown(unittest.TestCase):
     ask = test_serve.Door.ask
 
     def test_the_picture_needs_the_password(self):
-        site = serve.Site("a long password", str, picture=lambda n: (b"GIF89a", "image/gif") if n == "0" else None)
+        site = serve.Site("a long password", str, picture=lambda n, of: (b"GIF89a", "image/gif") if n == "0" and of in ("", "footer") else None)
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), serve.make(site)); threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close); self.addCleanup(self.server.shutdown); ticket = f"ticket={site.ticket()}"
         self.assertEqual(self.ask("GET", "/picture?n=0")[::2], (401, ""))
         code, headers, data = self.ask("GET", "/picture?n=0", Cookie=ticket); self.assertEqual((code, headers["Content-Type"], data), (200, "image/gif", "GIF89a"))
-        self.assertEqual([self.ask("GET", p, Cookie=ticket)[0] for p in ("/picture?n=1", "/picture")], [404, 404])
+        self.assertEqual([self.ask("GET", p, Cookie=ticket)[0] for p in ("/picture?n=0&of=footer", "/picture?n=1", "/picture")], [200, 404, 404])

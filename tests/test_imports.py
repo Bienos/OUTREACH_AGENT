@@ -103,9 +103,13 @@ class OneAsk(Base):
         put(GOOD); self.assertEqual(writer.renew(self.d), 0)
         put(old); self.assertEqual((writer.renew(self.d), self.m()["state"]), (1, "again")); self.assertEqual(self.write()["written"], 1); self.assertEqual(writer.renew(self.d), 0)
 
+    SIGN = '<div style="font-family:Menlo;font-size:11px"><b>Pat</b><br><img src="https://pictures.example/d/logo.png" alt="The Codest" width="120"></div>'
+
     def test_the_footer_is_kept_for_the_picture(self):
-        self.write(); self.assertEqual(self.act("footer", footer="Pat\r\nThe Codest"), "")
-        d = dashboard.collect(self.d, DAY, {}); self.assertEqual(d["footer"], "Pat\nThe Codest"); self.assertIn("Pat\\nThe Codest", dashboard.page("/messages", d))
+        self.write(); self.assertEqual(self.act("footer", html=self.SIGN + "<script>x()</script>"), "")
+        d = dashboard.collect(self.d, DAY, {}); self.assertEqual(d["footer"], self.SIGN); self.assertIn("The Codest", dashboard.page("/messages", d))
+        self.d.execute("update settings set value = ? where name = 'footer'", ("Pat & Co\nThe Codest",)); self.assertEqual(dashboard.collect(self.d, DAY, {})["footer"], "Pat &amp; Co<br>The Codest")      # from before
+        self.d.execute("insert into settings(name, value) values ('footer_from', 'lemlist'), ('signature_from', 'lemlist'), ('signature', ?)", (self.SIGN,)); self.assertEqual(dashboard.collect(self.d, DAY, {})["footer"], self.SIGN)
 
 
 class ApproveAll(Base):

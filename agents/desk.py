@@ -84,9 +84,9 @@ def approve_all(db, f, today) -> str:
 
 
 def footer(db, f, today) -> str:
-    """What stands under every email in lemlist. Only for the picture on Messages: lemlist adds its own."""
+    """What stands under every email in lemlist, with its fonts, links and logo. Only for the picture on Messages: lemlist adds its own."""
     with db:
-        db.execute("insert into settings(name, value) values ('footer', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (f.get("footer", "").replace("\r\n", "\n").strip()[:MAX],))
+        db.execute("insert into settings(name, value) values ('footer', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (letter.signature(f.get("html", "")[:60000]),))
         db.execute("delete from settings where name = 'footer_from'")
     return ""
 
@@ -168,6 +168,15 @@ def reply(db, f, today) -> str:
     return ""
 
 
+def tick(db, f, today) -> str:
+    """Pat is done with these answers, or takes the tick back. Only the list changes: the state of the company and lemlist stay as they are."""
+    ids = [x for x in f.get("ids", "").split(",") if x][:200]
+    to, note = ("open", "case when note = ? then '' else note end") if f.get("undo") else ("done", "case when note = '' then ? else note end")
+    with db:
+        n = db.execute(f"update replies set state = ?, note = {note} where id in ({','.join('?' * len(ids))})", (to, "Ticked off", *ids)).rowcount if ids else 0
+    return "" if n else "These answers are not here any more."
+
+
 def talk(db, f, today) -> str:
     a, state, at = f.get("account", ""), f.get("state", ""), f.get("next_at", "")
     if state == "free":                                                                # the date is here and Pat wants the company back in the normal list
@@ -208,7 +217,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:

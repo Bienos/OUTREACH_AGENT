@@ -16,6 +16,7 @@ h1,h2,h3,.num{font-family:var(--display);font-weight:900;color:var(--navy);line-
 h1{font-size:34px}h2{font-size:24px}h3{font-size:18px}
 p{margin:0;max-width:68ch}
 h2+p{margin-top:6px}
+.sigbox{max-width:760px;min-height:110px;margin-top:10px;padding:14px;border:2px solid var(--line);background:#fff;color:#222;font:small/1.5 Arial,Helvetica,sans-serif;overflow:auto}
 .tint{background:var(--blue-tint)}.pinkish{background:var(--pink-tint)}
 footer :focus-visible{outline-color:var(--white)}
 
@@ -152,6 +153,13 @@ const M = ['January','February','March','April','May','June','July','August','Se
 const day = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : 'No date', short = s => s ? `${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1].slice(0, 3)} ${s.slice(0, 4)}` : 'No date';
 const when = s => { const d = new Date(s.replace(' ', 'T') + 'Z'), p = n => String(n).padStart(2, '0'); return isNaN(d) ? ['', ''] : [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`]; };   // the reader's own time
 const stamp = s => s ? `${short(when(s)[0])}, ${when(s)[1]}` : 'Not yet';
+// an email or a signature in its own fonts, sizes and colours. engine/letter.py cleaned it. It stands in a box of its own, so our styles don't touch it
+// of: 'signature' or 'footer'. Our pages load nothing from other sites, so our server gets the pictures in it (agents/picture.py)
+const drawn = (page, of, edit) => { const t = el('template'); t.innerHTML = page; [...t.content.querySelectorAll('img')].forEach((i, n) => { i.dataset.src = i.getAttribute('src'); i.removeAttribute('src'); if (!edit) i.addEventListener('error', () => i.replaceWith(el('span', {style: 'display:inline-block;padding:4px 8px;border:1px dashed #999;font:12px Arial;color:#555'}, `Picture: ${i.alt || 'logo'}`))); i.src = `/picture?n=${n}&of=${of}`; }); return t.content; };
+const looks = (page, attrs = {}, of = '') => { const box = el('div', attrs), t = el('div', {style: 'font:small/1.5 Arial,Helvetica,sans-serif;color:#222;white-space:normal;overflow-wrap:anywhere'}, drawn(page, of)); t.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; }); box.attachShadow({mode: 'open'}).append(t); return box; };
+// the place where Pat pastes a signature with its look
+const signer = (what, page, say, extra = {}) => { const pad = el('div', {class: 'sigbox', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': say}), out = el('input', {type: 'hidden', name: 'html'}); pad.append(drawn(page, what, true));
+  const f = el('form', {method: 'post', action: '/do'}, ...Object.entries({do: what, ...extra}).map(([name, value]) => el('input', {type: 'hidden', name, value})), pad, out, el('button', {class: 'mini yes', style: 'margin-top:12px;padding:12px 18px'}, `Save the ${what}`)); f.addEventListener('submit', () => { const c = el('template'); c.innerHTML = pad.innerHTML; c.content.querySelectorAll('img[data-src]').forEach(i => { i.setAttribute('src', i.dataset.src); }); out.value = c.innerHTML; }); return f; };
 const chip = (tone, say) => el('span', {class: 'chip ' + tone}, say);
 const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, words) : words;
 const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};

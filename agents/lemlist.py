@@ -147,7 +147,7 @@ def conversation(api, contact: str) -> list[dict]:
         kind = x.get("type") or ""
         side = "them" if kind in ANSWERS else "us" if kind.endswith("Sent") else ""       # opened, clicked and the like are no messages
         if side and x.get("createdAt"):
-            mails.append({"id": x["_id"], "side": side, "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "at": x["createdAt"][:19].replace("T", " "), "box": x.get("sendUserEmail") or "", "subject": (x.get("subject") or "")[:300], "text": (talks.body if side == "us" else str)(talks.letter(x.get("message") or x.get("text") or ""))[:20000]})
+            mails.append({"id": x["_id"], "side": side, "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "at": x["createdAt"][:19].replace("T", " "), "box": x.get("sendUserEmail") or "", "subject": (x.get("subject") or "")[:300], "page": letter.theirs(x.get("message") or "") if kind == "emailsReplied" else "", "text": (talks.body if side == "us" else str)(talks.letter(x.get("message") or x.get("text") or ""))[:20000]})
     return sorted(mails, key=lambda m: m["at"])
 
 
@@ -164,6 +164,7 @@ def read_whole(db, api, contacts: dict[str, set], today: dt.date) -> dict:
             continue
         with db:
             db.executemany("insert into mails(id, contact_id, side, way, at, subject, text) values (?,?,?,?,?,?,?) on conflict (id) do update set contact_id = excluded.contact_id, text = excluded.text, subject = excluded.subject", [(m["id"], contact, m["side"], m["way"], m["at"], m["subject"], m["text"]) for m in mails])
+            db.executemany("insert into pages(mail_id, page) values (?,?) on conflict (mail_id) do update set page = excluded.page", [(m["id"], m["page"]) for m in mails if m["page"]])
             ours = max((m["at"] for m in mails if m["side"] == "us"), default="")
             newest = max((m["at"] for m in mails if m["side"] == "them"), default="")
             db.executemany("insert into boxes(reply_id, email) values (?,?) on conflict (reply_id) do update set email = excluded.email", [(m["id"], m["box"]) for m in mails if m["side"] == "them" and m["box"] and m["way"] == "Email"])
@@ -403,7 +404,7 @@ def signed(db, api) -> bool:
         return False
     sign = found.most_common(1)[0][0]
     with db:
-        for k, v in (("signature", sign), ("footer", talks.letter(sign).strip())):
+        for k, v in (("signature", sign), ("footer", sign)):
             if k not in own or own.get(k + "_from") == "lemlist":
                 for name, value in ((k, v), (k + "_from", "lemlist")):
                     db.execute("insert into settings(name, value) values (?, ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (name, value))
