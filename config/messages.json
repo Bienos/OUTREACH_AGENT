@@ -6,7 +6,7 @@
   "facts": 2,
   "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5"],
   "linkedin_fields": ["liMessage", "callLine"],
-  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liFollow": "Follow and like a post", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
+  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liVisit": "Visit the profile", "liFollow": "Follow", "liLike": "Like a post", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
   "words": {"sigSubject": [3, 7], "sigBody1": [40, 75], "sigBody2": [30, 60], "sigBody3": [30, 55], "sigBody4": [25, 50], "sigBody5": [20, 45], "liMessage": [15, 60], "callLine": [10, 60]},
   "about_positions": "The same signal, seen from the reader's chair. The writer uses the line of the reader's team to choose what the offer and the question are about. It is a direction, never a fact about them.",
   "positions": {
