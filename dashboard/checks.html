@@ -21,7 +21,7 @@
 const S = D.states, T = D.trust, all = D.total.all;
 head('What you can trust, and what to check first', T.reviewed ? `${fmt(T.reviewed)} signals were judged by a person.` : 'No person has judged a signal yet. These checks were made by the engine itself.');
 $('sheet-title').textContent = `${fmt(S.ok)} of ${fmt(all)} signals have a confirmed company`;
-$('sheet-lead').textContent = `The Checker opens up to ${fmt(D.checker.per_run)} links an hour, the strongest and newest signals first, and looks for the company’s name on the page.`;
+$('sheet-lead').textContent = `The Checker opens up to ${fmt(D.checker.per_run)} links an hour, first for companies that wait only for this, then the strongest and newest signals, and looks for the company’s name on the page.`;
 states('bar', 'key', S);
 $('note').textContent = `A confirmed company does not prove the signal yet: read the page before you write. ${fmt(all - T.date)} signals have no date and ${fmt(D.future)} have a date in the future.`;
 $('eng-lead').textContent = `Counted over all ${fmt(all)} signals. A full bar means that every signal has it.`;

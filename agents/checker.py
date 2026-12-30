@@ -1,4 +1,5 @@
 """Agent helper, the Checker. Opens the links of the signals that came from the sheet, a small share in every run, and writes down whether the page still opens and names the company.
+Companies that wait only because nobody opened their link come first. A page on the company's own website counts as theirs when it also holds the fact.
 It changes no signal and uses no AI. What it saw goes into the table 'checks'."""
 import collections
 import concurrent.futures as cf
@@ -10,13 +11,16 @@ import urllib.parse as up
 import requests
 
 from engine import score
-from engine.text import LEGAL, first_link
+from engine.text import LEGAL, domain, first_link
+from engine.text import plain as bare
 
 from . import store
 from .readers import Refused, Web, plain
 from .searcher import CFG, sentence
 
 C = CFG["checker"]
+WAITS = "Open the link"                                                                # how engine/outreach.py says that a company waits for this
+LOOKED = "Not in the text, the description or the address of the page"               # rows without this note are from before the Checker looked there
 
 
 def spelled(name: str) -> list[re.Pattern]:
@@ -33,7 +37,23 @@ def spelled(name: str) -> list[re.Pattern]:
     return out
 
 
-def look(web, link: str, names: list[str]) -> tuple[str, str, str]:
+def described(page: str) -> str:
+    """What a page says about itself outside its text: the description, the name of the site, and the data for search engines. Job pages often name the company only there."""
+    metas = [m for m in re.findall(r"<meta\b[^>]*>", page, re.I) if re.search(r"""(?:name|property)\s*=\s*["'](?:description|author|og:(?:site_name|title|description))["']""", m, re.I)]
+    said = [x[1] for m in metas for x in re.findall(r"""content\s*=\s*(["'])(.*?)\1""", m, re.I | re.S)]
+    data = re.findall(r"""<script[^>]*application/ld\+json[^>]*>(.*?)</script>""", page, re.I | re.S)
+    return plain(" . ".join(said + [x for d in data for x in re.findall(r'"(?:name|legalName|headline|description)"\s*:\s*"((?:[^"\\]|\\.)*)"', d)]))
+
+
+def holds(text: str, fact: str) -> str:
+    """The words of the fact that stand on the page, when there are enough of them. Else ''. A fact in another language is not found, and then the company keeps waiting."""
+    want = list(dict.fromkeys(w for w in re.findall(r"[a-z0-9]{5,}", bare(fact)) if w not in C["common_words"]))
+    have = set(re.findall(r"[a-z0-9]{5,}", bare(text)))
+    found = [w for w in want if w in have]
+    return ", ".join(found) if len(found) >= C["fact_words"] and len(found) >= len(want) * C["fact_share"] else ""
+
+
+def look(web, link: str, names: list[str], site: str = "", fact: str = "") -> tuple[str, str, str]:
     """-> (named | not named | gone | said no | no answer, why, the words on the page)"""
     host = up.urlparse(link).hostname or ""
     if "." not in host or re.fullmatch(r"[\d.]+", host):
@@ -52,20 +72,46 @@ def look(web, link: str, names: list[str]) -> tuple[str, str, str]:
     kind = (r.headers.get("Content-Type") or "text/html").lower()
     if not any(k in kind for k in ("html", "text", "xml", "json")):
         return "no answer", "Not a page that we can read: " + kind[:40], ""
-    text = plain(data.decode(r.encoding or "utf8", "replace"))
-    for n in names:
-        for p in spelled(n):
-            m = p.search(text)
-            if m:
-                return "named", "", sentence(text, [m.start()])[:400]
-    return "not named", "", ""
+    page = data.decode(r.encoding or "utf8", "replace")
+    text = plain(page)
+    about = described(page)
+    for part, where in ((text, ""), (about, "Named in the description of the page")):
+        for n in names:
+            for p in spelled(n):
+                m = p.search(part)
+                if m:
+                    return "named", where, sentence(part, [m.start()])[:400]
+    there = domain(getattr(r, "url", "") or link)                                      # where we ended up, because an old address often leads to somebody else's page
+    if site and (there == site or there.endswith("." + site)):
+        words = holds(f"{text} {about}", fact)
+        if words:
+            return "named", "On the company's own website, and the fact is there", f"Words of the fact on the page: {words}"[:400]
+    return "not named", LOOKED, ""
+
+
+def waiting(db) -> set[int]:
+    """Signals whose company waits only for somebody to open the link, or for that first."""
+    out = set()
+    for r in db.execute("select line from outreach where state = 'One step missing'"):
+        x = json.loads(r[0])
+        if x["state_why"].startswith(WAITS) and str(x["signal_id"]).isdigit():
+            out.add(int(x["signal_id"]))
+    return out
+
+
+def stuck(db) -> dict:
+    """What the Checker saw for the companies that still wait for their link. Only counts."""
+    ids, seen = waiting(db), {r[0]: r[1] for r in db.execute("select signal_id, state from checks")}
+    return dict(collections.Counter(seen.get(i, "not opened yet") for i in ids).most_common())
 
 
 def todo(db, today: dt.date, limit: int) -> list[dict]:
-    """The strongest and newest first. Only a few per site in one run. A page that did not answer gets three tries, a week apart."""
-    rows = [dict(r) for r in db.execute("select s.id, s.signal, s.link, s.published, a.name, a.aliases from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id "
-                                       "where s.source_id is null and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-10080 minutes')))")]
-    rows.sort(key=lambda r: (-score.points({"short": r["signal"], "date": r["published"]}, today)["points"], r["id"]))
+    """Companies that wait for their link first, then the strongest and newest. Only a few per site in one run. A page that did not answer gets three tries, a week apart, or a day when a company waits for it. A site that said no is not asked again."""
+    first = waiting(db)
+    rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, d.text, c.state, c.note, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
+                                       "where s.source_id is null and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and c.note = ''))")]
+    rows = [r for r in rows if r["state"] is None or r["id"] in first or (r["state"] == "no answer" and r["week"])]
+    rows.sort(key=lambda r: (r["id"] not in first, -score.points({"short": r["signal"], "date": r["published"]}, today)["points"], r["id"]))
     sites, out = collections.Counter(), []
     for r in rows:
         r["link"] = first_link(r["link"])
@@ -87,7 +133,7 @@ def run(db, limit=None, web=None, today=None, workers=12) -> dict:
         return {"checker": "nothing left to check"}
     run_id = store.start(db, "checker")
     with cf.ThreadPoolExecutor(workers) as ex:
-        jobs = {ex.submit(look, web, r["link"], [r["name"], *json.loads(r["aliases"] or "[]")]): r for r in rows}
+        jobs = {ex.submit(look, web, r["link"], [r["name"], *json.loads(r["aliases"] or "[]")], domain(r["website"] or ""), r["text"] or r["title"]): r for r in rows}
         for f in cf.as_completed(jobs):
             state, why, words = f.result()
             with db:

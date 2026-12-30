@@ -59,6 +59,33 @@ class Checking(unittest.TestCase):
         self.assertTrue(see("NMB (Northmoor Bank)", "at Northmoor Bank")); self.assertFalse(see("", "anything"))
 
 
+    def test_companies_that_wait_for_their_link_come_first(self):
+        d = db(); strong = self.add(d, "https://paper.example/1"); weak = self.add(d, "https://other.example/2", "A2", "2026-10-01")
+        d.execute("insert into outreach(account_id, state, score, line) values ('A2', 'One step missing', 1, ?)", ('{"state_why": "Open the link and check the fact.", "signal_id": "%d"}' % weak,))
+        self.assertEqual([r["id"] for r in checker.todo(d, DAY, 9)], [weak, strong]); self.assertEqual(checker.stuck(d), {"not opened yet": 1})
+        for state, note, again in (("said no", "", 0), ("gone", "", 0), ("not named", "", 1), ("not named", checker.LOOKED, 0), ("no answer", "", 1)):
+            d.execute("delete from checks"); d.executemany("insert into checks(signal_id, state, note, at) values (?,?,?, datetime('now', '-2000 minutes'))", [(weak, state, note), (strong, state, note)])
+            self.assertEqual([r["id"] for r in checker.todo(d, DAY, 9)], [weak] * again, state)              # only the one that a company waits for
+
+    def test_a_name_in_the_description_or_the_data_counts(self):
+        u = "https://jobs.example/1"; see = lambda page: checker.look(Web({u: page}), u, ["Northmoor Bank plc"])
+        self.assertEqual(see('<meta content="Jobs at Northmoor Bank" property="og:title"><p>Engineer</p>')[0], "named")
+        self.assertEqual(see('<script type="application/ld+json">{"hiringOrganization": {"name": "Northmoor Bank"}}</script>')[0], "named")
+        self.assertEqual(see('<script>var x = "Northmoor Bank"</script><meta name="keywords" content="Northmoor Bank">')[0], "not named")
+
+    def test_their_own_website_counts_only_with_the_fact(self):
+        u, fact = "https://careers.northmoor.example/1", "Five backend engineers for the payments platform"
+        see = lambda page, site="northmoor.example": checker.look(Web({u: page}), u, ["Northmoor Bank plc"], site, fact)[0]
+        self.assertEqual(see("<p>Backend engineers for our payments platform</p>"), "named")
+        self.assertEqual(see("<p>This job is closed. See other jobs.</p>"), "not named"); self.assertEqual(see("<p>Backend engineers for our payments platform</p>", "moor.example"), "not named"); self.assertEqual(see("<p>Backend engineers, payments platform</p>", ""), "not named")
+
+    def test_an_address_that_leads_somewhere_else_is_not_their_website(self):
+        class Moved(Web):
+            def get(self, url): data, r = super().get(url); r.url = "https://buyer.example/"; return data, r
+        u = "https://northmoor.example/1"
+        self.assertEqual(checker.look(Moved({u: "<p>Backend engineers payments platform</p>"}), u, ["Northmoor Bank"], "northmoor.example", "Backend engineers payments platform")[0], "not named")
+
+
 class Batches(unittest.TestCase):
     def test_a_shy_site_takes_no_place_in_the_batch(self):
         d = db(); d.executemany("insert into sources(id, name, reader, address, next_at) values (?,?,?,?,?)", [(f"g{n}", "g", "rss", f"https://news.google.com/rss?q={n}", "1960-01-01") for n in range(200)])
