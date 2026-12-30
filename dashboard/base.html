@@ -10,7 +10,7 @@
 <style>
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--white);color:var(--text);font:16px/1.5 var(--body);overflow-x:clip}
-section{padding-block:30px}
+section{padding-block:26px}
 main>section:nth-child(even){background-color:var(--blue-tint)}
 h1,h2,h3,.num{font-family:var(--display);font-weight:900;color:var(--navy);line-height:1.2;margin:0;text-wrap:balance}
 h1{font-size:34px}h2{font-size:24px}h3{font-size:18px}
@@ -115,7 +115,7 @@ dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 
 /* a phone: the points stand on the left, everything else below each other */
 @media(max-width:700px){.act{justify-content:flex-start}.row,#lines .row,#rows .row{gap:6px 12px;padding:14px}#lines .row:not(:has(>.pt)){grid-template-columns:minmax(0,1fr)!important}#lines .row:has(>.pt),#rows .row{grid-template-columns:44px minmax(0,1fr)!important}.row:has(>.pt)>*,.row:has(>.pt2)>*{grid-column:2}.row>.pt,.row>.pt2{grid-column:1!important;grid-row:1/span 6;align-self:start}.row .pt{text-align:left;padding-top:2px}.act button{flex:1}}
 @media(max-width:700px){.track{flex-direction:column}.track li{padding:0 0 14px 24px}.track li:not(:last-child)::after{top:0;bottom:0;left:5px;right:auto;width:2px;height:auto}.track li::before{top:4px}.seq>li{grid-template-columns:minmax(0,1fr);padding-left:26px}.seq time{text-align:left}.seq>li::before{left:0}.seq>li:not(:last-child)::after{left:5px}}
-footer{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy);padding-block:30px;font-size:14px}
+footer{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy);padding-block:26px;font-size:14px}
 footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:144px;height:36px}
 
 @media(max-width:1000px){.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.two{grid-template-columns:minmax(0,1fr)}}
@@ -136,7 +136,7 @@ section{padding-block:26px}h2{font-size:22px}
 </head>
 <body>
 <!--BAR-->
-<div class="top"><div class="waves" aria-hidden="true"><i></i><i></i><i></i></div><div class="in">
+<div class="top"><div class="waves" aria-hidden="true"></div><div class="in">
   <div class="sub"><!--CRUMBS--><span class="live" id="live" role="status"></span></div>
   <div id="head"></div>
 </div></div>

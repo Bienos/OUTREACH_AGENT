@@ -48,7 +48,7 @@ for (const id of ['sectors', 'countries']) {
   const G = D[id], kinds = Object.keys(N).filter(k => G.some(s => s.share[k] >= 5)), dark = Math.max(1, ...G.flatMap(s => kinds.map(k => s.share[k])));
   if (!G.length) { $(id).tBodies[0].append(el('tr', {}, el('td', {}, 'Not enough companies yet.'))); continue; }
   $(id).tHead.append(el('tr', {}, el('th', {}, id === 'sectors' ? 'Sector' : 'Country'), ...kinds.map(k => el('th', {}, N[k]))));
-  $(id).tBodies[0].append(...G.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .5 ? 'dark' : '', style: `background:rgba(34,52,166,${(0.05 + 0.87 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${N[k]}”`}, String(s.share[k]))))));
+  $(id).tBodies[0].append(...G.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .5 ? 'dark' : '', style: `background:rgba(38,47,149,${(0.05 + 0.87 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${N[k]}”`}, String(s.share[k]))))));
 }
 }
 </script>
