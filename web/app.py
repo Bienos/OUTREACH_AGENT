@@ -148,6 +148,12 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
             data, kind = drawn[account_id, v]
         return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=604800"})                   # a new logo has a new address
 
+    @app.get("/companies/{account_id}/photo")
+    def photo(account_id: str, who: str = ""):
+        with drawing, opened() as db:                                                                                # not kept in memory: a photo that was deleted is gone at once
+            got = company.face(db, who[:300])
+        return Response(got[0], media_type=got[1], headers={"Cache-Control": "private, max-age=3600"}) if got else Response(status_code=404)
+
     @app.get("/companies/{account_id}/committee")
     def the_committee(account_id: str, request: Request):
         q = given(request, ["person", "q", "team", "page"])

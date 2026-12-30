@@ -246,6 +246,35 @@ def logo(db, account_id: str) -> tuple[bytes, str] | None:
     return (base64.b64decode(r[0]), r[1]) if r else None
 
 
+def profile(p: dict) -> str:
+    """The last part of a LinkedIn profile, or '' when there is none. It is the name of the photo."""
+    link = p.get("linkedin") or ""
+    return slug(link) if "/in/" in link.lower() else ""
+
+
+def seated(db, today: dt.date | None = None) -> list[str]:
+    """The profiles of everyone who sits in a committee now and may be written to, the best companies first."""
+    d, out = load(db), {}
+    for a in d["accounts"].values():
+        if d["signals"].get(a["id"]):
+            w = work_out(a, d, today or dt.date.today())
+            for p in (p for s in w["seats"] for p in s["people"] if not p["stop"] and profile(p)):
+                out[profile(p)] = max(out.get(profile(p), 0), w["line"]["score"] if w["line"] else 0)
+    return sorted(out, key=lambda s: (-out[s], s))
+
+
+def faces(db, slugs: list[str]) -> dict[str, str]:
+    """{profile: a mark that changes with the photo} for the ones that have a photo"""
+    if not slugs:
+        return {}
+    return {r[0]: re.sub(r"\D", "", str(r[1])) for r in db.execute(f"select slug, at from faces where state = 'found' and slug in ({', '.join('?' * len(slugs))})", slugs)}
+
+
+def face(db, who: str) -> tuple[bytes, str] | None:
+    r = db.execute("select data, kind from faces where slug = ? and state = 'found'", (who,)).fetchone()
+    return (base64.b64decode(r[0]), r[1]) if r else None
+
+
 def _like(word: str) -> str:
     return "%" + re.sub(r"([!%_])", r"!\1", word) + "%"
 
@@ -421,7 +450,14 @@ def reach(p: dict) -> list[str]:
 def _open(db, account_id: str, today: dt.date) -> dict | None:
     d = load(db, account_id)
     a = d["accounts"].get(account_id)
-    return {**work_out(a, d, today), "logo": logos(db, [account_id]).get(account_id, "")} if a else None
+    if not a:
+        return None
+    w = {**work_out(a, d, today), "logo": logos(db, [account_id]).get(account_id, "")}
+    who = [*w["everyone"], *(p for s in w["seats"] for p in s["people"])]
+    have = faces(db, sorted({profile(p) for p in who if not p["stop"]} - {""}))
+    for p in who:
+        p["face"] = "" if p["stop"] else have.get(profile(p), "")
+    return w
 
 
 def _head(w: dict) -> dict:
@@ -431,7 +467,7 @@ def _head(w: dict) -> dict:
 
 
 def _show(p: dict) -> dict:
-    return {**p, "name": f"{p['first']} {p['last']}".strip(), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
+    return {**p, "name": f"{p['first']} {p['last']}".strip(), "profile": profile(p), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
 
 
 def story(db, account_id: str) -> list[dict]:

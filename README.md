@@ -90,6 +90,7 @@ Every company has three tabs: Overview, Buying committee and Signal history. Pic
 - `python3 run.py example` makes `data/example.db` with 12 invented companies: `SIGNAL_DB=data/example.db python3 run.py web`.
 - `config/committee.json`: who holds which role. `config/company.json`: the words and questions on the page.
 - Logos (`agents/logos.py`, `config/logos.json`, table `logos`): in each run the engine opens the websites of up to 60 companies with a signal and keeps the small sign that the page gives to browsers and phones. Only from the company's own website, never from LinkedIn, and only when it does not lead to a site with another name. Who has none, or says no in robots.txt, shows its first letters. `python3 run.py logos` does it by hand.
+- Photos (`agents/faces.py`, `config/faces.json`, table `faces`): Pat asked for them on 30 December 2026. For the people who sit in a buying committee now, lemlist's people database gives the link to the photo of their LinkedIn profile, and the engine keeps a small copy. The search is free. No LinkedIn page is opened. Nobody who may not be written to has a photo, and a photo is deleted as soon as the person is in no committee. `"on": false` deletes all of them. When the picture server says no, it stops for a week.
 - `dashboard/assets/` holds the fonts, the logo and `brand.css` for the dashboard and the company pages.
 
 ## What it can read
