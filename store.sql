@@ -39,6 +39,10 @@ create table if not exists blocks (kind text not null, value text not null, note
 create table if not exists contacts (
   id integer primary key, account_id text not null references accounts(id), person text not null default '', kind text not null, date text not null default '', what text not null default '', source text not null default '',
   unique (account_id, person, kind, date, what));                                   -- kind: written | campaign | open deal | client | in talks | colleague
+-- every message of the last days as lemlist has it: who wrote, to whom, about what and in which campaign. The Guard writes it again with each check. 'contacts' decides who is left alone, this is only for the screen. id: the activity in lemlist
+create table if not exists wrote (
+  id text not null, account_id text not null references accounts(id), person text not null default '', name text not null default '', title text not null default '', sender text not null default '', way text not null default 'Email',
+  subject text not null default '', campaign text not null default '', date text not null, primary key (id, account_id));   -- person: the email, in small letters. sender: our colleague
 -- more about the signals that came from the sheet
 create table if not exists signal_details (
   signal_id integer primary key references signals(id), account_id text not null, category text not null default '', text text not null default '', means text not null default '', proof text not null default '', can_use text not null default '',

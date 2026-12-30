@@ -81,6 +81,21 @@ class Guarding(unittest.TestCase):
         out, b = self.go(lem={"activities": sent})
         self.assertEqual(b["A3"], {"written": "2026-12-09"}); self.assertGreaterEqual(out["messages sent"], 250)
 
+    def test_the_page_says_who_wrote_to_whom_and_about_what(self):
+        self.d.execute("update people set last = 'Quill' where id = 'C1'")
+        sent = lambda i, day, mail="c1@people.example", **k: {"_id": i, "leadEmail": mail, "createdAt": f"2026-12-{day}T08:00:00Z", "leadCompanyName": "Northmoor Bank", "leadFirstName": "Anna", "leadLastName": "Quill", "sendUserName": "Robin Example", "campaignName": "Wave 1", "subject": "Core", "lead": {"variables": {"jobTitle": "Head of Payments"}}, **k}
+        mails = [sent("a", "21"), sent("b", "02", "old@northmoor.example"), sent("c", "02", "old@northmoor.example", campaignName="Wave 2"), sent("d", "04", "bo@northmoor.example", leadFirstName="Bo", leadLastName="Lind")]
+        self.d.execute("insert into contacts(account_id, person, kind, date, source) values ('A1', '', 'written', '2026-12-21', 'file'), ('A1', '', 'written', '2026-10-01', 'file'), ('A1', 'C1', 'written', '2026-11-02', 'file')")
+        with mock.patch.dict(guard.CFG, written=["emailsSent"]):                                                 # the fake lemlist gives the same messages for every kind
+            self.go(lem={"activities": mails}); self.go(lem={"activities": mails})                               # the second check does not double anything
+        see = lambda c: [(x["say"], x["title"], x["text"], x["what"], x["date"][5:]) for x in c["contacts"]]
+        anna = [("Robin Example wrote to Anna Quill", "CTO", "Core", "Email, campaign Wave 1", "12-21"), ("Robin Example wrote to Anna Quill", "CTO", "Core", "Email, campaign Wave 1", "12-02"), ("Robin Example wrote to Anna Quill", "CTO", "Core", "Email, campaign Wave 2", "12-02")]
+        early = ("We wrote to Anna Quill", "CTO", "", "Our records do not say who wrote or about what.", "11-02")
+        got = see(company.one(self.d, "A1", DAY))
+        self.assertEqual(sorted(got), sorted([*anna, ("Robin Example wrote to Bo Lind", "Head of Payments", "Core", "Email, campaign Wave 1", "12-04"), early, ("We wrote to somebody there", "", "", "Our records do not say who wrote, or to whom.", "10-01")]))
+        self.assertEqual([x[4] for x in got], sorted((x[4] for x in got), reverse=True))
+        self.assertEqual(sorted(see(company.the_person(self.d, "A1", "C1", DAY)["p"])), sorted([*anna, early]))
+
     def test_who_asked_us_to_stop_is_never_picked_again(self):
         self.go(lem={"v2/unsubscribes/exports/variables": [{"value": "C1@people.example", "source": "lead"}, {"value": "c2@people.example", "source": "bounced"}, {"value": "@tide.example", "source": "api"}]})
         self.assertEqual([(r["kind"], r["value"]) for r in self.d.execute("select * from blocks")], [("email", "c1@people.example")])

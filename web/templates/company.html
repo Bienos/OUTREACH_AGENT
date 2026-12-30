@@ -102,7 +102,7 @@
     <ul class="contact story">{% for x in c.story %}<li><b>{{ x.say }}</b>{% if x.text %}<span>“{{ x.text }}”</span>{% endif %}<span class="meta">{{ x.at|date }}{% if site %}. <a href="{{ x.to }}">Open</a>{% endif %}</span></li>{% endfor %}</ul>
     {% endif %}
     {% if c.contacts %}
-    <ul class="contact">{% for x in c.contacts %}<li><b>{{ x.say }}</b>{% if x.what %}<span>{{ x.what }}</span>{% endif %}<span class="meta">{{ x.date|date if x.date else "Date not known yet" }}{% if x.link %}. {{ out(x.link, "Open") }}{% endif %}</span></li>{% endfor %}</ul>
+    <ul class="contact">{% for x in c.contacts %}<li><b>{{ x.say }}</b>{% if x.title %}<span>{{ x.title }}</span>{% endif %}{% if x.text %}<span>“{{ x.text }}”</span>{% endif %}{% if x.what %}<span{% if x.text %} class="meta"{% endif %}>{{ x.what }}</span>{% endif %}<span class="meta">{{ x.date|date if x.date else "Date not known yet" }}{% if x.link %}. {{ out(x.link, "Open") }}{% endif %}</span></li>{% endfor %}</ul>
     {% elif not c.story %}<p>No contact saved.</p>{% endif %}
   </section>
 </aside>

@@ -1,4 +1,4 @@
-"""Agent helper, the Guard. Once a day it reads Pipedrive and lemlist and writes down which companies must be left alone, and why, into the tables 'contacts', 'blocks' and 'company_checks'.
+"""Agent helper, the Guard. Once a day it reads Pipedrive and lemlist and writes down which companies must be left alone, and why, into the tables 'contacts', 'wrote', 'blocks' and 'company_checks'.
 It only reads: every request goes through 'get', and there is no other way out. Every service it uses must answer in full, or nothing is changed and the old check runs out by itself.
 Needs LEMLIST_API_KEY in the server's own settings, and PIPEDRIVE_API_TOKEN when "pipedrive" is true in config/guard.json. Both keys could also write, so they are used nowhere else."""
 import collections
@@ -77,6 +77,14 @@ def rules() -> str:
     return hashlib.sha256(json.dumps(CFG, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def _message(kind: str, x: dict) -> dict:
+    """One message that went out, with who wrote it and to whom. What lemlist does not say stays empty."""
+    v = (x.get("lead") or {}).get("variables") or {}
+    return {"id": x["_id"], "email": x.get("leadEmail") or "", "linkedinUrl": v.get("linkedinUrl") or "", "companyName": x.get("leadCompanyName") or "", "companyDomain": v.get("companyDomain") or "", "day": x["createdAt"][:10],
+            "name": f"{x.get('leadFirstName') or v.get('firstName') or ''} {x.get('leadLastName') or v.get('lastName') or ''}".strip(), "title": v.get("jobTitle") or "", "sender": x.get("sendUserName") or "",
+            "way": "LinkedIn" if kind.startswith("linkedin") else "Email", "subject": x.get("subject") or "", "campaign": x.get("campaignName") or ""}
+
+
 def lemlist(api, today: dt.date) -> dict:
     def every(path, **k):
         out, seen = [], set()
@@ -96,8 +104,7 @@ def lemlist(api, today: dt.date) -> dict:
     live = [c for c in campaigns if not idle(c) and (c.get("status") in CFG["live"] or (c.get("status") == "draft" and c["createdAt"][:10] >= keep))]
     leads = [{**{k: x.get(k) or "" for k in ("email", "linkedinUrl", "companyName", "companyDomain", "state")}, "campaign": c["name"]} for c in live for x in api.get(f"v2/campaigns/{c['_id']}/export/leads", state="all", format="json")]
     since = (today - dt.timedelta(days=score.CFG["contacted_wait_days"])).isoformat() + "T00:00:00Z"
-    sent = [{"email": x.get("leadEmail") or "", "linkedinUrl": ((x.get("lead") or {}).get("variables") or {}).get("linkedinUrl") or "", "companyName": x.get("leadCompanyName") or "", "companyDomain": ((x.get("lead") or {}).get("variables") or {}).get("companyDomain") or "", "day": x["createdAt"][:10]}
-            for kind in CFG["written"] for x in every("activities", type=kind, minDate=since)]
+    sent = [_message(kind, x) for kind in CFG["written"] for x in every("activities", type=kind, minDate=since)]
     return {"leads": leads, "sent": sent, "stopped": api.get("v2/unsubscribes/exports/variables", format="json"), "idle": [c["name"] for c in campaigns if idle(c)]}
 
 
@@ -160,6 +167,12 @@ def facts(find: Finder, p: dict, l: dict) -> set[tuple]:
     return out
 
 
+def wrote(find: Finder, sent: list[dict]) -> list[tuple]:
+    """The rows of the table 'wrote': the same messages as in 'contacts', with everything that the page tells about them."""
+    return sorted({(x["id"], i): (x["id"], i, x["email"].lower(), x["name"], x["title"], x["sender"], x["way"], x["subject"], x["campaign"], x["day"])
+                   for x in sent for i in find.find(x["companyName"], x["companyDomain"], x["email"], x["linkedinUrl"])}.values())
+
+
 def stop_people(db, stopped: list[dict]) -> collections.Counter:
     """Someone who asked us to stop is never picked again, also when a later import brings them back. An address that bounced is taken off, the person stays."""
     n = collections.Counter()
@@ -205,6 +218,8 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
             db.execute("delete from contacts where (source in (?, ?) and kind in ('campaign', 'written')) or (source = ? and kind = 'ask first')", (SOURCE, FIRST_CHECK, SOURCE))
         db.executemany("delete from contacts where kind = 'campaign' and what = ?", [(x,) for x in mail.get("idle", [])])      # also the rows that an older file brought
         db.executemany("insert or ignore into contacts(account_id, person, kind, date, what, source) values (?,?,?,?,?,?)", [(*r, SOURCE) for r in sorted(rows)])
+        db.execute("delete from wrote")
+        db.executemany("insert into wrote(id, account_id, person, name, title, sender, way, subject, campaign, date) values (?,?,?,?,?,?,?,?,?,?)", wrote(find, mail["sent"]))
         db.execute("delete from company_checks")
         db.executemany("insert into company_checks(account_id, checked_at) values (?,?)", [(a["id"], today.isoformat()) for a in find.all])
     out = {"services": "Pipedrive and lemlist" if both else "lemlist", "companies checked": len(find.all), "open deals": len(crm["deals"]), "leads in campaigns": len(mail["leads"]), "messages sent": len(mail["sent"]), "campaigns that block nobody": len(mail.get("idle", [])), "rules": rules(), **n}
