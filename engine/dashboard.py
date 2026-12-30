@@ -16,7 +16,7 @@ from . import alarm, enrich, letter, linkedin, message, outreach, score, talks
 from .text import first_link, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
-PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaign boxes"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/ai": ("ai", "AI use")}
+PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaign boxes"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
 FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the five steps, their words and their pages. /companies is its own program: web/app.py
 AI = json.loads((HERE.parent / "config" / "ai.json").read_text())
 KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["kinds"]
@@ -441,7 +441,7 @@ def results(texts: list[dict], replies: list[dict], meetings: list[dict], firms:
 
 
 def collect(db, today=None, env=os.environ, now=None) -> dict:
-    from agents import searcher
+    from agents import leads, searcher
     date = today or dt.date.today()
     now = now or dt.datetime.combine(date, dt.datetime.now().time())
     today, day_ago = date.isoformat(), (now - dt.timedelta(hours=24)).isoformat(timespec="seconds")
@@ -498,7 +498,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
-        "patterns": patterns(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": one("select count(*) from people"), "mails": one("select count(*) from people where email <> '' and email_state = 'Verified'"), "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
+        "patterns": patterns(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": one("select count(*) from people"), "mails": one("select count(*) from people where email <> '' and email_state = 'Verified'"), "leads": leads.about(db), "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
     }
 
 
@@ -569,7 +569,7 @@ def view(name: str, d: dict, q: dict) -> dict:
     if name == "overview":
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
         chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **reached(d)}
-        base = {"accounts": d["total"]["accounts"], "contacts": d["contacts"], "mails": d["mails"], "checked": len(d["lines"]), "opened": sum(r["check"] not in ("", "waiting", "no link") for r in d["rows"]), "waiting": sum(r["check"] == "waiting" for r in d["rows"])}
+        base = {"accounts": d["total"]["accounts"], "contacts": d["contacts"], "mails": d["mails"], "emails": d["leads"]["emails"], "checked": len(d["lines"]), "opened": sum(r["check"] not in ("", "waiting", "no link") for r in d["rows"]), "waiting": sum(r["check"] == "waiting" for r in d["rows"])}
         days = [(dt.date.fromisoformat(d["today"]) - dt.timedelta(days=n)).isoformat() for n in range(13, -1, -1)]
         mine, fit = (collections.Counter(r["saved"][:10] for r in d["rows"] if r["from"] == "engine" and (r["fits"] == "yes" or all_)) for all_ in (True, False))
         week = [r for r in d["rows"] if r["from"] == "engine" and r["saved"][:10] >= days[7]]
@@ -616,6 +616,8 @@ def view(name: str, d: dict, q: dict) -> dict:
     if name == "results":
         from agents import lemlist
         return {**out, **has("results", "sending"), "lines": lemlist.CFG["stop_at"], "days": lemlist.CFG["days"], "min_sent": lemlist.CFG["min_sent"]}
+    if name == "leads":
+        return {**out, **has("leads")}
     if name == "ai":
         return {**out, **has("ai"), "free": [[a[1], s["name"]] for s in FLOW["steps"] for a in s["agents"] if a[0] not in AI["agents"]], "total": AI["days"]}
     if name == "searches":
