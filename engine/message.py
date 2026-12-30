@@ -9,11 +9,15 @@ from . import enrich, outreach, people, score
 from .text import plain
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "messages.json").read_text())
+VOICE = json.loads((pathlib.Path(__file__).parent.parent / "config" / "voice.json").read_text())
 BOXES = {k: g for g, c in json.loads((pathlib.Path(__file__).parent.parent / "config" / "lemlist.json").read_text())["campaigns"].items() for k in c["kinds"]}          # kind of signal -> campaign box
 PLAN = json.loads((pathlib.Path(__file__).parent.parent / "config" / "campaigns.json").read_text())
 FIELDS = CFG["email_fields"] + CFG["linkedin_fields"]
 NEVER, AVOID = ([(re.compile(p, re.I), say) for p, say in CFG[k]] for k in ("never", "avoid"))
 DOUBLE, SECOND = (re.compile(CFG["one_ask"][k], re.I) for k in ("double", "second"))
+REPEATS = [(re.compile(p, re.I), most, say) for p, most, say in CFG["repeats"]]
+THIN = "Thin reason:"
+KEPT = ("Not ", THIN)                                                                   # what only the Writer can find. It stays on the list while the texts are the same
 TWO_ASKS = "asks for two things. One question is enough"
 GREETING = re.compile(r"^\s*(hi|hello|dear|hej|hallo|dzień dobry|guten tag)\b", re.I)
 GOODBYE = re.compile(r"(best|best regards|kind regards|regards|thanks|cheers|pozdrawiam|z poważaniem),?\s*(pat\w*)?\s*$", re.I)
@@ -38,6 +42,11 @@ def ways(person: dict, country: str) -> list[str]:
 def play(kind: str, team: str) -> dict:
     """How Pat writes about this kind of reason. Purchasing has its own way, because they choose suppliers and not software."""
     return CFG["plays"]["supplier" if team == "Procurement & Vendor Management" else BOXES[kind]]
+
+
+def reader(team: str) -> dict:
+    """What to write about for this job, and what this person can answer from memory."""
+    return CFG["readers"].get(team) or CFG["readers"]["C-Level Technology"]
 
 
 def way_of(c: dict) -> str:
@@ -86,13 +95,13 @@ def case(w: dict) -> dict | None:
     first, _, last = p["name"].partition(" ")
     team = p["team"] or people.team(p["title"])
     return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": team, "route": way, "way": w["way"] if w.get("way") in can else can[0], "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
-            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "position": CFG["positions"].get(team, ""), "play": play(w["kind"], team),
-            "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "proof": CFG["proof"]}
+            "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "reader": reader(team), "play": play(w["kind"], team),
+            "tone": CFG["countries"].get(p["country"], CFG["countries"]["default"]), "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "us": CFG["us"], "gifts": CFG["gifts"], "proof": CFG["proof"], "rules": CFG["rules"]}
 
 
 def _all_words(c: dict) -> str:
     f = " ".join(" ".join(x[k] for k in ("text", "exact_words", "more", "reported_on")) for x in c["facts"])
-    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *c["proof"], CFG["known_words"]])
+    return " ".join([f, c["company"], c["sector"], c["country"], *c["person"].values(), c["offer"], c["ask"], (c.get("play") or {}).get("we", ""), *(c.get("play") or {}).get("jobs_like", []), *c.get("us", []), *c.get("gifts", []), *c["proof"], CFG["known_words"]])
 
 
 def words(text: str) -> int:
@@ -142,11 +151,10 @@ def check(fields: dict, c: dict) -> dict:
             look.append(f"{name}: {n} words, it should have {low} to {high}")
         if two_asks(t) and f != "callLine":
             look.append(f"{name}: {TWO_ASKS}")
-        if f.startswith("sigBody"):
-            if GREETING.search(t) or GOODBYE.search(t):
-                look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
-            if "?" not in t:
-                look.append(f"{name}: no question")
+        if f.startswith("sigBody") and (GREETING.search(t) or GOODBYE.search(t)):
+            look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")
+        if f in CFG["question_in"] and "?" not in t:
+            look.append(f"{name}: no question")
         if strange := unknown_names(t, known, c.get("language") == "Polish"):
             look.append(f"{name}: not in our facts: {', '.join(strange[:5])}")
     if "sigBody1" in need and "codest" not in (fields.get("sigBody1") or "").lower():
@@ -162,7 +170,44 @@ def check(fields: dict, c: dict) -> dict:
             for q in re.findall(r"[^.?!\n]+\?", t):
                 asked[plain(q).strip()].append(CFG["names"][f])
     look += [f"The same question stands in {' and '.join(names)}" for names in asked.values() if len(names) > 1]
+    look += shapes({f: (fields.get(f) or "").strip() for f in need})
     return {"stop": stop, "look": look}
+
+
+def shapes(texts: dict) -> list[str]:
+    """Emails to one person that are all built the same way. That is how a reader sees that a machine wrote them."""
+    mails = {f: t for f, t in texts.items() if f.startswith("sigBody") and t}
+    out = [f"{say} stands in {len(hit)} emails ({', '.join(CFG['names'][f] for f in hit)}). At most {most}: say it in another way or leave it out"
+           for p, most, say in REPEATS if len(hit := [f for f, t in mails.items() if p.search(t)]) > most]
+    starts = collections.defaultdict(list)
+    for f, t in mails.items():
+        starts[" ".join(plain(t).split()[:3])].append(CFG["names"][f])
+    out += [f"{' and '.join(names)} start with the same words" for names in starts.values() if len(names) > 1]
+    mine = {plain(s) for s in sentences(texts.get("liMessage", ""))}
+    return out + [f"LinkedIn message: this sentence stands in {CFG['names'][f]} too: “{s[:80]}”" for f, t in mails.items() for s in sentences(t) if plain(s) in mine]
+
+
+def sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.?!])\s+|\n+", text) if len(s.split()) > 2]
+
+
+def hide(text: str, c: dict) -> str:
+    """A text without the names of this company and this person, so that it can be compared with others or shown as an example."""
+    p, company = c.get("person") or {}, c.get("company") or ""
+    short = re.split(r"[ ,(]", company)[0]
+    for name, say in ((company, "[company]"), (short if len(short) > 3 else "", "[company]"), (p.get("first"), "[first name]"), (p.get("last"), "[last name]")):          # 'The' alone is no name
+        if name and len(name) > 1:
+            more = r"(?:\s+[A-ZÅÄÖØŁŚŻ][\w&]*)*" if name is short else ""                 # 'Northmoor Bank' for 'Northmoor Bank plc'
+            text = re.sub(rf"(?<!\w){re.escape(name)}{more}(?!\w)", say, text)
+    return text
+
+
+def said_before(fields: dict, c: dict, others: list[tuple[dict, dict]]) -> list[str]:
+    """Sentences that many other people got word for word. others: (texts, case) of earlier sets."""
+    rule = CFG["same"]
+    keys = lambda f, x: {plain(s) for k, t in f.items() if k not in rule["skip"] for s in sentences(hide(t or "", x)) if len(s.split()) >= rule["from_words"] and "?" not in s and "codest" not in s.lower()}
+    seen = collections.Counter(s for f, x in others for s in keys(f, x))
+    return [f"This sentence stands in {seen[s]} other sets already: “{s[:100]}”" for s in sorted(keys(fields, c)) if seen[s] >= rule["most"]]
 
 
 def copied(uses: list[dict], c: dict) -> list[str]:

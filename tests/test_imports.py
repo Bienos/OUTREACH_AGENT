@@ -4,7 +4,7 @@ import json
 import types
 import unittest
 
-from agents import checker, closer, desk, matcher, readers, searcher, writer
+from agents import checker, closer, desk, lemlist, matcher, readers, searcher, writer
 from engine import company, dashboard, facts, message, talks
 from engine.text import tender_name
 
@@ -90,11 +90,11 @@ class Imports(unittest.TestCase):
 
 class OneAsk(Base):
     def test_one_message_asks_for_one_thing(self):
-        for text in ("Which part waits?", "Do you use Java or Python?", "No question here.", *(t for f, t in message.CFG["example"].items() if f.startswith("sigBody"))): self.assertFalse(message.two_asks(text), text)
+        for text in ("Which part waits?", "Do you use Java or Python?", "No question here.", *(t for g in message.VOICE["good"] for f, t in g.items() if f.startswith("sigBody"))): self.assertFalse(message.two_asks(text), text)
         for text in ("Which part waits? Who decides?", "Would that help, or is it already covered?", "A one-word reply is enough.\n\nWho runs it?", "Let me know. Who runs it?", "Happy to send more. Who runs it?"): self.assertTrue(message.two_asks(text), text)
 
     def test_two_asks_go_back_to_the_writer(self):
-        self.assertEqual(self.write({**GOOD, "sigBody2": GOOD["sigBody2"].replace("Is that work already covered?", "Would that help, or is it already covered?")})["for Pat to read"], 1)
+        self.assertEqual(self.write({**GOOD, "sigBody2": GOOD["sigBody2"] + " Would that help, or is it already covered?"})["for Pat to read"], 1)
         self.assertIn(message.TWO_ASKS, self.m()["problems"])
 
     def test_texts_from_before_the_rule_are_written_again_once_and_pats_own_words_stay(self):
@@ -102,6 +102,12 @@ class OneAsk(Base):
         put = lambda first: self.d.execute("update messages set state = 'approved', fields = ?, first = ?", (json.dumps(old), json.dumps(first)))
         put(GOOD); self.assertEqual(writer.renew(self.d), 0)
         put(old); self.assertEqual((writer.renew(self.d), self.m()["state"]), (1, "again")); self.assertEqual(self.write()["written"], 1); self.assertEqual(writer.renew(self.d), 0)
+
+    def test_texts_from_before_new_rules_are_written_again_once_but_not_what_pat_clicked(self):
+        self.write(); old = json.dumps({**json.loads(self.m()["given"]), "rules": 1})
+        def put(state, note="", problems="[]"): self.d.execute("update messages set given = ?, state = ?, note = ?, problems = ?", (old, state, note, problems)); return writer.renew(self.d)
+        self.assertEqual((put("approved"), put("in lemlist"), put("needs pat", problems='["lemlist said no (409)"]')), (0, 0, 0))
+        self.assertEqual((put("draft"), put("needs pat"), put("approved", lemlist.WAITS)), (1, 1, 1)); self.assertEqual(self.write()["written"], 1); self.assertEqual(writer.renew(self.d), 0)
 
     SIGN = '<div style="font-family:Menlo;font-size:11px"><b>Pat</b><br><img src="https://pictures.example/d/logo.png" alt="The Codest" width="120"></div>'
 

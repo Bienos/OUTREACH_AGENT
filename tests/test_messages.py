@@ -13,12 +13,12 @@ from .test_agents import DAY, db, feed, go
 FACT = "We are replacing our core banking system"
 GOOD = {
     "sigSubject": "The new core banking system",
-    "sigBody1": "Northmoor Bank is replacing its core banking system, and a move like that usually comes with a lot of careful checking next to the daily work.\n\nI'm Pat from The Codest. We could take one defined part of the move, with the scope agreed up front, and work next to your engineers.\n\nWhich system still has to move?",
-    "sigBody2": "One part we could take is the account check. We would move a sample of accounts, compare the balances on both sides and write up every difference. The design and the release date stay with your team.\n\nIs that work already covered?",
-    "sigBody3": "The account check could run as its own small project. We would agree the scope, the test data and the finish line with your team before anyone starts, and your engineers would review each batch.\n\nWho on your side would sign off work like that?",
-    "sigBody4": "There is also the work around the move: the links from the banking system to reporting and payments. We could test those links while your team stays on the move itself.\n\nAre those links part of the same plan?",
-    "sigBody5": "This is my last email about the banking system. If the move is fully staffed, there is nothing you need to do.\n\nIf it isn't, who is the right person to ask?",
-    "liMessage": "Thanks for connecting. I'm Pat from The Codest, a software company. Is your own team moving the accounts?",
+    "sigBody1": "I read that Northmoor Bank is replacing its core banking system. That caught my eye because moving data out of old systems is our daily work.\n\nI'm Pat from The Codest, a software company in Poland.\n\nDo you ever use outside teams for that kind of work?",
+    "sigBody2": "To make it less abstract, say a sample of accounts has to be checked after the move. Two of our developers write the comparison, run it on a copy and hand over every balance that doesn't match. Then they leave again.",
+    "sigBody3": "When one of your teams is full, do you usually wait for the hire?\n\nIf you do, we're no use to you, and that's fine.",
+    "sigBody4": "In case you're checking who writes to you: Codest Ltd. in London, with developers in Kraków and Warsaw. They join a team and work the way it works, or we take one job and finish it.",
+    "sigBody5": "Last one from me about the banking system. If it's covered, good.\n\nWho should I have written to, if it wasn't you?",
+    "liMessage": "Thanks for connecting. I read about the new core banking system. Is your own team moving the accounts?",
     "callLine": "Hi Anna, it's Pat from The Codest. I wrote about the core banking system and would like to ask who moves the accounts."}
 USES = [{"sentence": "Northmoor Bank is replacing its core banking system", "words": "replacing our core banking system"}]
 
@@ -57,12 +57,14 @@ class Writing(Base):
 
     def test_the_writer_gets_the_signal_the_position_and_no_ids(self):
         self.write()
-        for word in (FACT, "Chief Technology Officer", message.CFG["positions"]["C-Level Technology"][:40]): self.assertIn(word, self.asked[0][1])
+        for word in (FACT, "Chief Technology Officer", message.CFG["readers"]["C-Level Technology"]["talk"][:40], message.CFG["us"][0], message.CFG["countries"]["United Kingdom"]): self.assertIn(word, self.asked[0][1])
+        self.assertNotIn('"ask":', self.asked[0][1])                                     # what Pat wants to learn in a meeting is no question for a stranger
         self.assertNotIn("person_id", self.asked[0][1]); self.assertNotIn("@northmoor", self.asked[0][1])
 
     def test_positions_get_their_own_angle(self):
-        self.assertEqual(set(message.CFG["positions"]) - set(company.people.CFG["why_team"]), set())
-        self.assertEqual(len(set(message.CFG["positions"].values())), len(message.CFG["positions"]))
+        self.assertEqual(set(message.CFG["readers"]), set(company.people.CFG["why_team"]))
+        asks = [q for r in message.CFG["readers"].values() for q in r["asks"]]; self.assertEqual(len(asks), len(set(asks)))
+        for q in asks: self.assertFalse(message.two_asks(q) or [say for rx, say in message.NEVER + message.AVOID if rx.search(q)], q)
 
     def test_what_is_not_proven_goes_to_pat_after_two_tries(self):
         r = self.write(wrong=[{"sentence": "It ends in May.", "why": "No date in the facts"}])
@@ -92,11 +94,47 @@ class Writing(Base):
         c = message.case(company._open(self.d, "A1", DAY))
         def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
         self.assertIn("about them", look(sigBody1="I'm Pat from The Codest. We build software.\n\n" + GOOD["sigBody1"]))
-        self.assertIn("same question", look(sigBody2=GOOD["sigBody2"].replace("Is that work already covered?", "Which system still has to move?")))
+        self.assertIn("same question", look(sigBody4=GOOD["sigBody4"] + " Do you ever use outside teams for that kind of work?"))
         self.assertIn("Emoji", look(liMessage=GOOD["liMessage"] + " \U0001F600")); self.assertIn("Re:", look(sigSubject="Re: the new banking system")); self.assertIn("Standard", look(liMessage="Congratulations on the new system."))
-        self.assertIn(message.CFG["example"]["sigBody2"][:30], writer.WRITE)
-        e = {f: message.CFG["example"][f] for f in message.FIELDS}
-        self.assertEqual([x for x in message.check(e, c)["look"] if "not in our facts" not in x], [])            # the example keeps our own rules
+        self.assertIn("no question", look(sigBody1=GOOD["sigBody1"].split("\n\nDo you")[0])); self.assertNotIn("question", look(sigBody4=GOOD["sigBody4"]))
+
+    def test_the_examples_keep_our_own_rules_and_the_bad_ones_are_shown(self):
+        c = message.case(company._open(self.d, "A1", DAY))
+        for g in message.VOICE["good"]:
+            fields = {f: g[f] for f in message.FIELDS}; way = {} if g["sigBody1"] else {"route": "linkedin", "way": "linkedin"}
+            r = message.check(fields, {**c, **way}); self.assertEqual((r["stop"], [x for x in r["look"] if "not in our facts" not in x]), ([], []), g["case"])
+            self.assertIn(json.dumps(g["liMessage"], ensure_ascii=False), writer.WRITE)
+        for x, why in message.VOICE["bad"]: self.assertIn(x, writer.WRITE); self.assertIn(why, writer.WRITE)
+
+    def test_what_sounds_like_a_machine(self):
+        c = message.case(company._open(self.d, "A1", DAY))
+        def look(**k): return " ".join(message.check({**GOOD, **k}, c)["look"])
+        for text, say in {"With deals like that, someone has to decide early.": "Explains", "A move like that usually comes with a lot of checking.": "Explains", "We could take one defined part.": "Consultant", "What are your priorities for 2027?": "plans",
+                          "The result? It's faster.": "own question", "I noticed your news.": "Standard"}.items(): self.assertIn(say, look(sigBody4=text), text)
+        same = "We could take the accounts and check them. Your team decides when it goes live."
+        r = look(sigBody2=same, sigBody3=same + " Is that covered?", sigBody4=same); self.assertIn("what their team keeps", r); self.assertIn("“we could take", r); self.assertIn("start with the same words", r)
+        self.assertIn("stands in Email 1 too", look(liMessage="Thanks for connecting. " + GOOD["sigBody1"].split("\n\n")[2]))
+
+    def test_the_same_sentence_for_many_people_is_seen(self):
+        c = message.case(company._open(self.d, "A1", DAY)); line = "{} has a list that somebody has to check every month."
+        other = lambda name: ({"sigBody2": line.format(name)}, {"company": name, "person": {"first": "Bo", "last": "Lind"}})
+        many = [other(n) for n in ("Aldgate Insurance", "Birkholm", "Cavendish Pay")]; mine = {"sigBody2": line.format("Northmoor Bank")}
+        self.assertEqual(len(message.said_before(mine, c, many)), 1); self.assertEqual(message.said_before(mine, c, many[:2]), [])
+        self.assertEqual(message.said_before({"sigBody5": line.format("Northmoor Bank")}, c, [({"sigBody5": f["sigBody2"]}, x) for f, x in many]), [])
+
+    def test_a_thin_reason_waits_for_pat_and_is_not_paid_for_twice(self):
+        plan = {"reason_holds": False, "why": "The advert is for a buyer.", "question": "", "picture": "", "new": []}
+        r = self.write({**GOOD, "plan": plan}); self.assertEqual((r["for Pat to read"], len(self.asked)), (1, 2)); self.assertEqual(json.loads(self.m()["problems"]), ["Thin reason: The advert is for a buyer."])
+        self.act("save"); self.assertEqual(self.m()["state"], "needs pat"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)          # pressing Save on the same texts does not hide it
+        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["state"], "approved")
+
+    def test_the_writer_learns_from_what_pat_changed_and_sees_no_names(self):
+        self.write(); given = json.dumps({**json.loads(self.m()["given"]), "company": "Aldgate Insurance", "person": {"first": "Bo", "last": "Lind"}})
+        self.d.execute("insert into accounts(id, name) values ('A9', 'Aldgate Insurance')")
+        put = lambda state: self.d.execute("insert into messages(account_id, person, signal_id, kind, team, given, fields, first, state) values ('A9', ?, 'S', 'system', '', ?, ?, ?, ?)", (state, given, json.dumps({"sigBody2": "Aldgate is busy, so I keep it short, Bo."}), json.dumps({"sigBody2": "Aldgate Insurance may benefit."}), state))
+        put("draft"); self.assertEqual(writer.earlier(self.d, json.loads(self.m()["given"]) | {"team": ""})[1], [])                           # not approved, so not yet his word
+        put("in lemlist"); self.d.execute("update messages set state = 'again' where account_id = 'A1'"); self.write(); asked = self.asked[0][1]
+        self.assertIn("pat_changed", asked); self.assertIn("[company] is busy, so I keep it short, [first name].", asked); self.assertNotIn("Aldgate", asked)
 
     def test_polish_endings_are_not_new_names(self):
         have, text = "Marta Zielna Bank Wierzbowy Kasa Olszowa", "Dzwonię do Pani Marto w sprawie Banku Wierzbowego i Kasy Olszowej"
@@ -381,9 +419,9 @@ class Campaigns(Base):
         self.assertEqual((every["join"], every["rules"], every["outside"], shared), ("cam_9", "cam_1", "cam_2", {"rules": "modernise", "outside": "capacity", "growth": "capacity"})); self.assertNotIn("ai", every)
 
     def test_every_reason_has_its_way_of_writing_and_purchasing_has_its_own(self):
-        for k in message.BOXES: self.assertEqual((len(message.play(k, "")["mails"]), bool(message.play(k, "")["we"])), (5, True), k)
+        for k in message.BOXES: self.assertTrue(message.play(k, "")["we"] and len(message.play(k, "")["jobs_like"]) > 1, k)
         self.assertEqual(message.play("system", "Procurement & Vendor Management"), message.CFG["plays"]["supplier"])
-        for p in message.CFG["plays"].values(): self.assertFalse([say for rx, say in message.NEVER + message.AVOID if rx.search(p["we"])])
+        for p in message.CFG["plays"].values(): self.assertFalse([say for rx, say in message.NEVER + message.AVOID for x in (p["we"], *p["jobs_like"]) if rx.search(x)])
 
     def test_the_log_shows_counts_and_no_people(self):
         t = dashboard.totals(self.d); self.assertEqual((t[0][0], t[0][1]["people"], t[0][1]["answered"]), ("run (running)", 3, 1)); self.assertNotIn("Anna", str(t))
