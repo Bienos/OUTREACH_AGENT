@@ -125,8 +125,8 @@ class Ways(Base):
         self.d.execute("insert into replies(id, account_id, at, kind) values ('r', 'A1', ?, 'read')", (f"{DAY + dt.timedelta(days=5)} 09:00:00",)); self.assertEqual(due(10), []); self.d.execute("delete from replies")
         self.assertEqual(press("written2", 10), ""); self.assertEqual(due(30), []); self.assertEqual(self.m()["linkedin"], "written2")
 
-    def test_with_both_ways_the_invitation_comes_before_the_first_email(self):
-        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:3], ["liFollow", "liLike", "liInvite"]); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
+    def test_with_both_ways_the_invitation_comes_after_the_first_email(self):
+        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:4], ["liFollow", "liLike", "sigBody1", "liInvite"])
 
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():
