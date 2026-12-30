@@ -1,5 +1,6 @@
 import csv
 import datetime as dt
+import json
 import os
 import pathlib
 import tempfile
@@ -47,6 +48,13 @@ class Example(unittest.TestCase):
     def test_the_large_company(self):
         c = self.see("E02")
         self.assertEqual((c["signals"], c["know"], len(c["newest"])), (41, 276, 5))
+
+    def test_the_page_tells_what_we_wrote_and_what_came_back(self):
+        self.assertEqual(self.see("E01")["story"], [])
+        self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, sent_at, given, fields) values ('E01', 'P0001', '1', 'system', 'email', 'in lemlist', '2026-12-20', ?, ?)", (json.dumps({"person": {"first": "Edda", "last": "Fennimore"}}), json.dumps({"sigSubject": "Your payment system"})))
+        self.d.execute("insert into replies(id, account_id, first, last, at, text, kind) values ('r1', 'E01', 'Edda', 'Fennimore', '2026-12-22 09:00:00', 'Good timing.', 'question')")
+        self.assertEqual([(s["say"], s["text"]) for s in self.see("E01")["story"]], [("Edda Fennimore answered", "Good timing."), ("Edda Fennimore was added to lemlist", "Your payment system")])
+        self.assertEqual((self.see("E01")["mails"], company.the_committee(self.d, "E01", {}, DAY)["first"]), (9, "P0001"))
 
     def test_the_parts_add_up_and_nothing_unknown_is_a_zero(self):
         c = self.see("E01")

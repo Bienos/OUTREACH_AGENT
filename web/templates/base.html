@@ -13,7 +13,7 @@
 <header class="top">
   <div class="in bar"><a class="logo" href="{{ '/' if site else '/companies' }}"><img src="/assets/logo-white.svg" width="144" height="36" alt="The Codest. In code we trust"></a>
   <nav class="path" aria-label="Steps">{% if site %}{{ menu() }}{% else %}<a href="/companies" aria-current="page">Companies</a>{% endif %}</nav></div>
-  {% if site %}<div class="in sub">{{ crumbs(tab is defined) }}<span class="live" id="live" role="status"></span></div>{% endif %}
+  {% if site %}<div class="in sub">{{ crumbs(tab is defined) }}<div class="side2"><form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Find a company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form><span class="live" id="live" role="status"></span></div></div>{% endif %}
   <div class="in small">
 {% block head %}{% endblock %}
   </div>

@@ -51,7 +51,7 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"))
     files = dashboard.assets()                                                                                       # fonts, logo and brand.css, the same files as the dashboard
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
-    pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}")
+    pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}", initials=lambda n: "".join(w[0] for w in (n.split()[:1] + n.split()[1:][-1:])).upper())
     pages.globals.update(site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f("/companies", *a)) for f in (dashboard.menu, dashboard.crumbs, dashboard.guide, dashboard.onward)})
     if online:
         pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
