@@ -529,6 +529,10 @@ class Conversation(Base):
         self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "Resting")                                              # a tick changes nothing for the company
         tick(ids="a1", undo="1"); self.assertEqual(see()["a1"], ("open", "")); self.assertTrue(tick(ids="nobody")[0]); self.assertTrue(tick()[0])
 
+    def test_a_finished_conversation_opens_below_its_line_and_not_in_a_table_column(self):
+        page = (dashboard.HERE / "conversations.html").read_text(); gone = page[page.index("const gone ="):page.index("// 2. meetings")]
+        self.assertIn("Answered already", gone); self.assertIn("said(r, w)", gone); self.assertNotIn("el('t", gone.replace("el('time'", ""))      # a table squeezed the date to two letters a line
+
     def test_the_start_page_counts_everybody_in_lemlist_and_not_only_the_texts_from_here(self):
         sent, e = lambda *w: json.dumps([{"_id": f"e{n}", "what": x, "way": "", "at": "2026-12-20", "step": 1, "subject": "", "words": ""} for n, x in enumerate(w)]), "insert into campaign_people(campaign_id, lead_id, email, linkedin, events) values (?,?,?,?,?)"
         self.go([mail("a1", "emailsReplied", "Not interested, thanks.")])                    # the same person as 1 and 2
