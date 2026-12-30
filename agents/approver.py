@@ -6,20 +6,23 @@ import json
 
 from engine import message
 
-from . import closer, desk, finder, lemlist, store
+from . import closer, desk, finder, lemlist, store, writer
 
 CFG = json.loads((store.ROOT / "config" / "approve.json").read_text())
 MARK = "Approved by the engine"
 
 
 def people(db, today: dt.date | None = None) -> dict:
-    """Best score first, and not more in a week than can be written to."""
+    """Best score first, and not more than can be written to. What counts is who was really written to, not how many were approved."""
     if not CFG["people"]:
         return {"people": "off"}
     today = today or dt.date.today()
     way = lambda r: message.route(json.loads(r["line"]).get("person") or {}, "") or "linkedin"
     since, n = (today - dt.timedelta(days=6)).isoformat(), {"email": 0, "linkedin": 0}
-    done = collections.Counter(way(r) for r in db.execute("select o.line from decisions d join outreach o on o.account_id = d.account_id where d.decision = 'approve' and d.note = ? and d.at >= ?", (MARK, since)))
+    # who holds a place: whoever waits for their message, however long ago they were approved, and whoever got one in the last seven days. Texts that waited too long hold none
+    done = collections.Counter(way(r) for r in db.execute("""select o.line from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.decision = 'approve' and d.note = ? and o.state = 'Ready'
+      and not exists (select 1 from messages m where m.account_id = d.account_id and m.person = d.person and (m.sent_at <> '' or (m.state = 'old' and m.note = ?)))""", (MARK, writer.TOO_LONG)))
+    done.update(r[0] or "linkedin" for r in db.execute("select route from messages where sent_at >= ?", (since,)))
     later = 0
     wait = "" if finder.CFG["auto"]["approve_by_itself"] else " and not (o.person like 'found:%' and exists (select 1 from lookups l where l.account_id = o.account_id and l.numbers like '%\"auto\": 1%'))"      # whom the engine found without a click waits for Pat
     for r in db.execute(f"""select o.account_id, o.person, o.line from outreach o left join decisions d on d.account_id = o.account_id

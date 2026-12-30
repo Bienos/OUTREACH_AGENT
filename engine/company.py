@@ -18,7 +18,7 @@ NOT_CHECKED = "Check Pipedrive and lemlist: client, open deal or already written
 TECH = [(t, re.compile(rf"(?<![\w.]){re.escape(t)}(?![\w#+])", 0 if re.fullmatch(r"[A-Z][A-Za-z]+|[A-Z/0-9]+", t) else re.I)) for t in CFG["technologies"]]
 SIGNALS = """select s.id, s.account_id, s.signal, s.title, s.body, s.proof, s.link, s.published, s.source_id, s.how, s.sure as matched, s.fits as own_fits, s.saved_at,
   d.category, d.text, d.means, d.proof as checked, d.can_use, d.fits, d.country, d.person, d.title as person_title, d.sure as person_sure, d.why, d.linkedin, d.email, d.ask, d.offer, d.watch,
-  c.state as page, r.answer, f.company_country
+  c.state as page, c.at as page_at, c.tries as page_tries, r.answer, f.company_country
   from signals s left join signal_details d on d.signal_id = s.id and d.account_id = s.account_id left join checks c on c.signal_id = s.id left join signal_reviews r on r.signal_id = s.id left join finds f on f.id = s.find_id"""
 
 PEOPLE = "(select p.*, coalesce(f.source, '') as found, coalesce(f.link, '') as found_at, coalesce(f.headline, '') as headline, coalesce(f.about, '') as about, coalesce(f.words, '') as found_words from people p left join found_people f on f.person_id = p.id) as who"      # the lead database and the people that the button brought
@@ -33,7 +33,7 @@ def web(url: str) -> str:
 
 def signal(r) -> dict:
     """A database row -> the form of engine/score.py and engine/outreach.py. Empty stays empty."""
-    r, own = dict(r), r["source_id"] is not None
+    r, own, today = dict(r), r["source_id"] is not None, dt.date.today()
     t = lambda f: r[f] or ""
     if own:
         proof, use, fits = "Page opened", "Yes", t("own_fits").capitalize()
@@ -45,7 +45,9 @@ def signal(r) -> dict:
     elif sure == "read":
         proof, use = "Not opened yet", "Check the company first" if use in ("", "Yes") else use
     date = day(t("published"))
-    return {"id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
+    final = t("page") in ("said no", "gone", "not named") or (t("page") == "no answer" and (r["page_tries"] or 0) >= 3)
+    seen = day(str(t("page_at"))[:10]) if final and proof == "Not opened yet" and r["signal"] not in outreach.TENDERS else None
+    return {"no_proof": bool(seen) and (today - seen).days > score.CFG["link_days"], "id": str(r["id"]), "short": r["signal"], "category": t("category"), "text": t("text") or r["title"], "means": t("means"), "date": date.isoformat() if date else "", "proof": proof, "use": use, "fits": fits,
             "country": t("country") or t("company_country"), "link": web(t("link")), "ask": t("ask"), "offer": t("offer"), "watch": t("watch"),
             "person": t("person"), "title": t("person_title"), "sure": t("person_sure"), "why": t("why"), "linkedin": t("linkedin"), "email": t("email"),
             "own": own, "headline": r["title"], "words": t("proof"), "body": t("body"), "how": t("how"), "matched": r["matched"], "page": t("page"), "checked": t("checked"), "answer": t("answer"), "saved": str(r["saved_at"])[:10] if own else "", "added": str(r["saved_at"])[:19]}
@@ -144,7 +146,7 @@ def _blocks(account_id: str, contacts: list[dict], d: dict) -> dict:
 def _apart(line: dict, contacts: list[dict], checked: str | None, today: dt.date, talk: dict | None = None) -> dict:
     """What outreach.build cannot know: a reason to ask that fits no other kind, and that somebody has to look in Pipedrive and lemlist first."""
     hold = talks.holds(talk, today)
-    if line["state"] == "Not now":
+    if line["state"] == "Not now" and line["state_why"] != outreach.WATCHED:
         return line
     if hold:                                                                                                         # we are in touch with them, so nobody there gets a cold message
         return {**line, "state": hold[0], "state_why": hold[1]}
@@ -434,7 +436,7 @@ def next_step(w: dict) -> dict | None:
         out = ("Open the campaign line", next((x for c in w["contacts"] if c["kind"] == "campaign" for x in (web(c["source"]), web(c["what"])) if x), ""))
     elif line["state"] == "Ready":
         out = (f"Open {p['name']} on LinkedIn", web(p["linkedin"]))
-    elif line["state"] == "One step missing" and line["steps"]:
+    elif line["steps"] and (line["state"] == "One step missing" or line["state_why"] == outreach.WATCHED):
         label, how = next(((say, how) for start, say, how in CFG["steps"] if line["steps"][0].startswith(start)), ("", ""))
         out = (label, {"find": lambda: _find(problem["look_for"], a["name"]), "profile": lambda: _find(p.get("name", ""), a["name"]), "person": lambda: web(p.get("linkedin", "")), "source": lambda: line["link"], "": lambda: "",
                        "news": lambda: "https://news.google.com/search?" + up.urlencode({"q": f'"{a["name"]}"'}), "company": lambda: "https://www.linkedin.com/search/results/companies/?" + up.urlencode({"keywords": a["name"]})}[how]())

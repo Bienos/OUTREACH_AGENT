@@ -112,6 +112,10 @@ class Ways(Base):
         last = dt.date.fromisoformat(dashboard.last_day({"approved_at": "2026-12-28 10:00:00", "made_at": ""}))
         self.assertEqual([message.too_old("2026-12-28", last + dt.timedelta(days=n)) for n in (0, 1)], [False, True])
 
+    def test_texts_for_linkedin_may_wait_longer(self):
+        self.assertEqual([message.too_old("2026-12-01", DAY, r) for r in ("linkedin", "email", "")], [(DAY - dt.date(2026, 12, 1)).days > 21, True, True])
+        self.assertGreater(dashboard.last_day({"approved_at": "2026-12-28", "made_at": "", "route": "linkedin"}), dashboard.last_day({"approved_at": "2026-12-28", "made_at": "", "route": "email"}))
+
     def test_a_button_leads_back_only_to_a_page_that_has_it(self):
         self.assertEqual([desk.act(self.d, {"do": do, "from": page}, DAY)[1] for do, page in (("push", "/sequences"), ("push", "https://bad.example"), ("push", ""), ("tick", "/sequences"))], ["/sequences", "/messages", "/messages", "/conversations"])
 

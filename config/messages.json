@@ -4,6 +4,8 @@
   "about_rules": "The number of these rules. Texts that nobody changed or clicked yet and that were written with a lower number are written again, once. Raise it only after a big change, because each set costs money.",
   "rules": 2,
   "expires_days": 7,
+  "expires_days_linkedin": 21,
+  "linkedin_per_day": 7,
   "tries": 2,
   "facts": 2,
   "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5"],

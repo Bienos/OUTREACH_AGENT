@@ -26,7 +26,7 @@ def points(signal: dict, today) -> dict:
     age = max((today - d).days, 0) if d else None
     half = CFG["kinds"][k]["half_life_days"]
     fresh = 0.4 if age is None else 1.0 if age <= 14 else max(0.2, 0.5 ** ((age - 14) / half))
-    return {"kind": k, "base": base, "proof": proof, "fresh": round(fresh, 2), "age": age, "points": round(base * proof * fresh, 1)}
+    return {"kind": k, "base": base, "proof": proof, "fresh": round(fresh, 2), "age": age, "points": round(base * proof * fresh, 1), "opened": round(base * fresh, 1)}
 
 
 def reason(signals: list[dict], today) -> dict:

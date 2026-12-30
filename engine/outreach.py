@@ -8,12 +8,14 @@ from .text import brand, domain, slug
 
 DEAD = {"Closed": "The offer or tender is closed.", "Too old": "The news is too old.", "Not our market or size": "Not our market or size."}
 SUPPORT = {"Extra reason only"}
+WEAK, OPEN = "Look for a newer or stronger reason", "Open the link and check the fact"
+WATCHED = "The reason is too old or too weak now. The engine keeps watching and brings the company back with a new one."
 TENDERS = {"Purchase in planning", "Open tender", "Open supplier list", "Tender, closing date not known"}
 
 
 def usable(signals: list[dict]) -> tuple[list[dict], list[dict]]:
     """Main reasons, and reasons that only support another one."""
-    main = [s for s in signals if s.get("use") not in DEAD and s.get("use") not in SUPPORT]
+    main = [s for s in signals if s.get("use") not in DEAD and s.get("use") not in SUPPORT and not s.get("no_proof")]
     return main, [s for s in signals if s.get("use") in SUPPORT]
 
 
@@ -66,6 +68,10 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
         why_now = {**score.reason(main, today), "points": why_now["points"]}
         why_now["others"] += [{**score.points(s, today), "signal": s} for s in support]
     best = why_now["best"]
+    if weak := best["points"] < score.CFG["min_reason_points"]:   # a link that nobody opened takes points off. When it would be strong enough once it is opened, the link comes first, or nobody would ever open it
+        hope = [x for x in (score.points(s, today) | {"signal": s} for s in main) if x["signal"].get("proof") == "Not opened yet" and x["opened"] >= score.CFG["min_reason_points"]]
+        if hope:
+            weak, best = False, max(hope, key=lambda x: x["opened"])
     s, kind = best["signal"], best["kind"]
     verdict, fit_say = target(account, best["base"], s.get("country", ""))
     if s.get("fits") == "Yes" and verdict in ("unknown", "check"):
@@ -78,10 +84,10 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
     k = score.CFG["kinds"][kind]
 
     steps = []
-    if best["points"] < score.CFG["min_reason_points"]:
-        steps.append("Look for a newer or stronger reason")
+    if weak:
+        steps.append(WEAK)
     if s.get("proof") == "Not opened yet" or s.get("use", "").startswith("Open the link first"):
-        steps.append("Open the link and check the fact")
+        steps.append(OPEN)
     if kind in ("hands",) or s.get("category") == "Hiring":
         if best["age"] is None or best["age"] > score.CFG["advert_recheck_days"]:
             steps.append("Check that the advert is still open")
@@ -109,6 +115,8 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
         state, reason = stop
     elif s.get("short") in TENDERS:
         state, reason = "Tender", ("They ask the market before they buy. Answer the notice, that is the best moment to be known." if s["short"] == "Purchase in planning" else "A purchase with its own rules. Read it and decide to bid, and don’t send a cold message.")
+    elif weak:
+        state, reason = "Not now", WATCHED
     elif steps:
         state, reason = "One step missing", steps[0] + "."
     else:

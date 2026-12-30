@@ -63,3 +63,11 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
 - Adding to the global Google Sheet is built and tested with a pretend sheet, never yet with the real one. To do: the key and the number of the sheet in Render (see README), then look at the first 10 companies in the sheet.
 - Before that the formulas in the sheet have to be longer. In LEADS they end a few rows below the last person, and in BUYING SIGNALS the company is looked up only in the first rows of ACCOUNTS. Ask Pat first, it is his sheet.
+
+## Traffic jams, found and changed on 30 December 2026
+- A weak signal that nobody opened waits for its link now, so the Checker opens it. Before, it waited for a better reason and nobody ever opened it.
+- A company whose reason is too old stands under Not now and comes back with a new reason. Every second run of the Scout looks for one by name, within the same budget.
+- A link that proved nothing: the page of a second source is opened too. After 14 days without proof (`link_days` in `config/scoring.json`) the signal is no reason any more. Right on the company page brings it back.
+- The weekly places of the Approver follow who was really written to. Texts for LinkedIn wait 21 days, and Messages says how many to do today (`linkedin_per_day`).
+- Each sentence of a quote may stand by itself on the page (Scout).
+- **Still to do, with Pat:** look at 10 people the Finder brought, then decide on `approve_by_itself`. Email addresses for Ready people in the UK and Sweden, 5 lemlist credits each. Start the campaigns after a test with his own address.

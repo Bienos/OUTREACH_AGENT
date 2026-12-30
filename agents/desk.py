@@ -28,7 +28,7 @@ def save(db, f, today, approve=False) -> str:
     given, old = json.loads(m["given"]), json.loads(m["fields"])
     fields = {k: f.get(k, "" if k in f else old.get(k, "")).replace("\r\n", "\n").strip()[:MAX] for k in message.FIELDS}
     r = message.check(fields, given)
-    if approve and message.too_old(m["made_at"], today):
+    if approve and message.too_old(m["made_at"], today, m["route"]):
         return "Not approved. The texts are too old, let them be written again."
     if approve:
         d = db.execute("select d.decision, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.account_id = ?", (m["account_id"],)).fetchone()

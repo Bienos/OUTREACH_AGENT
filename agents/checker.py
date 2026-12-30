@@ -178,16 +178,21 @@ def stuck(db) -> dict:
 
 
 def todo(db, today: dt.date, limit: int) -> list[dict]:
-    """Companies that wait for their link first, then the strongest and newest. Only a few per site in one run. A page that did not answer gets three tries, a week apart, or a day when a company waits for it. A site that said no is not asked again."""
-    first = waiting(db)
-    rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, s.source_id, s.how, d.text, c.state, c.note, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
-                                       "where (s.source_id is null or s.sure in ('likely', 'check')) and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and c.note = ''))")]
+    """Companies that wait for their link first, then the strongest and newest. Only a few per site in one run. A page that did not answer gets three tries, a week apart, or a day when a company waits for it. A site that said no is not asked again. When the first link proved nothing and a second source told the same, that one is opened too, once."""
+    first, spare = waiting(db), {}
+    for r in db.execute("select p.signal_id, p.link from proofs p left join proof_checks k on k.signal_id = p.signal_id and k.link = p.link where k.signal_id is null and p.link like 'http%' and p.link not like '%news.google.com%' order by p.link desc"):
+        spare[r["signal_id"]] = r["link"]
+    rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, s.source_id, s.how, d.text, c.state, c.note, c.tries, c.at < datetime('now', '-1440 minutes') as day, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
+                                       "where (s.source_id is null or s.sure in ('likely', 'check')) and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and c.note = '') or (c.state <> 'named' and s.id in (select signal_id from proofs)))")]
+    for r in rows:                                                                     # the first link was opened already: now the page of the second source has its turn
+        r["second"] = r["state"] is not None and spare.get(r["id"], "")
+    rows = [r for r in rows if r["second"] or r["state"] is None or (r["state"] == "no answer" and r["tries"] < 3 and r["day"]) or (r["state"] == "not named" and r["note"] == "")]
     rows = [r for r in rows if r["source_id"] is None or (r["id"] in first and not (r["how"] or "").startswith(BY_PERSON))]        # a headline is opened only when a company waits for it
     rows = [r for r in rows if r["state"] is None or r["id"] in first or (r["state"] == "no answer" and r["week"])]
     rows.sort(key=lambda r: (r["id"] not in first, -score.points({"short": r["signal"], "date": r["published"]}, today)["points"], r["id"]))
     sites, out = collections.Counter(), []
     for r in rows:
-        r["link"] = first_link(r["link"])
+        r["link"] = r["second"] or first_link(r["link"])
         host = up.urlparse(r["link"]).netloc.lower().removeprefix("www.")
         if sites[host] < C["per_site"]:
             sites[host] += 1
@@ -211,6 +216,12 @@ def run(db, limit=None, web=None, today=None, workers=12) -> dict:
         for f in cf.as_completed(jobs):
             state, why, words = f.result()
             with db:
+                if jobs[f]["second"]:
+                    n["second source opened"] += 1
+                    db.execute("insert into proof_checks(signal_id, link, state) values (?,?,?) on conflict (signal_id, link) do update set state = excluded.state, at = current_timestamp", (jobs[f]["id"], jobs[f]["link"], state))
+                    if state != "named":                                               # what the first link said stays, and so does the day of it
+                        continue
+                    why = "A second source proves it"
                 db.execute("insert into checks(signal_id, state, note, words) values (?,?,?,?) on conflict (signal_id) do update set state = excluded.state, note = excluded.note, words = excluded.words, at = current_timestamp, tries = checks.tries + 1", (jobs[f]["id"], state, why, words))
             n["links opened"] += 1
             n[state] += 1

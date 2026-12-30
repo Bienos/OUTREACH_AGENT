@@ -67,6 +67,16 @@ class Checking(unittest.TestCase):
             d.execute("delete from checks"); d.executemany("insert into checks(signal_id, state, note, at) values (?,?,?, datetime('now', '-2000 minutes'))", [(weak, state, note), (strong, state, note)])
             self.assertEqual([r["id"] for r in checker.todo(d, DAY, 9)], [weak] * again, state)              # only the one that a company waits for
 
+    def test_a_second_source_is_opened_once_when_the_first_link_proved_nothing(self):
+        d = db(); i = self.add(d, "https://closed.example/1"); name = d.execute("select name from accounts where id = 'A1'").fetchone()[0]
+        d.execute("insert into outreach(account_id, state, score, line) values ('A1', 'One step missing', 1, ?)", ('{"state_why": "Open the link and check the fact.", "signal_id": "%d"}' % i,))
+        for link in ("https://a.example/x", "https://b.example/y"): d.execute("insert into proofs(signal_id, link) values (?,?)", (i, link))
+        web = Web({"https://a.example/x": "<p>Somebody else.</p>", "https://b.example/y": f"<p>{name} buys software.</p>"}); seen = lambda: d.execute("select state from checks").fetchone()[0]
+        checker.run(d, web=web, today=DAY); self.assertEqual((web.asked, seen()), ([], "said no"))
+        checker.run(d, web=web, today=DAY); self.assertEqual((web.asked, seen()), (["https://a.example/x"], "said no"))
+        checker.run(d, web=web, today=DAY); self.assertEqual((web.asked[1:], seen()), (["https://b.example/y"], "named"))
+        self.assertEqual(checker.todo(d, DAY, 9), [])
+
     def test_a_name_in_the_description_or_the_data_counts(self):
         u = "https://jobs.example/1"; see = lambda page: checker.look(Web({u: page}), u, ["Northmoor Bank plc"])
         self.assertEqual(see('<meta content="Jobs at Northmoor Bank" property="og:title"><p>Engineer</p>')[0], "named")

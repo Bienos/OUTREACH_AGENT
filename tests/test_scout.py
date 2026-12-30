@@ -7,7 +7,7 @@ from unittest import mock
 import requests
 
 from agents import approver, closer, inbox, matcher, scout
-from engine import dashboard, facts
+from engine import dashboard, facts, outreach
 
 from .test_agents import db
 
@@ -72,6 +72,30 @@ class Searching(unittest.TestCase):
 
     def test_a_page_that_we_know_is_not_read_and_paid_for_again(self):
         d = db(); go(d, claude(), Web({U: DATED})); ask = claude(); self.assertEqual(go(d, ask, Web({U: DATED}))["known page"], 1); self.assertEqual(len(ask.asked), 1)
+
+
+class Known(unittest.TestCase):
+    """Every second run looks for a new reason at companies whose reason is too old."""
+    def setUp(self):
+        self.d = db()
+        for i in ("A1", "A2"): self.d.execute("insert into outreach(account_id, state, score, line) values (?, 'Not now', 50, ?)", (i, json.dumps({"state_why": outreach.WATCHED if i == "A1" else "Already a client."})))
+
+    def test_they_have_every_second_run_and_nobody_is_asked_about_twice(self):
+        ask = claude(links=()); web = Web({})
+        for _ in range(4): go(self.d, ask, web)
+        said = [content for _, content, _ in ask.asked]; self.assertEqual(["Look only at these companies" in x for x in said], [False, True, False, False])
+        self.assertIn("Northmoor Bank", said[1]); self.assertNotIn("(None)", said[1])
+        self.assertEqual(json.loads(self.d.execute("select numbers from runs where numbers like '%asked%'").fetchone()[0])["asked"], ["A1"]); self.assertEqual(scout.turn(self.d)["region"], scout.CFG["regions"][3])
+
+    def test_a_search_that_failed_keeps_their_turn(self):
+        go(self.d, claude(links=()), Web({}))
+        def broken(*a, **k): raise requests.ConnectionError("no")
+        go(self.d, broken, Web({})); self.assertEqual([r["account_id"] for r in scout.known(self.d, DAY)], ["A1"])
+
+    def test_each_sentence_of_a_quote_may_stand_by_itself(self):
+        one, two = "We will replace our core banking system next year.", "Edda Vale leads the whole programme from January."
+        self.assertTrue(scout.on_page(f"{one} {two}", f"<p>{one}</p><p>Read more</p><p>{two}</p>")); self.assertTrue(scout.on_page(f"{one} [...] {two}", f"{two} x {one}"))
+        self.assertFalse(scout.on_page(f"{one} Edda Vale will buy it from us in the spring.", f"<p>{one}</p>")); self.assertFalse(scout.on_page(f"{one} Yes.", f"{one} No. Yes"))
 
 
 class Money(unittest.TestCase):

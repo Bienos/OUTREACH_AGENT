@@ -234,6 +234,11 @@ def html(text: str) -> str:
     return re.sub(r"\n", "<br>", re.sub(r"\n\s*\n", "<br><br>", t))
 
 
-def too_old(made_at: str, today: dt.date) -> bool:
+def lasts(route: str) -> int:
+    """How many days texts may wait. By hand it takes longer, and tidy in agents/writer.py takes them away at once when the reason changes."""
+    return CFG["expires_days_linkedin" if route == "linkedin" else "expires_days"]
+
+
+def too_old(made_at: str, today: dt.date, route: str = "") -> bool:
     d = score.day(str(made_at)[:10])
-    return not d or (today - d).days > CFG["expires_days"]
+    return not d or (today - d).days > lasts(route)

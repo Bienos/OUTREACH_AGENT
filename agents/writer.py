@@ -158,9 +158,9 @@ def renew(db) -> int:
 def tidy(db, today: dt.date) -> int:
     """Texts that waited too long, or whose person or reason changed, are old. They never go out by themselves."""
     n = 0
-    for m in db.execute("select m.id, m.made_at, m.approved_at, m.person, m.signal_id, o.person as now, o.line, o.state as line_state from messages m left join outreach o on o.account_id = m.account_id where m.state in ('draft', 'needs pat', 'approved')").fetchall():
+    for m in db.execute("select m.id, m.route, m.made_at, m.approved_at, m.person, m.signal_id, o.person as now, o.line, o.state as line_state from messages m left join outreach o on o.account_id = m.account_id where m.state in ('draft', 'needs pat', 'approved')").fetchall():
         line = json.loads(m["line"]) if m["line"] else {}
-        why = TOO_LONG if message.too_old(m["approved_at"] or m["made_at"], today) else "The person or the reason has changed." if m["now"] != m["person"] or line.get("signal_id") != m["signal_id"] else ""
+        why = TOO_LONG if message.too_old(m["approved_at"] or m["made_at"], today, m["route"]) else "The person or the reason has changed." if m["now"] != m["person"] or line.get("signal_id") != m["signal_id"] else ""
         if why:
             n += 1
             db.execute("update messages set state = 'old', approved_at = '', note = ? where id = ?", (why, m["id"]))
