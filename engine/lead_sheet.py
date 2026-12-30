@@ -46,7 +46,7 @@ def person(get) -> dict:
     """Everyone comes along, because the buying committee shows them too. Who may not be written to says so."""
     p = {f: get(f) for f in COLUMNS}
     if get("mail").startswith("Clay:"):                                                           # marked as: do not send to this address
-        p["email"] = p["email_state"] = ""
+        p["email_state"] = "Invalid"                                                              # the import then leaves the address out, and knows which one it was
     doubt = get("employer").startswith("Check employer")
     return {**p, "may_write": "no" if doubt else "yes", "why_not": DOUBT if doubt else ""}
 

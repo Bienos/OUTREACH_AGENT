@@ -1,0 +1,14 @@
+{
+  "about": "The file for finding email addresses. Pat downloads it on Outreach or on Lead database, his own tool fills it in, and he drops it on Lead database again.",
+  "states": ["Ready"],
+  "about_states": "Whose person goes into the file, when there is no checked address yet. The names of the tabs on Outreach.",
+  "columns": ["Contact ID", "Account ID", "First name", "Last name", "Job title", "Company", "Company domain", "Account country", "Contact country", "LinkedIn URL", "Email we have", "Why email needed", "Found work email", "Email status"],
+  "about_back": "The columns that are read when the file comes back. Some tools add their own column, so the first one with something in it counts.",
+  "back": {"id": ["Contact ID"], "account": ["Account ID"], "linkedin": ["LinkedIn URL"], "email": ["Found work email", "Found email", "Work email", "Email"], "state": ["Email status", "Verification status", "Verification", "Status"]},
+  "about_words": "What the tool says about an address. Only a clear yes makes it Verified, and only a verified address gets an email. A clear no is not saved. Everything else, such as catch-all, risky or an empty cell, is saved as Unverified.",
+  "good": "^(verified|valid|deliverable|safe|ok)$",
+  "bad": "^(invalid|undeliverable|not |do not|bounce|no$|false$|bad$)",
+  "most_rows": 5000,
+  "refresh_now": 25,
+  "about_refresh_now": "The lines of so many companies are worked out again at once. With more, the next run of the engine does it."
+}

@@ -39,6 +39,7 @@ if (D.open.length) {
   });
   $('all').append(el('div', {class: 'hand'}, el('p', {}, el('b', {style: 'color:var(--navy);display:block;font-size:17px'}, auto ? `Don’t want to wait? ${n === 1 ? '1 person is' : `${fmt(n)} people are`} open` : n === 1 ? '1 person is open' : `${fmt(n)} people are open`), `The Writer then makes their texts, a few every hour, for about $${(n * D.price).toFixed(2)} in all. Nothing is sent. ${some ? 'Only the people in your filter.' : 'Choose a filter first to approve only some of them.'}`), f));
 }
+if (D.to_find) $('all').append(el('div', {class: 'hand'}, el('p', {}, el('b', {style: 'color:var(--navy);display:block;font-size:17px'}, `${D.to_find === 1 ? '1 person here has' : `${fmt(D.to_find)} people here have`} no checked email address`), 'Take them to your email tool as a file, and drop it on ', el('a', {href: '/leads'}, 'Lead database'), ' when it is filled in. Do it before you add people to lemlist.'), el('a', {class: 'mini', href: '/find-emails.csv', download: ''}, 'Download the file')));
 $('filters').append(el('input', {type: 'hidden', name: 'state', value: D.tab}));
 search('filters', 'Company or person');
 choose('filters', 'kind', 'Reason', 'All', C.kind);

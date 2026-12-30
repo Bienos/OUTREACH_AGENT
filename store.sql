@@ -127,6 +127,10 @@ create table if not exists lookups (id integer primary key, account_id text not 
 create index if not exists lookups_account on lookups(account_id, id);
 -- the lead database as Pat dropped it on the website, packed, until the engine has loaded it (agents/leads.py)
 create table if not exists uploads (id integer primary key, kind text not null, data text not null, state text not null default 'waiting', say text not null default '', at text not null default current_timestamp, done_at text not null default '');   -- state: waiting | done | failed | replaced
+-- addresses that came back from Pat's own tool (agents/emails.py). A newer lead database that does not have them yet must not delete them. state: Verified | Unverified
+create table if not exists found_emails (person_id text primary key, email text not null, state text not null, at text not null default current_timestamp);
+-- which row of the global Google Sheet belongs to which of our rows (agents/sheet.py). tab: accounts | leads | signals. ours: our id, theirs: the id in the sheet. state: writing | added | known (it was there before)
+create table if not exists sheet_rows (tab text not null, ours text not null, theirs text not null, state text not null, at text not null default current_timestamp, primary key (tab, ours));
 -- what a person says about their work on LinkedIn, as lemlist's people database has it (agents/profiles.py). Personal data: deleted when we may not write to the person, or when nobody needs it any more. slug: the last part of their LinkedIn address. jobs: [{title, company, from, to, text}]
 create table if not exists profiles (slug text primary key, headline text not null default '', about text not null default '', place text not null default '', skills text not null default '[]', jobs text not null default '[]', at text not null default current_timestamp);
 -- everything the website counted last, packed, so that it does not count again when it wakes up. It can always be counted again

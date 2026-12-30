@@ -5,24 +5,32 @@
 @media(max-width:900px){.big{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section><div class="in"><ul class="big" id="big"></ul></div></section>
-<section><div class="in"><h2>Bring in a newer one</h2>
-  <p>In Google Sheets open the tab LEADS, then File, Download, Comma-separated values (.csv). Drop that file here. New people are added and the others are brought up to date. Nobody is deleted.</p>
+<section><div class="in"><h2>Find the missing email addresses</h2>
+  <p>This file has everyone who is Ready but has no checked address: name, job title, company, website and LinkedIn profile. Your email tool fills in the column Found work email. Write Verified in the column Email status when it checked the address, because only a verified one gets an email. Then drop the file below.</p>
+  <p id="find" style="margin-top:14px"></p></div></section>
+<section><div class="in"><h2>Bring in a file</h2>
+  <p>The file with the addresses you found, or a newer lead database. For that one open the tab LEADS in Google Sheets, then File, Download, Comma-separated values (.csv). New people are added and the others are brought up to date. Nobody is deleted.</p>
   <label class="put" id="put"><b>Drop the file here, or press to choose it</b>CSV or Excel, 40 MB at most<input type="file" id="file" accept=".csv,.xlsx"></label>
   <p id="said" role="status"></p>
   <p style="margin-top:14px;font-size:15px">Who asked us to stop, or must not be written to, stays that way. Addresses that bounced don’t come back.</p></div></section>
 <section><div class="in"><h2>The last files</h2><div id="files"></div></div></section>
+<section><div class="in"><h2>Your Google Sheet</h2><div id="sheet"></div></div></section>
 <script>
 {
 const A = D.leads, S = {waiting: ['look', 'Waits for the engine'], done: ['good', 'Loaded'], failed: ['look', 'Not loaded'], replaced: ['off', 'Replaced by a newer one']};
 head('Lead database', 'The people that the engine chooses from.');
 $('big').append(...[[A.people, 'People', `At ${fmt(A.companies)} companies.`], [A.linkedin, 'With a LinkedIn profile', `${pc(A.linkedin, A.people)}% of them.`], [A.emails, 'With an email address', `${fmt(A.emails - A.verified)} are not verified. They get no email from the engine.`], [A.verified, 'With a verified email', 'Only these can get an email.']].map(([n, name, say]) => el('li', {}, el('div', {class: 'num'}, fmt(n)), el('b', {}, name), el('p', {}, say))));
 $('files').append(A.files.length ? el('table', {class: 'cards'}, el('tbody', {}, ...A.files.map(f => el('tr', {}, el('td', {}, el('b', {}, stamp(f.at))), el('td', {}, chip(...S[f.state])), el('td', {}, f.say || (f.state === 'waiting' ? 'The engine loads it at the start of its next hourly run, 10 minutes past the hour.' : '')))))) : el('p', {}, 'No file was brought in here yet.'));
+$('find').append(A.to_find ? el('a', {class: 'btn', style: 'margin:0', href: '/find-emails.csv', download: ''}, `Download the file (${fmt(A.to_find)})`) : 'Everyone who is Ready has a checked address.');
+const G = A.sheet;
+$('sheet').append(el('p', {}, 'The engine adds new companies that fit, the people it found there and their signals to the tabs ACCOUNTS, LEADS and BUYING SIGNALS. It never changes a row that is there, and it does not tick Send to Clay.'), G ? el('p', {style: 'margin-top:14px'}, chip(G.state === 'good' ? 'good' : 'look', G.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(G.at)}: ${G.say}`) : el('p', {style: 'margin-top:14px'}, chip('off', 'Nothing yet'), ' It has not written there so far.'),
+  G ? el('p', {}, `From the engine so far: ${fmt(G.accounts)} companies, ${fmt(G.leads)} people, ${fmt(G.signals)} signals.`) : '');
 const tell = t => $('said').textContent = t, put = $('put'), pick = $('file');
 const send = async file => {
   if (!file) return; if (!/\.(csv|xlsx)$/i.test(file.name)) return tell('Only a CSV or an Excel file.');
   pick.disabled = true; tell(`Sending ${file.name}. Keep this page open.`); let a;
   try { const small = /csv$/i.test(file.name) && self.CompressionStream ? await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob() : file; a = await (await fetch('/leads', {method: 'POST', body: small})).json(); } catch { a = {wrong: 'It did not arrive. Try again.'}; }
-  pick.disabled = false; pick.value = ''; tell(a.ok ? 'The file is here. The engine loads it at the start of its next hourly run.' : a.wrong); if (a.ok) setTimeout(() => location.reload(), 2500); };
+  pick.disabled = false; pick.value = ''; tell(a.ok ? 'The file is here. What came of it stands under The last files.' : a.wrong); if (a.ok) setTimeout(() => location.reload(), 2500); };
 pick.addEventListener('change', () => send(pick.files[0]));
 for (const k of ['dragover', 'dragleave', 'drop']) put.addEventListener(k, e => { e.preventDefault(); put.classList.toggle('over', k === 'dragover'); if (k === 'drop' && !pick.disabled) send(e.dataTransfer.files[0]); });
 }

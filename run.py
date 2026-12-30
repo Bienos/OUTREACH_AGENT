@@ -4,6 +4,7 @@ python3 run.py lemlist   counts what was sent, fetches the answers, adds approve
 python3 run.py logos     gets the logos of companies from their own websites, a few in each run (config/logos.json)
 python3 run.py faces     gets the photos of the people in the buying committees and deletes the ones that are not needed (config/faces.json)
 python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
+python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
@@ -22,7 +23,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, store, writer
+from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, writer
 from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -42,7 +43,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "leads-in", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "leads-in", "sheet", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -118,6 +119,8 @@ if __name__ == "__main__":
         print("Approver", approver.texts(db), flush=True)
     if what in ("log", "once"):
         print("Log     ", crm.run(db), flush=True)
+    if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company
+        print("Sheet   ", sheet.run(db), flush=True)
     if what in ("logos", "once"):                                     # last, because nothing waits for it
         print("Logos   ", logos.run(db), flush=True)
     if what in ("faces", "once"):
