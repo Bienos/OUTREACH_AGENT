@@ -27,7 +27,7 @@ class Taking(unittest.TestCase):
         self.assertEqual({k: v for k, v in inbox.take(d, [FIND, FIND], DAY).items() if k != "why"}, {"new": 0, "known": 2, "refused": 0})
         matcher.Matcher(d, DAY).run(); self.assertEqual(len(self.signals(d)), 1)
 
-    def test_a_doubtful_find_and_an_incident_wait_for_a_person(self):
+    def test_a_doubtful_find_and_an_incident_are_not_ready_before_the_proof(self):
         for change in ({"fits": "Check"}, {"fits": ""}, {"topic": "7", "signal": "Online bank is down"}, {"signal": "Cyber incident through a supplier: online bank and app switched off"}, {"topic": "7", "signal": "New platform is late"}):
             d = db(); inbox.take(d, [{**FIND, **change}], DAY); matcher.Matcher(d, DAY).run()
             self.assertEqual(self.signals(d)[0][2:], ("check", inbox.WAIT), change)

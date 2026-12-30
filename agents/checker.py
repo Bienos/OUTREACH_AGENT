@@ -43,7 +43,7 @@ PARAGRAPH = re.compile(r"<(?:p|li|h2|h3)\b[^>]*>(.*?)</(?:p|li|h2|h3)>", re.S | 
 DATE = re.compile(r"""(?:property|name|itemprop)=["'](?:article:published_time|datePublished|date|dc\.date)["'][^>]*content=["'](\d{4}-\d\d-\d\d)|"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)""", re.I)
 
 
-def story(web, link: str, title: str) -> tuple[str, str, str, str]:
+def story(web, link: str, title: str, most: int = 0) -> tuple[str, str, str, str]:
     """-> (state and why as in look, the text of the page, its date). Only whole paragraphs, menus and buttons are short."""
     try:
         if not web.allowed(link):
@@ -60,7 +60,7 @@ def story(web, link: str, title: str) -> tuple[str, str, str, str]:
         return "no answer", "Not a page that we can read", "", ""
     t = data.decode(r.encoding or "utf8", "replace")
     parts, day = list(dict.fromkeys(p for p in map(plain, PARAGRAPH.findall(t)) if len(p) >= 60)), DATE.search(t)
-    return "read" if parts else "no answer", "" if parts else "No text on the page", " ".join(parts)[:C["story"]], (day[1] or day[2]) if day else ""
+    return "read" if parts else "no answer", "" if parts else "No text on the page", " ".join(parts)[:most or C["story"]], (day[1] or day[2]) if day else ""
 
 
 def thin(db, today: dt.date, limit: int) -> list[dict]:
@@ -128,7 +128,7 @@ def look(web, link: str, names: list[str], site: str = "", fact: str = "") -> tu
     return "not named", LOOKED, ""
 
 
-BY_PERSON = ("Two companies in the headline", inbox.WAIT)                                # no link can clear these, only a person
+BY_PERSON = ("Two companies in the headline", inbox.WAIT)                                # this check cannot clear these. The second is for inbox.confirm
 TWO = "Two companies in the headline"                                                  # how agents/matcher.py says it. Which of the two it is about, no link can tell
 
 
@@ -170,8 +170,8 @@ def stuck(db) -> dict:
     rows = {r["id"]: r for r in db.execute("select id, link, how, source_id from signals")}
     def say(i):
         r = rows.get(i)
-        what = seen.get(i) or ("no link" if not r or not first_link(r["link"]) else "two companies in the headline" if (r["how"] or "").startswith(TWO) else "a person has to look" if (r["how"] or "").startswith(inbox.WAIT) else "not opened yet")
-        return what + (", found in a headline" if r and r["source_id"] is not None and what not in ("two companies in the headline", "a person has to look") else "")
+        what = seen.get(i) or ("no link" if not r or not first_link(r["link"]) else "two companies in the headline" if (r["how"] or "").startswith(TWO) else "not opened yet")
+        return what + (", found in a headline" if r and r["source_id"] is not None and what != "two companies in the headline" else "")
     return dict(collections.Counter(map(say, ids)).most_common())
 
 

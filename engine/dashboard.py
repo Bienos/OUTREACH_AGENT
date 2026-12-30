@@ -21,6 +21,7 @@ KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["
 PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 25, "messages": 25, "people": 50}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
 TO_READ = ("draft", "needs pat", "sending")            # texts that wait for a person
+FOUND_BY = json.loads((HERE.parent / "config" / "finds.json").read_text())["source"]["id"]                    # the AI web search
 BY_HEADLINE = {"likely", "check"}                   # the company was found by its name in a headline, not named by the source
 
 
@@ -189,7 +190,7 @@ def _utc(text) -> dt.datetime:
     return dt.datetime.fromisoformat(str(text)[:19].replace("T", " "))
 
 
-MAIN = {"searcher": "new items", "matcher": "signals saved", "reader": "read", "checker": "links opened", "guard": "companies checked", "closer": "changed", "writer": "written", "lemlist": "answers"}          # what the small bars show
+MAIN = {"searcher": "new items", "matcher": "signals saved", "reader": "read", "scout": "saved", "checker": "links opened", "guard": "companies checked", "closer": "changed", "writer": "written", "lemlist": "answers"}          # what the small bars show
 
 
 def day_of(runs: list[dict], agent: str, clock: dt.datetime) -> dict:
@@ -206,18 +207,18 @@ def day_of(runs: list[dict], agent: str, clock: dt.datetime) -> dict:
 
 def ai_use(db, today: dt.date) -> dict:
     """Tokens and what they cost, by day and by agent. A run without tokens is not counted. Runs from before the model was written down count with the model of today."""
-    from agents import reader_ai, writer
-    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL}
+    from agents import reader_ai, scout, writer
+    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL}
     days, sums = {(since + dt.timedelta(days=n)).isoformat(): collections.Counter() for n in range(AI["days"])}, {a: collections.Counter() for a in AI["agents"]}
     models, unknown, first = collections.defaultdict(set), set(), ""
-    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer') and started >= ? order by id", (since.isoformat(),)):
+    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? order by id", (since.isoformat(),)):
         n, a, day = json.loads(r["numbers"] or "{}"), r["agent"], str(r["started"])[:10]
         tokens = n.get("input_tokens", 0), n.get("output_tokens", 0)
         if not any(tokens) or day not in days:
             continue
         name = n.get("model") or model[a]
         price = AI["prices"].get(name)
-        cost = (tokens[0] * price["in"] + tokens[1] * price["out"]) / 1e6 if price else 0
+        cost = n["usd"] if "usd" in n else (tokens[0] * price["in"] + tokens[1] * price["out"]) / 1e6 if price else 0             # the Scout counts its own bill, searches included
         if not price:
             unknown.add(name)
         first = first or day
@@ -226,7 +227,7 @@ def ai_use(db, today: dt.date) -> dict:
         sums[a].update({"in": tokens[0], "out": tokens[1], "cost": cost, "done": sum(n.get(k, 0) for k in AI["agents"][a]["done"]), "runs": 1})
     return {"days": [{"day": k, **{a: round(c[a], 4) for a in AI["agents"]}} for k, c in days.items()], "first": first, "unknown": sorted(unknown), "prices": AI["prices"],
             "agents": [{"id": a, "name": v["name"], "what": v["what"], "unit": v["unit"], "models": sorted(models[a]) or [model[a]], **{k: sums[a][k] for k in ("in", "out", "cost", "done", "runs")}} for a, v in AI["agents"].items()],
-            "limits": {"reader": os.environ.get("READER_LIMIT", ""), "writer": os.environ.get("WRITER_LIMIT", "")}}
+            "limits": {"reader": os.environ.get("READER_LIMIT", ""), "writer": os.environ.get("WRITER_LIMIT", ""), "scout": os.environ.get("SCOUT_BUDGET", "")}}
 
 
 def imports(rows: list[dict], lines: list[dict]) -> dict:
@@ -379,7 +380,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         by_source[r["source_id"]] += own
         body = r["body"] or ""
         rows.append({"account_id": r["account_id"], "website": r["website"] or "", "new": r["origin"] == "found by the Searcher", "long": len(body) >= 200, "body": body if own else "", "group": group_of(p["kind"], r["signal"]), "company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": tender_name(r["title"]), "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
-                     "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet",
+                     "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet", "by": "search" if r["source_id"] == FOUND_BY else "sources" if own else "sheet",
                      "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
     rows.sort(key=lambda r: (-r["points"], r["future"], r["date"] == "", [-ord(x) for x in r["date"]], r["id"]))
 
@@ -456,7 +457,7 @@ def sequences(d: dict) -> list[dict]:
     return rows
 
 
-SIGNAL_FILTERS = {"fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust"}
+SIGNAL_FILTERS = {"fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust", "by": "by"}
 SOURCE_FILTERS = {"group": "group", "state": "state"}
 
 

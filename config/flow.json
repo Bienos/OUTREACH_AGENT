@@ -1,8 +1,8 @@
 {
   "about": "The path through the website: five steps, in the order of the work. Every page belongs to one step, or to the engine room behind them. 'engine' is what the tool does by itself, 'you' is what the person does. 'agents' are the parts of the engine that work in this step. 'example' is shown on How to and is invented.",
   "steps": [
-    {"id": "find", "name": "Find", "agents": [["searcher", "Searcher"], ["matcher", "Matcher"], ["reader", "AI Reader"], ["checker", "Checker"]], "question": "Who is about to buy?",
-     "engine": "Reads thousands of news pages, job adverts and tenders, and keeps only the reasons to talk.",
+    {"id": "find", "name": "Find", "agents": [["searcher", "Searcher"], ["scout", "Scout"], ["matcher", "Matcher"], ["reader", "AI Reader"], ["checker", "Checker"]], "question": "Who is about to buy?",
+     "engine": "Reads thousands of news pages, job adverts and tenders, searches the web, and keeps only the reasons to talk.",
      "you": "Start with change and outside help. Press a name to read the text behind it.",
      "pages": [["/signals", "Signals"], ["/patterns", "Patterns"]],
      "example": {"label": "A signal", "title": "Northmoor Bank replaces its core payment system", "text": "“We will retire the current payment system by the end of next year.”", "foot": "The Example Paper, 6 days ago"}},

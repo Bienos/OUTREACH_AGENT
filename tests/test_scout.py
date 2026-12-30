@@ -1,0 +1,175 @@
+import datetime as dt
+import json
+import types
+import unittest
+from unittest import mock
+
+import requests
+
+from agents import approver, closer, inbox, matcher, scout
+from engine import dashboard
+
+from .test_agents import db
+
+NOW = dt.datetime(2026, 12, 29, 9, tzinfo=dt.timezone.utc)
+DAY = NOW.date()
+U = "https://paper.example/northmoor"
+WORDS = "We will replace our core banking system by the end of next year, said Edda Vale."
+TEXT = f"<p>Northmoor Bank has presented its plan for the coming years to its owners and staff.</p><p>{WORDS}</p>"
+DATED = '<script type="application/ld+json">{"datePublished": "2026-12-20"}</script>' + TEXT
+GOOD = {"useful": True, "company": "Northmoor Bank", "country": "United Kingdom", "signal": "Replacing an old system", "happened": "Northmoor Bank replaces its core banking system by the end of next year.",
+        "exact_words": WORDS, "date": "", "still_open": False, "sells_software": False, "attack": False}
+
+
+class Web:
+    def __init__(self, pages): self.pages, self.asked = pages, []
+    def allowed(self, url): return "closed" not in url
+    def get(self, url):
+        self.asked.append(url)
+        return self.pages.get(url, "").encode(), types.SimpleNamespace(headers={"Content-Type": "text/html"}, encoding="utf8", url=url)
+
+
+def claude(links=(U,), cost=0.0, **answers):
+    """An invented Claude: each kind of question has its answer. A list is used up one by one."""
+    answers = {"page": GOOD, "where": {"website": "", "pages": []}, "firm": {"people_words": "", "sector": "Other", "sector_words": ""}, **answers}
+    def ask(system, content, want, key, bill, tools=None):
+        ask.asked.append((system, content, tools)); bill.usd += cost; bill.n.update(input_tokens=100, output_tokens=10)
+        if want is scout.PLACES: return {"pages": [{"company": "x", "link": x, "why": ""} for x in links]}
+        a = answers[{id(scout.PAGE): "page", id(scout.WHERE): "where", id(scout.FIRM): "firm"}[id(want)]]
+        if isinstance(a, Exception): raise a
+        return a
+    ask.asked = []
+    return ask
+
+
+def go(d, ask, web, **k): return scout.run(d, **{"budget": 30, "now": NOW, "ask": ask, "web": web, "key": "k", **k})
+
+
+class Searching(unittest.TestCase):
+    def test_a_proven_find_ends_as_an_approved_person_without_a_click(self):
+        d = db(); self.assertEqual(go(d, claude(), Web({U: DATED}))["saved"], 1)
+        matcher.Matcher(d, DAY).run(); web = Web({U: DATED}); inbox.confirm(d, web)
+        self.assertEqual(tuple(d.execute("select account_id, signal, published from signals").fetchone()), ("A1", "Replacing an old system", "2026-12-20"))
+        d.execute("insert into people(id, account_id, first, last, title, level, country, email, email_state) values ('P1','A1','Edda','Vale','Chief Technology Officer','C-Level','United Kingdom','edda@northmoor.example','Verified')")
+        d.execute("insert into company_checks values ('A1', ?)", (DAY.isoformat(),)); d.commit(); closer.run(d, DAY)
+        self.assertEqual(d.execute("select state from outreach").fetchone()[0], "Ready")
+        self.assertEqual(approver.people(d, DAY)["people"], 1)
+
+    def test_what_the_page_does_not_prove_is_not_kept(self):
+        for change, why in (({"exact_words": "We will buy a completely new platform from outside."}, "words not on the page"), ({"company": "Eastmoor Bank"}, "company not on the page"), ({"company": "moor"}, "company not on the page"), ({"attack": True}, "about an attack"),
+                            ({"sells_software": True}, "sells the same as we do"), ({"country": "Other"}, "outside our markets"), ({"useful": False}, "nothing for us on the page"), ({"signal": "None"}, "nothing for us on the page")):
+            d = db(); n = go(d, claude(page={**GOOD, **change}), Web({U: DATED}))
+            self.assertEqual((n["saved"], n.get(why)), (0, 1), change); self.assertEqual(d.execute("select count(*) from finds").fetchone()[0], 0)
+
+    def test_a_day_is_never_guessed_and_old_news_is_dropped(self):
+        old = DATED.replace("2026-12-20", "2026-06-01")
+        for page, change, want in ((TEXT, {}, "no date"), (TEXT, {"date": "2026-12-20"}, "no date"), (old, {}, "too old"), (old, {"still_open": True}, "saved"), (TEXT, {"still_open": True}, "saved"), (TEXT + "<p>Published on 20 December 2026 by the desk of the paper, in the morning edition.</p>", {"date": "2026-12-20"}, "saved")):
+            self.assertEqual(go(db(), claude(page={**GOOD, **change}), Web({U: page})).get(want), 1, (change, want))
+
+    def test_closed_pages_and_sites_we_leave_alone_are_not_opened(self):
+        web = Web({U: DATED}); n = go(db(), claude(["https://closed.example/a", "https://www.linkedin.com/x", "https://jobs.x.com/1", "http://169.254.169.254/latest", "http://localhost/a", "file:///etc/passwd", U]), web)
+        self.assertEqual((web.asked, n["address not used"], n["page said no"], n["saved"]), ([U], 5, 1, 1)); self.assertTrue(scout.usable("https://www.netflix.com/a"))
+
+    def test_a_page_that_we_know_is_not_read_and_paid_for_again(self):
+        d = db(); go(d, claude(), Web({U: DATED})); ask = claude(); self.assertEqual(go(d, ask, Web({U: DATED}))["known page"], 1); self.assertEqual(len(ask.asked), 1)
+
+
+class Money(unittest.TestCase):
+    def test_it_is_off_without_a_budget_or_a_key(self):
+        d, ask = db(), claude()
+        with mock.patch.dict("os.environ", {}, clear=True): self.assertEqual((go(d, ask, None, budget=0), go(d, ask, None, key=None), scout.fill(d, 0)), ({"scout": "off"}, {"scout": "off"}, {"filler": "off"}))
+        self.assertEqual((ask.asked, d.execute("select count(*) from runs").fetchone()[0]), ([], 0))
+
+    def test_the_budget_is_spread_over_the_month_and_never_passed(self):
+        d = db(); at = lambda day: dt.datetime(2026, 12, day, 0, tzinfo=dt.timezone.utc)
+        self.assertAlmostEqual(scout.free(d, 31, at(1)), 1); self.assertAlmostEqual(scout.free(d, 31, at(10)), 10); self.assertAlmostEqual(scout.free(d, 31, at(31)), 31)
+        d.execute("insert into runs(agent, started, numbers) values ('scout', '2026-12-02 08:00:00', '{\"usd\": 6}'), ('filler', '2026-12-03 08:00:00', '{\"usd\": 3.9}'), ('scout', '2026-11-30 08:00:00', '{\"usd\": 50}'), ('writer', '2026-12-03 08:00:00', '{\"usd\": 50}')")
+        self.assertAlmostEqual(scout.spent(d, DAY), 9.9); self.assertIn("rests", go(d, claude(), None, budget=31, now=at(10))["scout"]); self.assertEqual(go(d, claude([]), Web({}), budget=31, now=at(11))["places"], 0)
+
+    def test_one_run_stops_when_it_costs_too_much_and_the_bill_is_kept(self):
+        d = db(); n = go(d, claude([U, U + "2", U + "3"], cost=0.2), Web({U: DATED})); self.assertEqual((n["opened"], n["left for the budget"]), (1, 2)); self.assertAlmostEqual(scout.spent(d, DAY), 0.4)
+        a = next(x for x in dashboard.ai_use(d, dt.date.today())["agents"] if x["id"] == "scout"); self.assertAlmostEqual(a["cost"], 0.4)
+
+    def test_searches_and_long_questions_have_their_price(self):
+        b = scout.Bill(); b.add({"input_tokens": 1000, "output_tokens": 0, "server_tool_use": {"web_search_requests": 6}}); self.assertAlmostEqual(b.usd, 0.0601)
+        self.assertAlmostEqual(scout.price("claude-haiku-5-5", 200_000, 0), 0.1); self.assertAlmostEqual(scout.price("claude-haiku-5-5", 100_000, 0), 0.01)
+        with self.assertRaises(ValueError): scout.price("a-new-model", 1, 1)
+
+    def test_every_region_topic_and_sector_has_its_turn(self):
+        d, seen = db(), set()
+        for _ in range(128): seen.add(tuple(scout.turn(d).values())); d.execute("insert into runs(agent, started) values ('scout', '2026-12-01')")
+        self.assertEqual(len(seen), 128)
+
+
+class Asking(unittest.TestCase):
+    def answer(self, **k): return types.SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"usage": {"input_tokens": 10, "output_tokens": 5}, "stop_reason": "end_turn", "content": [], **k})
+
+    def test_a_pause_goes_on_and_the_last_text_is_the_answer(self):
+        half = [{"type": "server_tool_use", "id": "1"}]; b = scout.Bill()
+        with mock.patch.object(scout.requests, "post", side_effect=[self.answer(stop_reason="pause_turn", content=half), self.answer(content=[{"type": "text", "text": "I look."}, {"type": "text", "text": '{"pages": []}'}])]) as post:
+            self.assertEqual(scout.ask("s", "c", scout.PLACES, "k", b, scout.search(6)), {"pages": []})
+        self.assertEqual(post.call_args.kwargs["json"]["messages"][-1], {"role": "assistant", "content": half}); self.assertEqual(b.n["input_tokens"], 20)
+
+    def test_an_answer_that_was_cut_or_refused_is_not_used(self):
+        for stop in ("max_tokens", "refusal", "schema_enforcement_failed", "pause_turn"):
+            with mock.patch.object(scout.requests, "post", return_value=self.answer(stop_reason=stop, content=[{"type": "text", "text": '{"pages": []}'}])), self.assertRaises(ValueError): scout.ask("s", "c", scout.PLACES, "k", scout.Bill())
+
+    def test_a_failure_does_not_stop_the_run(self):
+        d = db()
+        def down(*a, **k): raise requests.ConnectionError("down")
+        self.assertEqual(go(d, down, Web({}))["no answer"], 1); self.assertTrue(d.execute("select ended from runs").fetchone()[0])
+
+
+class LookingUp(unittest.TestCase):
+    HOME, ABOUT = "https://eastfield.example/", "https://eastfield.example/about"
+    PAGES = {HOME: "<title>Eastfield Pay</title><p>Eastfield Pay runs card payments for shops in the whole of northern Europe.</p>", ABOUT: "<p>Eastfield Pay has 1,200 employees in five countries and runs payments for shops.</p>"}
+    FIRM = {"people_words": "Eastfield Pay has 1,200 employees in five countries", "sector": "Payments", "sector_words": "Eastfield Pay runs card payments for shops"}
+
+    def new(self):
+        d = db(); d.execute("insert into accounts(id, name, country, origin) values ('N1', 'Eastfield Pay', 'Sweden', 'found by the Searcher')"); inbox.take(d, [], DAY)
+        d.execute("insert into signals(account_id, signal, title, source_id, sure, fits, points) values ('N1', 'Replacing an old system', 'x', 'ai-search', 'certain', 'unknown', 20)"); d.commit(); return d
+
+    def fill(self, d, web=None, **a): return scout.fill(d, 30, NOW, claude(**{"where": {"website": self.HOME, "pages": [self.ABOUT]}, "firm": self.FIRM, **a}), web or Web(self.PAGES), "k")
+    def firm(self, d): return tuple(d.execute("select website, people, sector from accounts where id = 'N1'").fetchone())
+
+    def test_size_website_and_sector_come_from_the_pages_and_the_fit_is_decided_again(self):
+        d = self.new(); self.assertEqual(self.fill(d)["looked up"], 1); self.assertEqual(self.firm(d), ("eastfield.example", 1200, "Payments"))
+        self.assertEqual(d.execute("select fits from signals").fetchone()[0], "yes"); self.assertEqual(d.execute("select link from facts where field = 'people'").fetchone()[0], self.ABOUT)
+        self.assertEqual(self.fill(d), {"filler": "nothing to look up"})
+
+    def test_what_no_page_says_stays_unknown_and_is_asked_once(self):
+        d = self.new(); self.fill(d, firm={**self.FIRM, "people_words": "Eastfield Pay has 9,000 employees in five countries", "sector_words": "It is a bank for everybody."}); self.assertEqual(self.firm(d), ("eastfield.example", None, ""))
+        self.assertEqual(self.fill(d), {"filler": "nothing to look up"})
+
+    def test_a_page_about_another_company_proves_nothing(self):
+        d = self.new(); self.fill(d, Web({self.HOME: "<p>Westfield Pay has 1,200 employees in five countries and runs payments for shops.</p>"})); self.assertEqual(self.firm(d), ("", None, ""))
+
+    def test_no_answer_keeps_its_turn(self):
+        d = self.new(); self.assertEqual(self.fill(d, where=requests.ConnectionError("down"))["no answer"], 1); self.assertEqual(self.fill(d)["looked up"], 1)
+
+
+class Confirming(unittest.TestCase):
+    FIND = {"company": "Northmoor Bank", "country": "United Kingdom", "signal": "Replacing an old system", "topic": "1", "happened": "Northmoor replaces its core banking system.", "words": f"{WORDS[:50]} [...] {WORDS[52:]}", "link": U, "published": "2026-12-20", "fits": "Check", "more": ""}
+
+    def after(self, page, **change):
+        d = db(); inbox.take(d, [{**self.FIND, **change}], DAY); matcher.Matcher(d, DAY).run(); inbox.confirm(d, Web({U: page})); return d
+
+    def test_the_engine_confirms_a_doubtful_find_by_itself(self):
+        d = self.after(TEXT); self.assertEqual(tuple(d.execute("select sure, how from signals").fetchone()), ("likely", inbox.PROVEN)); self.assertEqual(d.execute("select state from checks").fetchone()[0], "named")
+
+    def test_no_proof_no_name_or_an_attack_confirms_nothing(self):
+        for page, change in ((TEXT.replace("core banking", "phone"), {}), (TEXT.replace("Northmoor Bank", "Southmoor Bank"), {}), (TEXT, {"signal": "Cyber incident", "happened": "Northmoor was hit by a cyber attack."})):
+            self.assertEqual(self.after(page, **change).execute("select state from checks").fetchone()[0], "not named", change)
+
+    def test_a_short_name_inside_another_word_is_not_the_name(self):
+        self.assertTrue(inbox.holds("The pricing of the bank was changed last week.", ["ING"], "The pricing of the bank")); self.assertEqual(inbox.holds("ING said: The pricing of the bank", ["ING"], "The pricing of the bank"), "")
+
+
+class Showing(unittest.TestCase):
+    def test_finds_of_the_web_search_can_be_picked_on_signals(self):
+        d = db(); go(d, claude(), Web({U: DATED})); matcher.Matcher(d, DAY).run()
+        self.assertEqual([r["company"] for r in dashboard.view("signals", dashboard.collect(d, DAY, {}), {"by": "search", "group": "all"})["list"]["rows"]], ["Northmoor Bank plc"])
+
+
+if __name__ == "__main__":
+    unittest.main()
