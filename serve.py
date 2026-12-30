@@ -335,7 +335,7 @@ def make(site: Site):
             site.saves += 1
             if site.data:
                 site.data.update(new)
-            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page", "q", "kind", "country")])
+            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page", "q", "kind", "country", "box", "tab")])
             here = page + ("?" + back if back else "")
             if wrong:                                                                         # going back in the browser keeps what was typed
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
