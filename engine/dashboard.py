@@ -13,7 +13,7 @@ import statistics
 import urllib.parse as up
 
 from . import alarm, enrich, letter, linkedin, message, outreach, score, talks
-from .text import first_link, tender_name
+from .text import first_link, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
 PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaign boxes"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/ai": ("ai", "AI use")}
@@ -285,6 +285,33 @@ def standing(d: dict, of: dict[str, str]) -> dict:
     return {"stages": [{**s, "n": n[s["id"]]} for s in FLOW["stages"]], "lack": lack.most_common(4)}
 
 
+def reached(d: dict) -> dict:
+    """Everybody we wrote to and everybody who wrote back, in all lemlist campaigns that run or were stopped, and by hand from here. People, each counted once. The start page and Conversations then say the same."""
+    known, wrote, back, met = {}, set(), set(), set()
+    def who(mail, link, else_):
+        keys = [k for k in ((mail or "").lower(), slug(link)) if k] or [else_]
+        one = next((known[k] for k in keys if k in known), keys[0])
+        for k in keys:
+            known.setdefault(k, one)
+        return one
+    for n, p in enumerate(d["campaign_people"]):
+        one = who(p["email"], p["linkedin"], f"lead {n}")
+        for what, group in (("sent", wrote), ("answered", back), ("meeting", met)):
+            if p[what]:
+                group.add(one)
+    for m in d["messages"]:                                                              # 'in lemlist' alone is no message yet: lemlist says when the first one went out
+        if m["state"] == "by hand" and m.get("sent_at"):
+            wrote.add(who("", m.get("profile"), f"text {m['id']}"))
+    for r in d["replies"]:
+        if r.get("kind") != "away":
+            back.add(who(r.get("email"), r.get("linkedin"), f"answer {r.get('id')}"))
+    held = [m for m in d["meetings"] if m["state"] != "cancelled"]
+    live = {c["id"] for c in d["campaigns"] if c["status"] == "running"}
+    return {"sent": len(wrote | back), "answered": len(back), "meeting": max(len(held), len(met)), "held": sum(m["state"] == "held" for m in held),
+            "messages": sum(p["sent"] for p in d["campaign_people"]), "bounced": sum(p["bounced"] > 0 for p in d["campaign_people"]), "stopped": sum(p["stopped"] > 0 for p in d["campaign_people"]),
+            "running": len(live), "next": sum(not p["sent"] and p["campaign_id"] in live for p in d["campaign_people"]), "open": sum(r["state"] == "open" for r in d["replies"])}
+
+
 def runs_of(db, agent: str, limit: int) -> list[dict]:
     return [{"id": r["id"], "agent": r["agent"], "started": str(r["started"])[:19], "ended": str(r["ended"] or "")[:19], "numbers": json.loads(r["numbers"] or "{}")} for r in db.execute("select * from runs where agent = ? or ? = '' order by id desc limit ?", (agent, agent, limit))]
 
@@ -541,14 +568,15 @@ def view(name: str, d: dict, q: dict) -> dict:
     out = {**has("as_of", "today"), "q": q, "box_of": message.BOXES, "counts": counts(d), "stamp": d.get("stamp", ""), "alarms": alarm.silent(d["as_of"], dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)) + d["alarms"]}
     if name == "overview":
         new = sorted((r for r in d["rows"] if r["from"] == "engine" and r["fits"] != "no"), key=lambda r: (r["saved"], r["points"]), reverse=True)
-        chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **{k: d["results"]["total"][k] for k in ("sent", "answered", "meeting", "held")}}
+        chain = {"ready": sum(x["state"] == "Ready" for x in d["lines"]), "approved": sum(decision(d, x) == "approve" for x in d["lines"]), **reached(d)}
+        base = {"accounts": d["total"]["accounts"], "contacts": d["contacts"], "mails": d["mails"], "checked": len(d["lines"]), "opened": sum(r["check"] not in ("", "waiting", "no link") for r in d["rows"]), "waiting": sum(r["check"] == "waiting" for r in d["rows"])}
         days = [(dt.date.fromisoformat(d["today"]) - dt.timedelta(days=n)).isoformat() for n in range(13, -1, -1)]
         mine, fit = (collections.Counter(r["saved"][:10] for r in d["rows"] if r["from"] == "engine" and (r["fits"] == "yes" or all_)) for all_ in (True, False))
         week = [r for r in d["rows"] if r["from"] == "engine" and r["saved"][:10] >= days[7]]
         out.update(days=[{"day": x, "all": mine[x], "fits": fit[x]} for x in days], groups=[{"id": k, "name": GROUPS[k][0], "n": n} for k, n in collections.Counter(r["group"] for r in week).most_common()], week=len(week), run_at=d["run_at"], found_at=[[r["saved"], r["fits"] == "yes", r["by"] == "search"] for r in d["rows"] if r["from"] == "engine" and r["saved"][:10] >= days[-3]],
                    from_engine=sum(r["from"] == "engine" for r in d["rows"]), waits=sum(m["state"] == "approved" and m.get("route") == "email" for m in d["messages"]), by_hand=sum(bool(m.get("open_step")) for m in d["messages"]), ai=round(sum(a["cost"] for a in d["ai"]["agents"]), 2))
         new = [r for r in new if r["group"] != "tender"] or new
-        return {**out, **has("total", "sources", "items", "agents"), "fresh": [{k: r[k] for k in r if k != "body"} for r in new[:6]], "count": out["counts"], "chain": chain, "steps": FLOW["steps"], "next": d["plan"][0]}
+        return {**out, **has("total", "sources", "items", "agents"), "fresh": [{k: r[k] for k in r if k != "body"} for r in new[:6]], "count": out["counts"], "chain": chain, "base": base, **standing(d, stages(d)), "steps": FLOW["steps"], "next": d["plan"][0]}
     if name == "outreach":
         lines = [{**x, "reachable": x["start"] or "", "decision": decision(d, x), **way(d, x), "note": d["decided"].get(x["account_id"], {}).get("note", "")} for x in d["lines"]]
         tab = q.get("state") if q.get("state") in outreach.ORDER else next((s for s in outreach.ORDER if any(x["state"] == s for x in lines)), "Ready")
