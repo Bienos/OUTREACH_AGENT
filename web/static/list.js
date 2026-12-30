@@ -29,6 +29,16 @@ for (const f of document.querySelectorAll('[data-late]')) for (const s of [6, 14
   if (f.querySelector('img')) return;
   const i = new Image(56, 56); i.alt = ''; i.onload = () => { if (!f.querySelector('img')) f.replaceChildren(i); }; i.src = f.dataset.late + '&t=' + s;
 }, s * 1000);
+// What our emails said is being read right now: the part of the page that shows it is loaded again, unless somebody is reading in it
+const soon = document.querySelector('[data-soon]');
+if (soon) for (const s of [4, 9, 18]) setTimeout(async () => {
+  if (!soon.dataset.soon || soon.querySelector('details[open]')) return;
+  try {
+    const r = await fetch(location.href, {headers: {'x-again': '1'}}), next = r.ok && new DOMParser().parseFromString(await r.text(), 'text/html').getElementById(soon.id);
+    if (next) { soon.replaceChildren(...next.childNodes); if (!next.dataset.soon) delete soon.dataset.soon; }
+    if (s === 18) soon.querySelector('[role=status]')?.remove();
+  } catch {}
+}, s * 1000);
 // Tree or list: the browser remembers which one, for every company
 const views = document.querySelector('.views');
 if (views) {

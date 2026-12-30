@@ -99,5 +99,31 @@ def fill(db, today: dt.date | None = None) -> int:
     history = [contact("E01", "written", ago(200), "New year campaign", "lemlist"), contact("E02", "written", ago(140), "Cloud, wave 1", "lemlist"), contact("E06", "open deal", ago(30), "Mobile team, 4 people", "Pipedrive"), contact("E07", "client", ago(400), "Client since last year", "Pipedrive"),
                contact("E08", "colleague", "", "Robin Example", "Pipedrive"), contact("E09", "campaign", ago(3), "Data platforms, wave 2", "https://app.lemlist.example/campaigns/1"), contact("E10", "written", ago(20), "Open jobs, wave 1", "lemlist")]
     import_people.load(db, {"people": rows, "contacts": history, "signal_details": details, "blocks": [{"email": "gone@hvidsten.example", "linkedin": "", "kind": "", "value": "", "note": "Asked us not to write", "source": "Example"}]}, today.isoformat())
+    _wrote(db, ago)
     company.refresh(db, today=today)
     return len(accounts)
+
+
+def _wrote(db, ago) -> None:
+    """Rosenquarz got seven emails in two campaigns: one person all four of the first and one of the second, another person two of four so far."""
+    a, b = [dict(r) for r in db.execute("select * from people where account_id = 'E10' and email <> '' order by id limit 2")]
+    texts = [("I saw that three jobs for backend engineers in Munich have been open since the summer.", "We build backend services for banks and online shops and own the delivery.", "Which of the three slows the team down most?"),
+             ("Last month you opened a second warehouse.", "New places often mean new connections between systems.", "Is the link to the stock system done?"),
+             ("One of our teams joined five payment providers for an online shop.", "It took them eleven weeks, with tests for each provider.", "Would a team like that help you, or is it a topic for next year?"),
+             ("This is my last email about the open jobs.", "If the plans change, one line from you is enough.", "")]
+    other = ("Your spring release adds two new countries.", "We could take the payment part of it as a separate project.", "Who decides which partner does that part?")
+    sent = [(a, "cam_x1", "Open jobs, wave 1", "backend engineers", n, d) for n, d in enumerate((46, 41, 33, 20))] + [(b, "cam_x1", "Open jobs, wave 1", "backend engineers", n, d) for n, d in enumerate((30, 26))] + [(a, "cam_x2", "Leaders in retail", "plans for the spring", 0, 60)]
+    with db:
+        db.execute("delete from contacts where account_id = 'E10' and kind = 'written'")
+        db.executemany("insert into plans(campaign_id, steps) values (?,?)", [("cam_x1", json.dumps([f"x1-{n}" for n in range(4)])), ("cam_x2", json.dumps([f"x2-{n}" for n in range(5)]))])
+        db.executemany("insert into campaigns(id, name, status) values (?,?,?)", [("cam_x1", "Open jobs, wave 1", "running"), ("cam_x2", "Leaders in retail", "paused")])
+        for n, (p, c, name, subject, step, days) in enumerate(sent):
+            i, first, last, mail = f"example-{n}", p["first"], p["last"], p["email"].lower()
+            db.execute("insert or ignore into contacts(account_id, person, kind, date, source) values ('E10',?,'written',?,'lemlist')", (mail, ago(days)))
+            db.execute("insert into wrote(id, account_id, person, name, title, sender, subject, campaign, date) values (?,'E10',?,?,?,'Robin Example',?,?,?)", (i, mail, f"{first} {last}", p["title"], subject if not step else "Re: " + subject, name, ago(days)))
+            db.execute("insert into touches(id, contact_id, campaign_id, lead_id, step, paused) values (?,?,?,?,?,?)", (i, p["id"], c, c + p["id"], f"{c[4:]}-{step}", int(c == "cam_x2")))
+            db.execute("insert into letters(id, text) values (?,?)", (i, f"Hi {first},\n\n" + "\n\n".join(x for x in (texts[step] if c == "cam_x1" else other) if x)))
+        for p, steps, c in ((a, 4, "cam_x1"), (b, 2, "cam_x1")):
+            did = [{"_id": f"example-{n}", "what": "sent", "at": ago(d) + " 09:00:00", "step": s + 1, "way": "", "subject": "", "words": ""} for n, (q, k, _, _, s, d) in enumerate(sent) if q is p and k == c]
+            did.append({"_id": "o" + p["id"], "what": "opened", "at": did[1]["at"][:10] + " 15:00:00", "step": 2, "way": "", "subject": "", "words": ""})
+            db.execute("insert into campaign_people(campaign_id, lead_id, account_id, first, last, email, company, title, result, events, last_at) values (?,?,'E10',?,?,?,'Rosenquarz',?,?,?,?)", (c, c + p["id"], p["first"], p["last"], p["email"].lower(), p["title"], "opened", json.dumps(did), did[-1]["at"]))

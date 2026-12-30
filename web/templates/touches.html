@@ -1,0 +1,42 @@
+{# Contact so far: one block per person, newest message first. head: false on the page of that person, where the name stands on top already #}
+{% macro touched(people, id, head=true) %}
+{% for p in people %}
+{% if loop.index == 6 %}<details class="more-people"><summary>{{ people|length - 5 }} more {{ "person" if people|length == 6 else "people" }} we wrote to</summary>{% endif %}
+<article class="talk">
+  {% if head %}
+  <header><span class="face" aria-hidden="true">{% if p.face %}<img src="/companies/{{ id|urlencode }}/photo?who={{ p.profile|urlencode }}&amp;v={{ p.face }}" alt="" width="48" height="48" loading="lazy">{% else %}{{ p.name|initials if p.name else "?" }}{% endif %}</span>
+  <div><h3>{% if p.id %}<a href="/companies/{{ id|urlencode }}/people/{{ p.id|urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h3><p>{{ p.title or "Job title not known yet" }}</p></div></header>
+  {% endif %}
+  {% for g in p.campaigns %}
+  <section class="run">
+    <div class="where"><span class="chip {{ g.tone }}">{{ g.say }}</span>{% if g.all > 1 %}<span class="track" aria-hidden="true">{% for n in range(1, g.all + 1) %}<i{% if n in g.sent %} class="on"{% endif %}></i>{% endfor %}</span>{% endif %}</div>
+    <p class="meta">{% if g.name %}<span>{{ g.name }}</span>{% endif %}{% if g.subject %}<span>Subject “{{ g.subject }}”</span>{% endif %}{% if g.sender %}<span>Sent by {{ g.sender }}</span>{% endif %}</p>
+    <ol>
+    {% for a in g.answers %}
+      <li class="back-from-them"><div class="nth"><b>{{ "Automatic reply" if a.kind == "Out of office" else "Their answer" }}</b><time datetime="{{ a.date }}">{{ a.date|date(true) }}</time></div><div><p class="about">{{ a.text or "The text is not known yet." }}</p>{% if site %}<p class="meta"><a href="/conversations">Open the conversation</a></p>{% endif %}</div></li>
+    {% endfor %}
+    {% for r in g.rows %}
+      <li><div class="nth"><b>Touch {{ r.n }}{% if g.all %} of {{ g.all }}{% endif %}</b><time datetime="{{ r.date }}">{{ r.date|date(true) }}</time></div>
+      <div>
+        {% if r.about %}<p class="about">{{ r.about }}</p>{% endif %}
+        {% if r.asked %}<p class="asked"><b>We asked:</b> {{ r.asked }}</p>{% endif %}
+        {% if not r.about and not r.asked %}<p class="about">{{ "“" ~ r.subject ~ "”" if r.subject else "No subject" }}</p><p class="meta">{{ "lemlist does not have the text of this message any more." if r.read else "We have not read the text yet. It comes with one of the next runs." }}</p>{% elif r.other %}<p class="meta">Subject “{{ r.other }}”</p>{% endif %}
+        <div class="did">{% if r.way != "Email" %}<span>{{ r.way }}</span>{% endif %}{% if r.opened %}<span class="seen">Opened on {{ r.opened|date(true) }}</span>{% endif %}{% if r.text %}<details><summary>Read the whole {{ "email" if r.way == "Email" else "message" }}</summary><p>{{ r.text }}</p></details>{% endif %}</div>
+      </div></li>
+    {% endfor %}
+    </ol>
+  </section>
+  {% endfor %}
+</article>
+{% if loop.last and people|length > 5 %}</details>{% endif %}
+{% endfor %}
+{% endmacro %}
+
+{% macro others(rows, story) %}
+{% if rows or story %}
+<ul class="contact">
+{% for x in story %}<li><b>{{ x.say }}</b>{% if x.text %}<span>“{{ x.text }}”</span>{% endif %}<span class="meta">{{ x.at|date }}{% if site %}. <a href="{{ x.to }}">Open</a>{% endif %}</span></li>{% endfor %}
+{% for x in rows %}<li><b>{{ x.say }}</b>{% if x.title %}<span>{{ x.title }}</span>{% endif %}{% if x.what %}<span>{{ x.what }}</span>{% endif %}{% if x.date or x.link %}<span class="meta">{{ x.date|date if x.date }}{% if x.link %}{{ ". " if x.date }}<a href="{{ x.link }}" target="_blank" rel="noopener noreferrer">Open<span class="hide"> (opens in a new tab)</span></a>{% endif %}</span>{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}

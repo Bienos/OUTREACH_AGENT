@@ -43,6 +43,13 @@ create table if not exists contacts (
 create table if not exists wrote (
   id text not null, account_id text not null references accounts(id), person text not null default '', name text not null default '', title text not null default '', sender text not null default '', way text not null default 'Email',
   subject text not null default '', campaign text not null default '', date text not null, primary key (id, account_id));   -- person: the email, in small letters. sender: our colleague
+-- where each of these messages stands in its campaign, written together with 'wrote'. step: the step in lemlist. paused: 1 when lemlist has paused this person
+create table if not exists touches (id text primary key, contact_id text not null default '', campaign_id text not null default '', lead_id text not null default '', step text not null default '', paused integer not null default 0);
+create index if not exists touches_contact on touches(contact_id);
+-- what each message said, without the signature, read back from lemlist by agents/letters.py. Empty: lemlist does not have the text any more
+create table if not exists letters (id text primary key, text text not null default '', at text not null default current_timestamp);
+-- the steps of a campaign that reach the person, in their order, as JSON. Empty: the campaign has branches, so nobody can say how many there are
+create table if not exists plans (campaign_id text primary key, steps text not null default '[]', at text not null default current_timestamp);
 -- more about the signals that came from the sheet
 create table if not exists signal_details (
   signal_id integer primary key references signals(id), account_id text not null, category text not null default '', text text not null default '', means text not null default '', proof text not null default '', can_use text not null default '',

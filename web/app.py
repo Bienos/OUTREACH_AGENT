@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agents import faces, finder, logos, profiles, store
+from agents import faces, finder, letters, logos, profiles, store
 from agents.readers import Web
 from engine import company, dashboard
 
@@ -113,6 +113,30 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
         threading.Thread(target=work, daemon=True).start()
         return True
 
+    reading = threading.Lock()
+
+    def texts(ids: list[str]) -> bool:
+        """What our emails to this company said, read from lemlist behind the page. -> False when nothing is on its way"""
+        if not (fetch and finder.door()):
+            return False
+        with opened() as db:
+            if not letters.due(db, ids):
+                return False
+        if not reading.acquire(blocking=False):                                                                      # it is being read right now, or the next look at the page starts it
+            return True
+
+        def work():
+            try:
+                with opened() as db:
+                    letters.now(db, ids)
+            except Exception as e:
+                print("texts failed:", type(e).__name__, str(e)[:200], flush=True)
+            finally:
+                reading.release()
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    app.state.texts = texts
     app.state.again, app.state.opened, app.state.old = again, opened, old
     app.state.pictures = pictures
 
@@ -154,7 +178,7 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
     def one(account_id: str):
         with opened() as db:
             c = company.one(db, account_id, today())
-        return show("company.html", c=c, tab="") if c else show("missing.html", 404)
+        return show("company.html", c=c, coming=texts(c["reading"]), tab="") if c else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/logo")
     def logo(account_id: str, v: str = ""):

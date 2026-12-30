@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "marks.html" import state, out %}
+{% from "touches.html" import touched, others %}
 {% block title %}Buying committee, {{ c.name }}{% endblock %}
 {% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
 {% macro ways(p) %}<span class="ways"><i class="{{ 'on' if p.linkedin }}">{{ "LinkedIn" if p.linkedin else "No LinkedIn" }}</i><i class="{{ 'on' if p.email and p.email_state == 'Verified' else 'maybe' if p.email }}">{{ "Email checked" if p.email and p.email_state == "Verified" else "Email not checked" if p.email else "No email" }}</i></span>{% endmacro %}
@@ -108,7 +109,8 @@
   <h3>Signals that name them</h3>
   {% if p.signals %}<ul>{% for s in p.signals %}<li><a href="/companies/{{ c.id|urlencode }}/signals#s{{ s.id }}">{{ s.short }}</a>, {{ s.date|date(true) }}</li>{% endfor %}</ul>{% else %}<p>No signal names them.</p>{% endif %}
   <h3>Contact so far</h3>
-  {% if p.contacts %}<ul>{% for x in p.contacts %}<li>{{ x.say }}{% if x.text %}: “{{ x.text }}”{% endif %}, {{ x.date|date(true) if x.date else "date not known yet" }}{% if x.what %}<span class="meta">{{ x.what }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p>No contact with this person saved.</p>{% endif %}
+  <div class="talked">{{ touched(p.touches.people, c.id, false) }}{{ others(p.touches.other, []) }}</div>
+  {% if not p.touches.people and not p.touches.other %}<p>No contact with this person saved.</p>{% endif %}
   <h3>How to reach them</h3>
   <p>{% if p.linkedin %}{{ out(p.linkedin, "LinkedIn profile") }}{% else %}No LinkedIn profile yet{% endif %}</p>
   <p class="mail">{% if p.email %}{{ p.email }}<span class="meta">{{ "Verified" if p.email_state == "Verified" else "Not checked" }}</span>{% else %}No email yet{% endif %}</p>

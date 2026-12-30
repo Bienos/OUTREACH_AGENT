@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "marks.html" import state, out %}
+{% from "touches.html" import touched, others %}
 {% block title %}{{ c.name }}{% endblock %}
 {% block head %}{% include "head.html" %}{% endblock %}
 {% block main %}
@@ -55,6 +56,17 @@
     {% endif %}
   </section>
 
+  <section id="contact" class="talked"{% if coming %} data-soon="1"{% endif %}>
+    <h2>Contact so far</h2>
+    {% if c.touches.sum %}<p class="lead">{{ c.touches.sum }}</p>{% endif %}
+    {% if coming %}<p class="under" role="status">Reading in lemlist what these emails said. They appear here in a few seconds.</p>{% endif %}
+    {{ touched(c.touches.people, c.id) }}
+    {% if c.touches.other or c.story %}
+    {% if c.touches.people %}<h3>Also saved</h3>{% endif %}
+    {{ others(c.touches.other, c.story) }}
+    {% elif not c.touches.people %}<p>No contact saved.</p>{% endif %}
+  </section>
+
   {% if c.newest %}
   <section>
     <h2>Newest signals</h2>
@@ -96,15 +108,7 @@
     </ul>
     <p class="meta">{% if c.know %}We know {{ c.know|number }} {{ "person" if c.know == 1 else "people" }} there.{% else %}We know nobody there yet.{% endif %} <a href="/companies/{{ c.id|urlencode }}/committee">See the buying committee</a></p>
   </section>
-  <section>
-    <h2>Contact so far</h2>
-    {% if c.story %}
-    <ul class="contact story">{% for x in c.story %}<li><b>{{ x.say }}</b>{% if x.text %}<span>“{{ x.text }}”</span>{% endif %}<span class="meta">{{ x.at|date }}{% if site %}. <a href="{{ x.to }}">Open</a>{% endif %}</span></li>{% endfor %}</ul>
-    {% endif %}
-    {% if c.contacts %}
-    <ul class="contact">{% for x in c.contacts %}<li><b>{{ x.say }}</b>{% if x.title %}<span>{{ x.title }}</span>{% endif %}{% if x.text %}<span>“{{ x.text }}”</span>{% endif %}{% if x.what %}<span{% if x.text %} class="meta"{% endif %}>{{ x.what }}</span>{% endif %}<span class="meta">{{ x.date|date if x.date else "Date not known yet" }}{% if x.link %}. {{ out(x.link, "Open") }}{% endif %}</span></li>{% endfor %}</ul>
-    {% elif not c.story %}<p>No contact saved.</p>{% endif %}
-  </section>
 </aside>
 </div>
+<script src="/static/list.js?{{ look }}" defer></script>
 {% endblock %}

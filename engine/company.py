@@ -7,7 +7,7 @@ import pathlib
 import re
 import urllib.parse as up
 
-from . import committee, enrich, import_sheets, outreach, people, same, score, talks
+from . import committee, enrich, import_sheets, outreach, people, same, score, talks, touches
 from .dashboard import trust
 from .text import brand, day, domain, first_link, key, plain, slug
 
@@ -85,6 +85,7 @@ def _with_leads(db, d: dict, account_id: str | None) -> dict:
         ids = sorted({account_id, *d["same"], *(o for o, _ in d["same"].values())})
         rows = lambda t, by: _by_account(db.execute(f"select * from {t} where account_id in ({', '.join('?' * len(ids))}) order by {by}", ids))
         people_, contacts = rows(PEOPLE, "id"), rows("contacts", "date desc, id")
+        d["ids"] = ids
         d["wrote"] = list({r["id"]: r for rs in rows("wrote", "date desc, id").values() for r in rs}.values())            # one message can stand under both entries of a company
         busy = {r[0] for r in db.execute(f"select distinct account_id from signals where account_id in ({', '.join('?' * len(ids))})", ids)}
         name = {r[0]: r[1] for r in db.execute(f"select id, name from accounts where id in ({', '.join('?' * len(ids))})", ids)}
@@ -457,12 +458,17 @@ def _open(db, account_id: str, today: dt.date) -> dict | None:
     a = d["accounts"].get(account_id)
     if not a:
         return None
-    w = {**work_out(a, d, today), "wrote": d["wrote"], "logo": logos(db, [account_id]).get(account_id, "")}
+    w = {**work_out(a, d, today), "wrote": d["wrote"], "ids": d["ids"], "logo": logos(db, [account_id]).get(account_id, "")}
     who = [*w["everyone"], *(p for s in w["seats"] for p in [*s["people"], *s["more"]])]
     have = faces(db, sorted({profile(p) for p in who if not p["stop"]} - {""}))
     for p in who:
         p["face"] = "" if p["stop"] else have.get(profile(p), "")
     return w
+
+
+def _touches(db, w: dict, today: dt.date) -> dict:
+    """Contact so far. Only the pages need it, so the Writer and lemlist don't wait for it."""
+    return touches.build({**w, "contacts": [{**c, "say": CONTACT[c["kind"]], "link": web(c["source"])} for c in w["contacts"]], "more": touches.load(db, w["ids"])}, today)
 
 
 def _head(w: dict) -> dict:
@@ -475,46 +481,17 @@ def _show(p: dict) -> dict:
     return {**{k: "" for k in ("headline", "about", "found_words", "found_at")}, **p, "name": f"{p['first']} {p['last']}".strip(), "profile": profile(p), "linkedin": web(p.get("linkedin", "")), "reach": reach(p)}
 
 
-def contact(w: dict) -> list[dict]:
-    """Contact so far, the newest first: who wrote, to whom, about what. A line that has no name says so."""
-    known = {k: p for p in reversed(w["everyone"]) for k in (p["id"], (p.get("email") or "").lower(), plain(f"{p['first']} {p['last']}")) if k}
-    told = {(c["person"].lower(), c["date"]) for c in w["contacts"] if c["kind"] == "written"}
-    sent = [m for m in w["wrote"] if (m["person"], m["date"]) in told]                                                # not the ones that work_out left out
-    seen, days, names_ = {(m["person"], m["date"]) for m in sent}, {m["date"] for m in sent}, {m["person"]: m for m in reversed(w["wrote"]) if m["person"] and m["name"]}
-
-    def who(person: str) -> tuple[str, str, str]:
-        p = known.get(person) or known.get(person.lower()) or known.get(plain(person))
-        m = names_.get(person.lower(), {"name": "", "title": ""})
-        p = p or known.get(plain(m["name"]))                                                                         # an older address of somebody we know
-        return (p["id"], f"{p['first']} {p['last']}".strip(), p["title"]) if p else ("", m["name"] or person, m["title"])
-
-    out = []
-    for m in sent:
-        i, name, title = who(m["person"] or m["name"])
-        out.append({"id": i, "say": f"{m['sender'] or 'We'} wrote to {name or 'somebody there'}", "title": title or m["title"], "text": m["subject"], "what": f"{m['way']}, campaign {m['campaign']}" if m["campaign"] else m["way"], "date": m["date"], "link": ""})
-    for c in w["contacts"]:
-        i, name, title = who(c["person"]) if c["person"] else ("", "", "")
-        say, what = CONTACT[c["kind"]], c["what"]
-        if c["kind"] == "written":
-            if (c["person"].lower(), c["date"]) in seen or not c["person"] and c["date"] in days:                    # told above, with more about it
-                continue
-            say, what = f"We wrote to {name or 'somebody there'}", what or "Our records " + ("do not say who wrote or about what." if name else "do not say who wrote, or to whom.")
-        elif c["kind"] == "campaign" and name:
-            say = f"{name} is in a campaign"
-        out.append({"id": i, "say": say, "title": title, "text": "", "what": what, "date": c["date"], "link": web(c["source"])})
-    out = list({tuple(x.values()) if not x["text"] else n: x for n, x in enumerate(out)}.values())                    # the same line under both entries of a company is one line
-    return sorted(out, key=lambda x: x["date"], reverse=True)
-
-
-def story(db, account_id: str) -> list[dict]:
-    """The texts we wrote and what came back, the newest first."""
+def story(db, account_id: str, told: set = frozenset()) -> list[dict]:
+    """The texts we wrote and what came back, the newest first. told: the answers that Contact so far shows already"""
     out = []
     for m in db.execute("select state, given, fields, sent_at, made_at from messages where account_id = ? and (state <> 'old' or sent_at <> '')", (account_id,)):
         p, f = json.loads(m["given"] or "{}").get("person", {}), json.loads(m["fields"] or "{}")
         who = f"{p.get('first', '')} {p.get('last', '')}".strip() or "somebody"
         say = f"Texts written for {who}" if not m["sent_at"] else f"{who} got our first message on LinkedIn" if m["state"] == "by hand" else f"{who} was added to lemlist"
         out.append({"at": str(m["sent_at"] or m["made_at"])[:10], "say": say, "text": f.get("sigSubject", ""), "to": "/messages" + ("?state=Sent" if m["sent_at"] else "")})
-    for r in db.execute("select first, last, at, text, preview from replies where account_id = ?", (account_id,)):
+    for r in db.execute("select id, first, last, at, text, preview from replies where account_id = ?", (account_id,)):
+        if r["id"] in told:
+            continue
         out.append({"at": str(r["at"])[:10], "say": f"{r['first']} {r['last']}".strip() + " answered" if r["first"] or r["last"] else "Somebody answered", "text": talks.gist(r["text"] or r["preview"] or ""), "to": "/conversations"})
     return sorted(out, key=lambda x: x["at"], reverse=True)[:8]
 
@@ -525,6 +502,7 @@ def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
     w = _open(db, account_id, today)
     if not w:
         return None
+    w["touches"] = _touches(db, w, today)
     a = w["account"]
     line, best, top = w["line"], w["best"], score.CFG["max"]
     parts = [{"name": n, "points": line["parts"][k][0], "max": top[m], "say": line["parts"][k][1]} for k, m, n in (("reason", "reason", "Reason to talk"), ("fit", "fit", "Fits us"), ("person", "person", "Right person"))] if line else []
@@ -538,8 +516,8 @@ def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
     return {**_head(w),
             "answer": CFG["answers"][w["state"]], "state_why": w["state_why"], "score": line["score"] if line else None, "parts": parts, "step": next_step(w), "why": why, "newest": newest,
             "known": known(w["good"], today), "watch": _watch(w, today), "seats": roles, "who": _short(roles), "know": len({p["id"] for p in w["everyone"]}),
-            "write_to": line["person"] if line else None, "contacts": contact(w),
-            "story": story(db, account_id), "mails": sum(p.get("email_state") == "Verified" and bool(p.get("email")) for p in w["everyone"]), "same": w["same"] and w["same"][1],
+            "write_to": line["person"] if line else None, "touches": w["touches"],
+            "story": story(db, account_id, w["touches"]["used"]), "reading": w["ids"], "mails": sum(p.get("email_state") == "Verified" and bool(p.get("email")) for p in w["everyone"]), "same": w["same"] and w["same"][1],
             "facts": [{"name": n, "value": a[f], "source": origin or "Not known yet"} for f, n in (("website", "Website"), ("country", "Country"), ("sector", "Sector"), ("people", "People"))], "fits": w["fits"], "fits_why": w["fits_why"]}
 
 
@@ -592,7 +570,6 @@ def _person(w: dict, i: str, today: dt.date) -> dict | None:
     mine = any(x["person"] == i and x["state"] == "in" for x in w["picks"])
     known = names(p)
     named = [s for s in _newest(w["good"], today) for x in [import_sheets.person_from_signal(s)] if x and names({**x, "id": ""}) & known - {""}]
-    contacts = [c for c in contact(w) if c["id"] == i]
     step, say = None, ""
     if left:
         say = "Left the company. Find who does this job now."
@@ -608,7 +585,7 @@ def _person(w: dict, i: str, today: dt.date) -> dict | None:
         say = w["state_why"]
     team = people.team(p.get("title", ""), p.get("team", ""))
     return {**_show(p), "why": people.why({**p, "team": team, "by_pat": mine}, w["kind"]), "sure": "Set by Pat" if mine else committee.sure(p), "left": left, "roles": [{"id": s["id"], "name": s["name"]} for s in now],
-            "signals": [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"]} for s in named], "contacts": contacts, "step": step, "say": say}
+            "signals": [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"]} for s in named], "touches": touches.only(w["touches"], i), "step": step, "say": say}
 
 
 def wanted(db, account_id: str, today: dt.date | None = None) -> dict | None:
@@ -639,6 +616,8 @@ def the_person(db, account_id: str, i: str, today: dt.date | None = None) -> dic
     """The profile page of one person: what they say about their work, what our guide says about the role, and what we did so far."""
     today = today or dt.date.today()
     w = _open(db, account_id, today)
+    if w:
+        w["touches"] = _touches(db, w, today)
     p = _person(w, i, today) if w else None
     if not p:
         return None
@@ -662,6 +641,8 @@ def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) ->
     w = _open(db, account_id, today)
     if not w:
         return None
+    if q.get("person"):
+        w["touches"] = _touches(db, w, today)
     name = w["account"]["name"]
     seated = {p["id"] for s in w["seats"] for p in s["people"]}
     left = {p["person"] for p in w["picks"] if p["state"] == "left"}
