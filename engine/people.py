@@ -85,7 +85,7 @@ def why(person: dict, kind: str = "") -> str:
     """Only what we know: words from the signal sheet, or the job title and what that team does."""
     if person.get("why"):
         return person["why"]
-    chosen = "Set by Pat" if person.get("by_pat") else f"Chosen by job title from {'the people database' if person.get('found') else 'your lead database'}"
+    chosen = "Set by Pat" if person.get("by_pat") else f"Chosen by job title from {person.get('found') or 'your lead database'}"
     line = CFG["why_team"].get(person.get("team", ""), "")
     since = f" In this job since {person['since']}." if person.get("since") else ""
     return f"{line} {CFG['why_kind'].get(kind, '')}{since} {chosen}.".strip()

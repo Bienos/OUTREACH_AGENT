@@ -221,10 +221,10 @@ def day_of(runs: list[dict], agent: str, clock: dt.datetime) -> dict:
 def ai_use(db, today: dt.date) -> dict:
     """Tokens and what they cost, by day and by agent. A run without tokens is not counted. Runs from before the model was written down count with the model of today."""
     from agents import reader_ai, replier, scout, writer
-    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL, "replier": replier.MODEL}
+    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL, "replier": replier.MODEL, "finder": scout.MODEL}
     days, sums = {(since + dt.timedelta(days=n)).isoformat(): collections.Counter() for n in range(AI["days"])}, {a: collections.Counter() for a in AI["agents"]}
     models, unknown, first = collections.defaultdict(set), set(), ""
-    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? union all select 'replier', at, numbers from drafts where at >= ? order by 2", (since.isoformat(),) * 2):
+    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? union all select 'replier', at, numbers from drafts where at >= ? union all select 'finder', at, numbers from lookups where what = 'web' and at >= ? order by 2", (since.isoformat(),) * 3):
         n, a, day = json.loads(r["numbers"] or "{}"), r["agent"], str(r["started"])[:10]
         tokens = n.get("input_tokens", 0), n.get("output_tokens", 0)
         if not any(tokens) or day not in days:

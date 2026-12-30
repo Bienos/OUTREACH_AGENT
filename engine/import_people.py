@@ -130,6 +130,18 @@ def save(db, table: str, rows: list[dict]) -> None:
     db.executemany(f"insert {'' if end else 'or ignore '}into {table}({', '.join(names)}) values ({', '.join('?' * len(names))}){end}", [tuple(r[n] for n in names) for r in rows])
 
 
+def _same_person(db, rows: list[dict]) -> int:
+    """Someone whom the button Find people brought before is in the file now. The row from the file stays, and what was decided and written for the person goes along."""
+    found = {(r["account_id"], slug(r["linkedin"])): r["id"] for r in db.execute("select id, account_id, linkedin from people where id like 'found:%'").fetchall()}
+    pairs = [(r["id"], found[k]) for r in rows for k in [(r["account_id"], slug(r["linkedin"]))] if k[1] and k in found and found[k] != r["id"]]
+    for new, old in pairs:
+        for t in ("decisions", "ways", "messages", "committee", "meetings", "contacts"):
+            db.execute(f"update {t} set person = ? where person = ?", (new, old))
+        db.execute("delete from found_people where person_id = ?", (old,))
+        db.execute("delete from people where id = ?", (old,))
+    return len(pairs)
+
+
 def load(db, given: dict[str, list[dict]], checked: str = "") -> dict:
     """given: rows per file, with our field names. checked: the day the contact history was taken from Pipedrive and lemlist. It is about all companies, also the ones without a line in it. Saves them together. -> what came in and what was skipped"""
     accounts = {r[0] for r in db.execute("select id from accounts")}
@@ -141,6 +153,8 @@ def load(db, given: dict[str, list[dict]], checked: str = "") -> dict:
             if t == "contacts":                                                                                             # a deal that is closed since the last file must go. What we wrote stays
                 db.execute("delete from contacts where kind <> 'written' and source <> ?", (DAILY,))
             save(db, t, rows)
+            if t == "people":
+                _same_person(db, rows)
         if "contacts" in given and day(checked):
             db.executemany("insert into company_checks(account_id, checked_at) values (?,?) on conflict (account_id) do update set checked_at = excluded.checked_at where excluded.checked_at > company_checks.checked_at", [(a, checked) for a in accounts])
     return {t: {"read": len(given[t]), "saved": len(rows), "skipped": dict(skipped)} for t, (rows, skipped) in done.items()}
