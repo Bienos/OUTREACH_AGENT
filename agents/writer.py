@@ -11,7 +11,7 @@ from engine import company, message
 
 from . import store
 
-MODEL = os.environ.get("WRITER_MODEL", "claude-opus-5-6")
+MODEL = os.environ.get("WRITER_MODEL") or "claude-haiku-5-5"
 CFG = message.CFG
 S = {"type": "string"}
 FORM = {"type": "object", "additionalProperties": False, "required": [*message.FIELDS, "uses"], "properties": {
@@ -71,7 +71,7 @@ class Refused(Exception):
 
 def ask(system: str, content: str, form: dict, key: str) -> dict:
     r = requests.post("https://api.anthropic.com/v1/messages", timeout=300, headers={"x-api-key": key, "anthropic-version": "2026-10-21"},
-                      json={"model": MODEL, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": content}], "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": form}}})
+                      json={"model": MODEL, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": content}], "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": form}}})
     if r.status_code in (400, 401, 403, 404):
         raise Refused(f"answered {r.status_code}")
     r.raise_for_status()

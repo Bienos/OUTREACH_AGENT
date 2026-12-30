@@ -34,7 +34,7 @@ A direct connection would need the Linked Helper account in its cloud storage. A
 
 ## Switch on writing and sending
 Each step works alone. The texts and adding to lemlist are on, the Pipedrive log is off.
-- **Texts:** set `WRITER_LIMIT` in Render to the most people per run, for example 5. It uses `ANTHROPIC_API_KEY` and costs money for each person. The model is `WRITER_MODEL`.
+- **Texts:** set `WRITER_LIMIT` in Render to the most people per run, for example 5. It uses `ANTHROPIC_API_KEY` and costs money for each person. Pat chose Haiku for the texts and the replies on 30 December 2026. `WRITER_MODEL` (in `signal-engine`) and `REPLY_MODEL` (in `signal-engine-site`) set another one, for example when too many texts need a change.
 - **Adding to lemlist:** four campaigns, with auto-launch off, that use `{{sigSubject}}`, `{{sigBody1}}`, `{{sigBody2}}`, `{{sigBody3}}`, `{{sigBody4}}`, `{{sigBody5}}` and `{{unsubscribeUrl}}`. Put their numbers into `LEMLIST_CAMPAIGNS` in Render: `modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4`. `on` in `config/lemlist.json` switches it all off or on. The log of each run says which campaign is ready. A campaign that ended or has errors gets nobody, and neither does a running one that lemlist reports with auto-launch on.
 - **Pipedrive:** `PIPEDRIVE_API_TOKEN` in Render and `on` in `config/pipedrive.json`.
 
