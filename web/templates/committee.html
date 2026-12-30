@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "marks.html" import state, out %}
+{% from "marks.html" import state, out, find %}
 {% block title %}Buying committee, {{ c.name }}{% endblock %}
 {% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
 {% macro band(roles) %}<span class="band"><b>{% for r in roles %}{{ r.name if loop.first else " and " ~ r.name|lower }}{% endfor %}</b>{% if roles|length == 1 %}<small>{{ roles[0].does }}</small>{% endif %}</span>{% endmacro %}
@@ -26,6 +26,12 @@
 {% include "tabs.html" %}
 <h2 class="first">{% if c.filled == 5 %}Someone is known for all five roles{% elif c.filled %}{{ c.filled }} of 5 roles {{ "has" if c.filled == 1 else "have" }} someone{% else %}Nobody found yet. Start with the person who has the problem{% endif %}</h2>
 <ol class="five" aria-label="The five roles">{% for s in c.seats %}<li class="{{ 'on' if s.found }}">{{ s.name }}<span class="hide">: {{ "found" if s.found else "nobody found yet" }}</span></li>{% endfor %}</ol>
+{% if said %}<p class="said" role="status">{{ said }}</p>{% endif %}
+{% if c.firm and c.firm.state == "unsure" and can_search() %}
+<section class="pick" aria-labelledby="pick"><h3 id="pick">Which one is {{ c.name }}?</h3><p>{{ c.firm.how }}.</p>
+<ul class="todo">{% for x in c.firm.choices %}<li><b>{{ x.name }}</b><span>{{ [x.country or "country not known", x.size ~ " people" if x.size else "size not known", x.site or "website not known"]|join(", ") }}</span>{% if x.linkedin.startswith("https://") %}{{ out(x.linkedin, "LinkedIn") }}{% endif %}<form method="post" action="/companies/{{ c.id|urlencode }}/people"><input type="hidden" name="firm" value="{{ x.id }}"><button class="plain">This one</button></form></li>{% endfor %}</ul>
+<form method="post" action="/companies/{{ c.id|urlencode }}/people"><input type="hidden" name="firm" value="none"><button class="text">None of these</button></form></section>
+{% elif can_search() %}{{ find(c.id) }}{% endif %}
 <div class="{{ 'with' if c.person }}">
 <div>
 {% set t = c.tree %}
@@ -49,6 +55,7 @@
   <h2 id="who">{{ p.name }}</h2>
   <p>{{ [p.title or "Job title not known yet", p.country or "country not known yet"]|join(", ") }}</p>
   {% if p.stop %}<p class="chip look">Don’t write to this person</p>{% endif %}
+  <p><a class="plain wide-one" href="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}">Open the full profile</a></p>
   <h3>Next step</h3><p>{{ p.say or "Nothing to do now." }}</p>
   {% if p.step %}<p><span class="wrap">{{ out(p.step.link, p.step.say, "btn") }}</span></p>{% endif %}
   <h3>Why this person</h3><p>{{ p.why }}</p>
@@ -94,7 +101,7 @@
   {% if c.rest.rows %}
   <table class="list"><thead><tr><th scope="col" class="c2">Person</th><th scope="col">Team</th><th scope="col">Country</th><th scope="col">How to reach them</th></tr></thead><tbody>
   {% for p in c.rest.rows %}
-  <tr><td><a class="row" href="{{ to(person=p.id) }}#person">{{ p.name }}</a><small>{{ p.title or "Job title not known yet" }}</small>{% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}{% if p.left %}<span class="chip off">Left the company</span>{% endif %}</td><td data-l="Team">{{ p.team or "Not known yet" }}</td><td data-l="Country">{{ p.country or "Not known yet" }}</td><td data-l="Reach">{{ reach(p) }}</td></tr>
+  <tr><td><a class="row" href="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}">{{ p.name }}</a><small>{{ p.title or "Job title not known yet" }}</small>{% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}{% if p.left %}<span class="chip off">Left the company</span>{% endif %}</td><td data-l="Team">{{ p.team or "Not known yet" }}</td><td data-l="Country">{{ p.country or "Not known yet" }}</td><td data-l="Reach">{{ reach(p) }}</td></tr>
   {% endfor %}
   </tbody></table>
   {% if c.rest.pages > 1 %}<nav class="pages" aria-label="Pages of people">{% if c.rest.page > 1 %}<a class="plain" href="{{ to(page=c.rest.page - 1) }}#rest" rel="prev">Back</a>{% endif %}<span>Page {{ c.rest.page }} of {{ c.rest.pages }}</span>{% if c.rest.page < c.rest.pages %}<a class="plain" href="{{ to(page=c.rest.page + 1) }}#rest" rel="next">Next</a>{% endif %}</nav>{% endif %}

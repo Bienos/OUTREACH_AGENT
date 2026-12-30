@@ -25,6 +25,11 @@ def _place(role: dict, p: dict, sector: str) -> int | None:
     return next((n for n, rx in enumerate(role["titles"]) if re.search(rx, title, re.I)), None)
 
 
+def fits(p: dict, sector: str = "") -> list[str]:
+    """The roles that this job title fits. Who has the problem is chosen by the people rules, so it is not in here."""
+    return [r["id"] for r in ROLES if r.get("titles") and _place(r, p, sector) is not None]
+
+
 def sure(p: dict) -> str:
     return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else "Chosen by job title"
 

@@ -6,7 +6,7 @@ import json
 
 from engine import message
 
-from . import closer, desk, lemlist, store
+from . import closer, desk, finder, lemlist, store
 
 CFG = json.loads((store.ROOT / "config" / "approve.json").read_text())
 MARK = "Approved by the engine"
@@ -21,8 +21,9 @@ def people(db, today: dt.date | None = None) -> dict:
     since, n = (today - dt.timedelta(days=6)).isoformat(), {"email": 0, "linkedin": 0}
     done = collections.Counter(way(r) for r in db.execute("select o.line from decisions d join outreach o on o.account_id = d.account_id where d.decision = 'approve' and d.note = ? and d.at >= ?", (MARK, since)))
     later = 0
-    for r in db.execute("""select o.account_id, o.person, o.line from outreach o left join decisions d on d.account_id = o.account_id
-      where o.state = 'Ready' and o.person <> '' and (d.account_id is null or (d.note = ? and d.decision = 'approve' and d.person <> o.person)) order by o.score desc, o.account_id""", (MARK,)).fetchall():
+    own = "" if finder.CFG["approve_by_itself"] else f" and o.person not like '{finder.MARK}%'"                       # whom the engine found itself waits for Pat
+    for r in db.execute(f"""select o.account_id, o.person, o.line from outreach o left join decisions d on d.account_id = o.account_id
+      where o.state = 'Ready' and o.person <> ''{own} and (d.account_id is null or (d.note = ? and d.decision = 'approve' and d.person <> o.person)) order by o.score desc, o.account_id""", (MARK,)).fetchall():
         w = way(r)
         if done[w] + n[w] >= CFG["people_per_week"]:
             later += 1

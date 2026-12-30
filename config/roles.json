@@ -1,0 +1,24 @@
+{
+  "about": "What each kind of role usually decides, cares about and does not care about. It stands on the profile page of a person, marked as our guide and not as a fact about them. Drawn from 'positions' and 'plays' in config/messages.json. Pat can change every line.",
+  "roles": {
+    "C-Level Technology": {"owns": "Technology for the whole company: the direction, the budget and which big changes come first.", "cares": ["The result and its date", "What stays under their own control", "Risk while old and new systems run side by side"], "not": ["Which framework is used", "Lists of our services", "Hourly rates in a first message"]},
+    "Engineering Leadership": {"owns": "The engineers who would work next to us, and what they deliver.", "cares": ["Which part of the work waits", "How a piece of work is handed over and reviewed", "Whether outside engineers slow their team down"], "not": ["Company history and awards", "General words about transformation"]},
+    "Engineering Management": {"owns": "One team, its backlog and its releases.", "cares": ["One feature or one backlog that can move now", "How much of their own time it takes", "Who reviews the code"], "not": ["Budgets and contracts", "Anything beyond their own team"]},
+    "Digital Transformation": {"owns": "The change programme: its phases, its dates and who works on them.", "cares": ["The next phase with a date", "Which step is hardest to staff", "Fewer handovers between suppliers"], "not": ["Code details", "Open-ended offers without a scope"]},
+    "IT Delivery & Operations": {"owns": "The systems that have to keep running during the change.", "cares": ["Links between systems, moving data and testing", "No downtime when something new goes live", "Who covers problems afterwards"], "not": ["New product ideas", "Big promises about speed"]},
+    "Procurement & Vendor Management": {"owns": "How suppliers are chosen, checked and added.", "cares": ["Which kind of work we offer, in one line", "How a new supplier is added and what papers it needs", "Clear scope, terms and one contact"], "not": ["Technology explained in detail", "Pressure to skip their process"]},
+    "Product Leadership": {"owns": "What gets built, for whom and in which order.", "cares": ["What users get and when", "What has to be ready first", "Keeping the roadmap of the main team"], "not": ["Infrastructure", "Team structures and rates"]},
+    "AI, Data & Cloud": {"owns": "Data, AI and cloud work: what goes from a test to daily use.", "cares": ["One use case in daily use", "Links to existing systems and checks of the answers", "Which process comes first"], "not": ["AI as a buzzword", "Another test without a clear end"]},
+    "Security, Risk & Compliance": {"owns": "The rules the systems must meet, and what may go live.", "cares": ["One change built and tested before the date", "Who can see which data", "Proof that something was tested"], "not": ["Speed as the main argument", "Claims about certificates that we can’t show"]}
+  },
+  "about_signs": "Words on a profile that fit what we offer. Only words that really stand there are shown.",
+  "signs": [
+    ["Works with suppliers", "vendor|supplier|outsourc|offshor|nearshor|third[- ]party|partner management|sourcing|lieferant|leverant"],
+    ["Replaces or joins systems", "moderni[sz]|migrat|legacy|core banking|re-?platform|integration|\\berp\\b"],
+    ["Builds teams", "hiring|recruit|scal(e|ing) (the |a )?team|team of \\d+|grew the team|build(ing)? teams"],
+    ["Runs a change programme", "transformation|programme|change delivery|roadmap"],
+    ["Data and AI", "machine learning|\\bAI\\b|artificial intelligence|data platform|data warehouse|\\bLLM"],
+    ["Cloud", "\\bcloud\\b|\\bAWS\\b|\\bAzure\\b|\\bGCP\\b|kubernetes"],
+    ["Owns a budget", "budget|p&l|cost (saving|reduction)"]
+  ]
+}

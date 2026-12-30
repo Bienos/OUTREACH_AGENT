@@ -71,7 +71,18 @@ def load(db, account_id: str | None = None) -> dict:
             "ways": {(r[0], r[1]): r[2] for r in db.execute("select account_id, person, way from ways" + where.format(""), args)},
             "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
+    out["people"] = {i: _once(ps) for i, ps in out["people"].items()}
     return _with_leads(db, out, account_id)
+
+
+FOUND = "lem-"                                                                       # how the id of a person starts whom agents/finder.py found
+
+
+def _once(people_: list[dict]) -> list[dict]:
+    """Somebody the engine found, and who came with the lead database later, stands there only once: the lead database knows more."""
+    mine = [p for p in people_ if not p["id"].startswith(FOUND)]
+    had = {x for p in mine for x in (slug(p["linkedin"]), key(p["first"] + p["last"])) if x}
+    return mine + [{**p, "found": True} for p in people_ if p["id"].startswith(FOUND) and not {slug(p["linkedin"]), key(p["first"] + p["last"])} & had]
 
 
 def _with_leads(db, d: dict, account_id: str | None) -> dict:
@@ -82,7 +93,7 @@ def _with_leads(db, d: dict, account_id: str | None) -> dict:
         d["same"] = {i: x for i, x in saved.items() if i != account_id or not d["people"].get(i)}
         ids = sorted({account_id, *d["same"], *(o for o, _ in d["same"].values())})
         rows = lambda t, by: _by_account(db.execute(f"select * from {t} where account_id in ({', '.join('?' * len(ids))}) order by {by}", ids))
-        people_, contacts = rows("people", "id"), rows("contacts", "date desc, id")
+        people_, contacts = {i: _once(ps) for i, ps in rows("people", "id").items()}, rows("contacts", "date desc, id")
         busy = {r[0] for r in db.execute(f"select distinct account_id from signals where account_id in ({', '.join('?' * len(ids))})", ids)}
         name = {r[0]: r[1] for r in db.execute(f"select id, name from accounts where id in ({', '.join('?' * len(ids))})", ids)}
     else:
@@ -563,6 +574,43 @@ def _person(w: dict, i: str, today: dt.date) -> dict | None:
             "signals": [{"id": s["id"], "short": s["short"], "text": s["text"], "date": s["date"]} for s in named], "contacts": [{"say": CONTACT[c["kind"]], "what": c["what"], "date": c["date"]} for c in contacts], "step": step, "say": say}
 
 
+GUIDE = json.loads((pathlib.Path(__file__).parent.parent / "config" / "roles.json").read_text())
+SIGNS = [(name, re.compile(rx, re.I)) for name, rx in GUIDE["signs"]]
+
+
+def signs(profile_: dict) -> list[tuple[str, list[str]]]:
+    """What on the profile fits our work: [(what it says about them, the words that stand there)]. No word, no sign."""
+    now = [j for j in profile_["jobs"] if not j["to"]] or profile_["jobs"][:1]
+    text = " . ".join([profile_["headline"], profile_["about"], *profile_["skills"], *(f"{j['title']} . {j['text']}" for j in now)])
+    out = [(name, list(dict.fromkeys(m[0].strip().lower() for m in rx.finditer(text)))[:4]) for name, rx in SIGNS]
+    return [(n, w) for n, w in out + [("Technologies", [t for t, rx in TECH if rx.search(text)][:10])] if w]
+
+
+def the_person(db, account_id: str, i: str, today: dt.date | None = None) -> dict | None:
+    """The profile page of one person: what they say about their work, what our guide says about the role, and what we did so far."""
+    today = today or dt.date.today()
+    w = _open(db, account_id, today)
+    p = _person(w, i, today) if w else None
+    if not p:
+        return None
+    r = db.execute("select * from profiles where slug = ?", (p["profile"],)).fetchone() if p["profile"] and not p["stop"] else None
+    mine = r and {**dict(r), "skills": json.loads(r["skills"]), "jobs": json.loads(r["jobs"])}
+    said = bool(mine and (mine["headline"] or mine["about"] or mine["jobs"]))
+    now = next((j for j in mine["jobs"] if not j["to"]), None) if said else None
+    team = people.team(p.get("title", ""), p.get("team", ""))
+    leads = people.level(p.get("title", ""), p.get("level", "")) in ("C-Level", "VP", "Head", "Director")
+    guide_ = GUIDE["roles"].get("Engineering Management" if team == "Engineering Leadership" and not leads else team)
+    best = w["best"]
+    return {**_head(w), "p": {**p, "team": team}, "asked": bool(mine), "profile": mine if said else None, "now": now, "signs": signs(mine) if said else [], "guide": guide_, "seat": [{**x, "does": next(s["does"] for s in w["seats"] if s["id"] == x["id"])} for x in p["roles"]],
+            "reason": best and {"id": best["id"], "short": best["short"], "text": best["text"], "date": best["date"], "ask": best["ask"], "offer": best["offer"]}}
+
+
+def firm(db, account_id: str) -> dict | None:
+    """Which company in lemlist is ours, and what Pat has to decide about it (agents/finder.py)"""
+    r = db.execute("select * from company_links where account_id = ?", (account_id,)).fetchone()
+    return r and {**dict(r), "choices": json.loads(r["choices"])}
+
+
 def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
     """q: person (whose panel is open), q and team (search below the tree), page"""
     today = today or dt.date.today()
@@ -593,7 +641,7 @@ def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) ->
     role = {r["id"]: r["name"] for r in committee.ROLES}
     changes = [{"person": p["person"], "role": p["role"], "say": {"in": f"{who[p['person']]} is in “{role.get(p['role'], '')}”", "out": f"{who[p['person']]} is not in “{role.get(p['role'], '')}”", "left": f"{who[p['person']]} left the company"}[p["state"]]} for p in w["picks"] if p["person"] in who]
     seats = [{**s, "link": _find(s["look_for"], name)} for s in w["seats"]]
-    return {**_head(w), "first": (w["line"] and w["line"]["person"] or {}).get("contact_id", ""), "seats": [{"id": s["id"], "name": s["name"], "found": bool(s["people"])} for s in seats], "tree": tree(seats), "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
+    return {**_head(w), "first": (w["line"] and w["line"]["person"] or {}).get("contact_id", ""), "seats": [{"id": s["id"], "name": s["name"], "found": bool(s["people"])} for s in seats], "firm": firm(db, account_id), "tree": tree(seats), "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
             "rest": {"rows": found[(n - 1) * SOMEONE:n * SOMEONE], "found": len(found), "all": len(rest), "page": n, "pages": pages, "teams": teams.most_common()}}
 
 
