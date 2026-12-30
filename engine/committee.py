@@ -31,12 +31,12 @@ def places(p: dict, sector: str = "") -> dict[str, int]:
 
 
 def sure(p: dict) -> str:
-    return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else f"Found {'on' if p['found'].startswith('a web') else 'in'} {p['found']}" if p.get("found") else "Chosen by job title"
+    return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else ("Found on a web page" if p["found"].startswith("a web") else "Found in lemlist") if p.get("found") else "Chosen by job title"
 
 
-def seats(candidates: list[dict], first: dict | None, picks: list[dict], country: str = "", sector: str = "", kind: str = "") -> list[dict]:
-    """candidates: everyone we know there, with id and 'stop' (True: never write to this person). picks: Pat's rows of the table 'committee'.
-    -> the five roles in the order of the config, each with its people. An empty role says which title to look for."""
+def seats(candidates: list[dict], first: dict | None, picks: list[dict], country: str = "", sector: str = "", kind: str = "", others: list[str] = ()) -> list[dict]:
+    """candidates: everyone we know there, with id and 'stop' (True: never write to this person). picks: Pat's rows of the table 'committee'. others: who else could have the problem, the best first.
+    -> the five roles in the order of the config, each with its people. An empty role says which title to look for. more: others with the same kind of position, for companies with several of them."""
     left = {p["person"] for p in picks if p["state"] == "left"}
     known, seen = [], set()
     for c in candidates:
@@ -50,12 +50,18 @@ def seats(candidates: list[dict], first: dict | None, picks: list[dict], country
         have = {c["id"] for c in chosen}
         free = [c for c in known if c["id"] not in out_of_it | have]
         if role["id"] == "problem":
-            rules = [c for c in free if first and c["id"] == first["id"]]
+            rules = [c for c in free if first and c["id"] == first["id"]] + [c for i in others for c in free if c["id"] == i and not (first and i == first["id"])]
+            if not first:
+                rules = []
         else:
             rated = [(n, bool(c.get("stop")), bool(country and c.get("country") and c["country"] != country), not (c.get("linkedin") or c.get("email")), c["title"], c["id"], c) for c in free for n in [_place(role, c, sector)] if n is not None]
             rules = [r[-1] for r in sorted(rated, key=lambda r: r[:-1]) if not (role["id"] == "shapes" and problem and r[-1]["id"] == problem["id"])]
         there = (chosen + rules)[:max(role["max"], len(chosen))]
+        more = [c for c in (chosen + rules)[len(there):] if not c.get("stop") and (role["id"] == "shapes" or people.level(c["title"], c.get("level", "")))]      # the same kind of position, and not everybody whose job title holds the word
         if role["id"] == "problem" and there:
             problem = there[0]
-        out.append({"id": role["id"], "name": role["name"], "does": role["does"], "look_for": role.get("look_for_kind", {}).get(kind) or role["look_for"], "people": [{**p, "sure": sure(p)} for p in there], "said": len(chosen)})
+        out.append({"id": role["id"], "name": role["name"], "does": role["does"], "look_for": role.get("look_for_kind", {}).get(kind) or role["look_for"], "people": [{**p, "sure": sure(p)} for p in there], "said": len(chosen), "more": more})
+    sit = {p["id"] for s in out for p in s["people"]}
+    for s in out:
+        s["more"] = [{**p, "sure": sure(p)} for p in s["more"] if p["id"] not in sit]
     return sorted(out, key=lambda s: [r["id"] for r in ROLES].index(s["id"]))

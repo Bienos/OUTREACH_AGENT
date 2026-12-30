@@ -16,7 +16,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agents import finder, profiles, store
+from agents import faces, finder, logos, profiles, store
+from agents.readers import Web
 from engine import company, dashboard
 
 HERE = pathlib.Path(__file__).parent
@@ -46,9 +47,9 @@ def moment(text, zone=None) -> str:
     return f"{t.day} {t:%B} {t.year}, {t:%H:%M}" + (" UTC" if zone else "")
 
 
-def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
+def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = False) -> FastAPI:
     """where: a SQLite file or a Postgres address. today: a function, so that tests can choose the day.
-    online: part of the website. The menu leads back to its pages, times are in UTC, and the engine works out the list, not the page."""
+    online: part of the website. The menu leads back to its pages, times are in UTC, and the engine works out the list, not the page. fetch: opening a company brings the logo and the photos that nobody looked for yet."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])                              # a strange website can't reach this one through the browser
     app.mount("/static", StaticFiles(directory=HERE / "static"))
@@ -95,7 +96,32 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         """Only a button on our own page may change something."""
         return request.headers.get("sec-fetch-site", "same-origin") == "same-origin" and request.headers.get("origin", f"http://{request.headers.get('host')}") == f"http://{request.headers.get('host')}"
 
+    looking = threading.Lock()
+
+    def pictures(account_id: str, late: list[str]) -> bool:
+        """The logo and the photos that we never looked for, behind the page, one company at a time. -> False when nothing is on its way"""
+        with opened() as db:
+            site = logos.due(db, account_id) if fetch else ""
+        late = late if fetch and finder.door() and faces.CFG["on"] else []
+        if not (site or late) or not looking.acquire(blocking=False):
+            return False
+
+        def work():
+            try:
+                with opened() as db:
+                    if late:
+                        faces.now(db, late)
+                    if site:
+                        logos.keep(db, account_id, site, logos.find(Web(), site))
+            except Exception as e:
+                print("pictures failed:", type(e).__name__, str(e)[:200], flush=True)
+            finally:
+                looking.release()
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
     app.state.again, app.state.opened, app.state.old = again, opened, old
+    app.state.pictures = pictures
 
     @app.middleware("http")
     async def careful(request: Request, call):
@@ -161,8 +187,9 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             c = company.the_committee(db, account_id, q, today())
             seek = {**finder.can(db), "last": finder.last(db, account_id)} if c else None
+        coming = bool(c) and pictures(account_id, c["late"])
         here = f"/companies/{up.quote(account_id, safe='')}/committee"
-        return show("committee.html", c=c, q=q, here=here, seek=seek, to=lambda **change: address(here, q, **change), tab="committee") if c else show("missing.html", 404)
+        return show("committee.html", c=c, q=q, here=here, seek=seek, coming=coming, to=lambda **change: address(here, q, **change), tab="committee") if c else show("missing.html", 404)
 
     @app.post("/companies/{account_id}/committee")
     def choose(account_id: str, request: Request, person: str = Form(max_length=300), what: str = Form(max_length=10), role: str = Form("", max_length=20)):

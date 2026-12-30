@@ -398,7 +398,7 @@ def pulse(db) -> dict:
 def companies():
     """The company pages, on the same database as the other pages."""
     from web import app
-    pages = app.make(os.environ.get("DATABASE_URL", "") or os.environ.get("SIGNAL_DB", "data/signals.db"), online=True)
+    pages = app.make(os.environ.get("DATABASE_URL", "") or os.environ.get("SIGNAL_DB", "data/signals.db"), online=True, fetch=True)
     return lambda *ask: app.answer(pages, *ask)
 
 

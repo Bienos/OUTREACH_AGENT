@@ -178,16 +178,18 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
         line = {**line, "state": "Not now", "state_why": f"The same company stands in the list as “{d['twin'][i][1]}”. Only that line is written to."}
     best = next((s for s in good if line and s["id"] == line["signal_id"]), None)
     kind, country = score.kind(best)[0] if best else "", (best or {}).get("country") or account["country"] or ""
-    first = None
+    first, others = None, []
     if best:
         ask = (kind, country, account["people"], best["id"], account["sector"] or "", " ".join([best["short"], best["text"], best["offer"]]))
-        first = people.choose(may, *ask)[0] or people.choose([p for p in who if p["id"] not in gone], *ask)[0]             # nobody we may write to: show who it would be, marked as such
+        rated = people.ranked(may, *ask)
+        others = [p["id"] for p in rated if p["points"] >= people.CFG["min_points_first"]]
+        first = people.pick(rated)[0] or people.choose([p for p in who if p["id"] not in gone], *ask)[0]             # nobody we may write to: show who it would be, marked as such
     verdict = enrich.target(account, score.kind(best)[1] if best else 0, best["country"] if best else "")
     if best and best["fits"] == "Yes" and verdict[0] == "check":                                                      # as in outreach.build
         verdict = ("yes", verdict[1])
     state = line["state"] if line else "No good reason now" if good else "No signal yet"
     return {"account": account, "signals": signals, "good": good, "now": now, "everyone": who, "contacts": contacts, "line": line, "way": d["ways"].get((i, (line["person"] or {}).get("contact_id", "")), "") if line else "", "best": best, "kind": kind, "state": state, "same": d["same"].get(i), "state_why": line["state_why"] if line else CFG["no_line"][state],
-            "fits": verdict[0], "fits_why": verdict[1], "picks": picks, "seats": committee.seats(who, first, picks, country, account["sector"] or "", kind)}
+            "fits": verdict[0], "fits_why": verdict[1], "picks": picks, "seats": committee.seats(who, first, picks, country, account["sector"] or "", kind, others)}
 
 
 # ---- the list ----
@@ -456,7 +458,7 @@ def _open(db, account_id: str, today: dt.date) -> dict | None:
     if not a:
         return None
     w = {**work_out(a, d, today), "wrote": d["wrote"], "logo": logos(db, [account_id]).get(account_id, "")}
-    who = [*w["everyone"], *(p for s in w["seats"] for p in s["people"])]
+    who = [*w["everyone"], *(p for s in w["seats"] for p in [*s["people"], *s["more"]])]
     have = faces(db, sorted({profile(p) for p in who if not p["stop"]} - {""}))
     for p in who:
         p["face"] = "" if p["stop"] else have.get(profile(p), "")
@@ -543,27 +545,41 @@ def one(db, account_id: str, today: dt.date | None = None) -> dict | None:
 
 # ---- the buying committee ----
 
-SOMEONE = 25                                                                                                         # people per page under the tree
+SOMEONE = 25                                                                                                         # people per page under the roles
 
 
-def tree(seats: list[dict]) -> dict:
-    """The five roles as cards. One person with two roles is one card, at the first place in the tree. -> {top, middle, under, below}; below: the card that 'under' hangs on"""
+MORE = 12                                                                                                            # people behind "more in this role"
+
+
+def rows(seats: list[dict], known_: set) -> list[dict]:
+    """The five roles, one row each: who sits there, what else they do, and who else has such a position. late: we have not looked for the photo yet."""
+    roles = collections.defaultdict(list)
+    for s in seats:
+        for p in s["people"]:
+            roles[p["id"]].append(s["name"])
+    see = lambda p, s: {**_show(p), "also": [n for n in roles[p["id"]] if n != s["name"]], "late": bool(profile(p)) and not p["stop"] and profile(p) not in known_}
+    return [{**{k: s[k] for k in ("id", "name", "does", "look_for", "link")}, "people": [see(p, s) for p in s["people"]], "more": [_show(p) for p in s["more"][:MORE]], "even_more": max(0, len(s["more"]) - MORE)} for s in seats]
+
+
+def tree(rows_: list[dict]) -> dict:
+    """The same rows as a tree. One person with two roles is one card, at the first place. -> {top, middle, under, below}; below: the card that 'under' hangs on"""
     cards, at = {}, {}
-    for s in seats[:-1]:
-        p = _show(s["people"][0]) if s["people"] else None
+    for r in rows_[:-1]:
+        p = r["people"][0] if r["people"] else None
         if p and p["id"] in at:
-            cards[at[p["id"]]]["roles"].append(s)
+            cards[at[p["id"]]]["roles"].append(r)
         else:
-            cards[s["id"]] = {"id": s["id"], "roles": [s], "person": p}
+            cards[r["id"]] = {"id": r["id"], "roles": [r], "person": p}
             if p:
-                at[p["id"]] = s["id"]
-    under = [_show(p) for p in seats[-1]["people"]]
-    both = [p for p in under if p["id"] in at]
-    for p in both:
-        cards[at[p["id"]]]["roles"].append(seats[-1])
+                at[p["id"]] = r["id"]
+    last = rows_[-1]
+    under = [p for p in last["people"] if p["id"] not in at]
+    for p in last["people"]:
+        if p["id"] in at:
+            cards[at[p["id"]]]["roles"].append({**last, "more": [], "even_more": 0})
     middle = [c for i, c in cards.items() if i != "budget"]
     place = next((n for n, c in enumerate(middle) if any(r["id"] == "problem" for r in c["roles"])), None)
-    return {"top": cards["budget"], "middle": middle, "under": {"role": seats[-1], "people": [p for p in under if p not in both], "show": len(both) < len(under) or not under}, "below": "top" if place is None else str(place + 1)}
+    return {"top": cards["budget"], "middle": middle, "under": {"role": last, "people": under, "show": bool(under or last["more"]) or not last["people"]}, "below": "top" if place is None else str(place + 1)}
 
 
 def _person(w: dict, i: str, today: dt.date) -> dict | None:
@@ -641,7 +657,7 @@ def the_person(db, account_id: str, i: str, today: dt.date | None = None) -> dic
 
 
 def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
-    """q: person (whose panel is open), q and team (search below the tree), page"""
+    """q: person (whose panel is open), q and team (search below the roles), page"""
     today = today or dt.date.today()
     w = _open(db, account_id, today)
     if not w:
@@ -670,7 +686,10 @@ def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) ->
     role = {r["id"]: r["name"] for r in committee.ROLES}
     changes = [{"person": p["person"], "role": p["role"], "say": {"in": f"{who[p['person']]} is in “{role.get(p['role'], '')}”", "out": f"{who[p['person']]} is not in “{role.get(p['role'], '')}”", "left": f"{who[p['person']]} left the company"}[p["state"]]} for p in w["picks"] if p["person"] in who]
     seats = [{**s, "link": _find(s["look_for"], name)} for s in w["seats"]]
-    return {**_head(w), "first": (w["line"] and w["line"]["person"] or {}).get("contact_id", ""), "seats": [{"id": s["id"], "name": s["name"], "found": bool(s["people"])} for s in seats], "tree": tree(seats), "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
+    slugs = sorted({profile(p) for p in shown.values()} - {""})
+    asked = {r[0] for r in db.execute(f"select slug from faces where slug in ({', '.join('?' * len(slugs))})", slugs)} if slugs else set()
+    table = rows(seats, asked)
+    return {**_head(w), "late": sorted({p["profile"] for r in table for p in r["people"] if p["late"]}), "first": (w["line"] and w["line"]["person"] or {}).get("contact_id", ""), "seats": [{"id": s["id"], "name": s["name"], "found": bool(s["people"])} for s in seats], "rows": table, "tree": tree(table), "roles": [(r["id"], r["name"]) for r in committee.ROLES], "filled": sum(bool(s["people"]) for s in seats), "missing": missing, "changes": changes, "person": _person(w, q["person"], today) if q.get("person") else None,
             "rest": {"rows": found[(n - 1) * SOMEONE:n * SOMEONE], "found": len(found), "all": len(rest), "page": n, "pages": pages, "teams": teams.most_common()}}
 
 

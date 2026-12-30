@@ -208,10 +208,21 @@ class Example(unittest.TestCase):
         self.assertEqual((len(self.tab("E03")["missing"]), self.tab("E01")["missing"]), (5, []))
         self.assertIn("We must not write", " ".join(m["say"] for m in self.tab("E11")["missing"]))
 
+    def test_every_role_has_a_row_and_says_who_else_has_such_a_job(self):
+        r = {x["id"]: x for x in self.tab("E01")["rows"]}; self.assertEqual(list(r), ["budget", "problem", "suppliers", "security", "shapes"])
+        self.assertEqual((r["budget"]["people"][0]["name"], r["budget"]["people"][0]["also"], [p["name"] for p in r["budget"]["more"]]), ("Edda Fennimore", ["Has the problem"], ["Hugo Tarnhelm"]))
+        self.assertEqual([p["name"] for p in r["problem"]["more"]], ["Mira Oakwell"]); self.assertEqual(self.tab("E03")["rows"][0]["people"], [])
+        big = {x["id"]: x for x in self.tab("E02")["rows"]}["shapes"]; self.assertEqual((len(big["people"]), len(big["more"])), (3, company.MORE)); self.assertGreater(big["even_more"], 20)
+        seated = {p["id"] for x in r.values() for p in x["people"]}; self.assertFalse(seated & {p["id"] for x in r.values() for p in x["more"]})
+
     def test_the_tree_has_one_card_per_person(self):
         t = self.tab("E01")["tree"]
         self.assertEqual(([r["id"] for r in t["top"]["roles"]], [x["id"] for x in t["middle"]], t["below"]), (["budget", "problem"], ["suppliers", "security"], "top"))
         self.assertEqual(self.tab("E03")["tree"]["below"], "1")
+
+    def test_somebody_from_more_can_be_put_first(self):
+        who = self.tab("E01")["rows"][0]["more"][0]; self.assertTrue(self.choose("E01", who["id"], "budget", "in")); r = self.tab("E01")["rows"][0]
+        self.assertEqual((r["people"][0]["name"], r["more"][0]["name"] if r["more"] else ""), (who["name"], ""))
 
     # ---- the signal history ----
 

@@ -1,12 +1,15 @@
 import datetime as dt
+import threading
 import unittest
 from unittest import mock
 
 import requests
 
-from agents import faces, finder, profiles, store
+from agents import faces, finder, logos, profiles, store
 from agents.readers import Refused
 from engine import company, example
+
+from web import app
 
 from . import test_serve
 from .test_company import DAY, empty
@@ -88,6 +91,19 @@ class Photos(unittest.TestCase):
         with self.assertRaises(RuntimeError): door.search("people", {}, [])
 
 
+class OnOpening(unittest.TestCase):
+    """Somebody opens a company whose photos nobody has looked for."""
+    def setUp(self): self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY)
+    def late(self): return company.the_committee(self.d, "E01", {}, DAY)["late"]
+
+    def test_its_photos_come_at_once_and_only_once(self):
+        late = self.late(); self.assertGreater(len(late), 3); self.assertEqual(faces.now(self.d, late, People(), Server()), len(late)); self.assertEqual(self.late(), [])
+        self.assertEqual(self.d.execute("select count(*) from runs").fetchone()[0], 0); self.assertTrue(company.the_committee(self.d, "E01", {}, DAY)["rows"][0]["people"][0]["face"])
+
+    def test_a_no_is_a_no(self):
+        late = self.late(); api = People(); faces.now(self.d, late, api, Server(Refused("answered 403"))); self.assertEqual(faces.now(self.d, late, api, Server()), 0); self.assertEqual(len(api.asked), 1)
+
+
 class Shown(unittest.TestCase):
     ask = test_serve.Door.ask
 
@@ -99,6 +115,16 @@ class Shown(unittest.TestCase):
         self.site_bytes = JPG; code, headers = self.ask_raw(path); self.assertEqual((code, headers["Content-Type"], headers["Cache-Control"]), (200, "image/jpeg", "private, max-age=3600"))
         with d: d.execute("delete from faces")
         self.assertEqual(self.ask("GET", path, Cookie=self.ticket)[0], 404); self.assertNotIn("/photo?", self.ask("GET", "/companies/E01/committee", Cookie=self.ticket)[2]); d.close()
+
+    def test_opening_a_company_brings_what_is_missing_behind_the_page(self):
+        test_serve.Companies.setUp(self); got = threading.Event(); find = lambda web, site: (got.set(), ("none", "", b"", ""))[1]
+        for fetch in (False, True):
+            pages = app.make(self.file, online=True, fetch=fetch); self.site.companies = lambda *ask: app.answer(pages, *ask); got.clear()
+            with mock.patch.object(finder, "door", People), mock.patch.object(faces, "Web", Server), mock.patch.object(logos, "find", find):
+                page = self.ask("GET", "/companies/E01/committee", Cookie=self.ticket)[2]; self.assertEqual("data-late=" in page, fetch); self.assertEqual(got.wait(3 if fetch else .2), fetch)
+                for t in threading.enumerate():
+                    if fetch and t.name.endswith("(work)"): t.join(5)
+        self.assertIn('/photo?who=invented-example-1&amp;v=', self.ask("GET", "/companies/E01/committee", Cookie=self.ticket)[2])
 
     def ask_raw(self, path):
         import http.client

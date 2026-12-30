@@ -24,3 +24,16 @@ for (const f of document.querySelectorAll('form[data-wait]')) f.addEventListener
   const b = f.querySelector('button'); b.dataset.say = b.textContent; b.textContent = f.dataset.wait + '…'; b.setAttribute('aria-busy', 'true');
 });
 addEventListener('pageshow', e => { if (e.persisted) for (const f of document.querySelectorAll('form[data-on]')) { delete f.dataset.on; const b = f.querySelector('button'); b.textContent = b.dataset.say; b.removeAttribute('aria-busy'); } });
+// Photos that are looked for right now: each one takes its place when it is there
+for (const f of document.querySelectorAll('[data-late]')) for (const s of [6, 14]) setTimeout(() => {
+  if (f.querySelector('img')) return;
+  const i = new Image(56, 56); i.alt = ''; i.onload = () => { if (!f.querySelector('img')) f.replaceChildren(i); }; i.src = f.dataset.late + '&t=' + s;
+}, s * 1000);
+// Tree or list: the browser remembers which one, for every company
+const views = document.querySelector('.views');
+if (views) {
+  const show = v => { for (const b of views.children) { const on = b.dataset.view === v; b.setAttribute('aria-pressed', on); document.getElementById('view-' + b.dataset.view).hidden = !on; } };
+  views.hidden = false;
+  try { if (localStorage.getItem('committee') === 'list') show('list'); } catch {}
+  views.addEventListener('click', e => { const v = e.target.dataset.view; if (v) { show(v); try { localStorage.setItem('committee', v); } catch {} } });
+}
