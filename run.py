@@ -81,6 +81,7 @@ if __name__ == "__main__":
     if what in ("close", "once"):
         print("Closer  ", closer.run(db), flush=True)
         print("Missing ", closer.missing(db), flush=True)
+        print("Links   ", checker.stuck(db), "companies wait for their link", flush=True)
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if int(os.environ.get("WRITER_LIMIT") or 0) and os.environ.get("ANTHROPIC_API_KEY"):

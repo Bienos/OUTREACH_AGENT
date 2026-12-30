@@ -4,7 +4,7 @@ import unittest
 
 import requests
 
-from agents import checker, readers, searcher
+from agents import checker, closer, readers, searcher
 
 from .test_agents import DAY, FakeWeb, db, feed, go
 
@@ -57,6 +57,59 @@ class Checking(unittest.TestCase):
         self.assertFalse(see("Tide", "the tide turns")); self.assertTrue(see("Tide", "Today Tide said"))
         self.assertTrue(see("Northmoor Bank plc", "NORTHMOOR BANK said")); self.assertFalse(see("Northmoor Bank plc", "Northmoor said"))
         self.assertTrue(see("NMB (Northmoor Bank)", "at Northmoor Bank")); self.assertFalse(see("", "anything"))
+
+
+    def test_companies_that_wait_for_their_link_come_first(self):
+        d = db(); strong = self.add(d, "https://paper.example/1"); weak = self.add(d, "https://other.example/2", "A2", "2026-10-01")
+        d.execute("insert into outreach(account_id, state, score, line) values ('A2', 'One step missing', 1, ?)", ('{"state_why": "Open the link and check the fact.", "signal_id": "%d"}' % weak,))
+        self.assertEqual([r["id"] for r in checker.todo(d, DAY, 9)], [weak, strong]); self.assertEqual(checker.stuck(d), {"not opened yet": 1})
+        for state, note, again in (("said no", "", 0), ("gone", "", 0), ("not named", "", 1), ("not named", checker.LOOKED, 0), ("no answer", "", 1)):
+            d.execute("delete from checks"); d.executemany("insert into checks(signal_id, state, note, at) values (?,?,?, datetime('now', '-2000 minutes'))", [(weak, state, note), (strong, state, note)])
+            self.assertEqual([r["id"] for r in checker.todo(d, DAY, 9)], [weak] * again, state)              # only the one that a company waits for
+
+    def test_a_name_in_the_description_or_the_data_counts(self):
+        u = "https://jobs.example/1"; see = lambda page: checker.look(Web({u: page}), u, ["Northmoor Bank plc"])
+        self.assertEqual(see('<meta content="Jobs at Northmoor Bank" property="og:title"><p>Engineer</p>')[0], "named")
+        self.assertEqual(see('<script type="application/ld+json">{"hiringOrganization": {"name": "Northmoor Bank"}}</script>')[0], "named")
+        self.assertEqual(see('<script>var x = "Northmoor Bank"</script><meta name="keywords" content="Northmoor Bank">')[0], "not named")
+
+    def test_their_own_website_counts_only_with_the_fact(self):
+        u, fact = "https://careers.northmoor.example/1", "Five backend engineers for the payments platform"
+        see = lambda page, site="northmoor.example": checker.look(Web({u: page}), u, ["Northmoor Bank plc"], site, fact)[0]
+        self.assertEqual(see("<p>Backend engineers for our payments platform</p>"), "named")
+        self.assertEqual(see("<p>This job is closed. See other jobs.</p>"), "not named"); self.assertEqual(see("<p>Backend engineers for our payments platform</p>", "moor.example"), "not named"); self.assertEqual(see("<p>Backend engineers, payments platform</p>", ""), "not named")
+
+    def test_an_address_that_leads_somewhere_else_is_not_their_website(self):
+        class Moved(Web):
+            def get(self, url): data, r = super().get(url); r.url = "https://buyer.example/"; return data, r
+        u = "https://northmoor.example/1"
+        self.assertEqual(checker.look(Moved({u: "<p>Backend engineers payments platform</p>"}), u, ["Northmoor Bank"], "northmoor.example", "Backend engineers payments platform")[0], "not named")
+
+
+class Headlines(unittest.TestCase):
+    """A name in a headline can belong to another company."""
+    U = "https://paper.example/1"
+    def setUp(self):
+        self.d = db(); self.d.execute("update accounts set website = 'https://www.northmoor.example' where id = 'A1'")
+        self.i = self.d.execute("insert into signals(account_id, signal, title, link, published, source_id, sure, how) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20', 'news', 'likely', 'Name in the headline') returning id", (self.U,)).fetchone()[0]
+        self.d.execute("insert into people(id, account_id, first, last, title, country, linkedin) values ('C1', 'A1', 'Anna', 'Reed', 'Chief Technology Officer', 'United Kingdom', 'https://www.linkedin.com/in/c1')")
+        self.d.execute("insert into company_checks values ('A1', ?)", (DAY.isoformat(),)); closer.run(self.d, DAY)
+    def state(self): closer.run(self.d, DAY); return self.d.execute("select state from outreach").fetchone()[0]
+    def see(self, page): self.d.execute("delete from checks"); checker.run(self.d, web=Web({self.U: page}), today=DAY); return self.d.execute("select state, note from checks").fetchone()
+
+    def test_only_the_full_name_with_a_link_to_their_website_clears_it(self):
+        self.assertEqual(self.state(), "One step missing"); self.assertEqual(checker.stuck(self.d), {"not opened yet, found in a headline": 1})
+        for page in ("<p>Northmoor Bank buys</p>", '<p>Northmoor Bank buys</p><a href="https://other.example">x</a>', '<p>Northmoor buys</p><a href="https://northmoor.example">x</a>', '<p>Northmoor Bank</p><a href="https://notnorthmoor.example">x</a>', '<meta property="og:title" content="Northmoor Bank"><a href="https://northmoor.example">x</a>'):
+            self.assertEqual(self.see(page)["state"], "not named", page); self.assertEqual(self.state(), "One step missing")
+        self.assertEqual(self.see('<p>Northmoor Bank buys</p><a class="b" href="https://www.northmoor.example/news">x</a>')["state"], "named"); self.assertEqual(self.state(), "Ready")
+
+    def test_without_a_known_website_or_with_two_companies_a_person_decides(self):
+        good = '<p>Northmoor Bank</p><a href="https://northmoor.example">x</a>'
+        self.d.execute("update signals set how = 'Two companies in the headline, the first one taken', sure = 'check'"); self.assertIsNone(self.see(good)); self.assertEqual(checker.stuck(self.d), {"two companies in the headline": 1})
+        self.d.execute("update signals set how = 'Name in the headline'"); self.d.execute("update accounts set website = ''"); self.assertEqual(self.see(good)["state"], "not named")
+
+    def test_a_headline_nobody_waits_for_is_not_opened(self):
+        self.d.execute("delete from outreach"); self.assertEqual(checker.todo(self.d, DAY, 9), [])
 
 
 class Batches(unittest.TestCase):

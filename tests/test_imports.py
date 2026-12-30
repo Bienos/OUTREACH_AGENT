@@ -84,7 +84,7 @@ class Imports(unittest.TestCase):
         self.assertEqual(checker.run(d, web=web, today=DAY)["texts fetched"], 1)
         got = {r["id"]: r for r in d.execute("select id, body, published from signals")}
         self.assertEqual((got[a]["body"], got[a]["published"]), (long, "2026-12-20")); self.assertTrue(got[b]["body"].startswith("A long text"))
-        self.assertEqual(web.asked, ["https://paper.example/a"]); self.assertEqual({r[0]: r[1] for r in d.execute("select signal_id, state from checks")}, {a: "read", e: "said no"})
+        self.assertEqual(web.asked, ["https://paper.example/a"]); self.assertEqual({r[0]: r[1] for r in d.execute("select signal_id, state from texts")}, {a: "read", e: "said no"})
         self.assertEqual(checker.run(d, web=web, today=DAY), {"checker": "nothing left to check"})
 
 

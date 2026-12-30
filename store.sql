@@ -88,5 +88,7 @@ create table if not exists sending (kind text not null, value text not null, nam
 
 -- what new companies say about themselves in the texts we read, with the words that prove it. Written by engine/facts.py
 create table if not exists facts (account_id text not null references accounts(id), field text not null, value text not null, words text not null default '', link text not null default '', at text not null default current_timestamp, primary key (account_id, field));
+-- which pages the Checker opened to fetch the text of a new signal. Apart from 'checks', which says if the page proves the company
+create table if not exists texts (signal_id integer primary key references signals(id), state text not null, note text not null default '', tries integer not null default 1, at text not null default current_timestamp);
 -- small things Pat writes once on the website, such as the footer of the emails
 create table if not exists settings (name text primary key, value text not null default '', at text not null default current_timestamp);
