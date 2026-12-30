@@ -396,6 +396,15 @@ class Answering(Base):
                            "Please register on our supplier portal first": "way in", "I'm not the right person, please contact Bo": "colleague", "We already have preferred suppliers for this": "covered", "Not now, maybe next year when budgets open": "later", "Thanks but we are not interested": "no", "What exactly do you offer to banks?": "question", "Mamy już dostawców w tym obszarze": "covered"}.items():
             self.assertEqual(talks.sort(text), kind, text)
 
+    def test_the_signature_does_not_count_and_a_thank_you_is_not_the_end(self):
+        no = "Hi Pat,\n\nThank you for reaching out. At the moment we are not looking to progress any discussions in this area.\n\n"
+        for bye in ("Many thanks\nKim", "Many thanks Kim", "Thanks,", "Best, Kim Vale", "Kind regards"):
+            text = f"{no}{bye}\n\nKim Vale\nSourcing Manager\nFor more information visit our page. Any questions?"
+            self.assertEqual(talks.sort(talks.body(text), True), "later", bye); self.assertEqual(talks.gist(text), "At the moment we are not looking to progress any discussions in this area.")
+        for line in ("Thanks for your mail.", "Thanks, not interested", "Thanks but no", "Best would be Tuesday"): self.assertFalse(talks.goodbye(line), line)
+        self.assertEqual(talks.sort(talks.body("Hi Pat,\nThanks for your mail.\nWe are not interested."), True), "no")
+        self.assertEqual((talks.gist("not interested thanks"), talks.gist("Hi,")), ("not interested thanks", "Hi,"))
+
     def test_a_few_words_are_not_an_answer(self):
         for t in ("Hi,", "", "Hello Pat,", "No thanks"): self.assertEqual(talks.sort(t), "read", t)
         self.assertEqual(talks.sort("No thanks", True), "no")
@@ -454,6 +463,14 @@ class Conversation(Base):
     def test_what_pat_chose_stays_and_a_conversation_that_cannot_be_read_stops_nothing(self):
         self.assertEqual(self.go(RuntimeError("answered 500"))["conversations not read"], 1); self.assertEqual(self.reply()["kind"], "read")
         desk.act(self.d, {"do": "reply", "id": "a1", "kind": "later"}, DAY); self.go([mail("a1", "emailsReplied", "Please remove me")]); self.assertEqual(self.reply()["kind"], "later")
+
+    def test_an_open_answer_is_sorted_again_when_the_rules_got_better(self):
+        text = "At the moment we are not looking into this."
+        for chosen, state in ((False, "Resting"), (True, "Talking")):                  # what Pat chose for the company stays
+            self.d.execute("delete from replies"); self.d.execute("delete from talks"); self.go([mail("a1", "emailsReplied", text)])
+            self.d.execute("update replies set kind = 'question'"); self.d.execute("update talks set state = 'Talking', by_who = ?", ("Pat" if chosen else "rules",))
+            self.go([mail("a1", "emailsReplied", text)]); self.assertEqual((self.reply()["kind"], self.d.execute("select state from talks").fetchone()[0]), ("later", state))
+        self.d.execute("update replies set kind = 'question', state = 'done'"); self.go([mail("a1", "emailsReplied", text)]); self.assertEqual(self.reply()["kind"], "question")
 
     def test_an_older_answer_does_not_undo_a_later_one(self):
         old, new = mail("a1", "emailsReplied", "What exactly do you offer to banks?", "2026-11-20T09:00:00.000Z"), mail("a2", "emailsReplied", "Not interested, thanks.", "2026-12-28T09:00:00.000Z")
