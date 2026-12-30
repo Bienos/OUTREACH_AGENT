@@ -9,10 +9,12 @@
 .river li a{display:block;padding:8px 6px;color:var(--text);text-decoration:none;font-size:14px;line-height:1.35}.river .num{display:block;font-size:26px;line-height:1.1}.river li b{display:block;color:var(--navy);font-size:16px}.river li a:hover b{text-decoration:underline}main>section:first-of-type{background-image:none!important}.river .zero .num{color:#77799a}.river small{font-size:13px}.scale{margin-top:14px;font-size:14px;max-width:none;text-align:center}
 @media(prefers-reduced-motion:no-preference){.river .lines{animation:pour 1.3s cubic-bezier(.3,.7,.2,1) both}@keyframes pour{from{clip-path:inset(-20px 100% -20px -9px)}to{clip-path:inset(-20px -20px -20px -9px)}}}
 @media(max-width:700px){.scale{text-align:left}.river{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 16px;margin-top:22px}.river ol{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:64px;margin:0;text-align:left}.river li a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;align-content:center;height:100%;padding:0}.river small{display:none}@keyframes pour{from{clip-path:inset(0 -20px 100% -20px)}to{clip-path:inset(0 -20px -20px -20px)}}}
+.now{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}.now .card>p{font-size:15px;margin-top:6px}.now .bars{margin-top:12px}.now #links{margin-top:14px}
+.facts2{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:12px 0 0;font-size:15px}.facts2>*{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.facts2 dt a{color:var(--navy)}.facts2 dd{text-align:right;color:var(--navy);font-weight:700}.facts2 dd small{font-weight:400;color:var(--text);font-size:14px}
 .agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 0;padding:0;list-style:none}.agents li{padding:14px 16px;background:var(--white);font-size:14px;line-height:1.4;box-shadow:0 0 0 1px var(--edge)}.agents .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.agents b{color:var(--navy);font-size:16px}.agents em{display:block;font-style:normal;color:var(--navy)}
 .hours{display:flex;align-items:end;gap:1px;height:26px;margin:8px 0 6px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--p3)}
 .news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 0;padding:0;list-style:none}.news li{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p2)}.news .why2{display:flex;gap:12px;align-items:center;margin-bottom:4px}.news small{font-size:14px;display:block}.news .when{margin-top:auto;padding-top:8px}
-@media(max-width:1000px){.todo{grid-template-columns:repeat(2,minmax(0,1fr))}.todo>li::after{display:none}.todo>li{border-top:1px solid var(--line)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.now{grid-template-columns:minmax(0,1fr)}.todo{grid-template-columns:repeat(2,minmax(0,1fr))}.todo>li::after{display:none}.todo>li{border-top:1px solid var(--line)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.todo{grid-template-columns:minmax(0,1fr)}.todo>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px}.todo>li+li{border-left:0}.todo .num{grid-area:1/2;justify-self:end;margin:0;font-size:32px}.todo .num+b{grid-area:2/1;margin:0}.todo .mini{grid-area:2/2;margin:0}.todo p{display:none}}
 @media(max-width:560px){.todo,.agents,.news{grid-template-columns:minmax(0,1fr)}.todo>li+li{border-left:0}}
 </style>
@@ -20,6 +22,15 @@
   <h2>Where things stand</h2>
   <p>The dark step is the one to look at now.</p>
   <ol class="todo" id="todo"></ol>
+</div></section>
+<section><div class="in">
+  <h2>Everything right now</h2>
+  <p id="now-lead"></p>
+  <div class="now">
+    <div class="card"><h3>Every company with a signal</h3><p>Where each one stands. Press a line to see them.</p><ul class="bars" id="stages"></ul></div>
+    <div class="card"><h3>What the others still miss</h3><p id="lack-lead"></p><ul class="bars" id="lack"></ul><p id="links"></p></div>
+    <div class="card"><h3>Your outreach in lemlist</h3><p id="out-lead"></p><dl class="facts2" id="out"></dl></div>
+  </div>
 </div></section>
 <section><div class="in">
   <h2>Just found</h2>
@@ -54,13 +65,13 @@ const TODO = {
   find: [N.find, 'new and fit us', `Found since yesterday. ${fmt(D.total.all)} signals in all: ${fmt(D.total.all - D.from_engine)} from your sheet, ${fmt(D.from_engine)} found by the engine.`, '/signals', 'Look at them'],
   choose: N.auto ? [C.ready, 'companies ready', `Each has a fresh reason, the right person and a way to reach them. The engine approves the best ones by itself, ${fmt(C.approved)} so far. Say no if you don’t want one.`, '/outreach', 'Look at them'] : [N.choose, 'open for your choice', `${fmt(C.ready)} companies are ready, with a reason and a person. ${fmt(C.approved)} are approved.`, '/outreach', 'Choose'],
   write: [N.write, 'texts to read', `Only the ones that a check marked. ${fmt(D.waits)} are finished for email, ${fmt(D.by_hand)} wait for a LinkedIn step.`, N.write ? '/messages?state=To+read' : '/messages', N.write ? 'Read' : 'Open'],
-  send: [N.send, 'in the campaign boxes', `One click from lemlist. ${fmt(C.sent)} companies were written to so far.`, '/sequences', 'Open the boxes'],
-  talk: [N.talk, 'open answers', `${many(N.due, 'date is', 'dates are')} due. ${fmt(C.answered)} companies answered so far, ${many(C.held, 'meeting', 'meetings')} held.`, '/conversations', 'Open']};
+  send: [N.send, 'in the campaign boxes', `One click from lemlist. ${fmt(C.sent)} people were written to so far, in ${many(C.running, 'running campaign', 'running campaigns')} and before.`, '/sequences', 'Open the boxes'],
+  talk: [N.talk, 'open answers', `${many(N.due, 'date is', 'dates are')} due. ${many(C.answered, 'person', 'people')} answered so far, ${many(C.held, 'meeting', 'meetings')} held.`, '/conversations', 'Open']};
 $('todo').append(...S.map((s, i) => { const [n, what, more, go, press] = TODO[s.id]; return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('b', {}, what), el('p', {}, more), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
 // everything the engine read runs together into a meeting. One bundle of lines, and it carries the numbers
-const F = [[D.items, 'Items read', '/searches', 'News, adverts, tenders'], [D.total.all, 'Signals', '/signals', 'A reason to talk'], [D.total.companies, 'Companies', '/companies', 'With a signal'], [C.ready, 'Ready now', '/outreach?state=Ready', 'Reason, person, no block'], [C.sent, 'Written to', '/messages?state=Sent', 'In lemlist or by hand'], [C.answered, 'Answered', '/conversations', 'Not out of office'], [C.meeting, 'Meetings', '/results', 'Planned or held']];
+const F = [[D.items, 'Items read', '/searches', 'News, adverts, tenders'], [D.total.all, 'Signals', '/signals', 'A reason to talk'], [D.total.companies, 'Companies', '/companies', 'With a signal'], [C.ready, 'Ready now', '/outreach?state=Ready', 'Companies to write to next'], [C.sent, 'Written to', '/campaigns', 'People, in all campaigns'], [C.answered, 'Answered', '/conversations', 'People, not out of office'], [C.meeting, 'Meetings', '/results', 'Planned or held']];
 const river = el('div', {class: 'river'}, el('div'), el('ol', {}, ...F.map(([n, name, go, small]) => el('li', n ? {} : {class: 'zero'}, el('a', {href: go}, el('span', {class: 'num'}, fmt(n)), el('b', {}, name), el('small', {}, small))))));
-$('head').append(river, el('p', {class: 'scale'}, 'Since the start. The lines keep small numbers visible, so their width is not to scale. Read the numbers.'));
+$('head').append(river, el('p', {class: 'scale'}, 'Since the start. Ready now counts companies, Written to and Answered count people. The lines keep small numbers visible, so their width is not to scale. Read the numbers.'));
 const draw = () => {
   const box = river.firstElementChild, down = matchMedia('(max-width:700px)').matches, len = down ? 64 * F.length : river.clientWidth, wide = down ? 104 : 210, NS = 'http://www.w3.org/2000/svg', most = Math.log10(Math.max(10, ...F.map(f => f[0])) + 1);
   const make = (tag, a, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; }, xy = (a, b) => down ? `${b.toFixed(1)} ${a.toFixed(1)}` : `${a.toFixed(1)} ${b.toFixed(1)}`;
@@ -78,6 +89,15 @@ const draw = () => {
 draw(); let last = innerWidth; addEventListener('resize', () => { if (innerWidth !== last) { last = innerWidth; draw(); } });
 columns('days', D.days.map(d => ({day: d.day, parts: [[d.all - d.fits, 'p1', 'other'], [d.fits, 'p4', 'fits']]})));
 $('week').textContent = D.week ? `${fmt(D.week)} signals in seven days. Choose one to see them.` : 'Nothing in the last seven days.';
+// everything we have, from the same numbers as the other pages
+const B = D.base, share = (a, b) => b ? `${(100 * a / b).toFixed(1)}%` : '', line2 = (n, name, top, href) => el('li', {}, el('a', {class: 'bar1', href}, el('span', {}, name), el('i', {style: `--w:${100 * n / Math.max(1, top)}%`}), el('b', {}, fmt(n)))), T = D.stages.filter(s => s.n), tallest = Math.max(1, ...T.map(s => s.n));
+$('now-lead').textContent = `${fmt(B.accounts)} companies and ${fmt(B.contacts)} people are in the database, ${fmt(B.mails)} of them with a checked email address. The engine looks at all ${fmt(B.checked)} companies with a usable signal again in every hourly run, and moves each one that is complete to Ready.`;
+$('stages').append(...T.map(s => line2(s.n, s.name, tallest, '/signals?stage=' + s.id)));
+$('lack-lead').textContent = D.lack.length ? 'The first thing that is open at the companies with one step missing.' : 'Nothing is missing anywhere.';
+$('lack').append(...D.lack.map(([say, n]) => line2(n, say, D.lack[0][1], '/outreach?state=One+step+missing')));
+$('links').textContent = B.opened + B.waiting ? `Links from your sheet: ${fmt(B.opened)} opened, ${B.waiting ? `${fmt(B.waiting)} still to open` : 'none left to open'}.` : '';
+$('out-lead').textContent = `${many(C.running, 'campaign runs', 'campaigns run')} now. The numbers come from lemlist every few hours.`;
+$('out').append(...[['People written to', C.sent, '', '/campaigns'], ['Messages sent', C.messages, ''], ['Wait for their first message', C.next, 'in running campaigns'], ['Answered', C.answered, share(C.answered, C.sent), '/conversations'], ['Answers still open', C.open, '', '/conversations'], ['Did not arrive', C.bounced, share(C.bounced, C.sent)], ['Asked us to stop', C.stopped, share(C.stopped, C.sent)], ['Meetings', C.meeting, '', '/results']].flatMap(([name, n, more, href]) => [el('dt', {}, href ? el('a', {href}, name) : name), el('dd', {}, fmt(n), more ? el('small', {}, ` ${more}`) : '')]));
 const most = Math.max(1, ...D.groups.map(g => g.n));
 $('kinds').append(...D.groups.map(g => el('li', {}, el('a', {class: 'bar1', href: `/signals?group=${g.id}&sort=new`}, el('span', {}, g.name), el('i', {style: `--w:${100 * g.n / most}%`}), el('b', {}, fmt(g.n))))));
 $('fresh').append(...D.fresh.map(s => el('li', {}, el('div', {class: 'why2'}, icon(s.group), el('small', {}, el('b', {style: 'color:var(--navy);display:block;font-size:15px'}, s.signal), s.date ? ago(s.date) : 'No date')), el('h3', {}, el('a', {href: '/companies/' + encodeURIComponent(s.account_id), style: 'text-decoration:none'}, s.company)), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : 'size not known'].filter(Boolean).join(', ')), el('div', {class: 'clip', title: s.title}, link(s.link, s.title)), el('small', {class: 'when'}, `${s.by === 'search' ? 'AI web search, added' : 'Added'} ${stamp(s.saved)}`), chip(tone[s.fits], FITS[s.fits]))));

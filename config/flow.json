@@ -34,7 +34,7 @@
   },
   "stages": [
     {"id": "talk", "name": "Answered", "say": "Somebody there wrote back.", "to": "/conversations"},
-    {"id": "sent", "name": "Written to", "say": "They are in a campaign, or got a message by hand.", "to": "/campaigns"},
+    {"id": "sent", "name": "In a campaign", "say": "They are in a campaign, or got a message by hand.", "to": "/campaigns"},
     {"id": "texts", "name": "Texts written", "say": "Approved. The texts are written or wait for your click.", "to": "/messages"},
     {"id": "ready", "name": "Ready", "say": "A fresh reason, the right person and a way to reach them. The texts come next.", "to": "/outreach?state=Ready"},
     {"id": "missing", "name": "One step missing", "say": "A good company, but one thing is still open. The engine keeps looking.", "to": "/outreach?state=One+step+missing"},

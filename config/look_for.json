@@ -162,7 +162,7 @@
   "batch": {"minute": 10, "sources": 400, "quiet_hours": 72},
   "about_checker": "How many links from the sheet are opened in one run, and at most how many on one site.",
   "about_fact": "A page on the company's own website counts only when the fact is there too: at least fact_words of its longer words, and at least this share of them. common_words say nothing about a fact.",
-  "checker": {"per_run": 150, "per_site": 15, "stories": 60, "thin": 300, "story": 4000, "fact_words": 3, "fact_share": 0.5, "common_words": ["about", "after", "company", "group", "their", "there", "these", "which", "where", "while", "would", "other", "people", "business", "services", "looking", "looks", "wants", "plans"]},
+  "checker": {"per_run": 500, "per_site": 15, "stories": 60, "thin": 300, "story": 4000, "fact_words": 3, "fact_share": 0.5, "common_words": ["about", "after", "company", "group", "their", "there", "these", "which", "where", "while", "would", "other", "people", "business", "services", "looking", "looks", "wants", "plans"]},
   "per_run": {
     "news.google.com": 30,
     "workable": 40

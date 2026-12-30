@@ -529,6 +529,16 @@ class Conversation(Base):
         self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "Resting")                                              # a tick changes nothing for the company
         tick(ids="a1", undo="1"); self.assertEqual(see()["a1"], ("open", "")); self.assertTrue(tick(ids="nobody")[0]); self.assertTrue(tick()[0])
 
+    def test_the_start_page_counts_everybody_in_lemlist_and_not_only_the_texts_from_here(self):
+        sent, e = lambda *w: json.dumps([{"_id": f"e{n}", "what": x, "way": "", "at": "2026-12-20", "step": 1, "subject": "", "words": ""} for n, x in enumerate(w)]), "insert into campaign_people(campaign_id, lead_id, email, linkedin, events) values (?,?,?,?,?)"
+        self.go([mail("a1", "emailsReplied", "Not interested, thanks.")])                    # the same person as 1 and 2
+        self.d.execute("insert into campaigns(id, name, status) values ('x', 'One', 'running'), ('y', 'Two', 'paused')")
+        self.d.executemany(e, [("x", "1", "C1@northmoor.example", "", sent("sent", "sent", "answered")), ("y", "2", "c1@northmoor.example", "https://www.linkedin.com/in/c1", sent("sent")), ("x", "3", "", "https://www.linkedin.com/in/c3/", sent("sent", "bounced")), ("x", "4", "c4@a.example", "", "[]"), ("y", "5", "c5@a.example", "", "[]")])
+        self.d.execute("insert into replies(id, email, at, kind, state) values ('a2', 'gone@b.example', '2026-12-28', 'no', 'done'), ('a3', 'away@b.example', '2026-12-28', 'away', 'open')")      # one is in no campaign any more, one is out of office
+        d = dashboard.collect(self.d, DAY, {}); v = dashboard.view("overview", d, {}); c = v["chain"]
+        self.assertEqual({k: c[k] for k in ("sent", "answered", "messages", "bounced", "running", "next", "open")}, {"sent": 3, "answered": 2, "messages": 4, "bounced": 1, "running": 1, "next": 1, "open": 2})
+        self.assertEqual(sum(s["n"] for s in v["stages"]), len({r["account_id"] for r in d["rows"]})); self.assertEqual(v["base"]["checked"], len(d["lines"])); self.assertIn("Everything right now", dashboard.page("/", d))
+
     def test_the_list_of_answers_says_who_it_is_and_what_comes_next(self):
         self.go([mail("a1", "emailsReplied", "Not interested, thanks.")])
         self.d.execute("insert into campaigns(id, name) values ('x', 'One')"); self.d.execute("insert into campaign_people(campaign_id, lead_id, email, title, company) values ('x', 'l', 'C1@northmoor.example', 'Head of Payments', 'Northmoor')")
