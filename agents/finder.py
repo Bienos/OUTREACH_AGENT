@@ -1,4 +1,4 @@
-"""Agent helper, the Finder. It works only when Pat presses Find people on the page of a company, and looks for the five roles of the buying committee.
+"""Agent helper, the Finder. It looks for the five roles of the buying committee when Pat presses Find people on the page of a company, and by itself for companies where nobody is known (auto).
 'people' asks lemlist's people database. That search is free, changes nothing in lemlist and opens no LinkedIn page. Someone counts only when their first job now is at exactly this company. When two companies could be meant, Pat chooses.
 'web' is for roles that are still empty and costs a few cents: Claude searches the open web and says where to look, and the engine opens the page itself. A person counts only when the page holds the company, the name and the job title.
 It finds no email addresses. Who asked us to stop is not saved again."""
@@ -12,13 +12,13 @@ import requests
 from engine import committee, company, lookup, people
 from engine.text import domain, key, names, slug
 
-from . import checker, guard, scout, store
+from . import checker, guard, profiles, scout, store
 from .readers import Web
 
 CFG = json.loads((store.ROOT / "config" / "find_people.json").read_text())
 AI = CFG["ai"]
 LEMLIST, PAGE = "lemlist’s people database", "a web page"
-WHO = ["lead_id", "full_name", "country", "headline", "summary", "lead_linkedin_url", "linkedin_short", "experiences"]
+WHO = ["lead_id", "full_name", "country", "headline", "summary", "lead_linkedin_url", "linkedin_short", "location", "skills", "experiences", "experiences.description"]
 FIRM = ["company_id", "company_name", "company_domain", "company_website_url", "company_linkedin_url", "company_headquarters_country", "company_size", "company_employee_count", "company_industry"]
 S = {"type": "string"}
 FORM = scout.form(people={"type": "array", "items": scout.form(name=S, job_title=S, link=S, exact_words=S)})
@@ -39,6 +39,12 @@ class Door(guard.Api):
         if r.status_code != 200:
             raise RuntimeError(f"lemlist answered {r.status_code}")
         return r.json()
+
+
+def door(env=os.environ) -> Door | None:
+    """None without a key"""
+    secret = env.get("LEMLIST_API_KEY", "").strip()
+    return Door(guard.LEMLIST, auth=("", secret)) if secret else None
 
 
 class Counted:
@@ -106,7 +112,7 @@ def person(p: dict, e: dict) -> dict:
     first, last = lookup.split(p.get("full_name") or "")
     link = company.web(p.get("lead_linkedin_url") or "")
     return {"first": first, "last": last, "title": e["title"].strip(), "country": p.get("country") or "", "linkedin": link, "since": e.get("date_from") or "", "source": LEMLIST, "link": link, "words": "",
-            "headline": (p.get("headline") or "").strip()[:200], "about": (p.get("summary") or "").strip()[:CFG["summary"]]}
+            "headline": (p.get("headline") or "").strip()[:200], "about": (p.get("summary") or "").strip()[:CFG["summary"]], "row": p}
 
 
 def fits(p: dict, w: dict) -> dict[str, tuple]:
@@ -246,8 +252,8 @@ def undo(db, account_id: str, now: dt.datetime | None = None) -> bool:
     return True
 
 
-def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.ask, web=None, env=os.environ, now: dt.datetime | None = None) -> bool:
-    """One click. What came out stands in 'lookups', where the page reads it. -> False when there is no such company or button"""
+def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.ask, web=None, env=os.environ, now: dt.datetime | None = None, by_itself: bool = False) -> bool:
+    """One click, or one company of the hourly run. What came out stands in 'lookups', where the page reads it. -> False when there is no such company or button"""
     now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     today, ok, w = now.date(), can(db, env, now.date()), company.wanted(db, account_id, now.date())
     if what == "wrong":
@@ -260,8 +266,8 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
     if not mine:
         return True
     asked = sum(json.loads(r[0]).get("searches", 0) for r in db.execute("select numbers from lookups where what = 'people' and at >= ?", (today.isoformat(),)))
-    secret = env.get("LEMLIST_API_KEY", "").strip()
-    api = Counted(api or Door(guard.LEMLIST, auth=("", secret))) if api or secret else None
+    api = api or door(env)
+    api = Counted(api) if api else None
     bill, state, note, firm = scout.Bill(), "failed", {}, _firm(db, account_id, chosen)
     try:
         if api and asked >= CFG["searches_per_day"]:
@@ -275,6 +281,10 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
             if firm or what == "web":
                 found = best(ask_lemlist(w, firm, api), w) if what == "people" else [p for p in ask_web(w, firm, api, ask, web or Web(), today, env.get("ANTHROPIC_API_KEY", "").strip(), bill) if fits(p, w)]
                 new, got = save(db, w, found)
+                here = {r[0] for r in db.execute("select id from people where account_id = ? and id like 'found:%'", (w["home"],))}
+                for p in found:                                                            # the page of each person is complete at once
+                    if p.get("row") and f"found:{slug(p['linkedin'])}" in here:
+                        profiles.save(db, slug(p["linkedin"]), p["row"])
                 if new or got:
                     for i in dict.fromkeys((account_id, w["home"])):
                         company.refresh(db, i, today)
@@ -286,7 +296,46 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
         who = "The AI" if what == "web" else "lemlist"
         state, note = "failed", {"why": f"{who} has no more searches for today. Try again tomorrow." if "429" in code else f"{who} did not answer. Try again in a minute."}
     finally:
-        numbers = {"searches": api.n if api else 0, **({"model": scout.MODEL, "usd": round(bill.usd, 4), "found": note.get("new", 0), "input_tokens": bill.n["input_tokens"], "output_tokens": bill.n["output_tokens"], "asked": 1} if what == "web" else {})}
+        numbers = {"searches": api.n if api else 0, **({"auto": 1} if by_itself else {}), **({"model": scout.MODEL, "usd": round(bill.usd, 4), "found": note.get("new", 0), "input_tokens": bill.n["input_tokens"], "output_tokens": bill.n["output_tokens"], "asked": 1} if what == "web" else {})}
         with db:
             db.execute("update lookups set state = ?, company_id = ?, note = ?, numbers = ? where id = ?", (state, firm["id"] if firm else "", json.dumps({**note, **({"firm": firm} if firm else {})}, ensure_ascii=False), json.dumps(numbers), mine[0]))
     return True
+
+
+# ---- the same by itself, in the hourly run ----
+
+def alone(db, now: dt.datetime) -> list[str]:
+    """Companies that wait for a person, the highest score first. A search that found nobody rests for a while, one that did not work is tried again, and what Pat has to say waits for him."""
+    old, seen = (now - dt.timedelta(days=CFG["auto"]["again_days"])).strftime("%Y-%m-%d %H:%M:%S"), {}
+    for r in db.execute("select account_id, state, at from lookups order by id"):
+        seen[r["account_id"]] = r["state"], str(r["at"])[:19]
+    due = lambda i: i not in seen or seen[i][0] in ("failed", "busy") or (seen[i][0] in ("done", "no company") and seen[i][1] < old)
+    return [r[0] for r in db.execute("select account_id, line from outreach where state = 'One step missing' and person = '' order by score desc, account_id").fetchall() if "Find the person" in json.loads(r[1])["steps"] and due(r[0])]
+
+
+def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: int | None = None) -> dict:
+    """Only the free search. It leaves searches of the day for the button, and stops when lemlist does not answer."""
+    now, most = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), CFG["auto"]["per_run"] if limit is None else limit
+    if most < 1 or not CFG["on"]:
+        return {"finder": "off"}
+    if not api and not can(db, env, now.date())["people"]:
+        return {"finder": "no key for lemlist"}
+    n, ones = collections.Counter(), alone(db, now)
+    if not ones:
+        return {"finder": "nobody waits for a person"}
+    today = lambda: sum(json.loads(r[0]).get("searches", 0) for r in db.execute("select numbers from lookups where at >= ? and numbers like '%\"auto\": 1%'", (now.date().isoformat(),)))
+    run_id = store.start(db, "finder")
+    for i in ones[:most]:
+        if today() >= CFG["auto"]["searches_per_day"]:
+            n["the searches for today are used"] = 1
+            break
+        run(db, i, "people", api=api, env=env, now=now, by_itself=True)
+        l = last(db, i)
+        n["companies"] += 1
+        n["people found"] += l["note"].get("new", 0)
+        n[{"done": "with somebody new" if l["note"].get("new") else "nobody fits", "choose": "Pat has to say which company", "no company": "not in lemlist"}.get(l["state"], "did not work")] += 1
+        if l["state"] == "failed":
+            break
+    n["still waiting"] = len(alone(db, now))
+    store.finish(db, run_id, dict(n))
+    return dict(n)

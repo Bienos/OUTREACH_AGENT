@@ -11,7 +11,7 @@
   {% for f in c.facts if f.name != "Website" %}<div><dt>{{ "Size" if f.name == "People" else f.name }}</dt><dd><b>{% if f.value %}{{ f.value|number ~ " people" if f.name == "People" else f.value }}{% else %}Not known yet{% endif %}</b>{% if f.value %}<span class="meta">{{ f.source }}</span>{% endif %}</dd></div>{% endfor %}
   <div><dt>Website</dt><dd><b>{% if c.website %}{{ out(c.website, c.website|replace("https://", "")) }}{% else %}Not known yet{% endif %}</b></dd></div>
   <div><dt>Fits us</dt><dd><b>{{ "Yes" if c.fits == "yes" else fits_words[c.fits] }}</b><span class="meta">{{ c.fits_why }}</span></dd></div>
-  <div><dt>People we know there</dt><dd><b><a href="/companies/{{ c.id|urlencode }}/committee">{{ c.know|number }}</a></b><span class="meta">{{ c.mails|number }} with a checked email{% if c.same %}. Found in your lead database: {{ c.same[0]|lower }}{{ c.same[1:] }}{% endif %}</span></dd></div>
+  <div><dt>People we know there</dt><dd><b><a href="/companies/{{ c.id|urlencode }}/committee">{{ c.know|number }}</a></b><span class="meta">{{ c.mails|number }} with a checked email{% if c.same %}. Found in your lead database: {{ c.same[0]|lower }}{{ c.same[1:] }}{% endif %}. <a href="/companies/{{ c.id|urlencode }}/committee#seek">Find more people</a></span></dd></div>
   </dl>
 </section>
 

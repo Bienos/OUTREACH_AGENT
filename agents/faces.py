@@ -1,48 +1,28 @@
-"""Agent helper, the photos of the people in the buying committees. Pat asked for them on 30 December 2026. It asks lemlist's people database for the link to the photo, by the LinkedIn profile that we already have, and keeps a small copy in the table 'faces'.
+"""Agent helper, the photos and profiles of the people in the buying committees. Pat asked for them on 30 December 2026. It asks lemlist's people database for the link to the photo, by the LinkedIn profile that we already have, and keeps a small copy in the table 'faces'.
 It never opens LinkedIn pages. A photo counts only when lemlist answers with exactly the profile we asked for. A photo is personal data: only people who sit in a committee now have one, nobody who may not be written to,
 and what is not needed any more is deleted in each run. The search changes nothing in lemlist and costs no credits. Needs LEMLIST_API_KEY."""
 import base64
 import collections
 import datetime as dt
 import json
-import os
 import urllib.parse as up
 
 import requests
 
 from engine import company
+from engine.text import slug
 
-from . import guard, picture, store
+from . import finder, picture, profiles, store
 from .readers import Refused, Web
 
 CFG = json.loads((store.ROOT / "config" / "faces.json").read_text())
-FIELDS = ["linkedin_short", "canonical_shorthand_name", "shorthand_name_list", "lead_logo_url"]
 
 
-class Door(guard.Api):
-    def search(self, slugs: list[str]) -> list[dict]:
-        """One free search in the people database. It has to be a POST, but nothing is saved or changed there."""
-        r = self.s.request("POST", self.base + "database/people", json={"filters": [{"filterId": "leadLinkedInSlug", "in": slugs, "out": []}], "page": 1, "size": 100, "includes": FIELDS}, timeout=90, allow_redirects=False)
-        if r.status_code != 200:
-            raise RuntimeError(f"lemlist answered {r.status_code}")
-        return r.json().get("results") or []
-
-
-def same(slug: str) -> str:
-    """One way to write a profile: 'j%C3%B6rg-x' and 'jörg-x' are the same."""
-    return up.unquote(slug or "").lower()
-
-
-def photos(rows: list[dict]) -> dict[str, str]:
-    """{profile: the link to its photo}. The grey figure for people without a photo comes from another server and is left out."""
-    out = {}
-    for r in rows:
-        link = r.get("lead_logo_url") or ""
-        u = up.urlsplit(link)
-        if u.scheme == "https" and u.netloc == CFG["host"] and "/profile-" in u.path:
-            for s in {same(x) for x in [r.get("linkedin_short"), r.get("canonical_shorthand_name"), *(r.get("shorthand_name_list") or [])] if x}:
-                out.setdefault(s, link)
-    return out
+def photo(row: dict) -> str:
+    """The link to the photo. The grey figure for people without one comes from another server and is left out."""
+    link = row.get("lead_logo_url") or ""
+    u = up.urlsplit(link)
+    return link if u.scheme == "https" and u.netloc == CFG["host"] and "/profile-" in u.path else ""
 
 
 def fetch(web, link: str) -> tuple[str, bytes]:
@@ -56,44 +36,64 @@ def fetch(web, link: str) -> tuple[str, bytes]:
     return ("found", data) if picture.kind(data) and len(data) <= CFG["biggest_kb"] * 1000 else ("none", b"")
 
 
-def _save(db, slug: str, state: str, data: bytes = b"") -> None:
+def _save(db, who: str, state: str, data: bytes = b"") -> None:
     with db:
-        db.execute("insert into faces(slug, state, kind, data) values (?,?,?,?) on conflict (slug) do update set state = excluded.state, kind = excluded.kind, data = excluded.data, at = current_timestamp", (slug, state, picture.kind(data), base64.b64encode(data).decode()))
+        db.execute("insert into faces(slug, state, kind, data) values (?,?,?,?) on conflict (slug) do update set state = excluded.state, kind = excluded.kind, data = excluded.data, at = current_timestamp", (who, state, picture.kind(data), base64.b64encode(data).decode()))
+
+
+def clean(db, needed: list[str]) -> int:
+    """Photos only for people in a committee. Profiles also for others whom we may write to, but not for longer than again_days."""
+    old = f"datetime('now', '-{int(CFG['again_days']) * 1440} minutes')"
+    keep, no = set(needed), {r[0] for r in db.execute("select value from blocks")}
+    may = {slug(r[0]) for r in db.execute("select linkedin, lower(email) from people where may_write = 'yes' and linkedin <> ''") if r[1] not in no} - no
+    late = {r[0] for r in db.execute(f"select slug from profiles where at < {old}")}
+    faces_, read = ({r[0] for r in db.execute(f"select slug from {t}")} for t in ("faces", "profiles"))
+    gone = {"faces": (faces_ - keep) if CFG["on"] else faces_, "profiles": {s for s in read - keep if s not in may or s in late}}
+    for t, slugs in gone.items():
+        if slugs:
+            with db:
+                db.executemany(f"delete from {t} where slug = ?", [(s,) for s in sorted(slugs)])
+    return len(gone["faces"] | gone["profiles"])
 
 
 def run(db, api=None, web=None, today=None, now=None) -> dict:
-    have, n = {r[0]: (r[1], str(r[2])[:19]) for r in db.execute("select slug, state, at from faces")}, collections.Counter()
-    needed = company.seated(db, today) if CFG["on"] else []
-    gone = sorted(set(have) - set(needed))
-    if gone:
-        with db:
-            db.executemany("delete from faces where slug = ?", [(s,) for s in gone])
-        n["taken away"] = len(gone)
+    n, needed = collections.Counter(), company.seated(db, today)
+    if gone := clean(db, needed):
+        n["taken away"] = gone
     if not CFG["on"]:
         return {"faces": "off", **n}
-    if not api and not os.environ.get("LEMLIST_API_KEY"):
+    api = api or finder.door()
+    if not api:
         return {"faces": "no key for lemlist", **n}
+    have = {r[0]: (r[1], str(r[2])[:19]) for r in db.execute("select slug, state, at from faces")}
+    read = {r[0]: str(r[1])[:19] for r in db.execute("select slug, at from profiles")}
     ago = lambda days: ((now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
     rest, old = ago(CFG["rest_days"]), ago(CFG["again_days"])
-    if any(state == "said no" and at > rest for state, at in have.values()):
-        return {"faces": "the picture server said no, so nobody is asked for a while", **n}
-    todo = [s for s in needed if s not in have or have[s][1] < (old if have[s][0] in ("found", "none") else rest)][:CFG["per_run"]]
+    quiet = any(state == "said no" and at > rest for state, at in have.values())             # the picture server said no, so nobody asks it for a while
+    face = {s for s in needed if not quiet and (s not in have or have[s][1] < (old if have[s][0] in ("found", "none") else rest))}
+    todo = [s for s in needed if s in face or read.get(s, "") < old][:CFG["per_run"]]
+    if quiet:
+        n["the picture server said no, it rests"] = 1
     if not todo:
         return {"faces": "nobody left to look for", **n}
-    api, web, run_id = api or Door(guard.LEMLIST, auth=("", os.environ["LEMLIST_API_KEY"])), web or Web(), store.start(db, "faces")
+    web, run_id = web or Web(), store.start(db, "faces")
     try:
         for i in range(0, len(todo), CFG["per_search"]):
             some = todo[i:i + CFG["per_search"]]
-            links = photos(api.search(sorted({x for s in some for x in (s, same(s))})))
+            rows = profiles.by_profile(api, some)
             for s in some:
                 n["people looked for"] += 1
+                n["profiles"] += s in rows
+                profiles.save(db, s, rows.get(s))
+                link = photo(rows.get(s) or {})
+                if s not in face:
+                    continue
                 try:
-                    state, data = fetch(web, links[same(s)]) if same(s) in links else ("none", b"")
+                    state, data = fetch(web, link) if link else ("none", b"")
                 except Refused as e:
-                    _save(db, s, "said no")
-                    n["stopped"], stop = 1, str(e)[:120]
-                    store.finish(db, run_id, dict(n))
-                    return {**n, "why": stop}
+                    state, data, face = "said no", b"", set()                                # the profiles go on, the photos stop here
+                    n["photos stopped"] = 1
+                    print("Faces   ", str(e)[:120], flush=True)
                 _save(db, s, state, data)
                 n[state] += 1
     except (RuntimeError, ValueError, AttributeError, requests.RequestException) as e:

@@ -4,7 +4,7 @@
   "about_on": "false takes away every photo with the next run.",
   "per_run": 100,
   "about_per_run": "The most people in one hourly run. Searching in lemlist is free and has a daily limit, one search asks for many people.",
-  "per_search": 50,
+  "per_search": 40,
   "again_days": 90,
   "about_again_days": "After this many days lemlist is asked again, so that a photo that somebody took off their profile goes away here too.",
   "rest_days": 7,

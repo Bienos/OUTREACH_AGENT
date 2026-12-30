@@ -10,12 +10,13 @@ from contextlib import contextmanager
 
 import jinja2
 import markupsafe
+import requests
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agents import finder, store
+from agents import finder, profiles, store
 from engine import company, dashboard
 
 HERE = pathlib.Path(__file__).parent
@@ -179,6 +180,29 @@ def make(where: str, today=dt.date.today, online: bool = False) -> FastAPI:
         with opened() as db:
             done = finder.run(db, account_id, what, firm)
         return RedirectResponse(f"/companies/{up.quote(account_id, safe='')}/committee#seek", 303) if done else show("missing.html", 404)
+
+    @app.get("/companies/{account_id}/people/{person_id}")
+    def the_person(account_id: str, person_id: str):
+        with opened() as db:
+            c, can = company.the_person(db, account_id, person_id, today()), finder.can(db)["people"]
+        return show("person.html", c=c, can=can, tab="committee") if c else show("missing.html", 404)
+
+    @app.post("/companies/{account_id}/people/{person_id}")
+    def read(account_id: str, person_id: str, request: Request):
+        """Get the profile of one person: a free search in lemlist for exactly this LinkedIn profile."""
+        if not ours(request):
+            return Response("Not from this page", 403)
+        with opened() as db:
+            c = company.the_person(db, account_id, person_id, today())
+            if not c:
+                return show("missing.html", 404)
+            who, api = c["p"]["profile"], finder.door()
+            if api and who and not c["p"]["stop"] and finder.can(db)["people"]:
+                try:
+                    profiles.save(db, who, profiles.by_profile(api, [who]).get(who))
+                except (RuntimeError, ValueError, AttributeError, requests.RequestException) as e:
+                    print("profile failed:", type(e).__name__, str(e)[:200], flush=True)
+        return RedirectResponse(f"/companies/{up.quote(account_id, safe='')}/people/{up.quote(person_id, safe='')}", 303)
 
     @app.get("/companies/{account_id}/signals")
     def signals(account_id: str, request: Request):

@@ -577,6 +577,39 @@ def wanted(db, account_id: str, today: dt.date | None = None) -> dict | None:
             "empty": [s["id"] for s in w["seats"] if all(p["stop"] for p in s["people"])], "look_for": {s["id"]: s["look_for"] for s in w["seats"]}}
 
 
+GUIDE = json.loads((pathlib.Path(__file__).parent.parent / "config" / "roles.json").read_text())
+SIGNS = [(name, re.compile(rx, re.I)) for name, rx in GUIDE["signs"]]
+
+
+def signs(profile_: dict) -> list[tuple[str, list[str]]]:
+    """What on the profile fits our work: [(what it says about them, the words that stand there)]. No word, no sign."""
+    now = [j for j in profile_["jobs"] if not j["to"]] or profile_["jobs"][:1]
+    text = " . ".join([profile_["headline"], profile_["about"], *profile_["skills"], *(f"{j['title']} . {j['text']}" for j in now)])
+    out = [(name, list(dict.fromkeys(m[0].strip().lower() for m in rx.finditer(text)))[:4]) for name, rx in SIGNS]
+    return [(n, w) for n, w in out + [("Technologies", [t for t, rx in TECH if rx.search(text)][:10])] if w]
+
+
+def the_person(db, account_id: str, i: str, today: dt.date | None = None) -> dict | None:
+    """The profile page of one person: what they say about their work, what our guide says about the role, and what we did so far."""
+    today = today or dt.date.today()
+    w = _open(db, account_id, today)
+    p = _person(w, i, today) if w else None
+    if not p:
+        return None
+    r = db.execute("select * from profiles where slug = ?", (p["profile"],)).fetchone() if p["profile"] and not p["stop"] else None
+    mine = r and {**dict(r), "skills": json.loads(r["skills"]), "jobs": json.loads(r["jobs"])}
+    if not mine and (p["headline"] or p["about"]) and not p["stop"]:                                                    # the little that came with Find people
+        mine = {"headline": p["headline"], "about": p["about"], "place": "", "skills": [], "jobs": [], "at": ""}
+    said = bool(mine and (mine["headline"] or mine["about"] or mine["jobs"]))
+    now = next((j for j in mine["jobs"] if not j["to"]), None) if said else None
+    team = people.team(p.get("title", ""), p.get("team", ""))
+    leads = people.level(p.get("title", ""), p.get("level", "")) in ("C-Level", "VP", "Head", "Director")
+    guide_ = GUIDE["roles"].get("Engineering Management" if team == "Engineering Leadership" and not leads else team)
+    best = w["best"]
+    return {**_head(w), "p": {**p, "team": team}, "asked": bool(r), "profile": mine if said else None, "now": now, "signs": signs(mine) if said else [], "guide": guide_, "seat": [{**x, "does": next(s["does"] for s in w["seats"] if s["id"] == x["id"])} for x in p["roles"]],
+            "reason": best and {"id": best["id"], "short": best["short"], "text": best["text"], "date": best["date"], "ask": best["ask"], "offer": best["offer"]}}
+
+
 def the_committee(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
     """q: person (whose panel is open), q and team (search below the tree), page"""
     today = today or dt.date.today()

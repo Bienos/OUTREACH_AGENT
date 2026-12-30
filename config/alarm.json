@@ -4,6 +4,6 @@
   "about_silent_hours": "The engine starts every hour. No sign of it for this long means that it stands still. Only the website can see this.",
   "source_fails": 2,
   "about_source_fails": "How often in a row a source that gave signals before must fail before it counts as stopped. The second try comes about two days after the first for a daily source.",
-  "names": {"searcher": "The Searcher", "scout": "The Scout", "filler": "The company look-up", "matcher": "The Matcher", "reader": "The AI Reader", "checker": "The Checker", "guard": "The Guard", "closer": "The Closer", "writer": "The Writer", "lemlist": "The lemlist step", "crm": "The Pipedrive log", "logos": "The logos", "faces": "The photos"},
+  "names": {"searcher": "The Searcher", "scout": "The Scout", "filler": "The company look-up", "matcher": "The Matcher", "reader": "The AI Reader", "checker": "The Checker", "guard": "The Guard", "closer": "The Closer", "writer": "The Writer", "lemlist": "The lemlist step", "crm": "The Pipedrive log", "logos": "The logos", "faces": "The photos", "finder": "The Finder"},
   "show_sources": 5
 }

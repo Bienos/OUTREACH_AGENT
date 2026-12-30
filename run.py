@@ -3,6 +3,7 @@ python3 run.py search|match|check|guard|close|status
 python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to the campaign of their signal (on or off in config/lemlist.json)
 python3 run.py logos     gets the logos of companies from their own websites, a few in each run (config/logos.json)
 python3 run.py faces     gets the photos of the people in the buying committees and deletes the ones that are not needed (config/faces.json)
+python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
@@ -21,7 +22,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, faces, guard, inbox, leads, lemlist, logos, matcher, reader_ai, scout, searcher, store, writer
+from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, logos, matcher, reader_ai, scout, searcher, store, writer
 from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -41,7 +42,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "logos", "faces", "leads-in", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "write", "log", "logos", "faces", "find", "leads-in", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -97,6 +98,8 @@ if __name__ == "__main__":
         print("Closer  ", closer.run(db), flush=True)
         print("Missing ", closer.missing(db), flush=True)
         print("Links   ", checker.stuck(db), "companies wait for their link", flush=True)
+    if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
+        print("Finder  ", finder.auto(db), flush=True)
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if int(os.environ.get("WRITER_LIMIT") or 0) and os.environ.get("ANTHROPIC_API_KEY"):

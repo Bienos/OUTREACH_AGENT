@@ -4,7 +4,7 @@ from unittest import mock
 
 import requests
 
-from agents import faces, store
+from agents import faces, finder, profiles, store
 from agents.readers import Refused
 from engine import company, example
 
@@ -22,10 +22,10 @@ def link(who): return f"https://media.licdn.com/dms/image/v2/{who}/profile-displ
 class People:
     """lemlist's people database, with invented people"""
     def __init__(self, rows=None, error=None): self.rows, self.error, self.asked = rows, error, []
-    def search(self, slugs):
-        self.asked.append(slugs)
+    def search(self, what, filters, fields):
+        self.asked.append(filters["leadLinkedInSlug"])
         if self.error: raise self.error
-        return self.rows if self.rows is not None else [{"linkedin_short": s, "lead_logo_url": link(s)} for s in slugs]
+        return {"results": self.rows if self.rows is not None else [{"linkedin_short": s, "lead_logo_url": link(s), "headline": "I run the platform", "experiences": [{"title": "CTO", "company_name": "Northmoor", "order_in_profile": 1}]} for s in self.asked[-1]]}
 
 
 class Server:
@@ -53,6 +53,11 @@ class Photos(unittest.TestCase):
         self.go(); gone = self.who[0]; self.d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (gone,)); self.d.commit()
         self.assertGreaterEqual(self.go()["taken away"], 1); self.assertNotIn(gone, self.rows()); self.assertIsNone(company.face(self.d, gone)); self.assertNotIn(gone, sum(self.api.asked, []))
 
+    def test_the_profile_comes_with_the_same_search_and_goes_when_we_may_not_write(self):
+        self.go(); read = lambda: {r[0]: r[1] for r in self.d.execute("select slug, headline from profiles")}; self.assertEqual(read(), dict.fromkeys(self.who, "I run the platform"))
+        self.d.execute("insert into profiles(slug) values ('nobody-we-know')"); self.d.execute("insert into blocks(kind, value) select 'email', lower(email) from people where linkedin like ?", (f"%/{self.who[0]}",)); self.d.commit()
+        self.go(); self.assertEqual(set(read()), set(self.who[1:]) | (set(read()) - set(self.who))); self.assertNotIn("nobody-we-know", read())
+
     def test_switched_off_takes_all_of_them_away(self):
         self.go()
         with mock.patch.dict(faces.CFG, on=False): self.assertEqual(self.go(), {"faces": "off", "taken away": len(self.who)})
@@ -61,12 +66,13 @@ class Photos(unittest.TestCase):
     def test_only_the_profile_we_asked_for_and_no_grey_figure(self):
         rows = [{"linkedin_short": "somebody-else", "lead_logo_url": link("x")}, {"linkedin_short": self.who[0], "lead_logo_url": GREY}, {"linkedin_short": self.who[1], "lead_logo_url": "https://other.example/profile-displayphoto/1"}, {"linkedin_short": "new-name", "shorthand_name_list": ["new-name", self.who[2]], "lead_logo_url": link("y")}]
         self.go(People(rows)); self.assertEqual([s for s, state in self.rows().items() if state == "found"], [self.who[2]]); self.assertEqual(self.web.asked, [link("y")])
-        self.assertEqual(faces.photos([{"linkedin_short": "J%C3%B6rg-x", "lead_logo_url": link("z")}]), {"jörg-x": link("z")})
+        self.assertEqual(list(profiles.by_profile(People([{"linkedin_short": "J%C3%B6rg-x"}]), ["jörg-x"])), ["jörg-x"])
 
     def test_a_no_stops_everything_for_a_while(self):
         for web in (Server(Refused("answered 403")), Server(ok=False)):
-            self.d.execute("delete from faces"); self.d.commit(); n = self.go(web=web); self.assertEqual((n["stopped"], list(self.rows().values())), (1, ["said no"])); self.assertLessEqual(len(web.asked), 1)
-            self.assertIn("said no", self.go()["faces"]); self.assertEqual((self.api.asked, self.web.asked), ([], []))
+            for t in ("faces", "profiles"): self.d.execute(f"delete from {t}")
+            self.d.commit(); n = self.go(web=web); self.assertEqual((n["photos stopped"], list(self.rows().values())), (1, ["said no"])); self.assertLessEqual(len(web.asked), 1); self.assertEqual(n["profiles"], len(self.who))
+            self.assertIn("the picture server said no, it rests", self.go()); self.assertEqual((self.api.asked, self.web.asked), ([], []))
         self.assertEqual(self.go(now=NOW + dt.timedelta(days=8))["found"], len(self.who))
 
     def test_lemlist_or_a_picture_that_does_not_answer(self):
@@ -76,10 +82,10 @@ class Photos(unittest.TestCase):
         with mock.patch.dict("os.environ", clear=True): self.assertEqual(faces.run(self.d, None, None, DAY), {"faces": "no key for lemlist"})
 
     def test_the_search_only_searches(self):
-        door = faces.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [1]}); self.assertEqual(door.search(["a"]), [1])
+        door = finder.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [1]}); self.assertEqual(door.search("people", {"a": ["b"]}, []), {"results": [1]})
         self.assertEqual(door.s.request.call_args[0], ("POST", "https://api.example/database/people")); self.assertFalse(door.s.request.call_args[1]["allow_redirects"])
         door.s.request.return_value.status_code = 402
-        with self.assertRaises(RuntimeError): door.search(["a"])
+        with self.assertRaises(RuntimeError): door.search("people", {}, [])
 
 
 class Shown(unittest.TestCase):

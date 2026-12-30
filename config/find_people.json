@@ -7,7 +7,17 @@
   "about_keep": "The most people that are saved for one role, the best job titles first. A profile is personal data, so nobody is kept who fits no role.",
   "summary": 400,
   "about_summary": "How many letters of what people say about themselves are kept.",
-  "searches_per_day": 300,
+  "auto": {
+    "about": "The same free search by itself, in the hourly run, for companies that wait for a person and for nobody else. Pat asked for it on 30 December 2026: when we have nobody, find somebody who fits the signal. Never the search with AI. When two companies could be meant, it waits for Pat.",
+    "per_run": 10,
+    "about_per_run": "The most companies in one run, the best score first. 0 is off.",
+    "searches_per_day": 400,
+    "again_days": 60,
+    "about_again_days": "After this many days a company that still has nobody is searched again.",
+    "approve_by_itself": false,
+    "about_approve": "false: people whom this search brought wait for Pat on the Outreach page, also when the company is Ready. true: the Approver treats them like everybody else."
+  },
+  "searches_per_day": 600,
   "about_searches_per_day": "lemlist has a daily limit that the photos need too. One click asks 6 to 12 times.",
   "choices": 6,
   "about_choices": "The most companies that are shown when two or more could be meant.",

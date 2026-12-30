@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "marks.html" import out %}
+{% block title %}{{ c.p.name }}, {{ c.name }}{% endblock %}
+{% set p = c.p %}{% set me = c.profile %}
+{% block head %}
+<p class="back"><a href="/companies/{{ c.id|urlencode }}/committee">{{ c.name }}, people</a></p>
+<div class="named"><span class="face big" aria-hidden="true">{% if p.face %}<img src="/companies/{{ c.id|urlencode }}/photo?who={{ p.profile|urlencode }}&amp;v={{ p.face }}" alt="" width="84" height="84">{% else %}{{ p.name|initials }}{% endif %}</span>
+<div><h1>{{ p.name }}</h1><p class="lead">{{ [p.title or "Job title not known yet", p.country or "country not known yet"]|join(", ") }}</p></div></div>
+{% endblock %}
+{% block main %}
+{% if p.stop %}<p class="chip look">Don’t write to this person</p>{% endif %}
+<div class="person">
+<div>
+<section>
+  <h2 class="first">What they do now</h2>
+  <p><b>{{ p.title or "Job title not known yet" }}</b> at {{ c.name }}{% if c.now and c.now.from %}, since {{ c.now.from }}{% elif p.since %}, since {{ p.since }}{% endif %}.</p>
+  {% if c.now and c.now.text %}<blockquote class="own">{{ c.now.text }}</blockquote>{% elif me and me.jobs %}<p class="meta">They don’t describe this job on their profile.</p>{% endif %}
+  {% if me and me.headline %}<h3>Their headline</h3><p>{{ me.headline }}</p>{% endif %}
+  {% if me and me.about %}<h3>About, in their own words</h3><blockquote class="own">{{ me.about }}</blockquote>{% endif %}
+  {% if not p.stop and not c.asked %}
+  {% if not p.profile %}<p>We have no LinkedIn profile for this person{% if not me %}, so there is nothing more to read{% endif %}.</p>
+  {% elif can %}<form method="post" action="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}" class="fetch" data-wait="Reading the profile"><button class="btn">Get their profile</button><small>Free. It brings their job history and what they write about their work.</small></form>
+  {% else %}<p>Their profile was not read yet.</p>{% endif %}
+  {% elif c.asked and not me %}<p>lemlist has nothing more about this person.</p>{% endif %}
+  {% if p.found_words %}<h3>Where we found them</h3><blockquote class="own">{{ p.found_words }}</blockquote>{% if p.found_at and "linkedin.com" not in p.found_at %}<p>{{ out(p.found_at, "Open the page") }}</p>{% endif %}{% endif %}
+</section>
+
+{% if c.signs %}
+<section>
+  <h2>What fits our work</h2>
+  <ul class="todo">{% for name, words in c.signs %}<li><b>{{ name }}</b><span>On their profile: {{ words|join(", ") }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if me and me.jobs %}
+<section>
+  <h2>Experience</h2>
+  <ol class="jobs">{% for j in me.jobs %}<li><b>{{ j.title }}</b><span>{{ j.company }}</span>{% if j.from or j.to %}<span class="meta">{{ j.from or "Start not known" }} to {{ j.to or "today" }}</span>{% endif %}{% if j.text and j != c.now %}<details><summary>What they write about it</summary><p>{{ j.text }}</p></details>{% endif %}</li>{% endfor %}</ol>
+  {% if me.skills %}<p class="meta">Skills on the profile: {{ me.skills|join(", ") }}</p>{% endif %}
+</section>
+{% endif %}
+{% if me %}<p class="under">Copied from their LinkedIn profile by lemlist{% if me.at %}, read here on {{ me.at|date }}{% endif %}. It is for you to prepare. Don’t quote it to them or say that you read it, ask about the topic instead.</p>{% endif %}
+</div>
+
+<div>
+<section class="panel">
+  <h2>Why this person</h2>
+  <p>{{ p.why }}</p>
+  {% if c.seat %}<ul>{% for s in c.seat %}<li><b>{{ s.name }}</b>: {{ s.does|lower }}</li>{% endfor %}</ul>{% endif %}
+  {% if c.reason %}<h3>The reason to write now</h3><p><a href="/companies/{{ c.id|urlencode }}/signals#s{{ c.reason.id }}">{{ c.reason.short }}</a>, {{ c.reason.date|date(true) }}</p><p>{{ c.reason.text }}</p>{% if c.reason.ask %}<h3>Question to ask</h3><p>{{ c.reason.ask }}</p>{% endif %}{% endif %}
+  {% if not p.stop %}<h3>Next step</h3><p>{{ p.say or "Nothing to do now." }}</p>{% endif %}
+</section>
+{% if c.guide %}
+<section class="panel guide-role">
+  <h2>What this role usually cares about</h2>
+  <p class="meta">Our guide for “{{ p.team }}”, not a fact about this person.</p>
+  <h3>Usually responsible for</h3><p>{{ c.guide.owns }}</p>
+  <h3>Cares about</h3><ul>{% for x in c.guide.cares %}<li>{{ x }}</li>{% endfor %}</ul>
+  <h3>Does not care about</h3><ul>{% for x in c.guide.not %}<li>{{ x }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>How to reach them</h2>
+  <p>{% if p.linkedin %}{{ out(p.linkedin, "LinkedIn profile") }}{% else %}No LinkedIn profile yet{% endif %}</p>
+  <p class="mail">{% if p.email %}{{ p.email }}<span class="meta">{{ "Verified" if p.email_state == "Verified" else "Not checked" }}</span>{% else %}No email yet{% endif %}</p>
+  <h3>Contact so far</h3>
+  {% if p.contacts %}<ul>{% for x in p.contacts %}<li>{{ x.say }}{% if x.what %}: {{ x.what }}{% endif %}, {{ x.date|date(true) if x.date else "date not known yet" }}</li>{% endfor %}</ul>{% else %}<p>No contact with this person saved.</p>{% endif %}
+  <h3>Signals that name them</h3>
+  {% if p.signals %}<ul>{% for s in p.signals %}<li><a href="/companies/{{ c.id|urlencode }}/signals#s{{ s.id }}">{{ s.short }}</a>, {{ s.date|date(true) }}</li>{% endfor %}</ul>{% else %}<p>No signal names them.</p>{% endif %}
+  <p><a class="plain wide-one" href="/companies/{{ c.id|urlencode }}/committee?person={{ p.id|urlencode }}#person">Change their role in the committee</a></p>
+</section>
+</div>
+</div>
+<script src="/static/list.js" defer></script>
+{% endblock %}
