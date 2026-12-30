@@ -12,6 +12,8 @@ CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "messages.js
 PLAN = json.loads((pathlib.Path(__file__).parent.parent / "config" / "campaigns.json").read_text())
 FIELDS = CFG["email_fields"] + CFG["linkedin_fields"]
 NEVER, AVOID = ([(re.compile(p, re.I), say) for p, say in CFG[k]] for k in ("never", "avoid"))
+DOUBLE, SECOND = (re.compile(CFG["one_ask"][k], re.I) for k in ("double", "second"))
+TWO_ASKS = "asks for two things. One question is enough"
 GREETING = re.compile(r"^\s*(hi|hello|dear|hej|hallo|dzień dobry|guten tag)\b", re.I)
 GOODBYE = re.compile(r"(best|best regards|kind regards|regards|thanks|cheers|pozdrawiam|z poważaniem),?\s*(pat\w*)?\s*$", re.I)
 
@@ -107,6 +109,11 @@ def unknown_names(text: str, known: str, polish: bool = False) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def two_asks(text: str) -> bool:
+    """One message, one thing to answer: no second question, none hidden behind an 'or', and no other request next to it."""
+    return text.count("?") > 1 or bool(DOUBLE.search(text)) or ("?" in text and bool(SECOND.search(text)))
+
+
 def check(fields: dict, c: dict) -> dict:
     """-> {'stop': [...], 'look': [...]}. stop: may not be approved. look: Pat should read it."""
     stop, look, known = [], [], _all_words(c)
@@ -126,8 +133,8 @@ def check(fields: dict, c: dict) -> dict:
         n = words(t)
         if not low <= n <= high:
             look.append(f"{name}: {n} words, it should have {low} to {high}")
-        if t.count("?") > 1:
-            look.append(f"{name}: more than one question")
+        if two_asks(t) and f != "callLine":
+            look.append(f"{name}: {TWO_ASKS}")
         if f.startswith("sigBody"):
             if GREETING.search(t) or GOODBYE.search(t):
                 look.append(f"{name}: lemlist adds the greeting and the name, so leave them out")

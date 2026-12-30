@@ -20,7 +20,7 @@ import sqlite3
 import sys
 
 from agents import approver, checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
-from engine import alarm, company, dashboard, example, import_people, lead_sheet
+from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -45,11 +45,13 @@ if __name__ == "__main__":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
         old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
         print("Copied  ", store.move(old, db))
-    if what == "seed":
+    if what in ("seed", "once"):                                      # a source that is new in the file is read from the next run on
         rows = json.loads((store.ROOT / "config" / "sources.json").read_text())["sources"]
+        rows = rows if what == "seed" or db.execute("select 1 from sources where id = ?", (rows[-1][0],)).fetchone() else []      # a database that was never filled stays as it is
         with db:
             n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
-        print(n, "sources added")
+        if n > 0 or what == "seed":
+            print(n, "sources added")
     if what in ("search", "once"):
         print("Searcher starts", flush=True)
         print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
@@ -61,6 +63,8 @@ if __name__ == "__main__":
             print("Matcher ", matcher.Matcher(db).run())
     if what in ("check", "once"):
         print("Checker ", checker.run(db), flush=True)
+    if what in ("match", "check", "once"):
+        print("Facts   ", facts.run(db), flush=True)
     if what in ("guard", "once"):
         print("Guard   ", guard.run(db, force=what == "guard"), flush=True)
     if what == "people":
@@ -79,6 +83,9 @@ if __name__ == "__main__":
         print("Missing ", closer.missing(db), flush=True)
     if what == "once":
         print("Approver", approver.people(db), flush=True)
+        if int(os.environ.get("WRITER_LIMIT") or 0) and os.environ.get("ANTHROPIC_API_KEY"):
+            with db:                                                  # before anyone is added to lemlist
+                print("Renewed ", writer.renew(db), "sets that asked for two things", flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
         print("Lemlist ", lemlist.run(db), flush=True)
         if no := lemlist.said_no(db):

@@ -66,6 +66,7 @@ def load(db, account_id: str | None = None) -> dict:
             "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if account_id else " where") + " chosen_by = 'Pat' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
             "talks": {r["account_id"]: dict(r) for r in db.execute("select * from talks" + where.format(""), args)},
+            "written": _by_account(db.execute("select m.account_id, m.person, p.email, p.linkedin from messages m left join people p on p.id = m.person" + where.format("m.") + (" and" if account_id else " where") + " m.sent_at <> ''", args)),
             "ways": {(r[0], r[1]): r[2] for r in db.execute("select account_id, person, way from ways" + where.format(""), args)},
             "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
@@ -133,6 +134,10 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     gone = {p["person"] for p in picks if p["state"] == "left"} | {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "out"}
     mine = {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "in"}
     may = [{**p, "by_pat": True} if p["id"] in mine else p for p in who if not p["stop"] and p["id"] not in gone]        # who has the problem is the one we write to, so Pat's choice counts here too
+    if (d["talks"].get(i) or {}).get("state") == "Next person":                                                        # the first one did not answer: their messages no longer hold the company back, and they are not picked again
+        had = {x.lower() for r in d["written"].get(i, []) for x in (r["person"], r["email"] or "") if x}
+        may = [p for p in may if p["id"].lower() not in had]
+        contacts = [c for c in contacts if c["kind"] not in ("written", "campaign") or c["person"].lower() not in had]
     now = [s for s in good if s["date"] <= today.isoformat()]                                                        # a date in the future is not news yet, and often a mistake
     line = outreach.build(account, now, may, _blocks(i, contacts, d), today) if now else None
     line = line and _apart(line, contacts, d["checks"].get(i), today, d["talks"].get(i))
