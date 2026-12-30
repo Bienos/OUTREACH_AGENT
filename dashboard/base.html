@@ -62,22 +62,32 @@ h2+p{margin-top:6px}
 .pairs button{grid-template-columns:minmax(0,11fr) minmax(0,8fr) 60px}
 .why{margin:0;padding:0;list-style:none}.why li{padding-block:3px}.why li+li{margin-top:4px}
 .heat{font-size:14px}.heat th{vertical-align:bottom;padding:8px 6px;line-height:1.25;min-width:84px;text-align:center}.heat th:first-child{text-align:left;min-width:170px;padding-left:0}
-.heat td{padding:0;border:2px solid var(--white);text-align:center;height:42px;vertical-align:middle;color:var(--navy)}.heat td:first-child{text-align:left;border-left:0;padding-right:10px}.heat td.dark{color:var(--white)}
+.heat{box-shadow:none}.heat tbody tr:hover>td:first-child{background:none}.heat td{padding:0;border:2px solid var(--white);text-align:center;height:42px;vertical-align:middle;color:var(--navy)}.heat td:first-child{text-align:left;border-left:0;padding-right:10px}.heat td.dark{color:var(--white)}
 .filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px;margin-top:14px}
 .filters label{font-size:14px;color:var(--navy);font-weight:700}#list>.in>.filters:not([method]){display:flex;flex-wrap:wrap}#list>.in>.filters:not([method]) label{flex:1 1 130px}#list>.in>.filters:not([method]) label[for=q]{flex:2 1 220px}
 input,select{display:block;width:100%;height:40px;margin-top:3px;padding:0 10px;font:16px var(--body);color:var(--navy);background:var(--white);border:2px solid var(--line);border-radius:0}
 .count{margin-top:12px;color:var(--navy);font-weight:700}
 .scroll{overflow-x:auto}
-table{width:100%;margin-top:14px;border-collapse:collapse;font-size:15px;line-height:1.4}
-th{font-size:14px;text-align:left;color:var(--navy);padding:10px 16px 10px 0;border-bottom:2px solid var(--navy);vertical-align:bottom}
-td{padding:8px 16px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+table{width:100%;margin-top:14px;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.4;background:var(--white);box-shadow:4px 4px 30px #00000012}
+th{font-size:14px;text-align:left;color:var(--navy);padding:12px 16px;background:var(--pink-tint);vertical-align:bottom}
+td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+tr:last-child>td{border-bottom:0}tbody tr:hover>td{background:var(--blue-tint)}
 td b{color:var(--navy)}td small{display:block;font-size:14px}
+.card table,.camp table{box-shadow:none}.card{border-top:4px solid var(--navy)}
+/* a number with its bar */
+.nb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-width:96px}.nb i{height:8px;background:var(--grey-light)}.nb i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c,var(--navy))}.nb b{min-width:3ch;text-align:right}
+/* columns over time: one stack for each day */
+.cols{display:flex;align-items:end;gap:4px;height:190px;margin:20px 0 0;padding:0;list-style:none}.cols li{position:relative;flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;text-align:center;font-size:13px;color:var(--navy)}.cols i{display:block;flex:none;margin-top:2px}.cols b{font-weight:700;line-height:20px}.cols span{height:22px;padding-top:4px;color:var(--text);white-space:nowrap}.cols .tower{flex:1;display:flex;flex-direction:column;justify-content:end}.cols li:hover{background:var(--pink-tint)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 22px;margin:14px 0 0;font-size:14px;color:var(--navy)}.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;background:var(--c)}
+@media(max-width:700px){.cols{gap:2px}.cols b{font-size:11px}.cols.many b{display:none}}
+/* a short explanation in steps */
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;margin:20px 0 0;padding:0;list-style:none;counter-reset:f}.flow li{position:relative;counter-increment:f;background:var(--navy);color:var(--on-navy);padding:18px 20px 20px;font-size:15px;line-height:1.4}.flow li::before{content:counter(f);display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--on-navy-line);border-radius:50%;font:900 14px/1 var(--display);color:var(--white)}.flow b{display:block;font:900 18px/1.2 var(--display);color:var(--white);margin:12px 0 4px}.flow .num{color:var(--white);font-size:26px;margin-top:12px}
 .r{text-align:right}
 #rows th:nth-child(1){width:21%}#rows th:nth-child(2){width:16%}#rows th:nth-child(4){width:15%}#rows th:nth-child(5){width:12%}#rows th:nth-child(6){width:8%}
 .more{font:900 16px/1 var(--display);text-transform:uppercase;color:var(--pink-hover);background:var(--white);border:2px solid var(--pink-hover);padding:10px 16px;margin-top:16px;cursor:pointer}
 .more:hover{background:var(--pink-hover);color:var(--white)}
 
-.plan{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;margin-top:26px}
+.plan{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;margin-top:14px}
 .plan div{display:grid;grid-template-rows:20px 140px 22px;font-size:14px;line-height:20px;text-align:center;color:var(--navy)}
 .plan i{align-self:end;display:block;width:70%;max-width:24px;margin:0 auto;height:var(--h);min-height:1px;background:var(--navy);border-radius:4px 4px 0 0}
 .plan div:hover i{background:var(--purple)}
@@ -93,6 +103,7 @@ a.more{display:inline-block;text-decoration:none}a.bar1{display:grid;grid-templa
 dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 30px;margin:24px 0 0}.terms dt,.terms dd{margin:0;padding-block:12px;border-top:1px solid var(--line)}.terms dt{font-weight:700;color:var(--navy)}
 .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.one{-webkit-line-clamp:1}.row small.clip,td small.clip{display:-webkit-box}
 
+.hand{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;background:var(--pink-tint);padding:14px 18px;margin-top:14px}.hand p{flex:1 1 420px;font-size:15px;max-width:none}.hand form{margin:0}
 /* one line per company or person. The name opens the rest */
 .rows{margin:10px 0 0;padding:0;list-style:none;background:var(--white);border-top:2px solid var(--navy)}.rows>li{border-bottom:1px solid var(--line)}.rows>li:hover{background:var(--blue-tint)}.rows>li[data-open=yes]{background:var(--white);box-shadow:inset 4px 0 var(--navy),4px 4px 30px #00000014}
 .row{display:grid;gap:4px 18px;align-items:center;padding:9px 12px;font-size:15px;line-height:1.35}.row small{display:block;font-size:14px}.row b{color:var(--navy)}.row .pt{font:900 20px/1 var(--display);color:var(--navy);text-align:right}
@@ -173,6 +184,9 @@ const did = (agent, n) => { const v = k => fmt(n[k] || 0); return {
   searcher: () => `Read ${v('sources read')} sources, ${v('new items')} new items, ${v('finds')} finds`, matcher: () => `Took ${v('finds taken')} finds, saved ${v('signals saved')} signals, ${v('new companies')} new companies`,
   writer: () => `Wrote ${fmt((n.written || 0) + (n['for Pat to read'] || 0))} sets of texts, ${v('for Pat to read')} with a question for you`, lemlist: () => `Fetched ${v('answers')} ${n.answers === 1 ? 'answer' : 'answers'}, added ${v('added')} ${n.added === 1 ? 'person' : 'people'}`}[agent]?.() || 'Finished'; };
 const who = s => [el('b', {}, s.company), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : ''].filter(Boolean).join(', '))];
+const nb = (n, top, tone) => el('div', {class: 'nb'}, el('i', {style: `--w:${top ? Math.max(n ? 3 : 0, 100 * n / top) : 0}%${tone ? `;--c:var(--${tone})` : ''}`}), el('b', {}, fmt(n)));
+// days: [{day, parts: [[number, colour, name]], say}]
+const columns = (id, days, all) => { if (days.length > 16) $(id).classList.add('many'); const top = Math.max(1e-9, ...days.map(d => d.parts.reduce((a, p) => a + p[0], 0))); $(id).append(...days.map((d, i) => { const sum = d.parts.reduce((a, p) => a + p[0], 0); return el('li', {title: `${day(d.day)}: ${d.parts.map(p => `${p[2]} ${all ? all(p[0]) : fmt(p[0])}`).join(', ')}`}, el('div', {class: 'tower'}, sum ? el('b', {}, all ? all(sum) : fmt(sum)) : '', ...d.parts.filter(p => p[0]).map(p => el('i', {style: `height:${Math.max(2, 140 * p[0] / top)}px;background:var(--${p[1]})`}))), el('span', {}, (days.length > 16 ? i % 5 : i % 2) ? '' : `${+d.day.slice(8)} ${M[+d.day.slice(5, 7) - 1].slice(0, 3)}`)); })); };
 const took = r => { if (!r.ended) return 'Not finished'; const s = Math.round((new Date(r.ended.replace(' ', 'T') + 'Z') - new Date(r.started.replace(' ', 'T') + 'Z')) / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
 </script>
 <main>

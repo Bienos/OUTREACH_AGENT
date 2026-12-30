@@ -1,7 +1,15 @@
+<style>
+.gtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:2px;background:var(--line);border:1px solid var(--line)}.gtabs a{padding:12px 14px;background:var(--white);color:var(--navy);text-decoration:none;font-size:14px;line-height:1.3}.gtabs b{display:block;font:900 22px/1.2 var(--display)}.gtabs a:hover{background:var(--pink-tint)}.gtabs a[aria-current]{background:var(--navy);color:var(--white)}
+#rows .row{grid-template-columns:48px minmax(0,3fr) minmax(0,3fr) minmax(0,6fr) 136px 170px}.pt2{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--navy) var(--p),var(--grey-light) 0);font:900 15px/1 var(--display);color:var(--navy)}.pt2 span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--white)}
+.full{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:10px 40px;padding-top:10px}.full p{max-width:none}.full .txt{max-height:300px;overflow:auto;background:var(--blue-tint);padding:14px 18px;color:var(--navy);overflow-wrap:anywhere}.full dl{margin:0}.full dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:10px}.full dd{margin:0}
+@media(max-width:1000px){.full{grid-template-columns:minmax(0,1fr)}}
+</style>
 <section id="list"><div class="in">
-  <form class="filters" style="margin-top:0" id="filters"></form>
+  <nav class="gtabs" id="groups" aria-label="Kind of reason"></nav>
+  <p style="margin-top:12px;font-size:15px;max-width:none" id="say"></p>
+  <form class="filters" id="filters"></form>
   <p class="count" id="count"></p>
-  <table class="cards" id="rows"><thead><tr><th>Company</th><th>Signal</th><th>What the page says</th><th>Fits us</th><th>Can we trust it</th><th class="r">Points</th></tr></thead><tbody></tbody></table>
+  <ul class="rows" id="rows"></ul>
   <div class="pages" id="pages"></div>
 </div></section>
 <section><div class="in">
@@ -14,8 +22,11 @@
 </div></section>
 <script>
 {
-const T = D.total, L = D.list, C = D.choices;
-head(`${fmt(T.all)} signals, the strongest first`, `${fmt(T.fits)} are at companies that fit us. Points go up to 50 and count the kind of signal, its age and its proof.`);
+const T = D.total, L = D.list, C = D.choices, G = D.tabs.find(g => g.id === D.tab);
+head(`${fmt(T.all)} reasons to talk to somebody`, `${fmt(T.fits)} are at companies that fit us. You start with those who change a system or look for outside help. Press a name to read the text.`);
+$('groups').append(...D.tabs.map(g => el('a', {href: '/signals?group=' + g.id, title: g.say, ...(g.id === D.tab ? {'aria-current': 'page'} : {})}, el('b', {}, fmt(g.n)), g.name)));
+$('say').textContent = G.say + ' Points go up to 50: the kind of signal, its age and its proof.';
+$('filters').append(el('input', {type: 'hidden', name: 'group', value: D.tab}));
 search('filters', 'Company or words');
 choose('filters', 'fits', 'Fits us', 'All', C.fits, v => FITS[v]);
 choose('filters', 'reason', 'Reason', 'All', C.reason, v => D.names[v] || v);
@@ -23,19 +34,24 @@ choose('filters', 'signal', 'Signal', 'All', C.signal);
 choose('filters', 'country', 'Country', 'All', C.country);
 choose('filters', 'trust', 'Can we trust it', 'All', C.trust, v => TRUST[v]);
 choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Newest first');
-$('count').append(L.found ? `${fmt(L.found)} of ${fmt(T.all)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => k !== 'page' && k !== 'sort') ? [el('a', {href: '/signals'}, 'Clear all filters')] : []));
-const trust = s => [chip(sure[s.trust], TRUST[s.trust]), s.second ? el('small', {}, 'Second source') : ''];
-$('rows').tBodies[0].append(...L.rows.map(s => el('tr', {},
-  el('td', {}, ...who(s)),
-  el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}${s.future ? ', in the future' : ''}`)),
-  el('td', {}, el('div', {class: 'clip', title: s.title}, link(s.link, s.title)), s.words && !s.words.startsWith(s.title) ? el('small', {class: 'clip one', title: s.words}, s.words) : ''),
-  el('td', {}, chip(tone[s.fits], FITS[s.fits]), el('small', {class: 'clip', title: s.why}, s.fits === 'yes' ? '' : s.why)),
-  el('td', {}, ...trust(s)),
-  el('td', {class: 'r', 'data-l': 'Points'}, el('b', {}, String(s.points))))));
+$('count').append(L.found ? `${fmt(L.found)} of ${fmt(G.n)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => !['page', 'sort', 'group'].includes(k)) ? [el('a', {href: '/signals?group=' + D.tab}, 'Clear all filters')] : []));
+const site = w => link(/^https?:/.test(w) ? w : 'https://' + w, w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
+const facts = s => [['Size', s.people ? `${fmt(s.people)} people` : 'Not known yet'], ['Sector', s.sector || 'Not known yet'], ['Website', s.website ? site(s.website) : 'Not known yet'], ['How we know the company', s.how || 'It came with your sheet'], ['Does it fit us', s.why || FITS[s.fits]], ['More', el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, 'Open the company page')]].flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, v)]);
+const text = s => s.body || s.words;
+const full = s => el('div', {class: 'full'}, el('div', {}, text(s) ? el('p', {class: 'txt', tabindex: '0'}, text(s) + (s.body.length >= 1500 ? '…' : '')) : el('p', {}, 'Only the headline is saved. Open the page to read more.'), el('p', {style: 'margin-top:10px'}, link(s.link, 'Open the page'))), el('dl', {}, ...facts(s)));
+$('rows').append(...L.rows.map(s => {
+  const li = el('li', {}, el('div', {class: 'row'},
+    el('span', {class: 'pt2', style: `--p:${2 * s.points}%`, title: `${s.points} of 50 points`}, el('span', {}, String(s.points))),
+    el('div', {}, opener(s.company, () => full(s), () => li), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : ''].filter(Boolean).join(', '))),
+    el('div', {}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', two sources' : ''}`)),
+    el('div', {}, el('span', {class: 'clip', title: s.title}, link(s.link, s.title))),
+    chip(tone[s.fits], FITS[s.fits]), chip(sure[s.trust], TRUST[s.trust])));
+  return li;
+}));
 pager('pages', L, 'signals', '');
 for (const [key, box] of [['signal', 'by-signal'], ['country', 'by-country']]) {
   const t = C[key], top = t[0]?.[1] || 1;
-  $(box).append(...t.slice(0, 12).map(([v, n]) => el('li', {}, el('a', {class: 'bar1', href: to({[key]: D.q[key] === v ? '' : v}), ...(D.q[key] === v ? {'aria-current': 'true'} : {})}, el('span', {}, v), el('i', {style: `--w:${100 * n / top}%`}), el('b', {}, fmt(n))))));
+  $(box).append(...t.slice(0, 12).map(([v, n]) => el('li', {}, el('a', {class: 'bar1', href: to({group: D.tab, [key]: D.q[key] === v ? '' : v}), ...(D.q[key] === v ? {'aria-current': 'true'} : {})}, el('span', {}, v), el('i', {style: `--w:${100 * n / top}%`}), el('b', {}, fmt(n))))));
   if (t.length > 12) $(box).append(el('li', {style: 'font-size:14px;margin-top:10px'}, `And ${fmt(t.slice(12).reduce((a, x) => a + x[1], 0))} more in ${t.length - 12} smaller groups. Use the filter above.`));
 }
 }

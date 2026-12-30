@@ -3,22 +3,22 @@
   "steps": [
     {"id": "find", "name": "Find", "agents": [["searcher", "Searcher"], ["matcher", "Matcher"], ["reader", "AI Reader"], ["checker", "Checker"]], "question": "Who is about to buy?",
      "engine": "Reads thousands of news pages, job adverts and tenders, and keeps only the reasons to talk.",
-     "you": "Look at what is new. Open the link when something catches your eye.",
+     "you": "Start with change and outside help. Press a name to read the text behind it.",
      "pages": [["/signals", "Signals"], ["/patterns", "Patterns"]],
      "example": {"label": "A signal", "title": "Northmoor Bank replaces its core payment system", "text": "“We will retire the current payment system by the end of next year.”", "foot": "The Example Paper, 6 days ago"}},
     {"id": "choose", "name": "Choose", "agents": [["guard", "Guard"], ["closer", "Closer"]], "question": "Who do we write to, and why?",
      "engine": "Picks the right person at each company, and holds back everyone we should leave alone.",
-     "you": "Nothing, if you agree: Ready people are approved for you. Press Skip or Later for anyone you don’t want.",
+     "you": "Press Approve all, or choose one by one. The engine approves 35 people a week by itself. Skip and Later always win.",
      "pages": [["/outreach", "Outreach"], ["/companies", "Companies"]],
      "example": {"label": "A person and a question", "title": "Edda Fennimore, Chief Technology Officer", "text": "Ask: which part of the old system has to move first?", "foot": "You press Approve"}},
     {"id": "write", "name": "Write", "agents": [["writer", "Writer"]], "question": "What do we say?",
      "engine": "Writes five emails, a LinkedIn message and a call line for each person you approved, and compares each sentence with the source.",
-     "you": "Read only the texts that a check marked. The clean ones are approved for you and wait on Messages, Approved, for your click on Add to lemlist.",
+     "you": "Read only the texts that a check marked. The clean ones stand under Approved and wait for your click on Add to lemlist.",
      "pages": [["/messages", "Messages"], ["/sequences", "Sequences"]],
      "example": {"label": "A first email", "title": "Your old payment system", "text": "Hi Edda, I read that the current payment system goes by the end of next year. Which part has to move first?", "foot": "You approve the texts"}},
     {"id": "talk", "name": "Talk", "agents": [["lemlist", "lemlist"]], "question": "Who answered?",
      "engine": "Collects the answers, stops all other messages to that company here, and drafts a reply.",
-     "you": "Answer the same day, agree a time and write the meeting down.",
+     "you": "Read it, copy the answer, send it yourself. Then say what comes next: a meeting or a date.",
      "pages": [["/conversations", "Conversations"]],
      "example": {"label": "An answer", "title": "Edda wrote back", "text": "“Good timing. Can we talk on Thursday?”", "foot": "You copy the reply and set the meeting"}},
     {"id": "learn", "name": "Learn", "agents": [], "question": "What leads to a meeting?",
@@ -27,5 +27,5 @@
      "pages": [["/campaigns", "Campaigns"], ["/results", "Results"]],
      "example": {"label": "A result", "title": "One meeting held", "text": "Signal: replacing an old system. Position: Chief Technology Officer.", "foot": "It counts in Results"}}
   ],
-  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"]]}
+  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"], ["/ai", "AI use"]]}
 }
