@@ -126,7 +126,7 @@ class Ways(Base):
         self.assertEqual(press("written2", 10), ""); self.assertEqual(due(30), []); self.assertEqual(self.m()["linkedin"], "written2")
 
     def test_with_both_ways_the_invitation_comes_after_the_first_email(self):
-        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:4], ["liFollow", "liLike", "sigBody1", "liInvite"])
+        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:6], ["liFollow", "liLike", "sigBody1", "liInvite", "sigBody2", "liMessage"])
 
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():

@@ -26,13 +26,13 @@ class Rules(Base):
         self.assertEqual({k for k in plans.KINDS if k != "sigBody"} - set(message.CFG["names"]), set())
 
     def test_a_like_between_two_emails(self):
-        steps = [list(x) for x in BOTH]; steps.insert(7, ["liLike", 10]); self.assertEqual(self.save(steps), ("", "/sequences"))
-        self.assertEqual([f for _, f, _ in self.plan()["both"]][5:9], ["sigBody2", "liMessage2", "liLike", "sigBody3"]); self.assertEqual(self.plan("capacity"), plans.STANDARD)       # only this campaign
+        steps = [list(x) for x in BOTH]; steps.insert(6, ["liLike", 10]); self.assertEqual(self.save(steps), ("", "/sequences"))
+        self.assertEqual([f for _, f, _ in self.plan()["both"]][5:9], ["liMessage", "liLike", "sigBody3", "liMessage2"]); self.assertEqual(self.plan("capacity"), plans.STANDARD)       # only this campaign
 
     def test_emails_get_the_same_waits_in_both_ways(self):
         self.save([["sigBody", 1], ["sigBody", 4], ["sigBody", 9]], "email")
         self.assertEqual((self.days("email"), self.days("both"), plans.waits(self.plan())), ([1, 4, 9], [3, 6, 11], [2, 3, 5]))
-        self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "sigBody1", "liInvite", "liMessage", "sigBody2", "liMessage2", "sigBody3", "liLike"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
+        self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "sigBody1", "liInvite", "sigBody2", "liMessage", "sigBody3", "liMessage2", "liLike"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
         self.save([["sigBody", 1], ["liInvite", 2], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 8]]); self.assertEqual((self.days("email"), plans.waits(self.plan())), ([1, 8], [0, 7]))
 
     def test_what_is_refused(self):
