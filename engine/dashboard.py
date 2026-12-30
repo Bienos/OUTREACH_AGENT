@@ -1,7 +1,9 @@
 """What the website shows. 'collect' counts everything from the database once, 'view' picks what one page needs, 'page' writes it.
 The pages hold company data, so they are only shown behind the password and never saved in Git."""
+import base64
 import collections
 import datetime as dt
+import gzip
 import hashlib
 import html
 import itertools
@@ -251,10 +253,35 @@ def imports(rows: list[dict], lines: list[dict]) -> dict:
             "new": len(new), "size": sum(bool(r["people"]) for r in new.values()), "sector": sum(bool(r["sector"]) for r in new.values()), "website": sum(bool(r["website"]) for r in new.values()), "person": sum(a in person for a in new)}
 
 
-def mark(db) -> str:
-    """Changes when an agent finishes. Cheap, so an open page may ask for it."""
-    r = db.execute("select count(ended), max(ended) from runs").fetchone()
-    return f"{r[0]} {r[1] or ''}"
+NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles")                                              # these tables change without a new number on these pages
+
+
+def mark(db, today: dt.date | None = None) -> str:
+    """Changes when something in the database was added, changed or deleted, by the engine or by a button, and with a new day. Cheap, so an open page may ask for it.
+    Postgres keeps the count of changed rows by itself. In a SQLite file it changes when an agent finishes."""
+    if hasattr(db, "pg"):
+        r = db.execute(f"select sum(n_tup_ins + n_tup_upd + n_tup_del), 0 from pg_stat_user_tables where schemaname = current_schema() and relname not in ({', '.join('?' * len(NOT_COUNTED))})", NOT_COUNTED).fetchone()
+    else:
+        r = db.execute("select count(ended), max(ended) from runs").fetchone()
+    return f"{today or dt.date.today()} {r[0]} {r[1] or ''}"
+
+
+def program() -> str:
+    """Another version of the program may count in another way, so it does not take over what an older one saved."""
+    root = HERE.parent
+    return hashlib.sha256(b"".join(f.read_bytes() for d, end in (("engine", "py"), ("agents", "py"), ("config", "json")) for f in sorted((root / d).glob(f"*.{end}")))).hexdigest()[:16]
+
+
+def keep(db, d: dict) -> None:
+    text = base64.b64encode(gzip.compress(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode(), 3)).decode()
+    with db:
+        db.execute("insert into counted(name, program, data) values ('site', ?, ?) on conflict (name) do update set program = excluded.program, data = excluded.data, at = current_timestamp", (program(), text))
+
+
+def kept(db) -> dict | None:
+    r = db.execute("select data from counted where name = 'site' and program = ?", (program(),)).fetchone()
+    d = json.loads(gzip.decompress(base64.b64decode(r[0]))) if r else None
+    return {**d, "ways": {k: tuple(v) for k, v in d["ways"].items()}} if d else None
 
 
 def counts(d: dict) -> dict:
@@ -351,12 +378,16 @@ def work(db, today: dt.date) -> dict:
     for r in db.execute("select id, contact_id, side, way, at, subject, text from mails order by at, id"):
         whole[r["contact_id"]].append({**{k: r[k] for k in ("side", "way", "at", "subject", "text")}, "said": talks.body(r["text"]), "page": pages.get(r["id"], "")})
         talk_of[r["id"]] = r["contact_id"]
-    titles = {k: t for q in ("select lower(email), title from people where email <> '' and title <> ''", "select lower(email), title from campaign_people where email <> '' and title <> '' order by last_at") for k, t in db.execute(q)}
-    lands, state = {r[0]: r[1] for r in db.execute("select id, country from accounts")}, {r["account_id"]: (r["state"], r["next_at"]) for r in db.execute("select account_id, state, next_at from talks")}
+    # one look at the people for all answers together: there are 50,000 of them, and this runs after every button
+    wrote_back = "lower(email) in (select lower(email) from replies where email <> '')"
+    known = db.execute(f"select lower(email), title, country from people where {wrote_back} order by id desc").fetchall()
+    home, titles = {r[0]: r[2] for r in known}, {r[0]: r[1] for r in known if r[1]}
+    titles.update({r[0]: r[1] for r in db.execute(f"select lower(email), title from campaign_people where title <> '' and {wrote_back} order by last_at")})
+    lands, state = {r[0]: r[1] for r in db.execute("select id, country from accounts where id in (select account_id from replies)")}, {r["account_id"]: (r["state"], r["next_at"]) for r in db.execute("select account_id, state, next_at from talks")}
     boxes = {r["reply_id"]: r["email"] for r in db.execute("select * from boxes")}
     answers = [{"box": boxes.get(r["id"], ""), "contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]), "linkedin": r["linkedin"], "title": titles.get((r["email"] or "").lower(), ""), "country": lands.get(r["account_id"]) or "", "talk": state.get(r["account_id"], ("", ""))[0], "next_at": state.get(r["account_id"], ("", ""))[1],
                 "signal": {k: (lines.get(r["account_id"]) or {}).get(k, "") for k in ("happened", "link", "date")}, "gist": talks.gist(r["text"] or r["preview"]),
-                "answer": talks.answer(r["kind"], r["first"], enrich_country(db, r), (lines.get(r["account_id"]) or {}).get("offer", "")), "inside": inside[r["account_id"]][:12] if r["account_id"] and r["kind"] != "away" else []} for r in replies]
+                "answer": talks.answer(r["kind"], r["first"], home.get((r["email"] or "").lower(), ""), (lines.get(r["account_id"]) or {}).get("offer", "")), "inside": inside[r["account_id"]][:12] if r["account_id"] and r["kind"] != "away" else []} for r in replies]
     said, wrote = (collections.defaultdict(list) for _ in range(2))
     for r in reversed(replies):
         said[r["account_id"]].append(r)
@@ -422,14 +453,6 @@ def _steps(people: list[dict]) -> list[dict]:
     return [{"step": n, "subject": subject[n][0][0] if subject[n] else "", **{k: len(c[k]) for k in COUNTED}} for n, c in sorted(out.items())]
 
 
-def enrich_country(db, reply) -> str:
-    """The answer is in Polish only when we know that the person is in Poland."""
-    if not reply["email"]:
-        return ""
-    r = db.execute("select country from people where lower(email) = ?", (reply["email"],)).fetchone()
-    return r[0] if r else ""
-
-
 def results(texts: list[dict], replies: list[dict], meetings: list[dict], firms: dict) -> dict:
     """From the text to the meeting, by signal, position and country. It counts companies, because one answer stops the whole company."""
     names, out = {k: v["name"] for k, v in score.CFG["kinds"].items()}, {}
@@ -456,6 +479,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     now = now or dt.datetime.combine(date, dt.datetime.now().time())
     today, day_ago = date.isoformat(), (now - dt.timedelta(hours=24)).isoformat(timespec="seconds")
     one = lambda q: db.execute(q).fetchone()[0] or 0
+    stand = mark(db, date)                                                              # first, so that a change while it counts is seen afterwards
 
     second = {r[0] for r in db.execute("select distinct signal_id from proofs")}
     seen = {r["signal_id"]: r for r in db.execute("select signal_id, state, note, words, at from checks")}
@@ -494,12 +518,12 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     runs = runs_of(db, "", 40)
     last = {a: next(iter(runs_of(db, a, 1)), None) for a in MAIN}
     clock, newest, today_runs = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), max((r["id"] for r in runs), default=0), runs_of(db, "", 300)
-    checked = one("select max(checked_at) from company_checks") or ""
+    checked, known = one("select max(checked_at) from company_checks") or "", leads.about(db)
     lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
         "run_at": [str(r[0])[:19] for r in db.execute("select started from runs where agent = 'searcher' order by id desc limit 80")],
-        "mark": mark(db), "alarms": [*alarm.agents(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "mark": stand, "alarms": [*alarm.agents(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
@@ -508,8 +532,25 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
-        "patterns": patterns(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": one("select count(*) from people"), "mails": one("select count(*) from people where email <> '' and email_state = 'Verified'"), "leads": leads.about(db), "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
+        "patterns": patterns(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": known["people"], "mails": known["verified"], "leads": known, "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
     }
+
+
+def part(db, d: dict, account: str = "") -> dict:
+    """What one button on another page changed: the line of this company, or without a company the numbers of the lead database. The rest is counted behind the page."""
+    from agents import leads
+    if not account:
+        return {"leads": leads.about(db)}
+    r = db.execute("select line from outreach where account_id = ?", (account,)).fetchone()
+    return {"lines": outreach.sort([x for x in d["lines"] if x["account_id"] != account] + ([json.loads(r[0])] if r else []))}
+
+
+BY_CLOCK = {"stamp", "mark", "plan", "agents", "stages", "rows"}                                   # they change by themselves, or are long and have their counts in 'total', 'trust' and 'states'
+
+
+def same(a: dict, b: dict) -> bool:
+    """True when an open page has nothing new to show, so it does not load again."""
+    return all(a.get(k) == b.get(k) for k in {*a, *b} - BY_CLOCK)
 
 
 def decision(d: dict, line: dict) -> str:
@@ -673,7 +714,7 @@ def page(path: str, d: dict, query: str = "") -> str:
     return html
 
 
-LOOK = hashlib.sha256(b"".join((HERE / "assets" / f).read_bytes() for f in ("brand.css", "live.js"))).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
+LOOK = hashlib.sha256(b"".join(f.read_bytes() for f in (HERE / "assets" / "brand.css", HERE / "assets" / "live.js", *sorted((HERE.parent / "web" / "static").iterdir())) if f.is_file())).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
 
 
 LIVE = (HERE / "assets" / "live.js").read_text()

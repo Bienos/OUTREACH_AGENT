@@ -55,5 +55,5 @@ def run(db, say=print) -> dict:
 
 def about(db) -> dict:
     """For the page: what is in the database, and the last files."""
-    n = db.execute("select count(*), sum(case when email <> '' then 1 else 0 end), sum(case when email <> '' and email_state = 'Verified' then 1 else 0 end), sum(case when linkedin <> '' then 1 else 0 end), sum(case when may_write = 'no' then 1 else 0 end), count(distinct account_id) from people").fetchone()
+    n = db.execute("select count(*), sum(case when email <> '' then 1 else 0 end), sum(case when email <> '' and email_state = 'Verified' then 1 else 0 end), sum(case when linkedin <> '' then 1 else 0 end), sum(case when may_write = 'no' then 1 else 0 end), (select count(*) from (select distinct account_id from people) firms) from people").fetchone()
     return {**dict(zip(("people", "emails", "verified", "linkedin", "no", "companies"), (int(x or 0) for x in n))), "files": [dict(r) for r in db.execute("select state, say, at, done_at from uploads order by id desc limit 5")]}

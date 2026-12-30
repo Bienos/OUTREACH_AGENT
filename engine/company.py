@@ -290,7 +290,7 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
     words = [_like(w) for w in plain(q.get("q", "")).split()[:6]]
     if words:                                                                                                        # all words in the company, or all of them in one person's name
         ours, theirs = (" and ".join([f"{t}.search like ? escape '!'"] * len(words)) for t in ("l", "p"))
-        where.append(f"(({ours}) or exists (select 1 from people p where p.account_id = l.account_id and {theirs}))")
+        where.append(f"(({ours}) or l.account_id in (select p.account_id from people p where {theirs}))")
         args += words * 2
     else:
         where.append("l.signals > 0")

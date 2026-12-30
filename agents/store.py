@@ -3,11 +3,14 @@ import json
 import pathlib
 import re
 import sqlite3
+import threading
+import time
+from contextlib import contextmanager
 
 from engine import old_tables
 
 ROOT = pathlib.Path(__file__).parent.parent
-TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "wrote", "signal_details", "committee", "signal_reviews", "lines", "same_company", "outreach", "decisions", "ways", "company_checks", "messages", "replies", "mails", "pages", "boxes", "outbox", "drafts", "talks", "meetings", "campaigns", "campaign_people", "sending", "facts", "texts", "settings", "logos", "faces", "found_people", "profiles", "lookups", "uploads"]                         # in this order, so that every link points at a row that is there
+TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "runs", "people", "blocks", "contacts", "wrote", "signal_details", "committee", "signal_reviews", "lines", "same_company", "outreach", "decisions", "ways", "company_checks", "messages", "replies", "mails", "pages", "boxes", "outbox", "drafts", "talks", "meetings", "campaigns", "campaign_people", "sending", "facts", "texts", "settings", "logos", "faces", "found_people", "profiles", "lookups", "uploads", "counted"]              # in this order, so that every link points at a row that is there
 NUMBERED = ["finds", "signals", "runs", "contacts", "messages", "meetings", "drafts", "lookups", "uploads"]
 NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')"
 ONE_RUN = 4815162342                                                                                   # any number, as long as every run uses the same one
@@ -57,14 +60,15 @@ def schema_for_postgres(sql: str) -> str:
 class Row(tuple):
     """Works like sqlite3.Row: row[0], row['name'] and dict(row)."""
     names: tuple = ()
+    where: dict = {}
 
     def keys(self): return list(self.names)
-    def __getitem__(self, k): return tuple.__getitem__(self, self.names.index(k) if isinstance(k, str) else k)
+    def __getitem__(self, k): return tuple.__getitem__(self, self.where[k] if isinstance(k, str) else k)
 
 
 def _rows(cursor):
-    kind = type("Row", (Row,), {"names": tuple(c.name for c in cursor.description or ())})
-    return kind
+    names = tuple(c.name for c in cursor.description or ())
+    return type("Row", (Row,), {"names": names, "where": {n: i for i, n in reversed([*enumerate(names)])}})          # of two columns with one name the first counts
 
 
 class Postgres:
@@ -73,7 +77,8 @@ class Postgres:
 
     def __init__(self, where: str):
         import psycopg
-        self.pg = psycopg.connect(where, autocommit=True, row_factory=_rows, prepare_threshold=None, connect_timeout=20)
+        own = psycopg.conninfo.conninfo_to_dict(where).get("options") or ""                            # what the address asks for stays
+        self.pg = psycopg.connect(where, autocommit=True, row_factory=_rows, prepare_threshold=None, connect_timeout=20, options=f"{own} -c jit=off".strip())            # compiling a question first (jit) took the small database 2 seconds, answering it 0.1
         # an older database gets the tables it does not have yet, and nothing else changes
         if self.pg.execute("select count(*) from unnest(%s::text[]) t where to_regclass(t) is null", (TABLES,)).fetchone()[0]:
             with self:                                                                                 # all or nothing, and one at a time: the site and the engine may start together
@@ -108,6 +113,42 @@ class Postgres:
         return self.pg.execute("select pg_try_advisory_lock(%s)", (ONE_RUN,)).fetchone()[0]
 
     def close(self): self.pg.close()
+
+
+class Pool:
+    """For the website: a connection that is free is used again, because a new one for every page and every logo is slow. A SQLite file is opened each time."""
+    KEEP, OLD = 3, 300                                                                                 # so many stay open, and so many seconds without work
+
+    def __init__(self, where: str):
+        self.where, self.free, self.lock = where, [], threading.Lock()
+
+    def _take(self):
+        while True:
+            with self.lock:
+                if not self.free:
+                    return connect(self.where)
+                db, since = self.free.pop()
+            try:
+                if time.monotonic() - since < self.OLD:
+                    db.execute("select 1").fetchone()                                                  # the database may have been started again in the meantime
+                    return db
+            except Exception:
+                pass
+            db.close()
+
+    @contextmanager
+    def open(self):
+        db, good = self._take(), False
+        try:
+            yield db
+            good = isinstance(db, Postgres) and db.pg.info.transaction_status == 0                     # 0: nothing is left open in it
+        finally:
+            with self.lock:
+                keep = good and len(self.free) < self.KEEP
+                if keep:
+                    self.free.append((db, time.monotonic()))
+            if not keep:
+                db.close()
 
 
 def move(old: sqlite3.Connection, new: Postgres) -> dict:

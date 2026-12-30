@@ -104,7 +104,7 @@ class Fresh(Base):
         site = serve.Site("a long password", build, pulse=lambda: {"mark": marks[0], "working": "", "last": ""})
         with mock.patch.multiple(serve, LOOK=-1, REST=-1), mock.patch.object(threading.Thread, "start", lambda t: t.run()):                # the test database belongs to this thread
             site.show(); first = site.news()["stamp"]; self.assertEqual((site.news()["stamp"], data["n"]), (first, 1))
-            marks[0] = "2"; time.sleep(0.002); site.news(); self.assertNotEqual(site.news()["stamp"], first); self.assertEqual(data["n"], 2)
+            store.finish(self.d, store.start(self.d, "checker"), {"links opened": 3}); marks[0] = "2"; time.sleep(0.002); site.news(); self.assertNotEqual(site.news()["stamp"], first); self.assertEqual(data["n"], 2)
 
     def test_a_choice_made_while_counting_is_not_lost(self):
         site, n = None, []

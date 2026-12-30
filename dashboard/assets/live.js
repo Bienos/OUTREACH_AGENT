@@ -33,7 +33,7 @@
           box.className = 'live now'; box.replaceChildren(a);
         } else say(n.working ? `${SAY[n.working] || 'The engine'} is working now` : n.last ? `Up to date. The engine last ran at ${clock(n.last)}` : 'Up to date', n.working ? 'now' : 'good');
       }
-      wait = setTimeout(ask, n.stamp ? 30000 : 4000);
+      wait = setTimeout(ask, n.stamp && !n.counting ? 30000 : 5000);
     } catch { say('No connection. Trying again', 'look'); wait = setTimeout(ask, 60000); }
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
