@@ -12,7 +12,7 @@ import requests
 from engine import company
 from engine.text import slug
 
-from . import people_db, picture, store
+from . import finder, picture, profiles, store
 from .readers import Refused, Web
 
 CFG = json.loads((store.ROOT / "config" / "faces.json").read_text())
@@ -47,8 +47,8 @@ def clean(db, needed: list[str]) -> int:
     keep, no = set(needed), {r[0] for r in db.execute("select value from blocks")}
     may = {slug(r[0]) for r in db.execute("select linkedin, lower(email) from people where may_write = 'yes' and linkedin <> ''") if r[1] not in no} - no
     late = {r[0] for r in db.execute(f"select slug from profiles where at < {old}")}
-    faces_, profiles = ({r[0] for r in db.execute(f"select slug from {t}")} for t in ("faces", "profiles"))
-    gone = {"faces": (faces_ - keep) if CFG["on"] else faces_, "profiles": {s for s in profiles - keep if s not in may or s in late}}
+    faces_, read = ({r[0] for r in db.execute(f"select slug from {t}")} for t in ("faces", "profiles"))
+    gone = {"faces": (faces_ - keep) if CFG["on"] else faces_, "profiles": {s for s in read - keep if s not in may or s in late}}
     for t, slugs in gone.items():
         if slugs:
             with db:
@@ -62,7 +62,7 @@ def run(db, api=None, web=None, today=None, now=None) -> dict:
         n["taken away"] = gone
     if not CFG["on"]:
         return {"faces": "off", **n}
-    api = api or people_db.door()
+    api = api or finder.door()
     if not api:
         return {"faces": "no key for lemlist", **n}
     have = {r[0]: (r[1], str(r[2])[:19]) for r in db.execute("select slug, state, at from faces")}
@@ -80,11 +80,11 @@ def run(db, api=None, web=None, today=None, now=None) -> dict:
     try:
         for i in range(0, len(todo), CFG["per_search"]):
             some = todo[i:i + CFG["per_search"]]
-            rows = people_db.by_profile(api, some)
+            rows = profiles.by_profile(api, some)
             for s in some:
                 n["people looked for"] += 1
                 n["profiles"] += s in rows
-                people_db.save_profile(db, s, rows.get(s))
+                profiles.save(db, s, rows.get(s))
                 link = photo(rows.get(s) or {})
                 if s not in face:
                     continue

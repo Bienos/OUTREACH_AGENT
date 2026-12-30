@@ -14,14 +14,15 @@
 <section>
   <h2 class="first">What they do now</h2>
   <p><b>{{ p.title or "Job title not known yet" }}</b> at {{ c.name }}{% if c.now and c.now.from %}, since {{ c.now.from }}{% elif p.since %}, since {{ p.since }}{% endif %}.</p>
-  {% if c.now and c.now.text %}<blockquote class="own">{{ c.now.text }}</blockquote>{% elif me %}<p class="meta">They don’t describe this job on their profile.</p>{% endif %}
+  {% if c.now and c.now.text %}<blockquote class="own">{{ c.now.text }}</blockquote>{% elif me and me.jobs %}<p class="meta">They don’t describe this job on their profile.</p>{% endif %}
   {% if me and me.headline %}<h3>Their headline</h3><p>{{ me.headline }}</p>{% endif %}
   {% if me and me.about %}<h3>About, in their own words</h3><blockquote class="own">{{ me.about }}</blockquote>{% endif %}
-  {% if not me and not p.stop %}
-  {% if not p.profile %}<p>We have no LinkedIn profile for this person, so there is nothing more to read.</p>
-  {% elif c.asked %}<p>lemlist has nothing more about this person.</p>
-  {% elif can_search() %}<form method="post" action="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}" class="seek"><button class="btn">Get their profile</button><small>Free. It brings their job history and what they write about their work.</small></form>
-  {% else %}<p>Their profile was not read yet.</p>{% endif %}{% endif %}
+  {% if not p.stop and not c.asked %}
+  {% if not p.profile %}<p>We have no LinkedIn profile for this person{% if not me %}, so there is nothing more to read{% endif %}.</p>
+  {% elif can %}<form method="post" action="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}" class="fetch" data-wait="Reading the profile"><button class="btn">Get their profile</button><small>Free. It brings their job history and what they write about their work.</small></form>
+  {% else %}<p>Their profile was not read yet.</p>{% endif %}
+  {% elif c.asked and not me %}<p>lemlist has nothing more about this person.</p>{% endif %}
+  {% if p.found_words %}<h3>Where we found them</h3><blockquote class="own">{{ p.found_words }}</blockquote>{% if p.found_at and "linkedin.com" not in p.found_at %}<p>{{ out(p.found_at, "Open the page") }}</p>{% endif %}{% endif %}
 </section>
 
 {% if c.signs %}
@@ -38,7 +39,7 @@
   {% if me.skills %}<p class="meta">Skills on the profile: {{ me.skills|join(", ") }}</p>{% endif %}
 </section>
 {% endif %}
-{% if me %}<p class="under">Copied from their LinkedIn profile by lemlist, read here on {{ me.at|date }}. It is for you to prepare. Don’t quote it to them or say that you read it, ask about the topic instead.</p>{% endif %}
+{% if me %}<p class="under">Copied from their LinkedIn profile by lemlist{% if me.at %}, read here on {{ me.at|date }}{% endif %}. It is for you to prepare. Don’t quote it to them or say that you read it, ask about the topic instead.</p>{% endif %}
 </div>
 
 <div>
@@ -70,4 +71,5 @@
 </section>
 </div>
 </div>
+<script src="/static/list.js" defer></script>
 {% endblock %}

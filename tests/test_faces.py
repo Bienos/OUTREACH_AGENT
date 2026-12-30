@@ -4,7 +4,7 @@ from unittest import mock
 
 import requests
 
-from agents import faces, people_db, store
+from agents import faces, finder, profiles, store
 from agents.readers import Refused
 from engine import company, example
 
@@ -22,10 +22,10 @@ def link(who): return f"https://media.licdn.com/dms/image/v2/{who}/profile-displ
 class People:
     """lemlist's people database, with invented people"""
     def __init__(self, rows=None, error=None): self.rows, self.error, self.asked = rows, error, []
-    def ask(self, what, filters, fields, page=1, size=50):
+    def search(self, what, filters, fields):
         self.asked.append(filters["leadLinkedInSlug"])
         if self.error: raise self.error
-        return self.rows if self.rows is not None else [{"linkedin_short": s, "lead_logo_url": link(s), "headline": "I run the platform", "experiences": [{"title": "CTO", "company_name": "Northmoor", "order_in_profile": 1}]} for s in self.asked[-1]]
+        return {"results": self.rows if self.rows is not None else [{"linkedin_short": s, "lead_logo_url": link(s), "headline": "I run the platform", "experiences": [{"title": "CTO", "company_name": "Northmoor", "order_in_profile": 1}]} for s in self.asked[-1]]}
 
 
 class Server:
@@ -66,7 +66,7 @@ class Photos(unittest.TestCase):
     def test_only_the_profile_we_asked_for_and_no_grey_figure(self):
         rows = [{"linkedin_short": "somebody-else", "lead_logo_url": link("x")}, {"linkedin_short": self.who[0], "lead_logo_url": GREY}, {"linkedin_short": self.who[1], "lead_logo_url": "https://other.example/profile-displayphoto/1"}, {"linkedin_short": "new-name", "shorthand_name_list": ["new-name", self.who[2]], "lead_logo_url": link("y")}]
         self.go(People(rows)); self.assertEqual([s for s, state in self.rows().items() if state == "found"], [self.who[2]]); self.assertEqual(self.web.asked, [link("y")])
-        self.assertEqual(list(people_db.by_profile(People([{"linkedin_short": "J%C3%B6rg-x"}]), ["jörg-x"])), ["jörg-x"])
+        self.assertEqual(list(profiles.by_profile(People([{"linkedin_short": "J%C3%B6rg-x"}]), ["jörg-x"])), ["jörg-x"])
 
     def test_a_no_stops_everything_for_a_while(self):
         for web in (Server(Refused("answered 403")), Server(ok=False)):
@@ -82,10 +82,10 @@ class Photos(unittest.TestCase):
         with mock.patch.dict("os.environ", clear=True): self.assertEqual(faces.run(self.d, None, None, DAY), {"faces": "no key for lemlist"})
 
     def test_the_search_only_searches(self):
-        door = people_db.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [1]}); self.assertEqual(door.ask("people", {"a": ["b"]}, []), [1])
+        door = finder.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [1]}); self.assertEqual(door.search("people", {"a": ["b"]}, []), {"results": [1]})
         self.assertEqual(door.s.request.call_args[0], ("POST", "https://api.example/database/people")); self.assertFalse(door.s.request.call_args[1]["allow_redirects"])
         door.s.request.return_value.status_code = 402
-        with self.assertRaises(RuntimeError): door.ask("people", {}, [])
+        with self.assertRaises(RuntimeError): door.search("people", {}, [])
 
 
 class Shown(unittest.TestCase):

@@ -25,13 +25,13 @@ def _place(role: dict, p: dict, sector: str) -> int | None:
     return next((n for n, rx in enumerate(role["titles"]) if re.search(rx, title, re.I)), None)
 
 
-def fits(p: dict, sector: str = "") -> list[str]:
-    """The roles that this job title fits. Who has the problem is chosen by the people rules, so it is not in here."""
-    return [r["id"] for r in ROLES if r.get("titles") and _place(r, p, sector) is not None]
+def places(p: dict, sector: str = "") -> dict[str, int]:
+    """{role: how well the job title fits, 0 is best}. The role with the problem has no titles, it follows config/people.json."""
+    return {r["id"]: n for r in ROLES if r.get("titles") for n in [_place(r, p, sector)] if n is not None}
 
 
 def sure(p: dict) -> str:
-    return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else "Chosen by job title"
+    return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else f"Found {'on' if p['found'].startswith('a web') else 'in'} {p['found']}" if p.get("found") else "Chosen by job title"
 
 
 def seats(candidates: list[dict], first: dict | None, picks: list[dict], country: str = "", sector: str = "", kind: str = "") -> list[dict]:

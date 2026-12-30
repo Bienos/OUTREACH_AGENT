@@ -21,9 +21,9 @@ def people(db, today: dt.date | None = None) -> dict:
     since, n = (today - dt.timedelta(days=6)).isoformat(), {"email": 0, "linkedin": 0}
     done = collections.Counter(way(r) for r in db.execute("select o.line from decisions d join outreach o on o.account_id = d.account_id where d.decision = 'approve' and d.note = ? and d.at >= ?", (MARK, since)))
     later = 0
-    own = "" if finder.CFG["approve_by_itself"] else f" and o.person not like '{finder.MARK}%'"                       # whom the engine found itself waits for Pat
+    wait = "" if finder.CFG["auto"]["approve_by_itself"] else " and not (o.person like 'found:%' and exists (select 1 from lookups l where l.account_id = o.account_id and l.numbers like '%\"auto\": 1%'))"      # whom the engine found without a click waits for Pat
     for r in db.execute(f"""select o.account_id, o.person, o.line from outreach o left join decisions d on d.account_id = o.account_id
-      where o.state = 'Ready' and o.person <> ''{own} and (d.account_id is null or (d.note = ? and d.decision = 'approve' and d.person <> o.person)) order by o.score desc, o.account_id""", (MARK,)).fetchall():
+      where o.state = 'Ready' and o.person <> ''{wait} and (d.account_id is null or (d.note = ? and d.decision = 'approve' and d.person <> o.person)) order by o.score desc, o.account_id""", (MARK,)).fetchall():
         w = way(r)
         if done[w] + n[w] >= CFG["people_per_week"]:
             later += 1

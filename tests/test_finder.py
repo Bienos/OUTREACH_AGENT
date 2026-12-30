@@ -1,140 +1,188 @@
-import tempfile
+import datetime as dt
+import json
+import types
 import unittest
 from unittest import mock
 
-from starlette.testclient import TestClient
+import requests
 
-from agents import approver, finder, people_db, store
-from engine import company, example
-from web import app as site
+from agents import finder, guard, store
+from engine import company, example, import_people
 
+from . import test_serve
 from .test_company import DAY, empty
 
-
-def firm(i="77", name="Northmoor Bank", site_="https://www.northmoor.example/", country="United Kingdom"): return {"company_id": i, "company_name": name, "company_website_url": site_, "company_headquarters_country": country, "company_size": "5001-10000", "company_linkedin_url": "https://www.linkedin.com/company/x"}
-
-
-def job(title, company_id=77, order=1, to=None, text=""): return {"title": title, "company_name": "Northmoor Bank", "company_id": company_id, "order_in_profile": order, "date_from": "May 2024", "date_to": to, "description": text}
+NOW = dt.datetime(2026, 12, 29, 9)
+KEYS = {"LEMLIST_API_KEY": "x", "ANTHROPIC_API_KEY": "y"}
 
 
-def who(n, name, title, *more, **k): return {"lead_id": n, "full_name": name, "country": "United Kingdom", "linkedin_short": f"in-{n}", "lead_linkedin_url": f"https://www.linkedin.com/in/in-{n}", "headline": "I run software", "summary": "I choose our <b>suppliers</b> and move old systems to the cloud.", "skills": ["Java"], "experiences": [job(title, **k), *more]}
+def firm(i="77", name="Brunnwald Versicherung AG", site="https://www.brunnwald.example", country="Germany", many="2600", page="brunnwald"):
+    return {"company_id": i, "company_name": name, "company_website_url": site, "company_headquarters_country": country, "company_employee_count": many, "company_linkedin_url": f"https://www.linkedin.com/company/{page}"}
+
+
+def man(name, title, country="Germany", at="77", **job):
+    s = name.lower().replace(" ", "-")
+    return {"lead_id": s, "full_name": name, "country": country, "headline": f"{title} at Brunnwald", "summary": "I build things. " * 60, "lead_linkedin_url": f"https://www.linkedin.com/in/{s}", "experiences": [{"order_in_profile": 1, "title": title, "company_id": at, "company_name": "Brunnwald", "date_from": "May 2024", **job}]}
+
+
+TEAM = [man("Vera Quist", "Chief Information Officer"), man("Otto Brand", "Head of Software Engineering"), man("Lena Falk", "Head of IT Procurement"), man("Kurt Maas", "Chief Information Security Officer"), man("Ida Horn", "Solution Architect"),
+        man("Rolf Sande", "Head of Sales"), man("Nora Lind", "Chief Technology Officer", at="99"), man("Paul Wirth", "Chief Technology Officer", date_to="June 2025"), man("Jana Roth", "Chief Technology Officer", order_in_profile=2)]
 
 
 class Lemlist:
-    """The people database, with invented companies and people"""
-    def __init__(self, firms=(), people=(), error=None): self.firms, self.people, self.error, self.asked = list(firms), list(people), error, []
-    def ask(self, what, filters, fields, page=1, size=50):
-        self.asked.append((what, filters, page))
+    """An invented people database."""
+    def __init__(self, firms=(), team=TEAM, total=None, error=None): self.firms, self.team, self.total, self.error, self.asked = list(firms), team, total, error, []
+    def search(self, what, filters, includes):
+        self.asked.append((what, filters))
         if self.error: raise self.error
-        if what == "companies": return self.firms
-        if "leadLinkedInSlug" in filters: return [p for p in self.people if p["linkedin_short"] in filters["leadLinkedInSlug"]]
-        return self.people[(page - 1) * 50:page * 50]
-
-
-class Which(unittest.TestCase):
-    A = {"id": "A", "name": "Northmoor Bank plc", "aliases": '["NMB Group"]', "website": "northmoor.example", "country": "United Kingdom"}
-
-    def test_the_website_decides_and_the_name_only_when_nothing_speaks_against_it(self):
-        see = lambda *f, **a: finder.which({**self.A, **a}, list(f))[:2]
-        state, ones = see(firm(), firm("78", "Northmoor Bank Charity", "")); self.assertEqual((state, [c["id"] for c in ones]), ("found", ["77"]))
-        self.assertEqual(see(firm(site_="https://bit.ly/x"))[0], "found")                                        # a short link says nothing about the website
-        self.assertEqual(see(firm(site_="https://other.example"))[0], "unsure"); self.assertEqual(see(firm(site_="", country="Canada"))[0], "unsure"); self.assertEqual(see(firm(site_="", country=""))[0], "unsure")
-        self.assertEqual(see(firm(site_=""), firm("78", site_=""))[0], "unsure"); self.assertEqual(see(firm(), firm("78", "Northmoor Leasing"))[1][0]["id"], "77"); self.assertEqual(see(firm("1", "One"), firm("2", "Two"))[0], "unsure")
-        self.assertEqual(see(firm(name="NMB Group", site_=""))[0], "found"); self.assertEqual(see(firm(name="Quarry", site_=""))[0], "none"); self.assertEqual(see()[0], "none")
+        if what == "companies":
+            rows = [f for f in self.firms if ("currentCompanyWebsiteUrl" in filters) == (filters.get("currentCompanyWebsiteUrl", [""])[0] in f["company_website_url"] and "currentCompanyWebsiteUrl" in filters) and filters.get("currentCompanyCountry", [f["company_headquarters_country"]]) == [f["company_headquarters_country"]]]
+            return {"results": rows, "total": len(rows)}
+        rows = [p for p in self.team if "username" not in filters or p["full_name"] in filters["username"]]
+        return {"results": rows, "total": self.total or len(rows)}
 
 
 class Finding(unittest.TestCase):
-    def setUp(self):
-        self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY)
-        with self.d: self.d.execute("delete from committee"); self.d.execute("delete from people where account_id = 'E01'"); self.d.execute("update signal_details set person = '' where account_id = 'E01'")
-        company.refresh(self.d, today=DAY)
+    """E03 has a signal and nobody. E01 has nine people. E11 has somebody who asked us to stop."""
+    def setUp(self): self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY)
+    def go(self, i="E03", api=None, what="people", **k): self.api = api or Lemlist([firm()]); return finder.run(self.d, i, what, api=self.api, env=KEYS, now=k.pop("now", NOW), **k)
+    def last(self, i="E03"): return finder.last(self.d, i)
+    def names(self, i="E03"): return {r[0] for r in self.d.execute("select last from people where account_id = ?", (i,))}
 
-    def find(self, *people, a="E01", firms=(firm(),), **k): self.api = Lemlist(firms, people, **k); return finder.find(self.d, a, self.api, DAY)
-    def known(self): return {r["title"]: dict(r) for r in self.d.execute("select * from people where account_id = 'E01'")}
-    def line(self): return dict(self.d.execute("select state, person from outreach where account_id = 'E01'").fetchone())
+    def test_an_empty_committee_gets_its_people(self):
+        self.assertEqual(company.the_committee(self.d, "E03", {}, DAY)["filled"], 0); self.assertTrue(self.go())
+        c, l = company.the_committee(self.d, "E03", {"person": "found:vera-quist"}, DAY), self.last()
+        self.assertEqual((c["filled"], l["state"], l["note"]["new"], l["note"]["left"], l["company_id"]), (5, "done", 5, [], "77")); self.assertEqual(self.names(), {"Quist", "Brand", "Falk", "Maas", "Horn"})
+        p = c["person"]; self.assertEqual((p["headline"], len(p["about"]), p["linkedin"], p["email"]), ("Chief Information Officer at Brunnwald", 400, "https://www.linkedin.com/in/vera-quist", ""))
+        self.assertIn("lemlist’s people database", p["why"]); self.assertIn("since May 2024", p["why"])
+        self.assertEqual(self.d.execute("select count(*) from runs").fetchone()[0], 0)              # a row there while the engine works would look like a broken engine
 
-    def test_people_who_fit_the_signal_come_in_and_one_of_them_is_the_one_to_write_to(self):
-        self.assertEqual(self.line()["person"], ""); self.assertIn("E01", finder.todo(self.d, 99))
-        r = self.find(who(1, "Ada Reedmark MBA", "Chief Technology Officer", job("Head of IT", 5, 2, "May 2024")), who(2, "Ben Oakwell", "Head of IT Procurement"), who(3, "Cy Falk", "Head of Sustainability"), who(4, "Di Falk", "Office Manager"))
-        self.assertEqual(r, {"state": "found", "added": 2}); p = self.known(); self.assertEqual(set(p), {"Chief Technology Officer", "Head of IT Procurement"})
-        ada = p["Chief Technology Officer"]; self.assertEqual((ada["id"], ada["first"], ada["last"], ada["since"], ada["email"], ada["level"]), ("lem-1", "Ada", "Reedmark", "May 2024", "", "C-Level"))
-        self.assertEqual(self.line()["person"], "lem-1"); self.assertNotIn("E01", finder.todo(self.d, 99))
-        filters = self.api.asked[-1][1]; self.assertEqual(filters["currentCompanyByIds"], ["77"]); self.assertIn("Chief Technology Officer", filters["currentTitle"])
-        self.assertIn("the people database", company.the_person(self.d, "E01", "lem-1", DAY)["p"]["why"])
+    def test_only_who_works_there_now(self):
+        self.go(); self.assertFalse(self.names() & {"Lind", "Wirth", "Roth", "Sande"})
 
-    def test_only_who_works_there_today_and_only_with_a_full_name_and_address(self):
-        cto = "Chief Technology Officer"
-        for n, bad in enumerate((who(1, "Ada Reedmark", cto, to="May 2025"), who(1, "Ada Reedmark", cto, company_id=5), who(1, "Ada Reedmark", cto, order=2), who(1, "Ada", cto), {**who(1, "Ada Reedmark", cto), "lead_linkedin_url": "javascript:x()"}, {**who(1, "Ada Reedmark", cto), "experiences": None}, who(1, "Ada Reedmark", ""))):
-            self.assertEqual(self.find(bad)["added"], 0, n)
+    def test_a_second_click_brings_nobody_twice(self):
+        self.go(); self.go(now=NOW + dt.timedelta(hours=1)); self.assertEqual((self.last()["note"]["new"], len(self.names())), (0, 5))
+        self.assertNotIn("companies", [a[0] for a in self.api.asked])                               # the company is settled
+        self.d.execute("insert into lookups(account_id, what, state, at) values ('E03', 'people', 'busy', '2026-12-29 11:00:00')"); self.d.commit()
+        self.go(now=NOW + dt.timedelta(hours=2, minutes=1)); self.assertEqual(self.api.asked, []); self.go(now=NOW + dt.timedelta(hours=3)); self.assertTrue(self.api.asked)
 
-    def test_nobody_twice_and_nobody_who_must_be_left_alone(self):
-        with self.d: self.d.execute("insert into blocks(kind, value) values ('linkedin', 'in-2')")
-        ones = who(1, "Ada Reedmark", "Chief Technology Officer"), who(2, "Ben Oakwell", "Chief Information Officer"); self.assertEqual(self.find(*ones)["added"], 1); self.assertEqual(self.find(*ones)["added"], 0)
-        with self.d: self.d.execute("insert into people(id, account_id, first, last, title, linkedin, email, email_state) values ('C1', 'E01', 'Ada', 'Reedmark', 'Chief Technology Officer', 'https://linkedin.com/in/in-1/', 'ada@northmoor.example', 'Verified')")
-        company.refresh(self.d, today=DAY); self.assertEqual(self.line()["person"], "C1"); self.assertEqual([p["id"] for p in company.load(self.d, "E01")["people"]["E01"]], ["C1"])      # the lead database knows more
+    def test_who_asked_us_to_stop_does_not_come_back(self):
+        with self.d: self.d.execute("insert into blocks(kind, value) values ('linkedin', 'vera-quist')")
+        self.go(); self.assertNotIn("Quist", self.names())
 
-    def test_the_button_brings_the_next_ones(self):
-        many = [who(n, f"Ada Falk{'abcdefghijklmnopqrstuvwxyz'[n // 26]}{'abcdefghijklmnopqrstuvwxyz'[n % 26]}", "Engineering Manager") for n in range(1, 61)]
-        self.assertEqual([self.find(*many)["added"] for _ in range(8)], [8, 8, 8, 8, 8, 8, 8, 4]); self.assertEqual(self.find(*many)["added"], 0)
+    def test_two_companies_with_one_name_are_for_pat(self):
+        two = [firm("77", site="https://bit.ly/x"), firm("78", site="", many="4", page="other")]; self.go(api=Lemlist(two)); l = self.last()
+        self.assertEqual((l["state"], [c["id"] for c in l["note"]["choices"]], self.names()), ("choose", ["77", "78"], set()))
+        self.go(api=Lemlist(two), chosen="5", now=NOW + dt.timedelta(minutes=1)); self.assertEqual((self.last()["state"], self.api.asked), ("failed", []))
+        self.go(api=Lemlist(two), chosen="77", now=NOW + dt.timedelta(minutes=2)); self.assertEqual((self.last()["state"], len(self.names())), ("done", 5))
 
-    def test_pat_decides_when_two_companies_could_be_meant(self):
-        two = firm("5", site_="", country="Canada"), firm("6", site_="", country="Ireland"); self.assertEqual(self.find(who(1, "Ada Reedmark", "Chief Technology Officer", company_id=6), firms=two), {"state": "unsure", "added": 0})
-        self.assertNotIn("E01", finder.todo(self.d, 99)); self.assertFalse(finder.choose(self.d, "E01", "77")); self.assertTrue(finder.choose(self.d, "E01", "6")); self.assertFalse(finder.choose(self.d, "E01", "5"))
-        self.assertEqual(self.find(who(1, "Ada Reedmark", "Chief Technology Officer", company_id=6), firms=two)["added"], 1); self.assertNotIn("companies", [x[0] for x in self.api.asked])
+    def test_the_name_alone_must_fit_the_country_and_the_website(self):
+        for f, state in ((firm(site="https://bit.ly/x"), "done"), (firm(site="https://else.example"), "choose"), (firm(site="", country="Austria"), "choose"), (firm(site="", name="Brunnwald Stiftung"), "no company")):
+            with self.d: self.d.execute("delete from lookups")
+            self.go(api=Lemlist([f])); self.assertEqual(self.last()["state"], state, f)
 
-    def test_each_run_takes_a_share_and_stops_when_lemlist_does_not_answer(self):
-        with mock.patch.dict("os.environ", clear=True): self.assertEqual(finder.run(self.d), {"finder": "no key for lemlist"})
-        self.assertEqual(finder.run(self.d, Lemlist(error=RuntimeError("429")), today=DAY), {"lemlist did not answer": 1}); self.assertIn("E01", finder.todo(self.d, 99))
-        n = finder.run(self.d, Lemlist([firm()], [who(1, "Ada Reedmark", "Chief Technology Officer")]), today=DAY); self.assertGreaterEqual(n["people found"], 1); self.assertNotIn("E01", finder.todo(self.d, 99))
+    def test_the_wrong_company_can_be_taken_back(self):
+        self.go(); self.assertTrue(finder.run(self.d, "E03", "wrong", env=KEYS)); self.assertEqual((self.names(), self.last()["note"]["gone"]), (set(), 5)); self.assertEqual(self.d.execute("select count(*) from found_people").fetchone()[0], 0)
+        self.go(api=Lemlist([firm(), firm("80", page="second")]), now=NOW + dt.timedelta(days=9)); l = self.last(); self.assertEqual((l["state"], [c["id"] for c in l["note"]["choices"]]), ("choose", ["80"]))
 
-    def test_the_approver_leaves_them_to_pat(self):
-        self.find(who(1, "Ada Reedmark", "Chief Technology Officer"))
-        with self.d: self.d.execute("delete from decisions"); self.d.execute("update outreach set state = 'Ready' where account_id = 'E01'")
-        approver.people(self.d, DAY); self.assertIsNone(self.d.execute("select 1 from decisions where account_id = 'E01'").fetchone())
-        with mock.patch.dict(finder.CFG, approve_by_itself=True): approver.people(self.d, DAY)
-        self.assertIsNotNone(self.d.execute("select 1 from decisions where account_id = 'E01'").fetchone())
+    def test_a_profile_is_added_to_somebody_we_know(self):
+        self.go("E05", Lemlist([firm(site="https://zoltalodz.example")], [man("Łucja Żółkiewska-Błońska", "Chief Technology Officer")])); self.assertEqual(self.last("E05")["note"]["new"], 0)
+        with self.d: self.d.execute("update people set linkedin = '' where last like 'Ż%'")
+        self.go("E05", Lemlist([], [man("Łucja Żółkiewska-Błońska", "Chief Technology Officer")]), now=NOW + dt.timedelta(hours=1)); self.assertEqual(self.last("E05")["note"]["profiles"], 1)
 
+    def test_too_many_people_ask_once_more_for_the_country(self):
+        self.go(api=Lemlist([firm()], total=500)); self.assertEqual(sum("country" in f for w, f in self.api.asked if w == "people"), 5)
 
-class Pages(unittest.TestCase):
-    def setUp(self):
+    def test_lemlist_is_down_or_full(self):
+        self.go(api=Lemlist(error=RuntimeError("lemlist answered 500"))); self.assertIn("did not answer", self.last()["note"]["why"])
+        self.go(api=Lemlist(error=RuntimeError("lemlist answered 429")), now=NOW + dt.timedelta(minutes=1)); self.assertIn("tomorrow", self.last()["note"]["why"])
+        with mock.patch.dict(finder.CFG, searches_per_day=1): self.go(now=NOW + dt.timedelta(minutes=2)); self.assertIn("limit", self.last()["note"]["why"]); self.assertEqual(self.api.asked, [])
 
-        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.file = folder.name + "/x.db"; d = store.connect(self.file); example.fill(d, DAY); d.close()
-        self.api = Lemlist([firm()], [who(1, "Ada Reedmark", "Head of Engineering", job("Developer", 5, 2, "May 2024", "<script>alert(1)</script> I wrote Kotlin")), {**who(2, "Edda Fennimore", "Chief Technology Officer"), "linkedin_short": "invented-example-1"}])
-        self.web = TestClient(site.make(self.file, lambda: DAY, lemlist=lambda: self.api), base_url="http://127.0.0.1")
+    def test_nothing_without_a_key(self):
+        self.assertFalse(finder.run(self.d, "E03", "people", env={})); self.assertFalse(finder.run(self.d, "nobody", "people", env=KEYS)); self.assertFalse(finder.run(self.d, "E03", "delete", env=KEYS))
 
-    def test_find_more_people_and_the_profile_of_each(self):
-        self.assertIn("Find more people", self.web.get("/companies/E01").text); r = self.web.post("/companies/E01/people"); self.assertIn("One new person found", r.text); self.assertIn("Ada Reedmark", r.text)
-        page = self.web.get("/companies/E01/people/lem-1").text
-        for words in ("Head of Engineering", "I run software", "I choose our suppliers", "Works with suppliers", "Cloud", "Developer", "I wrote Kotlin", "What this role usually cares about", "not a fact about this person", "Don’t quote it", "https://www.linkedin.com/in/in-1"): self.assertIn(words, page, words)
-        self.assertNotIn("<script>alert", page); self.assertIn("Nobody new", self.web.post("/companies/E01/people").text)
+    def test_the_excel_brings_the_same_person_later(self):
+        self.go(); company.choose(self.d, "E03", "found:vera-quist", "security", "in", DAY)
+        with self.d: self.d.execute("insert into decisions(account_id, person, decision) values ('E03', 'found:vera-quist', 'approve')")
+        row = {f: "" for f in import_people.CFG["people"]["columns"]}
+        import_people.load(self.d, {"people": [{**row, "id": "L1", "account_id": "E03", "first": "Vera", "last": "Quist", "title": "CIO", "linkedin": "https://linkedin.com/in/vera-quist/", "may_write": "yes"}]})
+        self.assertEqual([r[0] for r in self.d.execute("select id from people where last = 'Quist'")], ["L1"]); self.assertEqual(self.d.execute("select person from decisions").fetchone()[0], "L1")
+        self.assertEqual(next(s for s in company.one(self.d, "E03", DAY)["seats"] if s["id"] == "security")["people"][0]["id"], "L1")
 
-    def test_everybody_has_a_page_and_the_profile_is_fetched_on_a_click(self):
-        d = store.connect(self.file); people = [(r[0], r[1]) for r in d.execute("select id, account_id from people")]; d.close()
-        for i, a in people[:40]: self.assertEqual(self.web.get(f"/companies/{a}/people/{i}").status_code, 200, i)
-        page = self.web.get("/companies/E01/people/P0002").text; self.assertIn("Get their profile", page); self.assertIn("lemlist has nothing more", self.web.post("/companies/E01/people/P0002").text)
-        self.assertEqual([self.web.get(x).status_code for x in ("/companies/E01/people/nobody", "/companies/nobody/people/P0001")], [404, 404])
-
-    def test_only_our_own_page_may_press_it_and_without_a_key_it_is_not_there(self):
-        for path in ("/companies/E01/people", "/companies/E01/people/P0001"): self.assertEqual(self.web.post(path, headers={"origin": "https://other.example"}).status_code, 403)
-        self.assertEqual(self.api.asked, []); self.assertEqual(self.web.post("/companies/nobody/people").status_code, 404)
-        self.api.error = RuntimeError("500"); self.assertIn("lemlist did not answer", self.web.post("/companies/E01/people").text)
-        self.api = None; self.assertNotIn("Find more people", self.web.get("/companies/E01/committee").text); self.assertIn("needs the lemlist key", self.web.post("/companies/E01/people").text)
-
-    def test_the_choice_between_two_companies(self):
-        self.api.firms = [firm("5", site_="", country="Canada"), firm("6", site_="", country="Ireland")]; page = self.web.post("/companies/E01/people").text; self.assertIn("Which one is Northmoor Bank plc?", page); self.assertIn("Ireland", page)
-        self.assertIn("lemlist does not know this company", self.web.post("/companies/E01/people", data={"firm": "none"}).text)
-
-    def test_who_may_not_be_written_to_shows_no_profile(self):
-        d = store.connect(self.file); slug_ = company.profile(dict(d.execute("select linkedin from people where id = 'P0002'").fetchone())); people_db.save_profile(d, slug_, {"headline": "Private words"})
-        self.assertIn("Private words", self.web.get("/companies/E01/people/P0002").text)
-        with d: d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (slug_,))
-        d.close(); page = self.web.get("/companies/E01/people/P0002").text; self.assertNotIn("Private words", page); self.assertIn("Don’t write to this person", page)
+    def test_the_search_only_searches(self):
+        door = finder.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [], "total": 0}); door.search("people", {"country": ["Poland"]}, ["lead_id"])
+        self.assertEqual(door.s.request.call_args[0], ("POST", "https://api.example/database/people")); self.assertFalse(door.s.request.call_args[1]["allow_redirects"])
+        door.s.request.return_value.status_code = 402
+        with self.assertRaises(RuntimeError): door.search("people", {}, [])
 
 
-class Guide(unittest.TestCase):
-    def test_every_role_has_a_guide_and_titles(self):
-        teams = set(finder.rules.CFG["why_team"]); self.assertEqual(set(company.GUIDE["roles"]), teams); self.assertEqual(set(finder.CFG["titles"]), teams)
-        for kind in finder.rules.CFG["team_points"]: self.assertLessEqual(len(finder.titles(kind)), 60)
-        self.assertEqual(company.signs({"headline": "", "about": "I am available", "skills": [], "jobs": []}), [])      # 'AI' is not in 'available'
+LINK, SAID = "https://www.brunnwald.example/management", "Vera Quist, Chief Information Officer, leads the technology of the group."
+PAGE = f"<div>Our management. {SAID} Otto Brand is our Head of Software Engineering since 2024.</div>" + "<p>Brunnwald Versicherung AG is an insurer.</p>"
 
 
+class Pages:
+    def __init__(self, page=PAGE): self.page, self.asked = page, []
+    def allowed(self, url): return "closed" not in url
+    def get(self, url): self.asked.append(url); return self.page.encode(), types.SimpleNamespace(headers={"Content-Type": "text/html"}, encoding="utf8", url=url)
+
+
+def claude(*people, usd=.04):
+    def ask(system, content, want, key, bill, tools=None): ask.asked.append(content); bill.usd += usd; bill.n.update(input_tokens=100, output_tokens=10); return {"people": list(people)}
+    ask.asked = []; return ask
+
+
+def said(name="Vera Quist", job="Chief Information Officer", link=LINK, words=SAID): return {"name": name, "job_title": job, "link": link, "exact_words": words}
+
+
+class OnTheWeb(unittest.TestCase):
+    setUp, go, last, names = Finding.setUp, Finding.go, Finding.last, Finding.names
+
+    def web(self, ask, page=PAGE, **k): self.pages = Pages(page); return self.go(what="web", ask=ask, web=self.pages, **k)
+
+    def test_a_person_on_the_companys_own_page(self):
+        self.assertTrue(self.web(claude(said()), api=Lemlist([firm()], []))); p = company.the_committee(self.d, "E03", {"person": "found:E03:veraquist"}, DAY)["person"]
+        self.assertEqual((p["name"], p["found_words"], p["found_at"], p["reach"], p["sure"]), ("Vera Quist", SAID, LINK, ["No way yet"], "Found on a web page")); self.assertEqual(finder.month(self.d, DAY), .04)
+
+    def test_lemlist_adds_the_profile(self):
+        self.go(api=Lemlist([firm()], [])); self.web(claude(said()), now=NOW + dt.timedelta(hours=1)); self.assertEqual([r[0] for r in self.d.execute("select linkedin from people where account_id = 'E03'")], ["https://www.linkedin.com/in/vera-quist"])
+
+    def test_what_the_page_does_not_prove_is_not_kept(self):
+        for p in (said(name="Vera Vale"), said(job="Chief Technology Officer"), said(words="Vera Quist, Chief Information Officer, has joined us."), said(link="https://www.linkedin.com/in/vera"), said(link="https://closed.example/a"), said(link="http://10.0.0.1/"), said(link="https://paper.example/old"), said(name="Quist")):
+            with self.d: self.d.execute("delete from lookups")
+            self.web(claude(p), api=Lemlist([firm()], [])); self.assertEqual((self.names(), self.last()["note"]["new"]), (set(), 0), p)
+        self.assertNotIn("https://www.linkedin.com/in/vera", self.pages.asked)
+
+    def test_only_the_empty_roles_and_only_within_the_budget(self):
+        self.go(api=Lemlist([firm()], TEAM[:1])); ask = claude(usd=4.9); self.web(ask, now=NOW + dt.timedelta(hours=1)); self.assertNotIn("holds the budget", ask.asked[0]); self.assertIn("chooses suppliers", ask.asked[0])
+        self.assertFalse(finder.can(self.d, KEYS, DAY)["web"]); self.assertFalse(self.web(ask, now=NOW + dt.timedelta(hours=2))); self.assertTrue(finder.can(self.d, KEYS, dt.date(2027, 1, 1))["web"])
+
+    def test_the_ai_does_not_answer(self):
+        def ask(*a, **k): raise requests.ConnectionError()
+        self.web(ask); self.assertEqual((self.last()["state"], self.last()["note"]["why"]), ("failed", "The AI did not answer. Try again in a minute."))
+
+
+class Button(unittest.TestCase):
+    ask = test_serve.Door.ask
+
+    def test_the_button_needs_a_key_the_password_and_our_page(self):
+        test_serve.Companies.setUp(self); path, form = "/companies/E03/people", {"Content-Type": "application/x-www-form-urlencoded"}
+        see = lambda: self.ask("GET", "/companies/E03/committee", Cookie=self.ticket)[2]
+        with mock.patch.dict("os.environ", {"LEMLIST_API_KEY": ""}): self.assertNotIn(">Find people<", see()); self.assertIn("LEMLIST_API_KEY", see())
+        with mock.patch.dict("os.environ", {**KEYS}), mock.patch.object(finder, "Door", lambda *a, **k: Lemlist([firm()], TEAM[:2])):
+            self.assertIn(">Find people<", see()); self.assertNotIn(">Search the web with AI<", see())
+            self.ask("POST", path, "what=people", **form); self.ask("POST", path, "what=people", Cookie=self.ticket, Origin="https://other.example", **form); self.assertEqual(self.ask("POST", path, "what=people", Cookie=self.ticket, **form, **{"Sec-Fetch-Site": "cross-site"})[0], 403); self.assertNotIn("Quist", see())
+            code, headers, _ = self.ask("POST", path, "what=people", Cookie=self.ticket, **form); self.assertEqual((code, headers["Location"]), (303, "/companies/E03/committee#seek"))
+            page = see()
+            for x in ("2 new people found", "Vera Quist", "Still nobody for: Chooses suppliers", ">Search the web with AI<", ">Not this company<", "Found in lemlist’s people database"): self.assertIn(x, page)
+            self.assertIn("What they say about themselves", self.ask("GET", "/companies/E03/committee?person=found:vera-quist", Cookie=self.ticket)[2])
+
+    def test_every_state_can_be_shown(self):
+        test_serve.Companies.setUp(self); d = store.connect(self.file)
+        for state, note, words in (("busy", {}, "Looking for people now"), ("choose", {"choices": [finder.show(firm())]}, "Which company is it?"), ("no company", {}, "does not know this company"), ("failed", {"why": "It is down."}, "It is down."), ("failed", {}, "stopped in the middle"), ("wrong", {"gone": 3}, "3 people from the wrong"), ("done", {"new": 0, "profiles": 0, "left": []}, "Nobody new found"), ("done", {"new": 0, "profiles": 2, "left": []}, "2 LinkedIn profiles added")):
+            with d: d.execute("insert into lookups(account_id, what, state, note) values ('E03', 'people', ?, ?)", (state, json.dumps(note)))
+            with mock.patch.dict("os.environ", KEYS): self.assertIn(words, self.ask("GET", "/companies/E03/committee", Cookie=self.ticket)[2], state)
+        d.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

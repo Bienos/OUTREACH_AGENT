@@ -3,7 +3,7 @@ python3 run.py search|match|check|guard|close|status
 python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to the campaign of their signal (on or off in config/lemlist.json)
 python3 run.py logos     gets the logos of companies from their own websites, a few in each run (config/logos.json)
 python3 run.py faces     gets the photos of the people in the buying committees and deletes the ones that are not needed (config/faces.json)
-python3 run.py find      looks for people at companies where nobody is known, a few in each run (config/finder.json). Free
+python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
@@ -99,7 +99,7 @@ if __name__ == "__main__":
         print("Missing ", closer.missing(db), flush=True)
         print("Links   ", checker.stuck(db), "companies wait for their link", flush=True)
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
-        print("Finder  ", finder.run(db), flush=True)
+        print("Finder  ", finder.auto(db), flush=True)
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if int(os.environ.get("WRITER_LIMIT") or 0) and os.environ.get("ANTHROPIC_API_KEY"):
