@@ -11,7 +11,7 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--white);color:var(--text);font:16px/1.5 var(--body);overflow-x:clip}
 section{padding-block:30px}
-main>section:nth-child(even){background:var(--blue-tint)}
+main>section:nth-child(even){background-color:var(--blue-tint)}
 h1,h2,h3,.num{font-family:var(--display);font-weight:900;color:var(--navy);line-height:1.2;margin:0;text-wrap:balance}
 h1{font-size:34px}h2{font-size:24px}h3{font-size:18px}
 p{margin:0;max-width:68ch}
@@ -51,7 +51,7 @@ footer :focus-visible{outline-color:var(--white)}
 .bars button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 44px;gap:14px;align-items:center;width:100%;min-height:36px;font-size:15px;color:var(--navy)}
 .bars button:focus-visible{outline:2px solid var(--navy)}
 .bars i{display:block;height:14px;width:var(--w);min-width:3px;background:var(--p3);border-radius:0}
-.bars button:hover i,.bars [aria-pressed=true] i{background:var(--purple)}.bars [aria-pressed=true]{font-weight:700}
+.bars button:hover i,.bars [aria-pressed=true] i{background:var(--p2)}.bars [aria-pressed=true]{font-weight:700}
 .bars b{text-align:right}
 
 .pairs button{grid-template-columns:minmax(0,11fr) minmax(0,8fr) 60px}
@@ -90,7 +90,7 @@ td b{color:var(--navy)}td small{display:block;font-size:14px}
 .pages{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin-top:24px;color:var(--navy)}.pages .more{margin:0}
 a.more{display:inline-block;text-decoration:none}a.bar1{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr) 52px;gap:14px;align-items:center;min-height:36px;font-size:15px;color:var(--navy);text-decoration:none}a.bar1:hover i,a.bar1[aria-current] i{background:var(--p5)}a.bar1[aria-current]{font-weight:700}
 .bars a:hover span{text-decoration:underline}.steps a{color:inherit}
-.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs a{padding:10px 16px;border:2px solid var(--line);color:var(--navy);text-decoration:none}.tabs a:hover{border-color:var(--purple)}.tabs a[aria-current]{background:var(--navy);border-color:var(--navy);color:var(--white)}.tabs a.none{color:var(--text);border-style:dashed}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs a{padding:10px 16px;border:2px solid var(--line);color:var(--navy);text-decoration:none}.tabs a:hover{border-color:var(--p2)}.tabs a[aria-current]{background:var(--navy);border-color:var(--navy);color:var(--white)}.tabs a.none{color:var(--text);border-style:dashed}
 .lines{display:grid;gap:14px;margin:14px 0 0;padding:0;list-style:none}.line{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px 40px}.line h3{margin-bottom:2px}.line dl{margin:14px 0 0}.line dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:12px}.line dd{margin:0}.line .ask{font-size:19px;line-height:1.35;color:var(--navy)}
 .who{background:var(--pink-tint);padding:16px 20px}.who+.who{margin-top:12px;background:var(--blue-tint)}.who small,.line small{display:block;font-size:14px}.line form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:18px}.line form input{flex:1 1 220px;width:auto;margin:0}.line form .more{margin:0;min-height:48px}.line form .on{background:var(--navy);border-color:var(--navy);color:var(--white)}
 .do{margin:26px 0 0;padding:0;list-style:none;counter-reset:n;display:grid;gap:22px}.do li{counter-increment:n;display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 18px}.do li::before{content:counter(n);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--white);font:900 16px/1 var(--display);grid-row:span 2}
@@ -110,12 +110,12 @@ dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 
 .ways{display:inline-flex;justify-self:start;margin:0;padding:0;border:1px solid var(--grey)}.ways label{position:relative;cursor:pointer;font-size:14px;line-height:1;padding:9px 10px;color:var(--navy)}.ways label+label{border-left:1px solid var(--line)}.ways input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ways label:has(:checked){background:var(--navy);color:var(--white);font-weight:700}.ways label:has(:disabled){color:var(--grey);text-decoration:line-through;cursor:not-allowed}.ways label:has(:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
 
 /* the sequence of one person or one campaign: day, step, who does it */
-.seq{margin:0;padding:0;list-style:none}.seq>li{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 30px;padding-bottom:18px}.seq>li::before{content:"";position:absolute;left:115px;top:6px;width:11px;height:11px;background:var(--navy);z-index:1}.seq>li.you::before{background:var(--purple)}.seq>li.call::before{background:var(--white);border:2px solid var(--grey);width:7px;height:7px}.seq>li:not(:last-child)::after{content:"";position:absolute;left:120px;top:12px;bottom:-6px;width:2px;background:var(--line)}.seq time{font-weight:700;color:var(--navy);text-align:right;font-size:15px}
-.track{display:flex;margin:14px 0 0;padding:0;list-style:none}.track li{position:relative;flex:1;padding:20px 12px 0 0;font-size:14px;line-height:1.35}.track li::before{content:"";position:absolute;top:0;left:0;width:11px;height:11px;background:var(--navy);z-index:1}.track li.you::before{background:var(--purple)}.track li.call::before{background:var(--white);border:2px solid var(--grey);width:7px;height:7px}.track li:not(:last-child)::after{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line)}.track b{display:block;color:var(--navy)}
+.seq{margin:0;padding:0;list-style:none}.seq>li{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 30px;padding-bottom:18px}.seq>li::before{content:"";position:absolute;left:115px;top:6px;width:11px;height:11px;background:var(--navy);z-index:1}.seq>li.you::before{background:var(--p2)}.seq>li.call::before{background:var(--white);border:2px solid var(--grey);width:7px;height:7px}.seq>li:not(:last-child)::after{content:"";position:absolute;left:120px;top:12px;bottom:-6px;width:2px;background:var(--line)}.seq time{font-weight:700;color:var(--navy);text-align:right;font-size:15px}
+.track{display:flex;margin:14px 0 0;padding:0;list-style:none}.track li{position:relative;flex:1;padding:20px 12px 0 0;font-size:14px;line-height:1.35}.track li::before{content:"";position:absolute;top:0;left:0;width:11px;height:11px;background:var(--navy);z-index:1}.track li.you::before{background:var(--p2)}.track li.call::before{background:var(--white);border:2px solid var(--grey);width:7px;height:7px}.track li:not(:last-child)::after{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line)}.track b{display:block;color:var(--navy)}
 /* a phone: the points stand on the left, everything else below each other */
 @media(max-width:700px){.act{justify-content:flex-start}.row,#lines .row,#rows .row{gap:6px 12px;padding:14px}#lines .row:not(:has(>.pt)){grid-template-columns:minmax(0,1fr)!important}#lines .row:has(>.pt),#rows .row{grid-template-columns:44px minmax(0,1fr)!important}.row:has(>.pt)>*,.row:has(>.pt2)>*{grid-column:2}.row>.pt,.row>.pt2{grid-column:1!important;grid-row:1/span 6;align-self:start}.row .pt{text-align:left;padding-top:2px}.act button{flex:1}}
 @media(max-width:700px){.track{flex-direction:column}.track li{padding:0 0 14px 24px}.track li:not(:last-child)::after{top:0;bottom:0;left:5px;right:auto;width:2px;height:auto}.track li::before{top:4px}.seq>li{grid-template-columns:minmax(0,1fr);padding-left:26px}.seq time{text-align:left}.seq>li::before{left:0}.seq>li:not(:last-child)::after{left:5px}}
-footer{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy);padding-block:26px;font-size:14px}
+footer{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy);padding-block:30px;font-size:14px}
 footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:144px;height:36px}
 
 @media(max-width:1000px){.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.two{grid-template-columns:minmax(0,1fr)}}
@@ -136,7 +136,7 @@ section{padding-block:26px}h2{font-size:22px}
 </head>
 <body>
 <!--BAR-->
-<div class="top"><div class="in">
+<div class="top"><div class="waves" aria-hidden="true"><i></i><i></i><i></i></div><div class="in">
   <div class="sub"><!--CRUMBS--><span class="live" id="live" role="status"></span></div>
   <div id="head"></div>
 </div></div>

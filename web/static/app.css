@@ -84,7 +84,7 @@ main{padding-block:18px 40px}.filters{grid-template-columns:repeat(2,minmax(0,1f
 
 /* the tree: one flat list in the order for a phone, put in its places on a wide screen */
 .with{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
-.tree{--l:3px solid #b8bad2;--g:22px;display:grid;column-gap:var(--g);margin-top:22px}.m3{grid-template-columns:repeat(3,minmax(0,1fr))}.m2{grid-template-columns:repeat(2,minmax(0,1fr))}.m1,.m0{grid-template-columns:minmax(0,1fr)}
+.tree{--l:3px solid #aebdf0;--g:22px;display:grid;column-gap:var(--g);margin-top:22px}.m3{grid-template-columns:repeat(3,minmax(0,1fr))}.m2{grid-template-columns:repeat(2,minmax(0,1fr))}.m1,.m0{grid-template-columns:minmax(0,1fr)}
 .cell{position:relative;display:flex;flex-direction:column}
 .budget{grid-row:1;grid-column:1/-1;padding-bottom:22px;align-items:center}.budget .card{width:100%;max-width:420px}
 .budget::after{content:"";position:absolute;bottom:0;left:50%;height:22px;border-left:var(--l);margin-left:-1px}
@@ -103,7 +103,7 @@ main{padding-block:18px 40px}.filters{grid-template-columns:repeat(2,minmax(0,1f
 .ways{display:flex!important;flex-wrap:wrap;gap:6px;margin-top:10px}.ways i{padding:3px 9px;border:1px solid var(--grey);font-style:normal;font-size:14px;line-height:1.3;color:var(--text)}.ways .on{background:var(--navy);border-color:var(--navy);color:var(--white)}.ways .maybe{border:1px dashed var(--navy);color:var(--navy)}
 .flag{display:inline-block!important;margin-top:10px;padding:5px 10px;background:var(--pink-hover);color:var(--white);font-weight:700;font-size:14px}.card.first-one{border-color:var(--pink-hover);box-shadow:0 0 0 2px var(--pink-hover),4px 4px 24px #0d124c1a}.about .chip{display:inline-flex;margin-top:10px;white-space:normal}
 a.card:hover{box-shadow:0 0 0 2px var(--navy),4px 4px 24px #0d124c1a}.card.open{box-shadow:0 0 0 3px var(--navy)}
-.r-budget{--role:var(--navy)}.r-problem{--role:var(--p5)}.r-suppliers{--role:var(--p4)}.r-security{--role:var(--p3)}.r-shapes{--role:#4d5078}
+.r-budget{--role:var(--navy)}.r-problem{--role:var(--p5)}.r-suppliers{--role:var(--p4)}.r-security{--role:var(--p3)}.r-shapes{--role:#46507c}
 .none{border:2px dashed var(--grey);box-shadow:none}.none .band{background:var(--white);color:var(--text);border-bottom:2px dashed var(--grey)}.none .band b{color:var(--navy)}.none .face{background:var(--white);border:2px dashed var(--grey);color:var(--navy)}.none .about a{display:inline-block;margin-top:8px}
 .five{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:12px;font-size:15px}.five li{display:flex;align-items:center;gap:8px}.five li::before{content:"";width:16px;height:16px;border:2px dashed var(--grey);border-radius:50%}.five .on{color:var(--navy);font-weight:700}.five li{position:relative}.five .on::before{border:0;background:var(--navy)}.five .on::after{content:"";position:absolute;left:5px;top:50%;width:4px;height:8px;margin-top:-6px;border:solid var(--white);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .under{margin-top:18px;font-size:15px}
@@ -115,7 +115,7 @@ a.card:hover{box-shadow:0 0 0 2px var(--navy),4px 4px 24px #0d124c1a}.card.open{
 .filters.small{grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto;margin-top:16px}.filters.small:has(.tick){grid-template-columns:minmax(0,320px) auto auto auto;justify-content:start;column-gap:26px}.filters.small .tick,.filters.small .plain{grid-column:auto}.list .chip{margin-top:4px}
 
 .chart svg{display:block;width:100%;height:auto;margin-top:14px;overflow:visible}.chart text{font:14px var(--body);fill:var(--text)}.narrow{display:none!important}
-.grid{stroke:var(--line)}.area{fill:var(--lilac)}.line{fill:none;stroke:var(--p3);stroke-width:2;stroke-linejoin:round}
+.grid{stroke:var(--line)}.area{fill:var(--sky)}.line{fill:none;stroke:var(--p3);stroke-width:2;stroke-linejoin:round}
 .hit{fill:transparent}.dot{fill:var(--p4);stroke:var(--white);stroke-width:2}.dot.no{fill:var(--white);stroke:var(--grey)}.chart a{cursor:pointer;outline-offset:0}.chart a:hover .dot,.chart a:focus .dot{r:8px}
 .tip{margin-top:10px;font-weight:700;color:var(--navy)}
 .month{margin-top:32px;font-size:18px;color:var(--navy)}
