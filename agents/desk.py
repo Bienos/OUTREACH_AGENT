@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 
-from engine import company, letter, linkedin as waiting, message, talks
+from engine import company, letter, linkedin as waiting, message, plans, talks
 from engine.text import day, slug
 
 from . import closer, lemlist, store
@@ -64,6 +64,20 @@ def push(db, f, today) -> str:
     with db:
         n = db.execute("update messages set note = '' where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).rowcount
     return "" if n else "Nobody is waiting for this step here."
+
+
+def plan(db, f, today) -> str:
+    """The steps of a campaign, from the editor on Campaign boxes. It changes what the pages say, and nothing in lemlist or Linked Helper."""
+    if f.get("box") not in lemlist.CFG["campaigns"]:
+        return "This box does not exist."
+    if f.get("standard"):
+        plans.reset(db, f["box"], bool(f.get("all")))
+        return ""
+    try:
+        given = json.loads(f.get("steps", "")[:4000])
+    except ValueError:
+        given = None
+    return plans.save(db, f["box"], f.get("way", ""), given, bool(f.get("all")))
 
 
 def signature(db, f, today) -> str:
@@ -217,10 +231,12 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
     """-> (what went wrong or '', the page to go back to)"""
     do, page = DO.get(form.get("do", ""), (None, "/messages"))
+    if form.get("from") == "/sequences" and page == "/messages":                        # the same buttons stand on Campaign boxes, and whoever presses one there stays there
+        page = "/sequences"
     return (do(db, form, today or dt.date.today()) if do else "This button does not exist.", page)

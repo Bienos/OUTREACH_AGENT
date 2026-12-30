@@ -75,15 +75,52 @@ class Ways(Base):
     def test_the_sequences_show_how_far_everyone_is(self):
         see = lambda: next(c for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"] if c["people"])
         self.write(); self.assertEqual((see()["count"]["read"], see()["people"][0]["way"], see()["state"]), (1, "both", ""))
-        self.act("approve"); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["out"], see()["state"]), (0, 1, "ready"))
+        self.act("approve"); self.lemlist(); self.assertEqual((see()["count"]["read"], see()["count"]["launch"], see()["state"]), (0, 1, "ready"))
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(see()["count"]["answered"], 1)
 
+    def boxes(self, **q): return dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), q)
+    def one(self): return next(p for c in self.boxes()["campaigns"] for p in c["people"])
+
+    def test_everyone_in_a_box_has_one_step_and_the_counts_say_the_same(self):
+        self.write(); self.assertEqual((self.one()["step"], self.one()["until"]), ("read", dashboard.last_day({"approved_at": "", "made_at": self.m()["made_at"]})))
+        self.act("approve"); self.d.execute("update messages set note = ?, approved_at = '2026-12-28 10:00:00'", (lemlist.WAITS,))
+        self.assertEqual((self.one()["step"], self.one()["until"], self.one()["texts"]["sigBody1"]), ("wait", "2027-01-04", GOOD["sigBody1"]))
+        self.assertEqual(desk.act(self.d, {"do": "push", "box": "modernise", "from": "/sequences"}, DAY), ("", "/sequences")); self.assertEqual(self.one()["step"], "going")
+        self.lemlist(); self.assertEqual((self.one()["step"], self.one()["lead"], self.boxes()["week"]), ("launch", None, 1))                    # nobody read it back yet, so nobody claims an email
+        self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')")
+        self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')"); self.assertEqual((self.one()["step"], self.one()["lead"]["campaign"]), ("launch", "One"))
+        self.d.execute("update campaign_people set events = ?", (json.dumps([{"_id": "e", "what": "sent", "way": "", "at": "2026-12-30 09:00:00", "step": 1, "subject": "", "words": ""}]),))
+        self.assertEqual((self.one()["step"], self.one()["lead"]["sent"], self.one()["texts"]), ("out", 1, {}))
+        for c in self.boxes()["campaigns"]: self.assertEqual(sum(c["count"][s] for s in dashboard.STEPS), c["count"]["all"])
+
+    def test_the_tree_says_where_everyone_stands(self):
+        at = lambda: {k: v for c in self.boxes()["campaigns"] for k, v in c["at"].items() if v}
+        self.write(); self.assertEqual(at(), {"start": 1}); self.act("approve"); self.lemlist(); self.assertEqual(at(), {"sigBody1": 1, "liInvite": 1})
+        self.assertEqual(desk.act(self.d, self.form("linkedin", step="invited"), DAY)[0], ""); self.assertEqual(at(), {"sigBody1": 1, "accept": 1})
+        self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')"); self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')")
+        sent = lambda n, way="": self.d.execute("update campaign_people set events = ?", (json.dumps([{"_id": f"e{i}", "what": "sent", "way": way, "at": "2026-12-30 09:00:00", "step": i + 1, "subject": "", "words": ""} for i in range(n)]),))
+        sent(2); self.assertEqual(at(), {"sigBody3": 1, "accept": 1}); c = next(c for c in self.boxes()["campaigns"] if c["people"]); self.assertEqual((c["got"]["sigBody1"], c["got"]["sigBody2"], c["got"]["liInvite"]), (1, 1, 1))
+        sent(5); self.assertEqual(at(), {"end": 1, "accept": 1})
+        self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(at(), {"answered": 1})
+
+    def test_every_box_says_which_campaign_it_feeds_and_what_its_emails_are_about(self):
+        self.write(); self.assertEqual({c["to"] for c in self.boxes()["campaigns"]}, {""}); self.act("approve"); self.lemlist(); C = {c["id"]: c for c in self.boxes()["campaigns"]}
+        self.assertEqual({C["join"]["to"], C["rules"]["to"], C["modernise"]["to"]}, {"modernise"})
+        for g, c in C.items(): self.assertEqual(len(c["mails"]), 5 if g else 0)
+
+    def test_the_last_day_of_texts_is_the_one_the_writer_uses(self):
+        last = dt.date.fromisoformat(dashboard.last_day({"approved_at": "2026-12-28 10:00:00", "made_at": ""}))
+        self.assertEqual([message.too_old("2026-12-28", last + dt.timedelta(days=n)) for n in (0, 1)], [False, True])
+
+    def test_a_button_leads_back_only_to_a_page_that_has_it(self):
+        self.assertEqual([desk.act(self.d, {"do": do, "from": page}, DAY)[1] for do, page in (("push", "/sequences"), ("push", "https://bad.example"), ("push", ""), ("tick", "/sequences"))], ["/sequences", "/messages", "/messages", "/conversations"])
+
     def test_with_both_ways_the_invitation_comes_before_the_first_email(self):
-        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[0], "liInvite"); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
+        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:3], ["liFollow", "liLike", "liInvite"]); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
 
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():
-            self.assertEqual(({f for _, f, _ in plan} - {"liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
+            self.assertEqual(({f for _, f, _ in plan} - {"liFollow", "liLike", "liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
             self.assertEqual("liInvite" in {f for _, f, _ in plan}, way != "email"); self.assertLessEqual({f for _, f, _ in plan}, set(message.CFG["names"]))
             self.assertLessEqual({by for *_, by in plan}, set(message.PLAN["by"]))
 

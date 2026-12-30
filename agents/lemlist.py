@@ -9,7 +9,7 @@ import re
 
 import requests
 
-from engine import company, letter, message, talks
+from engine import company, letter, message, plans, talks
 from engine.text import slug
 
 from . import guard, store
@@ -241,22 +241,22 @@ def mailboxes(c: dict) -> set[str]:
     return {(x.get("email") or "").lower() for s in senders for x in (s.get("mailboxes") or [s])} - {""}
 
 
-def not_now(db, api, campaign: str, today: dt.date) -> str:
+def not_now(db, api, campaign: str, today: dt.date, mails: int = 5) -> str:
     """'' when people may be added, else why not. A campaign that can't be read counts as no, and the others go on."""
     try:
-        return _why_not(db, api, campaign, today)
+        return _why_not(db, api, campaign, today, mails)
     except (RuntimeError, AttributeError, ValueError, requests.RequestException) as e:
         return f"It could not be read: {str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__}"
 
 
-def _why_not(db, api, campaign: str, today: dt.date) -> str:
+def _why_not(db, api, campaign: str, today: dt.date, mails: int) -> str:
     c = api.get(f"campaigns/{campaign}")
     if c.get("status") not in CFG["takes"]:
         return f"The campaign is {c.get('status') or 'in an unknown state'}. People go only into one that is {', '.join(CFG['takes'][:-1])} or {CFG['takes'][-1]}"
     if c.get("status") == "running" and c.get("autoReview"):                            # new people wait under Launch until Pat launches them, unless this is on
         return "The campaign is running and auto-launch is on, so lemlist would write to new people at once. Switch auto-launch off there"
     steps = json.dumps(api.get(f"campaigns/{campaign}/sequences"))
-    if lost := [f for f in message.CFG["email_fields"] if "{{" + f + "}}" not in steps]:
+    if lost := [f for f in ["sigSubject", *plans.MAILS[:mails]] if "{{" + f + "}}" not in steps]:         # Pat can plan fewer than five emails
         return "The campaign does not use " + ", ".join(lost)
     if "unsubscribeUrl" not in steps:
         return "The campaign has no unsubscribe link"
@@ -302,7 +302,8 @@ def only_waits(db, api) -> set:
 
 
 def add(db, api, campaigns: dict, today: dt.date) -> dict:
-    n, shut = collections.Counter({"added": 0}), {}
+    n, shut, have = collections.Counter({"added": 0}), {}, plans.saved(db)
+    planned = lambda g: plans.mails(plans.of(have, until if (until := CFG["campaigns"].get(g, {}).get("until")) and campaigns.get(until) == campaigns.get(g) else g))      # a box without its own campaign uses the steps of the one it goes into
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
     todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' and note <> ? order by approved_at, id", (WAITS,)).fetchall()
     room = max(0, min(CFG["per_run"], CFG["per_week"] - week))
@@ -317,7 +318,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
             break
         if group in shut:
             continue
-        why = not_now(db, api, campaign, today) if campaign else "It has no number in LEMLIST_CAMPAIGNS"      # asked again for each person: Pat may change the campaign at any moment
+        why = not_now(db, api, campaign, today, planned(group)) if campaign else "It has no number in LEMLIST_CAMPAIGNS"      # asked again for each person: Pat may change the campaign at any moment
         if why:
             shut[group] = f"{CFG['campaigns'].get(group, {}).get('name', 'No campaign for this signal')}: {why}"
             continue
@@ -383,6 +384,14 @@ def _texts(x) -> list[str]:
     return [t for v in x for t in _texts(v)] if isinstance(x, list) else []
 
 
+def waits_of(api, campaign: str) -> list[int] | None:
+    """The days between the emails as they are set in lemlist, for the comparison on Campaign boxes. Only reads."""
+    try:
+        return plans.in_lemlist(api.get(f"campaigns/{campaign}/sequences"))
+    except (RuntimeError, AttributeError, ValueError, TypeError, requests.RequestException):
+        return None
+
+
 def signed(db, api) -> bool:
     """Pat's signature, as it stands under the emails of his running campaigns. It is the default for replies and for the picture on Messages. lemlist's API has no other place where it can be read.
     It is kept in our database and never in Git. What Pat saved by hand on the website stays."""
@@ -444,7 +453,9 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             signed(db, api)
         campaigns, shared = filled(numbers(env.get("LEMLIST_CAMPAIGNS", "")))
         if CFG["on"] and campaigns:
-            seen = {c: not_now(db, api, c, today) or "ready" for c in dict.fromkeys(campaigns.values())}
+            have, own = plans.saved(db), {c: g for g, c in campaigns.items() if g not in shared}
+            seen = {c: not_now(db, api, c, today, plans.mails(plans.of(have, g))) or "ready" for c, g in own.items()}
+            out["waits"] = {g: w for c, g in own.items() if (w := waits_of(api, c))}
             out["campaigns"] = {g: seen[c] for g, c in campaigns.items()}
             if shared:
                 out["shared"] = shared

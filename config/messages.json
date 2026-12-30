@@ -8,7 +8,7 @@
   "facts": 2,
   "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5"],
   "linkedin_fields": ["liMessage", "callLine"],
-  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
+  "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liVisit": "Visit the profile", "liFollow": "Follow", "liLike": "Like a post", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message", "callLine": "Call, first words"},
   "words": {"sigSubject": [3, 7], "sigBody1": [40, 80], "sigBody2": [35, 85], "sigBody3": [35, 75], "sigBody4": [40, 90], "sigBody5": [20, 80], "liMessage": [15, 45], "callLine": [10, 60]},
   "about_paragraphs": "Every email is a whole email. lemlist puts the greeting above and Best, with the signature below. In between stand this many short paragraphs of one to three sentences, with an empty line between them, and the last one is the question.",
   "paragraphs": {"sigBody1": [4, 4], "sigBody2": [3, 5], "sigBody3": [3, 5], "sigBody4": [3, 5], "sigBody5": [3, 5]},
@@ -27,6 +27,8 @@
   "fixed": {
     "sigBody5": {"English": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?"}
   },
+  "about_shown": "The same jobs in a few words, for the page Campaign boxes.",
+  "shown": ["Why we write, what it means for their job, one job we could take. Asks for a short call", "Something useful, and an offer to send more details", "What shows up later, and one small question about their work", "One small first job. Asks to show it on a short call", "The free prototype. The same text for everybody"],
   "question_in": ["sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5", "liMessage"],
   "about_readers": "The person decides the question. 'talk' is what to write about for this job.  'asks' are things this person can answer from memory, in one line, without giving anything away. For Email 3 and LinkedIn. A question about the concrete detail in the text is even better. Never ask about budgets, priorities or what is going wrong. In the campaigns of December 2026 purchasing people who were asked how a supplier is chosen or added answered far more often than engineering leaders who were asked where a partner could bring value. An answer is not yet a lead, and the lists were different, so look again after 100 companies.",
   "readers": {
