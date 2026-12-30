@@ -25,7 +25,21 @@ def own_words(text: str) -> str:
 
 BREAK = re.compile(r"<(?:br|/p|/div|/li|/tr|/h[1-6])\b[^>]*>", re.I)
 OLD = re.compile(r"""<blockquote\b|<div[^>]*class\s*=\s*["'][^"']*(?:gmail_quote|moz-cite|yahoo_quoted)|<div[^>]*id\s*=\s*["'](?:appendonsend|divRplyFwdMsg|mail-editor-reference)""", re.I)
-BYE = re.compile(r"^\W*((best|kind|warm|many|with)?\s*(regards|wishes)|best|cheers|sincerely|br|thanks( and regards)?|mit freundlichen|viele grüße|freundliche grüsse|pozdrawiam|z poważaniem|med vänlig|vänliga|med venlig|venlig hilsen|mvh|vennlig hilsen|ystävällisin)\b.{0,30}$", re.I)
+BYE = re.compile(r"^\W*((best|kind|warm|many|with)?\s*(regards|wishes)|(many )?thanks and regards|mit freundlichen|viele grüße|freundliche grüsse|pozdrawiam|z poważaniem|med vänlig|vänliga|med venlig|venlig hilsen|mvh|vennlig hilsen|ystävällisin)\b.{0,30}$", re.I)
+
+SHORT_BYE = re.compile(r"^\W*(?:best|cheers|sincerely|br|(?:many |kind |with )?thanks|thank you)\b(?: in advance)?(.*)$", re.I)
+HELLO = re.compile(r"^\s*(hi|hello|hey|dear|good (?:morning|afternoon)|hej|hei|hallo|guten tag|dzień dobry|cześć|moi)\b[^,.!?\n]{0,40}[,!\n]\s*", re.I)
+
+POLITE = re.compile(r"^\s*(many |kind )?(thanks|thank you)( very much| so much)? for (reaching out|getting in touch|(your|the) (e-?mail|message|note|mail))( to me| to us)?[.!,]\s*", re.I)
+
+
+def goodbye(line: str) -> bool:
+    """'Many thanks' or 'Best, Anna' ends a letter. 'Thanks for your mail' and 'Thanks, not interested' do not."""
+    if BYE.match(line):
+        return True
+    m = SHORT_BYE.match(line)
+    names = re.findall(r"[^\W\d_][\w'’-]*", m[1]) if m else []
+    return bool(m) and len(names) <= 2 and all(w[0].isupper() for w in names) and not re.search(r"[\d?]", m[1])
 
 
 def letter(page: str) -> str:
@@ -44,10 +58,18 @@ def body(text: str) -> str:
     """The answer without the name, the address and the legal lines below it. They hold words like 'please contact'."""
     out = []
     for line in text.splitlines():
-        if out and BYE.match(line):
+        if any(out) and goodbye(line):
             break
         out.append(line)
     return "\n".join(out).strip() or text
+
+
+def gist(text: str, most: int = 200) -> str:
+    """What they said, for a list: one line without the greeting, the polite start and the signature."""
+    t = body(own_words(text)).strip()
+    for start in (HELLO, POLITE):
+        t = start.sub("", t, count=1) or t
+    return re.sub(r"\s+", " ", t)[:most].strip()
 
 
 def sort(text: str, whole: bool = False) -> str:

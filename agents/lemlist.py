@@ -157,10 +157,11 @@ def read_whole(db, api, contacts: dict[str, set], today: dt.date) -> dict:
             newest = max((m["at"] for m in mails if m["side"] == "them"), default="")
             for r in [dict(x) for x in db.execute(f"select * from replies where id in ({','.join('?' * len(ids))}) order by at", sorted(ids))]:
                 m = next((m for m in mails if m["id"] == r["id"]), None) or next((m for m in mails if m["side"] == "them" and m["at"] == r["at"]), None)
-                if m and m["text"] and r["kind_by"] == "rules" and m["text"] != r["text"]:
+                if m and m["text"] and r["kind_by"] == "rules" and (m["text"] != r["text"] or r["state"] == "open"):      # an open one is sorted again when the rules got better
                     kind = talks.sort(talks.body(m["text"]), True)
                     db.execute("update replies set text = ?, kind = ? where id = ?", (m["text"], kind, r["id"]))
-                    if kind != r["kind"] and (kind == "stop" or r["at"] >= newest):      # an older answer must not undo what they said later, but a stop always counts
+                    kept = m["text"] == r["text"] and db.execute("select 1 from talks where account_id = ? and by_who = 'Pat'", (r["account_id"],)).fetchone()      # what Pat chose for the company stays
+                    if kind != r["kind"] and (kind == "stop" or (r["at"] >= newest and not kept)):      # an older answer must not undo what they said later, but a stop always counts
                         took(db, r["account_id"], {**r, "kind": kind}, dt.date.fromisoformat(r["at"][:10]))
                         n["sorted again"] += 1
                 if r["state"] == "open" and (ours > r["at"] or r["at"] < newest):

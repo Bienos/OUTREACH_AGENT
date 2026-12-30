@@ -279,9 +279,9 @@ def work(db, today: dt.date) -> dict:
             wrote_to[m["account_id"]].append({"at": m["sent_at"][:10], "subject": t.get("sigSubject", ""), "text": t.get("sigBody1") or t.get("liMessage", "")})
     whole, talk_of = collections.defaultdict(list), {}
     for r in db.execute("select id, contact_id, side, way, at, subject, text from mails order by at, id"):
-        whole[r["contact_id"]].append({k: r[k] for k in ("side", "way", "at", "subject", "text")})
+        whole[r["contact_id"]].append({**{k: r[k] for k in ("side", "way", "at", "subject", "text")}, "said": talks.body(r["text"])})
         talk_of[r["id"]] = r["contact_id"]
-    answers = [{"contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]),
+    answers = [{"contact": talk_of.get(r["id"], ""), "thread": whole[talk_of[r["id"]]] if r["id"] in talk_of else [], "wrote": wrote_to[r["account_id"]][-2:] if r["account_id"] else [], **{k: r[k] for k in ("id", "account_id", "first", "last", "email", "campaign", "channel", "at", "preview", "text", "kind", "state", "note")}, "company": firms.get(r["account_id"]) or r["company"], "known": bool(r["account_id"]), "gist": talks.gist(r["text"] or r["preview"]),
                 "answer": talks.answer(r["kind"], r["first"], enrich_country(db, r), (lines.get(r["account_id"]) or {}).get("offer", "")), "inside": inside[r["account_id"]][:12] if r["account_id"] and r["kind"] != "away" else []} for r in replies]
     said, wrote = (collections.defaultdict(list) for _ in range(2))
     for r in reversed(replies):
