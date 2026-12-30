@@ -73,6 +73,12 @@ def domain(url: str) -> str:
     return u if "." in u and not any(u == h or u.endswith("." + h) for h in SHARED_HOSTS) else ""
 
 
+def tender_name(title: str) -> str:
+    """'Sweden – IT services: consulting, software development, Internet and support – New customer system' -> 'New customer system'. The start is the same for hundreds of notices."""
+    parts = re.split(r" – ", title or "")
+    return " – ".join(parts[2:]).strip() or title if len(parts) > 2 else title
+
+
 def first_link(text: str) -> str:
     m = re.search(r"https?://[^\s|,)\]]+", text or "")
     return m[0] if m else ""

@@ -1,0 +1,125 @@
+{
+  "about": "Plain words for each kind of source, shown on Searches. 'door' groups them.",
+  "kinds": {
+    "Company pages": [
+      "Companies you have",
+      "Their own newsrooms and blogs. The company says it itself, so there is no doubt who it is."
+    ],
+    "Job pages": [
+      "Companies you have",
+      "Their job lists. We look for jobs that stay open, contract work and old systems named in an advert."
+    ],
+    "Job systems": [
+      "Companies you have",
+      "Job lists of many companies in one place."
+    ],
+    "Company blog": [
+      "Companies you have",
+      "What their engineers write about rebuilding and moving."
+    ],
+    "Developer sites": [
+      "Companies you have",
+      "Public code and packages. Only an extra reason, never the first."
+    ],
+    "Technical traces": [
+      "Companies you have",
+      "Small technical hints. Only an extra reason."
+    ],
+    "Job adverts": [
+      "New companies",
+      "Public job boards. The advert names the company, often its size, and if it works with outside teams."
+    ],
+    "Tenders": [
+      "New companies",
+      "EU and UK tenders. Who buys, what they want, the value and the closing date."
+    ],
+    "Trade press": [
+      "New companies",
+      "Banking, retail and IT news in seven languages."
+    ],
+    "Web search": [
+      "New companies",
+      "The same questions asked to a news search, by country and language."
+    ],
+    "Press releases": [
+      "New companies",
+      "What companies announce themselves."
+    ],
+    "Stock market news": [
+      "New companies",
+      "Reports that listed companies have to publish."
+    ],
+    "Deals and money": [
+      "New companies",
+      "Who raised money, bought or was bought."
+    ],
+    "Growth lists": [
+      "New companies",
+      "Lists of companies that grow fast."
+    ],
+    "Company register": [
+      "New companies",
+      "New directors and mergers in the public register."
+    ],
+    "Money and rating reports": [
+      "New companies",
+      "What banks and rating firms say about plans and costs."
+    ],
+    "Public spending": [
+      "New companies",
+      "What states and towns plan to spend on IT."
+    ],
+    "Programmes with a date": [
+      "New companies",
+      "Large public programmes that have to be ready on a day."
+    ],
+    "Rules and regulators": [
+      "New companies",
+      "New rules with a date, and fines."
+    ],
+    "Outages and complaints": [
+      "New companies",
+      "Systems that fail in public."
+    ],
+    "Customer voice": [
+      "New companies",
+      "What customers complain about."
+    ],
+    "Associations": [
+      "New companies",
+      "News of industry groups and their members."
+    ],
+    "Events and speakers": [
+      "New companies",
+      "Who speaks about a migration or a new platform."
+    ],
+    "Podcasts and talks": [
+      "New companies",
+      "Technology leaders who talk about their plans."
+    ],
+    "Brokers": [
+      "Partners and brokers",
+      "Requests for people through a broker. The budget is there already. A request that hides the client is left out."
+    ],
+    "Software suppliers": [
+      "Partners and brokers",
+      "A supplier wins a customer. The customer needs people for the move, and so may the supplier."
+    ],
+    "Customers of other software houses": [
+      "Partners and brokers",
+      "Who other software houses work for. These companies do buy outside help."
+    ],
+    "Who helps your buyers now": [
+      "Partners and brokers",
+      "News of the large consultancies that your buyers use today."
+    ],
+    "News feeds": [
+      "New companies",
+      "General news feeds."
+    ],
+    "News pages": [
+      "New companies",
+      "News pages without a feed."
+    ]
+  }
+}

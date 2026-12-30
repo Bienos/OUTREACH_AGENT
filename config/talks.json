@@ -2,12 +2,15 @@
   "about": "Every company we talk to has one state and one next date. days: how long until the next date when nobody chose one. holds: what the Outreach page says as long as the state counts.",
   "states": {
     "In sequence": {"days": 30, "about": "The messages are in lemlist or went out by hand."},
+    "Next person": {"days": 30, "about": "Nobody answered. A second person from another team may be written to, with a new text."},
     "Talking": {"days": 3, "about": "They answered. Nobody else there gets a cold message.", "holds": ["Ask first", "They answered us. Go on in Conversations."]},
     "Meeting set": {"days": 7, "about": "A time is agreed.", "holds": ["Ask first", "A meeting is set. See Conversations."]},
     "After the meeting": {"days": 7, "about": "Notes, one first step and a date.", "holds": ["Ask first", "We met them. Go on in Conversations."]},
     "Resting": {"days": 90, "about": "Come back on the date, with a new fact.", "holds": ["Wait", "They are resting"]},
     "Never again": {"days": 0, "about": "Only when they write first.", "holds": ["Not now", "They asked us to stay away, or you decided it."]}
   },
+  "about_next_person": "When nobody answered until the date of 'In sequence', the company does not rest at once: the second person gets a turn. people: how many people at one company may be written to before it rests. 1 switches this off.",
+  "next_person": {"people": 2},
   "short_reply": 25,
   "about_kinds": "Read from top to bottom, the first hit counts. state and days: what happens to the company. A short preview with none of these words stays 'Read it first'.",
   "kinds": {

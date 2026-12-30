@@ -62,11 +62,26 @@ def holds(talk: dict | None, today: dt.date) -> tuple[str, str] | None:
 
 
 def tick(db, today: dt.date) -> int:
-    """No answer until the date: the company rests."""
-    late = [r[0] for r in db.execute("select account_id from talks where state = 'In sequence' and next_at < ?", (today.isoformat(),))]
-    for a in late:
-        put(db, a, "Resting", today, "No answer to our messages")
-    return len(late)
+    """No answer until the date: the next person gets a turn, and after that the company rests. -> how many rest now"""
+    n = 0
+    for r in db.execute("select account_id, state from talks where state in ('In sequence', 'Next person') and next_at < ?", (today.isoformat(),)).fetchall():
+        a = r["account_id"]
+        if r["state"] == "In sequence" and 0 < len(written(db, a)) < CFG["next_person"]["people"] and _second(db, a):
+            put(db, a, "Next person", today, "No answer from the first person")
+        else:
+            n += put(db, a, "Resting", today, "No answer to our messages" if r["state"] == "In sequence" else "Nobody started the second person")
+    return n
+
+
+def written(db, account: str) -> set[str]:
+    """Everyone at this company who got texts from here."""
+    return {r[0] for r in db.execute("select person from messages where account_id = ? and sent_at <> ''", (account,))}
+
+
+def _second(db, account: str) -> bool:
+    r = db.execute("select line from outreach where account_id = ?", (account,)).fetchone()
+    line = json.loads(r[0]) if r else {}
+    return any(p and p.get("contact_id") not in written(db, account) for p in (line.get("person"), line.get("second")))
 
 
 def fill(text: str, **words) -> str:

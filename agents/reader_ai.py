@@ -59,7 +59,7 @@ def run(db, limit=200, ask=ask, key=None) -> dict:
     try:
         return _read(db, limit, ask, key, n)
     finally:
-        store.finish(db, run_id, {**n, **USED})
+        store.finish(db, run_id, {**n, **USED, "model": MODEL})
 
 
 def _read(db, limit, ask, key, n) -> dict:

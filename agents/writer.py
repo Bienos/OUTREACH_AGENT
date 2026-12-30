@@ -26,7 +26,7 @@ What each field does
 - sigBody2: one concrete small piece of work from the offer, what stays with their team, one question
 - sigBody3: how that piece of work would run as its own small project: what is agreed first, what their team decides or reviews, one question
 - sigBody4: a different part of the same project, from the offer or a second fact, and what The Codest would do there, one question
-- sigBody5: the last email. An easy way to say no, or to name the right person, one question
+- sigBody5: the last email. Say that it is the last one and that they need not do anything if the work is staffed. Then the one question: who is the right person to ask
 - liMessage: for after they accept. The invitation had no note, so this is the first thing they read from Pat on LinkedIn. Who he is in half a sentence, one fact, one question
 - callLine: what Pat says in the first 15 seconds, two sentences
 - uses: for each sentence about their company, the sentence and the words from the case file that prove it, copied letter by letter
@@ -46,6 +46,7 @@ Rules
 - No links, no meeting request, no exclamation marks, no long dashes, no sales words. Short sentences, British English, words you would say aloud.
 - "position" says how the reader sees the signal. Let it choose which part of the offer you name and what you ask. It is a direction for you: never write it down as a fact about them.
 - One angle for all texts. A second fact may support it in one sentence at most. Emails 2 to 5 must make sense alone, and none repeats what an earlier one offered. When the facts are too thin for a new part in sigBody4, stay general about the work and invent nothing about them.
+- One message, one ask. Each text ends with exactly one question about one thing, and nothing else is asked for. No second half such as "or is it already covered?", no "let me know", no "a short reply is enough", no offer of a call. The footer holds a booking link already, so never mention a meeting.
 - Each text asks its own question. Never put the same question in two texts.
 - sigBody2 names a piece of work a reader can picture: what is taken, what is done with it, what they get back. Then what stays with their team. "Support your team" or "help with development" is too vague.
 - The LinkedIn message is for a person, not a mailing list: it asks one thing they can answer from memory. Do not mention an email or a note.
@@ -114,6 +115,16 @@ def waiting(db, today: dt.date) -> list[tuple[dict, dict | None]]:
     return out
 
 
+def renew(db) -> int:
+    """Texts from before the rule of one ask per message are written again, once. Only those that nobody changed and that did not go out: what Pat wrote stays as it is."""
+    n = 0
+    for m in db.execute("select id, fields from messages where state in ('draft', 'approved') and fields = first and sent_at = ''").fetchall():
+        if any(message.two_asks(t) for f, t in json.loads(m["fields"]).items() if f != "callLine"):
+            n += 1
+            db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = 'Each message may ask for only one thing.' where id = ?", (m["id"],))
+    return n
+
+
 def tidy(db, today: dt.date) -> int:
     """Texts that waited too long, or whose person or reason changed, are old. They never go out by themselves."""
     n = 0
@@ -132,6 +143,8 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
         old = tidy(db, today)
     if limit < 1 or not key:
         return {"writer": "off" if limit < 1 else "off, no key", "too old": old}
+    with db:
+        renewed = renew(db)
     n, run_id = collections.Counter({"written": 0, "for Pat to read": 0, "no answer": 0, "too old": old}), store.start(db, "writer")
     try:
         for c, m in waiting(db, today)[:limit]:
@@ -154,5 +167,5 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
                   on conflict (account_id, person, signal_id) do update set kind = excluded.kind, country = excluded.country, route = excluded.route, given = excluded.given, fields = excluded.fields, first = excluded.first, uses = excluded.uses, problems = excluded.problems, state = excluded.state, team = excluded.team, linkedin = excluded.linkedin, note = '', tries = 0, approved_at = '', made_at = current_timestamp""",
                            (c["account_id"], c["person_id"], c["signal_id"], c["kind"], c["person"]["country"], route, js(c), js(a["fields"]), js(a["fields"]), js(a["uses"]), js(a["problems"]), state, c["team"], done))
     finally:
-        store.finish(db, run_id, {**n, **USED})
-    return dict(n)
+        store.finish(db, run_id, {**n, **USED, "model": MODEL})
+    return {**n, **({"written again for one ask": renewed} if renewed else {})}

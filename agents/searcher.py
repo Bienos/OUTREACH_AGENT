@@ -7,6 +7,8 @@ import itertools
 import json
 import re
 
+from engine.text import tender_name
+
 from . import store
 from .readers import JOB_READERS, READERS, Refused, Web
 
@@ -96,7 +98,11 @@ def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict]
             if source["reader"] == "ted" and not TOPIC.search(" ".join(i["title"].split(" – ")[1:2]) or i["title"]):
                 continue
             if not (end and dt.date.fromisoformat(end[1]) < today):
-                out.append(dict(i, signal="Purchase in planning" if i.get("plan") else "Open tender", proof=i["title"]))
+                out.append(dict(i, title=tender_name(i["title"]), signal="Purchase in planning" if i.get("plan") else "Open tender", proof=i["title"]))
+            continue
+        if source["reader"] == "verama":
+            if is_tech(i["title"]):
+                out.append(dict(i, signal="Looks for contractors", title=f"{i['company']} looks for: {i['title']}, through a broker", proof=i["title"]))
             continue
         if source["reader"] == "jobtech" or source.get("kind") == "Job adverts":
             if not i["company"] and " @ " in i["title"]:
@@ -171,6 +177,8 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
             with db:                                                                                   # one source, one step: seen and finds are saved together
                 db.executemany("insert or ignore into seen(source_id, item) values (?, ?)", [(s["id"], i) for i in new])
                 saved = 0
+                if s["reader"] == "ted" and ok:                                                        # notices from before the whole text was read get it now
+                    db.executemany("update signals set body = ? where source_id = ? and link = ? and length(coalesce(body, '')) < 60", [(i["body"][:3000], s["id"], i["link"]) for i in items if len(i["body"]) >= 60])
                 for x in finds:
                     saved += db.execute("insert or ignore into finds(source_id, item, title, body, link, published, company, company_country, signal, proof) values (?,?,?,?,?,?,?,?,?,?)", (s["id"], x["item"], x["title"], x["body"][:3000], x["link"], x["published"], x["company"], x["country"] or s["country"], x["signal"], x["proof"][:600])).rowcount
                 db.execute("update sources set last_at = ?, last_state = ?, next_at = ?, fails = case when ? then 0 else fails + 1 end, active = case when ? or fails < 5 then active else 0 end, read_count = read_count + ?, find_count = find_count + ? where id = ?",

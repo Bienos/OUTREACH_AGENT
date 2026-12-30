@@ -6,6 +6,7 @@
 <section id="list"><div class="in">
   <nav class="tabs" id="tabs" aria-label="State"></nav>
   <p style="margin-top:10px;font-size:15px;max-width:none" id="say"></p>
+  <div id="all"></div>
   <form class="filters" id="filters" action="/outreach#list"></form>
   <ul class="rows" id="lines"></ul>
   <div class="pages" id="pages"></div>
@@ -22,6 +23,19 @@ head(D.counts.choose ? `${fmt(D.counts.choose)} ${D.counts.choose === 1 ? 'compa
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
 const old = D.blocks_at ? Math.floor((new Date(D.today) - new Date(D.blocks_at)) / 864e5) : 99;
 $('say').textContent = SAY[D.tab] + (old > D.days ? ` We did not look in ${D.looked} lately, so nothing can be Ready.` : ` Checked in ${D.looked} on ${day(D.blocks_at)}.${D.looked === 'lemlist' ? ' New clients and deals in Pipedrive are not checked, so look there before you approve.' : ''}`);
+// one button for everyone who is open. It asks once more, because every person costs a set of texts
+if (D.open.length) {
+  const n = D.open.length, who = n === 1 ? '1 person' : `all ${fmt(n)}`, go = el('button', {class: 'btn', style: 'margin:0', type: 'button'}, `Approve ${who}`), some = ['q', 'kind', 'country'].some(k => D.q[k]);
+  const f = el('form', {method: 'post', action: '/do', style: 'margin:0;display:flex;flex-wrap:wrap;gap:12px;align-items:center'}, ...Object.entries({do: 'approve_all', who: D.open.join(','), back: location.search.slice(1)}).map(([name, value]) => el('input', {type: 'hidden', name, value})), go);
+  go.addEventListener('click', e => {
+    if (go.dataset.sure) return f.requestSubmit();
+    go.dataset.sure = '1'; go.textContent = `Yes, approve ${who}`;
+    const no = el('button', {class: 'mini', type: 'button'}, 'No');
+    no.addEventListener('click', () => { delete go.dataset.sure; go.textContent = `Approve ${who}`; no.remove(); });
+    f.append(no);
+  });
+  $('all').append(el('div', {class: 'hand'}, el('p', {}, el('b', {style: 'color:var(--navy);display:block;font-size:17px'}, n === 1 ? '1 person is open' : `${fmt(n)} people are open`), `The Writer then makes their texts, a few every hour, for about $${(n * D.price).toFixed(2)} in all. Nothing is sent. ${some ? 'Only the people in your filter.' : 'Choose a filter first to approve only some of them.'}`), f));
+}
 $('filters').append(el('input', {type: 'hidden', name: 'state', value: D.tab}));
 search('filters', 'Company or person');
 choose('filters', 'kind', 'Reason', 'All', C.kind);

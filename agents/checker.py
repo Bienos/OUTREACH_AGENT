@@ -1,7 +1,8 @@
 """Agent helper, the Checker. Opens the links of the signals that came from the sheet, a small share in every run, and writes down whether the page still opens and names the company.
 Companies that wait only because nobody opened their link come first. A page on the company's own website counts as theirs when it also holds the fact.
 A company that the engine found by its name in a headline can be another one with the same name. There the page has to give the full name and lead to the company's own website. Pat chose this on 30 December 2026.
-It changes no signal and uses no AI. What it saw goes into the table 'checks'."""
+Signals that the engine found with only a headline get the text of their page too, so that a person and the Writer have something to read. A page that says its own date fills in a missing date. Nothing that is already there is replaced.
+It uses no AI. What it saw goes into the table 'checks', and which pages were fetched for their text into 'texts'."""
 import collections
 import concurrent.futures as cf
 import datetime as dt
@@ -35,6 +36,43 @@ def spelled(name: str) -> list[re.Pattern]:
             one = len(words) == 1
             say = "(?:" + "|".join(dict.fromkeys(re.escape(w) for w in (words[0], words[0].upper()))) + ")" if one else r"\W{1,3}".join(map(re.escape, words))
             out.append(re.compile(rf"(?<!\w){say}(?!\w)", 0 if one else re.I))
+    return out
+
+
+PARAGRAPH = re.compile(r"<(?:p|li|h2|h3)\b[^>]*>(.*?)</(?:p|li|h2|h3)>", re.S | re.I)
+DATE = re.compile(r"""(?:property|name|itemprop)=["'](?:article:published_time|datePublished|date|dc\.date)["'][^>]*content=["'](\d{4}-\d\d-\d\d)|"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)""", re.I)
+
+
+def story(web, link: str, title: str) -> tuple[str, str, str, str]:
+    """-> (state and why as in look, the text of the page, its date). Only whole paragraphs, menus and buttons are short."""
+    try:
+        if not web.allowed(link):
+            return "said no", "Its rules (robots.txt) say no", "", ""
+        data, r = web.get(link)
+    except Refused as e:
+        return "said no", str(e)[:120], "", ""
+    except requests.HTTPError as e:
+        code = getattr(e.response, "status_code", 0)
+        return "gone" if code in (404, 410) else "no answer", f"Answered {code}", "", ""
+    except Exception as e:
+        return "no answer", type(e).__name__, "", ""
+    if "html" not in (r.headers.get("Content-Type") or "text/html").lower():
+        return "no answer", "Not a page that we can read", "", ""
+    t = data.decode(r.encoding or "utf8", "replace")
+    parts, day = list(dict.fromkeys(p for p in map(plain, PARAGRAPH.findall(t)) if len(p) >= 60)), DATE.search(t)
+    return "read" if parts else "no answer", "" if parts else "No text on the page", " ".join(parts)[:C["story"]], (day[1] or day[2]) if day else ""
+
+
+def thin(db, today: dt.date, limit: int) -> list[dict]:
+    """New signals of the engine that hold little more than a headline. Google News links lead through its own page, so they are left out."""
+    rows = [dict(r) for r in db.execute("""select s.id, s.title, s.link, s.published, s.signal from signals s left join texts c on c.signal_id = s.id where s.source_id is not null and length(coalesce(s.body, '')) < ? and s.link like 'http%'
+      and s.link not like '%news.google.com%' and s.link not like '%ted.europa.eu%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-10080 minutes'))) order by s.id desc limit ?""", (C["thin"], limit * 4))]
+    sites, out = collections.Counter(), []
+    for r in rows:
+        host = up.urlparse(r["link"]).netloc.lower().removeprefix("www.")
+        sites[host] += 1
+        if sites[host] <= C["per_site"] and len(out) < limit:
+            out.append(r)
     return out
 
 
@@ -161,7 +199,8 @@ def run(db, limit=None, web=None, today=None, workers=12) -> dict:
     if limit < 1:
         return {"checker": "off"}
     web, n, rows = web or Web(), collections.Counter(), todo(db, today or dt.date.today(), limit)
-    if not rows:
+    short = thin(db, today or dt.date.today(), C["stories"])
+    if not rows and not short:
         return {"checker": "nothing left to check"}
     run_id = store.start(db, "checker")
     with cf.ThreadPoolExecutor(workers) as ex:
@@ -172,5 +211,17 @@ def run(db, limit=None, web=None, today=None, workers=12) -> dict:
                 db.execute("insert into checks(signal_id, state, note, words) values (?,?,?,?) on conflict (signal_id) do update set state = excluded.state, note = excluded.note, words = excluded.words, at = current_timestamp, tries = checks.tries + 1", (jobs[f]["id"], state, why, words))
             n["links opened"] += 1
             n[state] += 1
+        jobs = {ex.submit(story, web, r["link"], r["title"]): r for r in short}
+        for f in cf.as_completed(jobs):
+            (state, why, text, day), r = f.result(), jobs[f]
+            late = day and day > (today or dt.date.today()).isoformat()
+            with db:
+                db.execute("insert into texts(signal_id, state, note) values (?,?,?) on conflict (signal_id) do update set state = excluded.state, note = excluded.note, at = current_timestamp, tries = texts.tries + 1", (r["id"], state, why))
+                if text:
+                    db.execute("update signals set body = ? where id = ? and length(coalesce(body, '')) < ?", (text, r["id"], C["thin"]))
+                if day and not late:
+                    db.execute("update signals set published = ? where id = ? and coalesce(published, '') = ''", (day, r["id"]))
+            n["texts fetched"] += bool(text)
+            n["pages without a text"] += not text
     store.finish(db, run_id, n)
     return dict(n)

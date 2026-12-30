@@ -1,56 +1,76 @@
 <style>
-.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:4px 4px 30px #00000014}
-.board>li{display:flex;flex-direction:column;padding:18px 16px 16px}.board>li+li{border-left:1px solid var(--line)}.board>li.next{box-shadow:inset 0 5px var(--pink-hover)}
-.board h3{display:flex;align-items:center;gap:8px;font-size:18px}.board h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--navy);border-radius:50%;font:900 14px/1 var(--display)}
-.board .num{font-size:40px;line-height:1;margin-top:14px}.board .num+p{font-size:15px;line-height:1.35;min-height:41px;margin-top:4px}.board .mini{margin-top:10px;align-self:flex-start}
-.agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:18px 0 0;padding:1px;list-style:none;background:var(--line)}.agents li{padding:14px 16px;background:var(--white);font-size:14px;line-height:1.4}.agents i.at{font-style:normal;color:var(--text)}.agents .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.agents b{color:var(--navy);font-size:15px}
-.hours{display:flex;align-items:end;gap:1px;height:22px;margin:6px 0 4px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--navy)}
-.chain{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:14px 0 0;padding:0;list-style:none}.chain li{position:relative;padding:0 14px 0 0;font-size:14px;line-height:1.35}.chain .num{font-size:26px}.chain li+li{padding-left:18px}.chain li+li::before{content:"";position:absolute;left:2px;top:11px;width:7px;height:7px;border:solid var(--grey);border-width:2px 2px 0 0;transform:rotate(45deg)}.chain a{color:inherit}
-@media(max-width:1000px){.board{grid-template-columns:minmax(0,1fr)}.board>li+li{border-left:0;border-top:2px solid var(--navy)}.board .num+p{min-height:0}.agents{grid-template-columns:repeat(2,minmax(0,1fr))}.chain{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:16px}}
-@media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.board>li:nth-child(even){border-left:1px solid var(--line)}.board>li:nth-child(2){border-top:0}.board>li:last-child{grid-column:1/-1}}
-@media(max-width:560px){.agents{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.todo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:4px 4px 30px #00000014}
+.todo>li{position:relative;display:flex;flex-direction:column;padding:20px 18px 18px}.todo>li+li{border-left:1px solid var(--line)}
+.todo>li:not(:last-child)::after{content:"";position:absolute;z-index:1;right:-9px;top:30px;width:14px;height:14px;background:var(--white);border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
+.todo>li.next{background:var(--navy);color:var(--on-navy)}.todo>li.next::after{background:var(--navy);border-color:var(--navy)}.todo>li.next h3,.todo>li.next .num,.todo>li.next b{color:var(--white)}
+.todo h3{display:flex;align-items:center;gap:8px;font-size:18px}.todo h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font:900 14px/1 var(--display)}
+.todo .num{font-size:46px;line-height:1;margin-top:18px}.todo .num+b{display:block;color:var(--navy);line-height:1.3;margin-top:6px}.todo p{font-size:14px;line-height:1.4;margin:8px 0 14px}.todo .mini{margin-top:auto;align-self:flex-start}
+.fun{margin:16px 0 0;padding:0;list-style:none}.fun li{display:grid;grid-template-columns:190px minmax(0,1fr) 210px;gap:0 18px;align-items:center;min-height:42px}.fun a{color:var(--navy);font-weight:700;text-decoration:none}.fun a:hover{text-decoration:underline}
+.fun div{display:flex;align-items:center;gap:10px}.fun i{display:block;height:30px;width:var(--w);min-width:4px;background:linear-gradient(90deg,var(--navy),var(--c));flex:none}.fun b{font:900 18px/1 var(--display);color:var(--navy)}.fun small{font-size:14px}
+.agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 0;padding:0;list-style:none}.agents li{padding:14px 16px;background:var(--white);font-size:14px;line-height:1.4;box-shadow:4px 4px 30px #00000012}.agents .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.agents b{color:var(--navy);font-size:16px}.agents em{display:block;font-style:normal;color:var(--navy)}
+.hours{display:flex;align-items:end;gap:1px;height:26px;margin:8px 0 6px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--navy)}
+.news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 0;padding:0;list-style:none}.news li{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--white);box-shadow:4px 4px 30px #00000014;border-top:4px solid var(--purple)}.news small{font-size:14px;display:block}.news .chip{margin-top:auto}
+@media(max-width:1000px){.todo{grid-template-columns:repeat(2,minmax(0,1fr))}.todo>li::after{display:none}.todo>li{border-top:1px solid var(--line)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}.fun li{grid-template-columns:130px minmax(0,1fr)}.fun small{display:none}}
+@media(max-width:560px){.todo,.agents,.news{grid-template-columns:minmax(0,1fr)}.todo>li+li{border-left:0}}
 </style>
 <section><div class="in">
-  <h2>Your five steps, from a headline to a meeting</h2>
-  <ol class="board" id="board"></ol>
-</div></section>
-<section><div class="in">
-  <h2>What the agents did in the last 24 hours</h2>
-  <p>They work one after the other, every hour. Each bar is one hour.</p>
-  <ol class="agents" id="agents"></ol>
+  <h2>What waits for you, step by step</h2>
+  <p>The dark one is the nearest to a meeting, so start there.</p>
+  <ol class="todo" id="todo"></ol>
 </div></section>
 <section><div class="in">
   <h2>From everything we read to a meeting</h2>
-  <p>Since the start, apart from “ready now”.</p>
-  <ol class="chain" id="chain"></ol>
+  <p>Since the start. Each step keeps only the best of the one above. The bars are drawn on a scale that keeps small numbers visible, so read the numbers.</p>
+  <ol class="fun" id="fun"></ol>
+</div></section>
+<section><div class="in two" style="margin-top:0">
+  <div class="card"><h2>Found in the last 14 days</h2><p style="font-size:15px">New signals that the engine found by itself. Your sheet is not in here.</p><ol class="cols" id="days"></ol><p class="legend"><span style="--c:var(--navy)">Fits us</span><span style="--c:var(--purple)">Does not fit, or size not known yet</span></p></div>
+  <div class="card"><h2>What it found this week</h2><p style="font-size:15px" id="week"></p><ul class="bars" id="kinds"></ul></div>
 </div></section>
 <section><div class="in">
   <h2>Just found</h2>
-  <table class="cards"><thead><tr><th style="width:22%">Company</th><th style="width:20%">Signal</th><th>What the page says</th><th style="width:14%">Fits us</th></tr></thead><tbody id="fresh"></tbody></table>
-  <a class="more" href="/signals?sort=new">See all signals</a>
+  <p>The newest reasons to write, without tenders.</p>
+  <ul class="news" id="fresh"></ul>
+  <a class="more" href="/signals?group=best&amp;sort=new">See all of them</a>
+</div></section>
+<section><div class="in">
+  <h2>The agents at work</h2>
+  <p id="ai"></p>
+  <ol class="agents" id="agents"></ol>
 </div></section>
 <script>
 {
-const N = D.count, S = D.steps, A = D.agents, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`;
-// the nearest to a meeting comes first: answers, then texts, then people, then news
+const N = D.count, S = D.steps, A = D.agents, C = D.chain, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`;
+// the nearest to a meeting comes first: answers, dates, texts, the click before lemlist, people, news
 const [next, title, why, href, press] = N.talk ? ['talk', `${many(N.talk, 'answer waits', 'answers wait')} for you`, 'Answer the same day. This is the closest you are to a meeting.', '/conversations', 'Open the answers']
   : N.due ? ['talk', `${many(N.due, 'date is', 'dates are')} due`, 'You wanted to come back to them about now.', '/conversations#dates', 'See who is due']
-  : N.write ? ['write', `${many(N.write, 'set of texts waits', 'sets of texts wait')} for you`, 'Read them, change what you like, then approve.', '/messages', 'Read the texts']
-  : N.choose ? ['choose', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask. You decide who gets a message.', '/outreach?state=Ready&decision=none', 'Choose who to write to']
-  : ['find', N.find ? `${many(N.find, 'new signal fits', 'new signals fit')} us` : 'Nothing waits for you', 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?fits=yes&sort=new', 'See the newest signals'];
+  : N.write ? ['write', `${many(N.write, 'set of texts waits', 'sets of texts wait')} for you`, 'A check marked something in them. Read, change, approve.', '/messages?state=To+read', 'Read the texts']
+  : D.waits ? ['write', `${many(D.waits, 'person is', 'people are')} one click from lemlist`, 'Their texts are approved. Press Add to lemlist, then start the campaign there.', '/messages?state=Approved', 'Add them']
+  : N.choose ? ['choose', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask.', '/outreach?state=Ready&decision=none', 'Choose who to write to']
+  : ['find', N.find ? `${many(N.find, 'new signal fits', 'new signals fit')} us` : 'Nothing waits for you', 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?group=best&sort=new', 'See the newest signals'];
 $('head').append(el('div', {class: 'hero'}, el('div', {}, el('h1', {}, title), el('p', {}, why)), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))));
-const WAIT = {find: [N.find, 'new signals that fit us, since yesterday', '/signals?fits=yes&sort=new', 'See them'], choose: [N.choose, 'ready companies for you to decide', '/outreach', 'Decide'], write: [N.write, 'sets of texts for you to read', '/messages', 'Read'], talk: [N.talk + N.due, `${many(N.talk, 'open answer', 'open answers')}, ${many(N.due, 'date', 'dates')} due`, '/conversations', 'Open'], learn: [N.learn, 'meetings held so far', '/results', 'See what works']};
+const TODO = {
+  find: [N.find, 'new and fit us', `Found since yesterday. ${fmt(D.total.all)} signals in all: ${fmt(D.total.all - D.from_engine)} from your sheet, ${fmt(D.from_engine)} found by the engine.`, '/signals', 'Look at them'],
+  choose: [N.choose, 'open for your choice', `${fmt(C.ready)} companies are ready, with a reason and a person. ${fmt(C.approved)} are approved.`, '/outreach', 'Choose'],
+  write: [N.write || D.waits, N.write ? 'texts to read' : 'wait for your click', `${fmt(D.waits)} approved for email, ${fmt(D.by_hand)} LinkedIn steps for you.`, N.write ? '/messages?state=To+read' : '/messages', N.write ? 'Read' : 'Open'],
+  talk: [N.talk, 'open answers', `${many(N.due, 'date is', 'dates are')} due. ${fmt(C.answered)} companies answered so far.`, '/conversations', 'Open'],
+  learn: [N.learn, 'meetings held', `${fmt(C.sent)} companies were written to.`, '/results', 'See what works']};
+$('todo').append(...S.map((s, i) => { const [n, what, more, go, press] = TODO[s.id]; return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('b', {}, what), el('p', {}, more), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
+const F = [[D.items, 'Items read', '/searches', 'News, adverts and tenders'], [D.total.all, 'Signals', '/signals?group=all', 'A reason to talk to somebody'], [D.total.companies, 'Companies', '/companies', 'With one signal or more'], [C.ready, 'Ready now', '/outreach?state=Ready', 'Good reason, person, nothing in the way'], [C.approved, 'Approved', '/outreach?state=Ready&decision=approve', 'By you or by the engine'], [C.sent, 'Written to', '/messages?state=Sent', 'In lemlist or by hand'], [C.answered, 'Answered', '/conversations', 'Out of office is not counted'], [C.meeting, 'Meetings', '/results', 'Planned or held']], big = Math.log10(Math.max(10, D.items) + 1);
+$('fun').append(...F.map(([n, name, go, say], i) => el('li', {title: `${fmt(n)} ${name.toLowerCase()}`}, el('a', {href: go}, name), el('div', {}, el('i', {style: `--w:${n ? 72 * Math.log10(n + 1) / big : 0}%;--c:var(--${i > 4 ? 'pink' : 'purple'})`}), el('b', {}, fmt(n))), el('small', {}, say))));
+columns('days', D.days.map(d => ({day: d.day, parts: [[d.all - d.fits, 'purple', 'other'], [d.fits, 'navy', 'fits']]})));
+$('week').textContent = D.week ? `${fmt(D.week)} signals in seven days. Choose one to see them.` : 'Nothing in the last seven days.';
+const most = Math.max(1, ...D.groups.map(g => g.n));
+$('kinds').append(...D.groups.map(g => el('li', {}, el('a', {class: 'bar1', href: `/signals?group=${g.id}&sort=new`}, el('span', {}, g.name), el('i', {style: `--w:${100 * g.n / most}%`}), el('b', {}, fmt(g.n))))));
+$('fresh').append(...D.fresh.map(s => el('li', {}, el('small', {}, `${s.signal}, ${short(s.date)}`), el('h3', {}, el('a', {href: '/companies/' + encodeURIComponent(s.account_id), style: 'text-decoration:none'}, s.company)), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : 'size not known'].filter(Boolean).join(', ')), el('div', {class: 'clip', title: s.title}, link(s.link, s.title)), chip(tone[s.fits], FITS[s.fits]))));
+if (!D.fresh.length) $('fresh').append(el('li', {}, 'Nothing found yet.'));
+const JOB = {searcher: 'Reads the sources whose turn it is', matcher: 'Decides which company it is', reader: 'AI. Reads what the rules could not', checker: 'Opens the links again', guard: 'Looks who we must leave alone', closer: 'Picks the person and the points', writer: 'AI. Writes the texts', lemlist: 'Fetches answers, adds people'};
 const bars = h => { const top = Math.max(1, ...h.map(x => x || 0)); return el('div', {class: 'hours', 'aria-hidden': 'true'}, ...h.map((x, i) => el('i', x == null ? {} : {class: 'ran', style: `--h:${100 * x / top}%`, title: `${23 - i ? `${23 - i} hours ago` : 'In the last hour'}: ${fmt(x)}`}))); };
 // the Guard and the Closer look at everything each time, so their last run says more than a sum
-const agent = ([id, name], step) => { const a = A[id], one = ['guard', 'closer'].includes(id), n = one ? a.last?.numbers : a.numbers;
-  return el('li', {}, el('div', {class: 't'}, el('span', {}, el('b', {}, name), el('i', {class: 'at'}, ` ${step}`)), chip(a.tone, a.tone === 'good' ? when(a.last.ended)[0] === when(D.as_of)[0] ? `Done ${when(a.last.ended)[1]}` : `Done ${short(when(a.last.ended)[0])}` : a.tone === 'off' ? 'Not yet' : a.say)), bars(a.hours),
+const agent = ([id, name]) => { const a = A[id], one = ['guard', 'closer'].includes(id), n = one ? a.last?.numbers : a.numbers;
+  return el('li', {}, el('div', {class: 't'}, el('b', {}, name), chip(a.tone, a.tone === 'good' ? when(a.last.ended)[0] === when(D.as_of)[0] ? `Done ${when(a.last.ended)[1]}` : `Done ${short(when(a.last.ended)[0])}` : a.tone === 'off' ? 'Not yet' : a.say)), el('em', {}, JOB[id]), bars(a.hours),
     n && Object.keys(n).length ? `${did(id, n)}.` : a.runs ? 'Nothing was waiting for it.' : 'No run in the last 24 hours.'); };
-$('board').append(...S.map((s, i) => { const [n, words, go, press] = WAIT[s.id];
-  return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('p', {}, words), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
-$('agents').append(...S.flatMap(s => s.agents.map(a => agent(a, s.name))));
-const C = D.chain;
-$('chain').append(...[[D.items, 'items read', '/searches'], [D.total.all, 'signals', '/signals'], [D.total.companies, 'companies with a signal', '/companies'], [C.ready, 'ready now', '/outreach?state=Ready'], [C.approved, 'approved by you', '/sequences'], [C.sent, 'written to', '/sequences'], [C.answered, 'answered', '/conversations'], [C.meeting, 'meetings', '/results']].map(([n, words, go]) => el('li', {}, el('div', {class: 'num'}, fmt(n)), el('a', {href: go}, words))));
-$('fresh').append(...D.fresh.map(s => el('tr', {}, el('td', {}, ...who(s)), el('td', {'data-l': 'Signal'}, s.signal, el('small', {}, ` ${short(s.date)}`)), el('td', {}, el('div', {class: 'clip', title: s.title}, link(s.link, s.title))), el('td', {}, chip(tone[s.fits], FITS[s.fits])))));
-if (!D.fresh.length) $('fresh').append(el('tr', {}, el('td', {colspan: '4'}, 'Nothing found yet.')));
+$('ai').append(`They work one after the other, every hour. Each bar is one hour of the last 24. Two of them use AI, about $${D.ai.toFixed(2)} in the last 30 days. `, el('a', {href: '/ai'}, 'See the AI use'));
+$('agents').append(...S.flatMap(s => s.agents.map(agent)));
 }
 </script>

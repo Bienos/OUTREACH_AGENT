@@ -63,6 +63,22 @@ def push(db, f, today) -> str:
     return "" if n else "Nobody is waiting for this step here."
 
 
+def approve_all(db, f, today) -> str:
+    """Everyone who was open on the list when the button was drawn. Somebody whose line changed since then is left out."""
+    n, asked = 0, [x.split("|", 1) for x in f.get("who", "").split(",") if "|" in x]
+    for a, p in asked:
+        r = db.execute("select o.state, d.decision from outreach o left join decisions d on d.account_id = o.account_id and d.person = o.person where o.account_id = ?", (a,)).fetchone()
+        n += bool(r and r["state"] == "Ready" and not r["decision"] and closer.decide(db, a, p, "approve", ""))
+    return "" if n else "Nobody is open here any more."
+
+
+def footer(db, f, today) -> str:
+    """What stands under every email in lemlist. Only for the picture on Messages: lemlist adds its own."""
+    with db:
+        db.execute("insert into settings(name, value) values ('footer', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (f.get("footer", "").replace("\r\n", "\n").strip()[:MAX],))
+    return ""
+
+
 def back(db, f, today) -> str:
     """Takes an approval back, as long as nobody was added."""
     with db:
@@ -180,7 +196,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
