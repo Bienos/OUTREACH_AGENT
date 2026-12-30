@@ -1,5 +1,13 @@
 // Keeps an open page up to date: asks /now every half minute while somebody looks at it. The same file runs on the dashboard and on the company pages.
 (() => {
+  // on a phone the filters wait behind one button, and the open tab is moved into sight
+  for (const f of document.querySelectorAll('form.filters')) {
+    const on = [...f.elements].filter(x => x.name && x.type !== 'hidden' && (x.type === 'checkbox' ? x.checked : x.value)).length, b = document.createElement('button');
+    b.type = 'button'; b.className = 'fold'; b.textContent = 'Search and filter' + (on ? ` (${on} on)` : ''); b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => b.setAttribute('aria-expanded', String(f.classList.toggle('show'))));
+    f.before(b);
+  }
+  for (const t of document.querySelectorAll('.tabs')) { const a = t.querySelector('[aria-current], [aria-selected=true]'); if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - 60; }
   const box = document.getElementById('live'), D = window.PAGE || {}, SAY = {searcher: 'Searcher', scout: 'Scout', filler: 'Company look-up', matcher: 'Matcher', reader: 'AI Reader', checker: 'Checker', guard: 'Guard', closer: 'Closer', writer: 'Writer', lemlist: 'lemlist', crm: 'Pipedrive log'};
   if (!box) return;
   let touched = false, wait = 0;

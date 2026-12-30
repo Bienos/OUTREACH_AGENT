@@ -1,6 +1,8 @@
 <style>
 #lines .row{grid-template-columns:34px minmax(0,3fr) minmax(0,5fr) minmax(0,3fr) 186px 212px}
 .deep{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:10px 40px;padding-top:8px}.deep dl{margin:0}.deep dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:10px}.deep dd{margin:0}.deep .ask{font-size:18px;line-height:1.35;color:var(--navy)}.deep .who{padding:12px 16px}.deep .plan2{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}.deep .note2{grid-column:1/-1;display:flex;gap:10px}.note2 input{margin:0}.note2 .mini{flex:none}
+@media(max-width:1180px){#lines .row{grid-template-columns:40px minmax(0,3fr) minmax(0,5fr) minmax(0,3fr);gap:10px 18px}#lines .row>.pt{grid-row:span 2}#lines .row>:nth-child(5),#lines .row>:nth-child(6){grid-area:2/2/auto/-1}#lines .row>.act{justify-self:end}}
+@media(max-width:700px){#lines .row>:nth-child(n){grid-area:auto/2/auto/-1}#lines .row>.pt{grid-area:1/1/span 6/auto}#lines .row>.act{justify-self:stretch}}
 @media(max-width:1000px){.deep{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section id="list"><div class="in">
@@ -20,7 +22,7 @@ const L = D.list, C = D.choices, P = D.plan, SAY = {
 const DEC = {approve: 'Approve', later: 'Later', skip: 'Skip'}, DONE = {approve: 'Approved', later: 'Later', skip: 'Skipped', none: 'Not decided'};
 const F = {sigBody1: 'Email 1', sigBody2: 'Email 2', sigBody3: 'Email 3', sigBody4: 'Email 4', sigBody5: 'Email 5', liInvite: 'Invitation without a note', liMessage: 'LinkedIn message', callLine: 'Call'};
 const auto = D.counts.auto, n0 = D.counts.choose;
-head(auto ? `${fmt(D.counts.ready)} ${D.counts.ready === 1 ? 'company' : 'companies'} we can write to now` : D.counts.choose ? `${fmt(D.counts.choose)} ${D.counts.choose === 1 ? 'company waits' : 'companies wait'} for your decision` : 'Who to write to, and why', `One line per company: the reason, the person and the way to reach them. ${auto ? `The engine approves the best ones by itself, ${fmt(D.approved)} so far, and ${n0 ? `${fmt(n0)} ${n0 === 1 ? 'is' : 'are'} still open` : 'none is open now'}. You only stop the ones you don’t want.` : `${fmt(D.approved)} are approved so far.`} The people come from your lead database: ${fmt(D.contacts)} contacts, ${fmt(D.mails)} with a checked email.${D.matched ? ` ${fmt(D.matched)} new ${D.matched === 1 ? 'company was' : 'companies were'} matched with people you already had.` : ''}`);
+head(auto ? `${fmt(D.counts.ready)} ${D.counts.ready === 1 ? 'company' : 'companies'} we can write to now` : D.counts.choose ? `${fmt(D.counts.choose)} ${D.counts.choose === 1 ? 'company waits' : 'companies wait'} for your decision` : 'Who to write to, and why', `One line per company: the reason, the person and the way to reach them. ${auto ? `The engine approves the best ones by itself, ${fmt(D.approved)} so far, and ${n0 ? `${fmt(n0)} ${n0 === 1 ? 'is' : 'are'} still open` : 'none is open now'}. You only stop the ones you don’t want.` : `${fmt(D.approved)} are approved so far.`}`);
 $('tabs').append(...Object.entries(D.tabs).map(([s, n]) => el('a', {href: '/outreach?state=' + encodeURIComponent(s), ...(s === D.tab ? {'aria-current': 'page'} : n ? {} : {class: 'none'})}, `${s} ${fmt(n)}`)));
 const old = D.blocks_at ? Math.floor((new Date(D.today) - new Date(D.blocks_at)) / 864e5) : 99;
 $('say').textContent = SAY[D.tab] + (old > D.days ? ` We did not look in ${D.looked} lately, so nothing can be Ready.` : ` Checked in ${D.looked} on ${day(D.blocks_at)}.${D.looked === 'lemlist' ? ' New clients and deals in Pipedrive are not checked, so look there first.' : ''}`);
@@ -65,5 +67,6 @@ $('lines').append(...L.rows.map((x, n) => {
 }));
 if (!L.found) $('lines').append(el('li', {style: 'padding:14px'}, 'Nothing here. Choose another tab or clear a filter.'));
 pager('pages', L, 'companies', '#list');
+$('pages').after(el('p', {style: 'margin-top:16px;font-size:15px;max-width:none'}, `The people come from your lead database: ${fmt(D.contacts)} contacts, ${fmt(D.mails)} with a checked email.${D.matched ? ` ${fmt(D.matched)} new ${D.matched === 1 ? 'company was' : 'companies were'} matched with people you already had.` : ''}`));
 }
 </script>

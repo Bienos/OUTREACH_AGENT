@@ -71,6 +71,12 @@ class Page(unittest.TestCase):
                 self.assertIn(f'href="{steps[(n + 1) % 5]["pages"][0][0]}"', dashboard.onward(path))
         self.assertEqual((dashboard.crumbs("/"), dashboard.guide("/checks"), dashboard.onward("/checks")), ("", "", ""))
 
+    def test_every_page_has_the_same_bar_with_the_steps_and_the_search(self):
+        d = dashboard.collect(self.d, DAY, {})
+        for path in dashboard.PAGES:
+            html = dashboard.page(path, d); self.assertEqual((html.count('class="bar"'), html.count('class="find"'), dashboard.bar(path).count("aria-current=")), (1, 1, 1), path)
+        self.assertEqual(dashboard.menu("/").count('class="icon"'), 2)                     # on a phone Start and the engine room have no number
+
     def test_the_start_page_counts_what_waits(self):
         d = dashboard.collect(self.d, DAY, {})
         d["lines"] = [{"account_id": a, "state": s, "person": {"contact_id": "C" + a}} for a, s in (("1", "Ready"), ("2", "Ready"), ("3", "Wait"))]

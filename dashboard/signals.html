@@ -6,7 +6,11 @@
 .way .on4 a{background:var(--navy);border-color:var(--navy);color:var(--on-navy);padding-left:26px}.way .on4 .num,.way .on4 b{color:var(--white)}.way .on4 li:not(:last-child) a::after{content:"";position:absolute;z-index:1;top:50%;right:-9px;width:16px;height:16px;margin-top:-8px;background:var(--navy);border:solid var(--on-navy-line);border-width:2px 2px 0 0;transform:rotate(45deg)}.way .on4 a:hover{background:#252a63}
 .way a[aria-current]{outline:4px solid var(--pink);outline-offset:-4px}.lack{margin-top:12px;font-size:15px;max-width:none}.pt2{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--navy) var(--p),var(--grey-light) 0);font:900 15px/1 var(--display);color:var(--navy)}.pt2 span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--white)}
 .full{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:10px 40px;padding-top:10px}.full p{max-width:none}.full .txt{max-height:300px;overflow:auto;background:var(--blue-tint);padding:14px 18px;color:var(--navy);overflow-wrap:anywhere}.full dl{margin:0}.full dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:10px}.full dd{margin:0}
-@media(max-width:800px){.gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}.way .on4,.way .on5{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.way .on4 a::after{display:none}}@media(max-width:460px){.way .on5{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1180px){#rows .row{grid-template-columns:48px minmax(0,3fr) minmax(0,3fr) minmax(0,4fr);gap:8px 18px}#rows .row>.pt2{grid-row:span 2}}
+@media(max-width:800px){.gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}.way .on4,.way .on5{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.way .on4 a::after{display:none}}
+@media(max-width:700px){.gtabs{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px;background:none;border:0}.gtabs a{flex:none;width:136px;border:1px solid var(--line)}
+.way a{padding:12px 14px;font-size:0}.way .on4 a{padding-left:14px}.way .num{font-size:26px}.way b{font-size:15px;margin:0}
+#rows .row .added{display:none}#rows .row{gap:3px 12px;padding-block:12px}#rows .row>:nth-child(3)>:not(.added){display:inline}#rows .row>:nth-child(3) small::before{content:" "}#rows .row>.chip:last-child:not(.look){display:none}#rows .firm~.open{margin:0 0 0 0}}
 @media(max-width:1000px){.full{grid-template-columns:minmax(0,1fr)}}
 #list>.in>#filters:not([method]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#filters label[for=q]{grid-column:span 2}
 @media(max-width:700px){#list>.in>#filters:not([method]){grid-template-columns:repeat(2,minmax(0,1fr))}#filters label:last-of-type,#filters label[for=q]{grid-column:1/-1}}
@@ -63,7 +67,7 @@ $('rows').append(...L.rows.map(s => {
   const li = el('li', {}, el('div', {class: 'row'},
     el('span', {class: 'pt2', style: `--p:${2 * s.points}%`, title: `${s.points} of 50 points`}, el('span', {}, String(s.points))),
     el('div', {}, firm(s.account_id, s.company), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : '', s.fits === 'yes' ? '' : FITS[s.fits].toLowerCase()].filter(Boolean).join(', ')), opener('Read it here', () => full(s), () => li)),
-    el('div', {}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', two sources' : ''}`), el('small', {}, `Added ${stamp(s.saved)}`)),
+    el('div', {}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', two sources' : ''}`), el('small', {class: 'added'}, `Added ${stamp(s.saved)}`)),
     el('div', {}, el('span', {class: 'clip', title: s.title}, link(s.link, s.title))),
     chip(STAGE[s.stage], at[s.stage].name), chip(sure[s.trust], TRUST[s.trust])));
   return li;

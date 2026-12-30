@@ -2,28 +2,23 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex">
 <title><!--TITLE--> | Signal engine</title>
 <link rel="stylesheet" href="/assets/brand.css?<!--LOOK-->">
 <style>
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--white);color:var(--text);font:16px/1.5 var(--body);overflow-x:clip}
-.in{max-width:1240px;margin:auto;padding-inline:20px}
 section{padding-block:30px}
 main>section:nth-child(even){background:var(--blue-tint)}
 h1,h2,h3,.num{font-family:var(--display);font-weight:900;color:var(--navy);line-height:1.2;margin:0;text-wrap:balance}
-h1{font-size:30px;color:var(--white)}h2{font-size:24px}h3{font-size:18px}
+h1{font-size:34px}h2{font-size:24px}h3{font-size:18px}
 p{margin:0;max-width:68ch}
 h2+p{margin-top:6px}
 .tint{background:var(--blue-tint)}.pinkish{background:var(--pink-tint)}
-.top :focus-visible,footer :focus-visible{outline-color:var(--white)}
+footer :focus-visible{outline-color:var(--white)}
 
-.top{background:linear-gradient(90deg,var(--navy) 60%,rgba(13,18,76,.7)),var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--white)}
-.bar{display:flex;align-items:center;gap:12px 32px;flex-wrap:wrap;padding-block:14px}
-.bar img{display:block;width:144px;height:36px}.bar>a{margin-right:auto}
-.small{padding-block:20px 24px}.small p{margin-top:8px;font-size:17px;max-width:86ch}
-.hero{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;justify-content:space-between;padding-block:22px 34px}.hero p{margin-top:6px;font-size:17px}.hero h1{font-size:36px}.hero .btn{margin:0}
 
 .steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:44px 0 0;padding:0;list-style:none}
 .steps li{position:relative;padding-right:20px}
@@ -117,14 +112,15 @@ dl.terms{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 
 /* the sequence of one person or one campaign: day, step, who does it */
 .seq{margin:0;padding:0;list-style:none}.seq>li{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 30px;padding-bottom:18px}.seq>li::before{content:"";position:absolute;left:115px;top:6px;width:11px;height:11px;background:var(--navy);z-index:1}.seq>li.you::before{background:var(--purple)}.seq>li.call::before{background:var(--white);border:2px solid var(--grey);width:7px;height:7px}.seq>li:not(:last-child)::after{content:"";position:absolute;left:120px;top:12px;bottom:-6px;width:2px;background:var(--line)}.seq time{font-weight:700;color:var(--navy);text-align:right;font-size:15px}
 .track{display:flex;margin:14px 0 0;padding:0;list-style:none}.track li{position:relative;flex:1;padding:20px 12px 0 0;font-size:14px;line-height:1.35}.track li::before{content:"";position:absolute;top:0;left:0;width:11px;height:11px;background:var(--navy);z-index:1}.track li.you::before{background:var(--purple)}.track li.call::before{background:var(--white);border:2px solid var(--grey);width:7px;height:7px}.track li:not(:last-child)::after{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line)}.track b{display:block;color:var(--navy)}
-@media(max-width:1000px){.act{justify-content:flex-start}.row{grid-template-columns:minmax(0,1fr)!important}.row .pt{text-align:left}.row .pt::after{content:" points";font:14px var(--body)}}
+/* a phone: the points stand on the left, everything else below each other */
+@media(max-width:700px){.act{justify-content:flex-start}.row,#lines .row,#rows .row{gap:6px 12px;padding:14px}#lines .row:not(:has(>.pt)){grid-template-columns:minmax(0,1fr)!important}#lines .row:has(>.pt),#rows .row{grid-template-columns:44px minmax(0,1fr)!important}.row:has(>.pt)>*,.row:has(>.pt2)>*{grid-column:2}.row>.pt,.row>.pt2{grid-column:1!important;grid-row:1/span 6;align-self:start}.row .pt{text-align:left;padding-top:2px}.act button{flex:1}}
 @media(max-width:700px){.track{flex-direction:column}.track li{padding:0 0 14px 24px}.track li:not(:last-child)::after{top:0;bottom:0;left:5px;right:auto;width:2px;height:auto}.track li::before{top:4px}.seq>li{grid-template-columns:minmax(0,1fr);padding-left:26px}.seq time{text-align:left}.seq>li::before{left:0}.seq>li:not(:last-child)::after{left:5px}}
-footer{background:var(--navy);color:var(--on-navy);padding-block:22px;font-size:14px}
+footer{background:var(--navy) url(/assets/wave.webp) right center/cover no-repeat;color:var(--on-navy);padding-block:26px;font-size:14px}
 footer .in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:144px;height:36px}
 
 @media(max-width:1000px){.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:36px}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){
-section{padding-block:26px}h1,.hero h1{font-size:26px}h2{font-size:22px}
+section{padding-block:26px}h2{font-size:22px}
 .steps{grid-template-columns:minmax(0,1fr);row-gap:0}.steps li{padding:0 0 26px 58px}.steps li::before{top:0;bottom:0;left:19px;right:auto;width:2px;height:auto}.steps li:last-child::before{display:none}.steps i{position:absolute;left:0;top:0}.steps .num{font-size:28px;margin-top:0}
 .checks li,.checks .agent{grid-template-columns:minmax(0,1fr)}.card{padding:16px}
 .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:first-child{grid-column:1/-1}
@@ -139,11 +135,11 @@ section{padding-block:26px}h1,.hero h1{font-size:26px}h2{font-size:22px}
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="in bar"><a href="/"><img src="/assets/logo-white.svg" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps"><!--NAV--></nav></div>
-  <div class="in sub"><!--CRUMBS--><div class="side2"><form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Find a company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form><span class="live" id="live" role="status"></span></div></div>
-  <div class="in" id="head"></div>
-</header>
+<!--BAR-->
+<div class="top"><div class="in">
+  <div class="sub"><!--CRUMBS--><span class="live" id="live" role="status"></span></div>
+  <div id="head"></div>
+</div></div>
 <!--GUIDE-->
 <script type="application/json" id="data"><!--DATA--></script>
 <script>

@@ -11,6 +11,7 @@
 .hours{display:flex;align-items:end;gap:1px;height:26px;margin:8px 0 6px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--navy)}
 .news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 0;padding:0;list-style:none}.news li{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--white);box-shadow:4px 4px 30px #00000014;border-top:4px solid var(--purple)}.news small{font-size:14px;display:block}.news .when{margin-top:auto;padding-top:8px}
 @media(max-width:1000px){.todo{grid-template-columns:repeat(2,minmax(0,1fr))}.todo>li::after{display:none}.todo>li{border-top:1px solid var(--line)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}.fun li{grid-template-columns:130px minmax(0,1fr)}.fun small{display:none}}
+@media(max-width:700px){.todo{grid-template-columns:minmax(0,1fr)}.todo>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px}.todo>li+li{border-left:0}.todo .num{grid-area:1/2;justify-self:end;margin:0;font-size:32px}.todo .num+b{grid-area:2/1;margin:0}.todo .mini{grid-area:2/2;margin:0}.todo p{display:none}}
 @media(max-width:560px){.todo,.agents,.news{grid-template-columns:minmax(0,1fr)}.todo>li+li{border-left:0}}
 </style>
 <section><div class="in">
@@ -51,7 +52,8 @@ const [next, title, why, href, press] = N.talk ? ['talk', `${many(N.talk, 'answe
 // today in the reader's own time
 const today = when(new Date().toISOString().slice(0, 19).replace('T', ' '))[0], found = D.found_at.filter(x => when(x[0])[0] === today), runs = D.run_at.filter(s => when(s)[0] === today).length, web = found.filter(x => x[2]).length;
 const say = `${many(found.length, 'signal', 'signals')} found today in ${many(runs, 'run', 'runs')}`, more = [`${fmt(found.filter(x => x[1]).length)} fit us`, web ? `${fmt(web)} from the AI web search` : ''].filter(Boolean).join(', ');
-$('head').append(el('div', {class: 'hero'}, el('div', {}, el('h1', {}, say), el('p', {}, `${more}. `, next === 'find' ? why : el('b', {style: 'color:var(--white)'}, title + '.'))), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))));
+const [first, label] = {talk: [N.talk || N.due, N.talk ? 'to answer' : 'dates due'], write: [N.write, 'to read'], send: [N.send, 'one click from lemlist'], choose: [N.choose, 'to decide'], find: N.find ? [N.find, 'new and fit us'] : [found.length, 'signals today']}[next];
+$('head').append(el('div', {class: 'hero'}, el('div', {}, el('h1', {}, title), el('p', {}, why), el('p', {style: 'font-size:15px'}, `${say}, ${more}.`), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))), el('a', {class: 'tilt', href}, el('span', {class: "num"}, fmt(first)), el('b', {}, label))));
 const TODO = {
   find: [N.find, 'new and fit us', `Found since yesterday. ${fmt(D.total.all)} signals in all: ${fmt(D.total.all - D.from_engine)} from your sheet, ${fmt(D.from_engine)} found by the engine.`, '/signals', 'Look at them'],
   choose: N.auto ? [C.ready, 'companies ready', `Each has a fresh reason, the right person and a way to reach them. The engine approves the best ones by itself, ${fmt(C.approved)} so far. Say no if you don’t want one.`, '/outreach', 'Look at them'] : [N.choose, 'open for your choice', `${fmt(C.ready)} companies are ready, with a reason and a person. ${fmt(C.approved)} are approved.`, '/outreach', 'Choose'],
