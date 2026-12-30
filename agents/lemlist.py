@@ -1,4 +1,4 @@
-"""Agent 5, lemlist. Three jobs: read what happened to everyone in the campaigns, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, as long as it is not running.
+"""Agent 5, lemlist. Three jobs: read what happened to everyone in the campaigns, fetch the answers, and add the people whose texts Pat approved to the campaign of their signal, also when it is running.
 The class Door can add one person to one campaign. It cannot start, pause, change or delete anything, so whatever has to stop in lemlist is shown to Pat on the website.
 Adding needs "on": true in config/lemlist.json and LEMLIST_CAMPAIGNS. Pat switched it on on 29 December 2026."""
 import collections
@@ -209,8 +209,10 @@ def not_now(db, api, campaign: str, today: dt.date) -> str:
 
 def _why_not(db, api, campaign: str, today: dt.date) -> str:
     c = api.get(f"campaigns/{campaign}")
-    if c.get("status") not in CFG["not_running"]:
-        return f"The campaign is {c.get('status') or 'in an unknown state'}. People go only into one that is not running"
+    if c.get("status") not in CFG["takes"]:
+        return f"The campaign is {c.get('status') or 'in an unknown state'}. People go only into one that is {', '.join(CFG['takes'][:-1])} or {CFG['takes'][-1]}"
+    if c.get("status") == "running" and c.get("autoReview"):                            # new people wait under Launch until Pat launches them, unless this is on
+        return "The campaign is running and auto-launch is on, so lemlist would write to new people at once. Switch auto-launch off there"
     steps = json.dumps(api.get(f"campaigns/{campaign}/sequences"))
     if lost := [f for f in message.CFG["email_fields"] if "{{" + f + "}}" not in steps]:
         return "The campaign does not use " + ", ".join(lost)
@@ -273,7 +275,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
             break
         if group in shut:
             continue
-        why = not_now(db, api, campaign, today) if campaign else "It has no number in LEMLIST_CAMPAIGNS"      # asked again for each person: Pat may start the campaign at any moment
+        why = not_now(db, api, campaign, today) if campaign else "It has no number in LEMLIST_CAMPAIGNS"      # asked again for each person: Pat may change the campaign at any moment
         if why:
             shut[group] = f"{CFG['campaigns'].get(group, {}).get('name', 'No campaign for this signal')}: {why}"
             continue
@@ -302,7 +304,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
         n["added"] += 1
         kept = [f for f in message.CFG["email_fields"] if f in a and a[f] != person[f]]
         with db:
-            db.execute("update messages set state = 'in lemlist', lead_id = ?, note = ? where id = ?", (a.get("_id", ""), "Read this one in lemlist before you start the campaign, the text there is different." if kept else "", m["id"]))
+            db.execute("update messages set state = 'in lemlist', lead_id = ?, note = ? where id = ?", (a.get("_id", ""), "Read this one in lemlist before you launch it, the text there is different." if kept else "", m["id"]))
             db.execute("insert or ignore into contacts(account_id, person, kind, what, source) values (?,?,?,?,?)", (m["account_id"], person["email"].lower(), "campaign", a.get("campaignName") or "Our campaign", guard.SOURCE))
             talks.put(db, m["account_id"], "In sequence", today, "Added to lemlist")
             company.refresh(db, m["account_id"], today)

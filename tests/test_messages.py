@@ -207,11 +207,11 @@ class ByItself(Base):
 
 class Fake:
     """lemlist. It has one way in, 'add', and counts it."""
-    def __init__(self, status="paused", steps=None, **data):
-        self.status, self.data, self.added = status, data, []
+    def __init__(self, status="paused", steps=None, auto=False, **data):
+        self.status, self.data, self.added, self.auto = status, data, [], auto
         self.steps = steps or "{{sigSubject}} {{sigBody1}} {{sigBody2}} {{sigBody3}} {{sigBody4}} {{sigBody5}} {{unsubscribeUrl}}"
     def get(self, path, **k):
-        x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
+        x = {"campaigns": [{"_id": "cam_1", "name": "One", "status": self.status}], "campaigns/cam_1": {"status": self.status, **({"autoReview": True} if self.auto else {})}, "campaigns/cam_1/sequences": {"steps": [self.steps]}}.get(path) or self.data.get(k.get("type") or path, [])
         if isinstance(x, Exception): raise x
         return x[k["offset"]:k["offset"] + k["limit"]] if "offset" in k else x
     def add(self, campaign, person, waits=False):
@@ -269,8 +269,11 @@ class Adding(Base):
         self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "In lemlist"); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "In sequence")
         self.assertEqual(self.go()["added"], 0); self.assertEqual(self.api.added, [])
 
-    def test_not_into_a_running_campaign_or_one_without_our_fields(self):
-        for api, why in ((Fake("running"), "running"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{unsubscribeUrl}}"), "sigBody4"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{sigBody4}}{{sigBody5}}"), "unsubscribe")):
+    def test_a_running_campaign_takes_new_people_too(self):
+        r = self.go(Fake("running")); self.assertEqual((r["added"], r["campaigns"]["modernise"], self.m()["state"]), (1, "ready", "in lemlist"))
+
+    def test_not_when_lemlist_would_write_at_once_or_the_campaign_is_over_or_lacks_our_fields(self):
+        for api, why in ((Fake("running", auto=True), "auto-launch is on"), (Fake("ended"), "ended"), (Fake("errors"), "errors"), (Fake(""), "unknown state"), (Fake(steps="{{sigSubject}} {{unsubscribeUrl}}"), "sigBody1"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{unsubscribeUrl}}"), "sigBody4"), (Fake(steps="{{sigSubject}}{{sigBody1}}{{sigBody2}}{{sigBody3}}{{sigBody4}}{{sigBody5}}"), "unsubscribe")):
             self.assertIn(why, self.go(api)["not adding"][0]); self.assertEqual(api.added, [])
         self.assertEqual(self.m()["state"], "approved")
 

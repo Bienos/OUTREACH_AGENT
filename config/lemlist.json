@@ -1,5 +1,5 @@
 {
-  "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Every campaign must be paused or a draft, and Pat starts it. The code adds one person and can do nothing else.",
+  "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Pat starts every campaign and launches every person there. The code adds one person and can do nothing else.",
   "on": true,
   "about_wait": "true: texts that the engine approved by itself stop at the last step, on Messages under Approved, until somebody presses Add to lemlist. Texts that a person approved go in with the next run. false: all go in with the next run.",
   "wait_for_click": true,
@@ -12,7 +12,8 @@
     "leader": {"name": "New leader", "kinds": ["leader"]},
     "ai": {"name": "AI", "kinds": ["ai"]}
   },
-  "not_running": ["paused", "draft"],
+  "about_takes": "The states in which a campaign takes new people. Pat added running on 30 December 2026. In a running campaign lemlist keeps new people under Launch until Pat launches them there, as long as auto-launch is off. Leave it off. lemlist's API does not promise to show this setting. When it does show it as on, nobody is added.",
+  "takes": ["draft", "paused", "running"],
   "per_run": 10,
   "per_week": 35,
   "check_days": 1,

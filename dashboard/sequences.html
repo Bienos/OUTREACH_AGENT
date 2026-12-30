@@ -17,9 +17,9 @@
 <script>
 {
 const P = D.plan, C = D.campaigns, sum = k => C.reduce((a, c) => a + c.count[k], 0), people = n => `${fmt(n)} ${n === 1 ? 'person' : 'people'}`, B = C.filter(c => c.id);
-head(sum('wait') ? `${people(sum('wait'))} ${sum('wait') === 1 ? 'is' : 'are'} ready for lemlist` : 'Nobody waits for lemlist now', 'Everyone with finished texts lies in the box of their campaign. Press a button to add a whole box to lemlist. No email goes out before you start the campaign there.');
+head(sum('wait') ? `${people(sum('wait'))} ${sum('wait') === 1 ? 'is' : 'are'} ready for lemlist` : 'Nobody waits for lemlist now', 'Everyone with finished texts lies in the box of their campaign. Press a button to add a whole box to lemlist. No email goes out before you launch the person there.');
 const hid = o => Object.entries(o).map(([name, value]) => el('input', {type: 'hidden', name, value})), form = (o, ...kids) => el('form', {method: 'post', action: '/do'}, ...hid({...o, back: location.search.slice(1)}), ...kids);
-const state = c => c.state === 'ready' ? 'Not started in lemlist, takes new people.' : c.state ? `lemlist takes nobody now: ${c.state}.` : c.id ? 'Not looked at yet.' : '';
+const state = c => c.state === 'ready' ? 'Takes new people. They wait in lemlist until you launch them.' : c.state ? `lemlist takes nobody now: ${c.state}.` : c.id ? 'Not looked at yet.' : '';
 $('boxes').append(...B.map(c => el('li', {class: c.count.wait ? 'has' : 'off2'}, el('h3', {}, c.name), el('div', {class: 'num'}, fmt(c.count.wait)), el('b', {}, 'ready by email'),
   el('p', {}, [c.count.read ? `${fmt(c.count.read)} to read first` : '', c.count.going ? `${fmt(c.count.going)} on the way, next hourly run` : '', c.count.out ? `${fmt(c.count.out)} written to` : ''].filter(Boolean).join(', ') || 'Nothing else here.'), el('p', {}, state(c)),
   c.count.hand ? el('p', {}, el('a', {href: '/messages?state=LinkedIn'}, `${people(c.count.hand)} by LinkedIn`), ', steps by hand or Linked Helper.') : '',
