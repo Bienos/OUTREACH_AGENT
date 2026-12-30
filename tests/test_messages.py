@@ -180,7 +180,12 @@ class ByItself(Base):
         self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], ""); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
 
     def test_only_so_many_in_a_week(self):
-        with mock.patch.dict(approver.CFG, people_per_week=0): self.assertEqual(approver.people(self.d, DAY), {"people": 0, "wait for next week": 1})
+        with mock.patch.dict(approver.CFG, people_per_week=0): r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["wait for next week"], r["Ready by email"]), (0, 1, 1))
+
+    def test_linkedin_people_do_not_use_up_the_places_for_email(self):
+        with mock.patch.dict(approver.CFG, people_per_week=1):
+            self.d.execute("insert into outreach(account_id, state, score, person, line) values ('A2', 'Ready', 99, 'X', ?)", (json.dumps({"person": {"name": "Bo", "country": "Norway", "linkedin": "https://www.linkedin.com/in/bo"}, "country": "Norway"}),))
+            r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["by email"], r["Ready by LinkedIn only"]), (2, 1, 1))
 
     def test_texts_that_waited_too_long_are_not_paid_for_again(self):
         approver.people(self.d, DAY); self.write(); self.d.execute("update messages set made_at = '2026-12-01 10:00:00'"); self.assertEqual(self.write()["written"], 0); self.assertEqual((self.asked, self.m()["state"]), ([], "old"))
