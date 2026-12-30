@@ -100,13 +100,13 @@ class Ways(Base):
         self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')"); self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')")
         sent = lambda n, way="": self.d.execute("update campaign_people set events = ?", (json.dumps([{"_id": f"e{i}", "what": "sent", "way": way, "at": "2026-12-30 09:00:00", "step": i + 1, "subject": "", "words": ""} for i in range(n)]),))
         sent(2); self.assertEqual(at(), {"sigBody3": 1, "accept": 1}); c = next(c for c in self.boxes()["campaigns"] if c["people"]); self.assertEqual((c["got"]["sigBody1"], c["got"]["sigBody2"], c["got"]["liInvite"]), (1, 1, 1))
-        sent(3); self.assertEqual(at(), {"end": 1, "accept": 1})
+        sent(5); self.assertEqual(at(), {"end": 1, "accept": 1})
         self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(at(), {"answered": 1})
 
     def test_every_box_says_which_campaign_it_feeds_and_what_its_emails_are_about(self):
         self.write(); self.assertEqual({c["to"] for c in self.boxes()["campaigns"]}, {""}); self.act("approve"); self.send(); self.lemlist(); C = {c["id"]: c for c in self.boxes()["campaigns"]}
         self.assertEqual({C["join"]["to"], C["rules"]["to"], C["modernise"]["to"]}, {"modernise"})
-        for g, c in C.items(): self.assertEqual(len(c["mails"]), 3 if g else 0)
+        for g, c in C.items(): self.assertEqual(len(c["mails"]), 5 if g else 0)
 
     def test_the_last_day_of_texts_is_the_one_the_writer_uses(self):
         last = dt.date.fromisoformat(dashboard.last_day({"approved_at": "2026-12-28 10:00:00", "made_at": ""}))

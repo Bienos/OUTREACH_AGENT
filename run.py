@@ -106,10 +106,6 @@ if __name__ == "__main__":
         if int(os.environ.get("WRITER_LIMIT") or 0) and os.environ.get("ANTHROPIC_API_KEY"):
             with db:                                                  # before anyone is added to lemlist
                 print("Renewed ", writer.renew(db), "sets that asked for two things", flush=True)
-    if what in ("lemlist", "write", "once"):                          # before anyone is added to lemlist
-        with db:
-            if n := writer.shorten(db):
-                print("Shorter ", n, "sets got the new steps, their words stayed", flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
         print("Lemlist ", lemlist.run(db), flush=True)
         if no := lemlist.said_no(db):

@@ -17,18 +17,22 @@
       "sigSubject": "Two brands on one ledger",
       "sigBody1": "I saw in your October results that both Northmoor brands move to one ledger by summer 2027.\n\nWith three backend roles still open on that team, I'd guess some of the work around the move is waiting.\n\nI'm Pat from The Codest, a software company in Poland. We could build the check that compares the accounts after they move, so your engineers can stay on the ledger.\n\nWould you be open to a short call to see if that's useful?",
       "sigBody2": "The first accounts to move will probably be the easy ones.\n\nWhat stays until the end are the old ones, with a closed card, a currency nobody uses any more, or a note that somebody typed in by hand years ago.\n\nIt can help to pull out fifty of those early and move them first. They show quickly what the new ledger can't hold yet.\n\nCan I send you a short list of what we'd check on them?",
-      "sigBody3": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
+      "sigBody3": "On the day both brands share a ledger, I'd guess the support desk feels it first.\n\nA customer calls about a payment from last year, and the person on the phone has to find it, whichever brand it came from.\n\nThat is easy to build in early and tiresome to add afterwards.\n\nCan your support desk see both brands on one screen today?",
+      "sigBody4": "For those old payments I'd start with one thing, a search that finds a payment in both brands.\n\nTwo of our developers would build it on a copy of the data, let two people from support use it for a few days, and change what gets in their way. Your team decides what they may see.\n\nIt's small enough to find out early if working together suits you.\n\nCan I show you how we'd set it up on a short call?",
+      "sigBody5": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
       "liMessage": "Thanks for connecting, Anna. I read that both brands are moving to one ledger. Is your own team doing the whole move?",
-      "liMessage2": "I keep thinking about the day both brands share a ledger. A customer calls about a payment from last year, and the support desk has to find it. Can your support desk see both brands on one screen today?"
+      "liMessage2": "Moving to one ledger probably means one month where finance closes the books twice, once in each brand, and compares. Has anybody on your side done a move like that before?"
     },
     {
       "case": "Brightwater Bank, Sweden. Reader: Head of IT Sourcing. Fact: a notice of 3 November says the bank looks for partners for its new mobile app, start in March 2027. Way: both.",
       "sigSubject": "Supplier for the mobile app",
       "sigBody1": "I read that Brightwater is looking for partners for its new mobile app, with a start in March 2027.\n\nWe'd like to be one of the companies you consider.\n\nI'm Pat from The Codest, a software company with developers in Kraków and Warsaw. We could build one part of the app from plan to launch, or add two mobile developers to the project team.\n\nCould we introduce ourselves on a short call?",
       "sigBody2": "Two offers for the same app can look alike on paper. The difference may show up in the third month, when the people from the first meeting are gone and somebody new asks the same questions again.\n\nOne thing you could ask every supplier is who exactly will write the code, and whether you can talk to them before you sign.\n\nCan I send you our answer to that for the mobile app?",
-      "sigBody3": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
+      "sigBody3": "An app goes on after the launch, and that's when a contract gets tested.\n\nA phone gets an update, the login stops working on a Friday evening, and three suppliers each check their own part first.\n\nIt helps to know who picks up the phone before anybody signs.\n\nWho would get that call on your side?",
+      "sigBody4": "We could begin with something you can judge yourself, such as one screen of the app.\n\nYour people say what it should do and two of our developers build it. You'd see how they work, what they ask and how they report.\n\nAfter that you'd know more about us than from any presentation.\n\nDo you have 15 minutes to go through it?",
+      "sigBody5": "We also do AI prototyping, for anything you might need but don't have time for.\n\nWith a prototype, your team can try an idea and see if it helps, before anyone spends real money.\n\nWe can build one for you for free, in as little as 24 hours once we agree what it should do.\n\nCan I share more on how it works?",
       "liMessage": "Thanks for connecting, Johan. I saw the notice about the mobile app, and we'd like to be considered. How does a new supplier get on your list?",
-      "liMessage2": "An app gets tested after the launch. A phone gets an update and the login stops working on a Friday evening. Who would get that call on your side?"
+      "liMessage2": "With a new app somebody has to test it on ten different phones before every release, and that work is easy to forget in a plan. Do your own people test the current app?"
     },
     {
       "case": "Falkenried Logistik, Germany. Reader: Engineering Manager. Fact: two Java jobs in his team, open since September. Way: linkedin.",
@@ -36,6 +40,8 @@
       "sigBody1": "",
       "sigBody2": "",
       "sigBody3": "",
+      "sigBody4": "",
+      "sigBody5": "",
       "liMessage": "Thanks for connecting, Jonas. I saw the two Java jobs, open since September. Do you take in outside developers while you look?",
       "liMessage2": "A new developer probably needs a few weeks before the first ticket goes through without help. How long does it take until somebody new can work alone in your team?"
     }

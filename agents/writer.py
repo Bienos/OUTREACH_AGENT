@@ -30,9 +30,9 @@ How Pat sounds
 First the plan
 - reason_holds: does the first fact give somebody in this job a reason to talk to a software company? No when it is about something else, for example an advert for a buyer sent to a technology leader, or when it only proves that the company exists.
 - why: one sentence for Pat about that.
-- question: the question of liMessage2, about the scene in it. The reader can answer it from memory, in one line, on a phone.
-- picture: the small scene for liMessage2. Take scenes from the normal day of somebody at this company, their customer or their support desk.
-- new: for sigBody1, sigBody2 and the two LinkedIn messages, in a few words, what it says that no other one says.
+- question: the question of sigBody3, about the scene in that email. The reader can answer it from memory, in one line, on a phone.
+- picture: the small scene for sigBody3, and the job that would follow from it in sigBody4. Take scenes from the normal day of somebody at this company, their customer or their support desk.
+- new: for each of the five emails and liMessage2, in a few words, what it says that no other one says.
 
 Then the messages. Each has its own job
 {JOBS}
@@ -41,20 +41,20 @@ What stands in the case file
 - facts: what we know about them. reported_on is the day of the article, not the day it happened. When from_profile is true, do not quote it and do not say you read it.
 - reader: what to write about for somebody in this job, and what they can answer.
 - play: the reason. "we" says what we do for it. "jobs_like" shows how small and concrete an example should be. Fit one to their kind of business, or better, make one that only fits them.
-- campaign: only there when Pat started this campaign with an idea of his own. "why" is his thought. Together with the play it decides what sigBody1, sigBody2 and the two LinkedIn messages are about. The first email still starts with the fact, and leads from there to his idea. His thought is no fact about this company, so never say that it happened there. When the fact and the idea do not fit together, say so with reason_holds. "avoid" is what he does not want to read.
+- campaign: only there when Pat started this campaign with an idea of his own. "why" is his thought. Together with the play it decides what sigBody1 to sigBody4 and the two LinkedIn messages are about. The first email still starts with the fact, and leads from there to his idea. His thought is no fact about this company, so never say that it happened there. When the fact and the idea do not fit together, say so with reason_holds. "avoid" is what he does not want to read.
 - offer: a hint what the job could be about. tone: how direct to be in this country. careful: what to watch out for.
 - us, proof, gifts: all that may be said about The Codest and offered. An empty list means: say nothing of that kind. No client, result, speed, price, seniority or experience that does not stand there.
-- way: when it is linkedin, sigSubject and sigBody1 to sigBody3 are empty strings. When it is email, liMessage and liMessage2 are empty strings.
+- way: when it is linkedin, sigSubject and sigBody1 to sigBody5 are empty strings. When it is email, liMessage and liMessage2 are empty strings.
 
 Rules
-- One message asks for one thing: one question, no second half after an "or", and no other request next to it. Only sigBody1 asks for a short call, and says what it is about. Offer no days or times. sigBody2 asks if Pat may send something in writing that he can type himself in ten minutes. liMessage and liMessage2 ask about their work. No question comes twice.
-- sigBody3 is a fixed text that the engine puts in. Return an empty string for it, unless "write_last" stands in the case file.
+- One message asks for one thing: one question, no second half after an "or", and no other request next to it. Only sigBody1 and sigBody4 ask for a short call, in other words each time and with what it is about. Offer no days or times. sigBody2 asks if Pat may send something in writing that he can type himself in ten minutes. sigBody3, liMessage and liMessage2 ask about their work. No question comes twice.
+- sigBody5 is a fixed text that the engine puts in. Return an empty string for it, unless "write_five" stands in the case file.
 - A thought about their daily work is welcome when one can see it and when it is marked as a thought, with may, could, probably or I'd guess. Never write it as something that happened at their company, never guess why they did something, and do not teach.
 - Say their facts as they are, with names, numbers and dates copied exactly. No name or number that is not in the case file. Do not say the same fact in every email: the first one tells it, later ones name the topic in a word or two, or not at all.
 - Promise nothing that Pat would have to check first, such as papers, dates, prices or terms.
 - An example of our work is an example. Make that clear, and never say it as something they have or plan.
-- Every email is a whole email of short paragraphs with an empty line between them, and the question stands alone in the last one. The content, the first words and the question are different each time.
-- The template adds the greeting, "Best," and the signature. Leave them out of sigBody1 to sigBody3.
+- Every email is a whole email of short paragraphs with an empty line between them, and the question stands alone in the last one. sigBody3 leads to sigBody4. Otherwise the content, the first words and the question are different each time.
+- The template adds the greeting, "Best," and the signature. Leave them out of sigBody1 to sigBody5.
 - No colons, semicolons or long dashes. No sentence built on a contrast such as "not this but that", "it isn't this, it's that" or "this, not that". Say what it is.
 - No links, exclamation marks, sales words, praise or pressure. No lists of three for the rhythm. British English.
 - When language is Polish, write everything in natural Polish with Pan or Pani, thought in Polish and not translated.
@@ -100,8 +100,8 @@ def write(c: dict, key: str, ask=ask, note: str = "", others: list = (), changed
     file, wish = tag("case", {k: v for k, v in c.items() if not k.endswith("_id") and k not in LEFT_OUT}), f"\nPat wants this changed: {note}" if note else ""
     file += "\n" + tag("pat_changed", changed) if changed else ""
     problems, fields, plan, same = [], {}, {}, message.fixed(c)
-    if "sigBody3" in message.needed(c) and "sigBody3" not in same:
-        file += "\n<write_last>There is no fixed text in this language. Write sigBody3 yourself with this meaning: " + CFG["fixed"]["sigBody3"]["English"] + "</write_last>"
+    if "sigBody5" in message.needed(c) and "sigBody5" not in same:
+        file += "\n<write_five>There is no fixed text in this language. Write sigBody5 yourself with this meaning: " + CFG["fixed"]["sigBody5"]["English"] + "</write_five>"
     for n in range(CFG["tries"]):
         a = ask(WRITE, file + wish + (f"\n{tag('last_try', fields)}\nWrite all of it again. These points were wrong:\n- " + "\n- ".join(problems) if problems else ""), FORM, key)
         fields, plan = {**{f: str(a[f]).strip() for f in message.FIELDS}, **same}, a.get("plan") or {}
@@ -153,19 +153,6 @@ def renew(db) -> int:
         if old or two:
             n += 1
             db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = ? where id = ?", ("" if old else "Each message may ask for only one thing.", m["id"]))
-    return n
-
-
-def shorten(db) -> int:
-    """Sets with five emails that did not go out get the new steps. No word is written again and nothing is paid for: what was approved or changed by Pat stays so."""
-    n = 0
-    for m in db.execute("select id, fields, first, given, problems, state from messages where state in ('draft', 'needs pat', 'approved') and sent_at = '' and fields like '%\"sigBody5\"%'").fetchall():
-        fields, first = (message.three(json.loads(m[k])) for k in ("fields", "first"))
-        r, old = message.check(fields, json.loads(m["given"])), json.loads(m["problems"])
-        problems = r["stop"] + r["look"] + [p for p in old if p.startswith((*message.KEPT, "lemlist said no"))]
-        state = m["state"] if m["state"] == "approved" else "needs pat" if problems else "draft"
-        db.execute("update messages set fields = ?, first = ?, problems = ?, state = ? where id = ?", (*(json.dumps(x, ensure_ascii=False) for x in (fields, first, problems)), state, m["id"]))
-        n += 1
     return n
 
 

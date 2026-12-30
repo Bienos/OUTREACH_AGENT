@@ -1,5 +1,5 @@
 {
-  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. Pat chose these steps on 30 December 2026: LinkedIn first, three emails, two LinkedIn messages, no call, about two weeks. The emails have to go out on the same days in lemlist: the first one 3 days after the start, then 4 and 7 days after the one before. On day 1 Pat also launches the person in lemlist. With email only, day 1 is the day of the first email. liVisit, liFollow, liLike and liInvite are steps without a text: the invitation goes out without a note. The engine does not see whether somebody was followed or accepted. Pat tells it on Messages.",
+  "about": "How one person is written to. The way is chosen per person on the Outreach page. 'plans' is what the pages show, step by step: 'by' says who does it. Pat chose these steps on 30 December 2026: LinkedIn first, five emails, two LinkedIn messages, no call. The days of the emails are the ones set in the four lemlist campaigns: the first one 2 days after the start, then 4, 6, 6 and 7 days after the one before. Change them there first, then here. On day 1 Pat also launches the person in lemlist. With email only, day 1 is the day of the first email. liVisit, liFollow, liLike and liInvite are steps without a text: the invitation goes out without a note. The engine does not see whether somebody was followed or accepted. Pat tells it on Messages.",
   "ways": {
     "both": {"name": "Email and LinkedIn", "short": "Both"},
     "email": {"name": "Email only", "short": "Email"},
@@ -14,12 +14,12 @@
     "liInvite": {"by": "you", "most": 1, "keep": true, "there": "Connect with 2nd and 3rd degree contacts, without a note"},
     "liMessage": {"by": "you", "most": 1, "keep": true, "dated": false, "when": "2 days after they accept", "there": "Pass only 1st-degree connections, wait 2 days, then Message to 1st connections with cs_message, then Check for replies"},
     "liMessage2": {"by": "you", "most": 1, "keep": true, "dated": false, "when": "7 days after message 1", "after_days": 7, "there": "Wait 7 days, then Message to 1st connections with cs_message2, only to who did not answer, then Check for replies"},
-    "sigBody": {"by": "lemlist", "most": 3}
+    "sigBody": {"by": "lemlist", "most": 5}
   },
   "by": {"lemlist": "lemlist sends it", "you": "By hand or Linked Helper"},
   "plans": {
-    "both": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["Day 4", "sigBody1", "lemlist"], ["2 days after they accept", "liMessage", "you"], ["Day 8", "sigBody2", "lemlist"], ["7 days after message 1", "liMessage2", "you"], ["Day 15", "sigBody3", "lemlist"]],
-    "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 12", "sigBody3", "lemlist"]],
+    "both": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["Day 3", "sigBody1", "lemlist"], ["2 days after they accept", "liMessage", "you"], ["Day 7", "sigBody2", "lemlist"], ["7 days after message 1", "liMessage2", "you"], ["Day 13", "sigBody3", "lemlist"], ["Day 19", "sigBody4", "lemlist"], ["Day 26", "sigBody5", "lemlist"]],
+    "email": [["Day 1", "sigBody1", "lemlist"], ["Day 5", "sigBody2", "lemlist"], ["Day 11", "sigBody3", "lemlist"], ["Day 17", "sigBody4", "lemlist"], ["Day 24", "sigBody5", "lemlist"]],
     "linkedin": [["Day 1", "liFollow", "you"], ["Day 1", "liLike", "you"], ["Day 2", "liInvite", "you"], ["2 days after they accept", "liMessage", "you"], ["7 days after message 1", "liMessage2", "you"]]
   }
 }

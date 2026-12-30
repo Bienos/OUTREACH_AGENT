@@ -66,11 +66,6 @@ def lacks(fields: dict, c: dict) -> list[str]:
     return [f for f in needed(c) if not fields.get(f) and f not in LATER]
 
 
-def three(fields: dict) -> dict:
-    """A set with five emails -> the same words with three: emails 1 and 2 stay, the free prototype moves from 5 to 3. Emails 3 and 4 and the call go."""
-    return {**{f: t for f, t in fields.items() if f in FIELDS}, **({"sigBody3": fields["sigBody5"]} if "sigBody5" in fields else {})}
-
-
 def columns(way: str) -> tuple[str, str]:
     """-> what stands in the columns route and linkedin of the table 'messages'"""
     return "linkedin" if way == "linkedin" else "email", "left" if way == "email" else ""

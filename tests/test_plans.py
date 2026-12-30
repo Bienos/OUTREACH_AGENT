@@ -11,7 +11,7 @@ from .test_agents import DAY
 from .test_messages import Base, Fake
 
 BOTH = plans.read(plans.STANDARD["both"])
-REAL = {"seq_1": {"_id": "seq_1", "steps": [{"type": "email", "delay": d, "message": "Hi {{firstName}},<br>{{sigBody%d}}{{unsubscribeUrl}}" % n} for n, d in enumerate((3, 4, 7), 1)]}}
+REAL = {"seq_1": {"_id": "seq_1", "steps": [{"type": "email", "delay": d, "message": "Hi {{firstName}},<br>{{sigBody%d}}{{unsubscribeUrl}}" % n} for n, d in enumerate((2, 4, 6, 6, 7), 1)]}}
 
 
 class Rules(Base):
@@ -22,7 +22,7 @@ class Rules(Base):
     def test_the_standard_steps_pass_their_own_rules_and_are_what_lemlist_has(self):
         for way, steps in plans.STANDARD.items():
             self.assertEqual(plans.check(way, [list(x) for x in plans.read(steps)]), (plans.read(steps), "")); self.assertEqual(plans.write(plans.read(steps)), steps)
-        self.assertEqual((plans.waits(plans.STANDARD), plans.in_lemlist(REAL), plans.against(plans.STANDARD, plans.in_lemlist(REAL))), ([3, 4, 7], [3, 4, 7], []))
+        self.assertEqual((plans.waits(plans.STANDARD), plans.in_lemlist(REAL), plans.against(plans.STANDARD, plans.in_lemlist(REAL))), ([2, 4, 6, 6, 7], [2, 4, 6, 6, 7], []))
         self.assertEqual({k for k in plans.KINDS if k != "sigBody"} - set(message.CFG["names"]), set())
 
     def test_a_like_between_two_emails(self):
@@ -31,7 +31,7 @@ class Rules(Base):
 
     def test_emails_get_the_same_waits_in_both_ways(self):
         self.save([["sigBody", 1], ["sigBody", 4], ["sigBody", 9]], "email")
-        self.assertEqual((self.days("email"), self.days("both"), plans.waits(self.plan())), ([1, 4, 9], [4, 7, 12], [3, 3, 5]))
+        self.assertEqual((self.days("email"), self.days("both"), plans.waits(self.plan())), ([1, 4, 9], [3, 6, 11], [2, 3, 5]))
         self.assertEqual([f for _, f, _ in self.plan()["both"]], ["liFollow", "liLike", "liInvite", "sigBody1", "liMessage", "sigBody2", "liMessage2", "sigBody3"]); self.assertEqual(self.plan()["linkedin"], plans.STANDARD["linkedin"])
         self.save([["sigBody", 1], ["liInvite", 2], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 8]]); self.assertEqual((self.days("email"), plans.waits(self.plan())), ([1, 8], [0, 7]))
 
@@ -54,7 +54,7 @@ class Rules(Base):
 
     def test_what_has_to_change_in_lemlist(self):
         self.save([["liInvite", 1], ["liMessage", 0], ["liMessage2", 0], ["sigBody", 3], ["sigBody", 9]]); self.assertEqual(plans.against(self.plan(), [2, 4, 6]), ["Email 2: set the wait to 6 days after Email 1. There it is 4 days", "Take out Email 3"])
-        self.assertEqual(plans.against(plans.STANDARD, [3, 4]), ["Add Email 3, 7 days after Email 2"])
+        self.assertEqual(plans.against(plans.STANDARD, [2, 4, 6, 6]), ["Add Email 5, 7 days after Email 4"])
         for x in (None, [], {"steps": []}, {"a": {"steps": [{"type": "email", "message": "{{other}}"}]}}, {"a": REAL["seq_1"], "b": REAL["seq_1"]}, {"steps": [{"type": "conditional"}]}): self.assertIsNone(plans.in_lemlist(x), x)
 
     def test_the_page_shows_the_steps_of_the_box_and_what_lemlist_still_has(self):
@@ -71,12 +71,11 @@ class Rules(Base):
         with mock.patch.object(api, "get", lambda path, **k: less if path.endswith("/sequences") else get(path, **k)):
             self.assertIn("sigBody3", lemlist.not_now(self.d, api, "cam_1", DAY)); self.assertEqual(lemlist.not_now(self.d, api, "cam_1", DAY, 2), "")
 
-    def test_a_campaign_that_sends_more_emails_than_we_write_gets_nobody(self):
-        five = {"steps": [{"message": " ".join("{{" + f + "}}" for f in ("sigSubject", *(f"sigBody{n}" for n in range(1, 6)))) + "{{unsubscribeUrl}}"}]}; api = Fake(); get = api.get
-        with mock.patch.object(api, "get", lambda path, **k: five if path.endswith("/sequences") else get(path, **k)): self.assertIn("still sends Email 4 and 5, and the plan has 3", lemlist.not_now(self.d, api, "cam_1", DAY))
+    def test_a_campaign_that_sends_more_emails_than_planned_gets_nobody(self):
+        self.assertIn("still sends Email 4 and 5, and the plan has 3", lemlist.not_now(self.d, Fake(), "cam_1", DAY, 3))
 
     def test_steps_saved_before_that_are_not_allowed_any_more_count_as_nothing(self):
-        old = [["Day 1", f"sigBody{n}", "lemlist"] for n in range(1, 6)] + [["Any day", "callLine", "call"]]; self.d.execute("insert into settings(name, value) values ('plans', ?)", (json.dumps({"all": {**plans.STANDARD, "email": old}}),)); self.assertEqual(plans.saved(self.d), {})
+        old = plans.STANDARD["email"] + [["Any day", "callLine", "call"]]; self.d.execute("insert into settings(name, value) values ('plans', ?)", (json.dumps({"all": {**plans.STANDARD, "email": old}}),)); self.assertEqual(plans.saved(self.d), {})
 
     def test_companies_that_come_next_are_counted_for_their_box(self):
         C = {c["id"]: c["coming"] for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"]}; self.assertEqual((C["modernise"], sum(C.values())), (1, 1))

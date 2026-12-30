@@ -596,7 +596,7 @@ def steps_of(d: dict) -> dict:
     return {g: plans.of(d.get("plans") or {}, shared.get(g, g)) for g in BOXES}
 
 
-def stands(m: dict, step: str, mails: int, over: bool, all_: int = 3) -> list[str]:
+def stands(m: dict, step: str, mails: int, over: bool, all_: int = 5) -> list[str]:
     """Which steps of the campaign this person waits at: the next email, and the next LinkedIn step. start: not in lemlist yet. accept: invited, no yes so far. end: got all emails."""
     if step == "answered":
         return ["answered"]

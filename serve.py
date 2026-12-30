@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, emails, inbox, leads, linkedhelper, picture, planner, replier, store, writer
+from agents import closer, desk, emails, inbox, leads, linkedhelper, picture, planner, replier, store
 from engine import dashboard, linkedin
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds until the numbers are counted again where nobody can say that something changed, wrong passwords per address in 15 minutes
@@ -438,16 +438,10 @@ def companies():
     return lambda *ask: app.answer(pages, *ask)
 
 
-def shorten(db) -> int:
-    with db:
-        return writer.shorten(db)
-
-
 def first_look(site: Site):
     """Counts everything once at the start: the first visitor waits less, and the log shows whether the database answers."""
     t = time.time()
     try:
-        ask(shorten)
         print("The pages are ready:", len(site.show()) // 1000, "kB,", round(time.time() - t, 1), "seconds", flush=True)
     except Exception as e:
         print("The pages could not be made:", type(e).__name__, str(e)[:200], flush=True)
