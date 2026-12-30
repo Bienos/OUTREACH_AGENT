@@ -256,14 +256,14 @@ class Adding(Base):
     def test_the_signal_chooses_the_campaign(self):
         self.assertEqual(set(lemlist.GROUP), set(company.score.CFG["kinds"]))
         self.assertEqual(lemlist.numbers("Capacity = cam_2, ai=cam_4,other=x,leader="), {"capacity": "cam_2", "ai": "cam_4"})
-        r = self.go(env={"LEMLIST_CAMPAIGNS": "ai=cam_4"}); self.assertEqual((self.api.added, self.m()["state"]), ([], "approved")); self.assertIn("Modernise", r["not adding"][0])
+        r = self.go(env={"LEMLIST_CAMPAIGNS": "ai=cam_4"}); self.assertEqual((self.api.added, self.m()["state"]), ([], "approved")); self.assertIn("Replaces or builds a system", r["not adding"][0])
 
     def test_a_campaign_that_is_gone_does_not_stop_the_others(self):
         r = self.go(Fake(**{"campaigns/cam_9": RuntimeError("campaigns/cam_9 answered 404")}), env={"LEMLIST_CAMPAIGNS": "ai=cam_9,modernise=cam_1"})
         self.assertEqual((r["added"], r["campaigns"]["modernise"]), (1, "ready")); self.assertIn("404", r["campaigns"]["ai"])
 
     def test_an_approved_person_goes_in_once(self):
-        r = self.go(); self.assertEqual((r["added"], r["campaigns"]), (1, {"modernise": "ready"})); p = self.api.added[0]
+        r = self.go(); self.assertEqual((r["added"], r["campaigns"], r["shared"]), (1, {g: "ready" for g in ("modernise", "join", "rules")}, {"join": "modernise", "rules": "modernise"})); p = self.api.added[0]
         self.assertEqual((p["email"], p["firstName"]), ("c1@northmoor.example", "Anna")); self.assertIn("work.<br><br>I'm Pat", p["sigBody1"])
         self.assertEqual((self.m()["state"], self.m()["lead_id"]), ("in lemlist", "lea_1"))
         self.assertEqual(self.d.execute("select state from outreach").fetchone()[0], "In lemlist"); self.assertEqual(self.d.execute("select state from talks").fetchone()[0], "In sequence")
@@ -358,9 +358,32 @@ class Campaigns(Base):
 
     def test_one_box_goes_and_the_others_stay(self):
         self.d.execute("delete from messages")
-        for n, kind in enumerate(("system", "hands", "join")): self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values ('A1', ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"P{n}", kind, lemlist.WAITS))
-        self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "modernise"}, DAY)[0], "")
-        self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["join", "system"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "modernise"}, DAY)[0])
+        for n, kind in enumerate(("product", "hands", "money")): self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values ('A1', ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"P{n}", kind, lemlist.WAITS))
+        self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "growth"}, DAY)[0], "")
+        self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["money", "product"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "growth"}, DAY)[0])
+
+    SIGN = '<div style="color:#000000"><b>Pat Example</b><br><a href="https://codest.example/">codest.example</a></div>'
+
+    def test_the_signature_comes_from_the_running_campaign_until_pat_saves_his_own(self):
+        saved = lambda: {r[0]: r[1] for r in self.d.execute("select name, value from settings")}
+        step = lambda text: {"seq_1": {"steps": [{"type": "email", "message": text}, {"type": "linkedinSend", "message": "Best, no"}]}}
+        self.assertEqual(saved(), {})
+        for bad in ("Hi,<br>Best,<br>{{signature}}", f"Hi,<br>Best,<br>{self.SIGN}<a href='{{{{unsubscribeUrl}}}}'>x</a>", "Hi there", "Best,"):       # a field that only lemlist can fill is no signature
+            self.api.data["campaigns/run/sequences"] = step(bad); self.assertFalse(lemlist.signed(self.d, self.api), bad)
+        self.api.data["campaigns/run/sequences"] = step(f"<p>Hi {{{{firstName}}}},</p><p>Best,</p><p><br></p>{self.SIGN}")
+        self.assertTrue(lemlist.signed(self.d, self.api)); self.assertEqual((saved()["signature"], saved()["footer"]), (self.SIGN, "Pat Example\ncodest.example"))
+        self.assertEqual(dashboard.collect(self.d, DAY, {})["signature"], self.SIGN)
+        desk.act(self.d, {"do": "signature", "html": "<b>My own signature</b>"}, DAY); desk.act(self.d, {"do": "footer", "footer": ""}, DAY)
+        self.assertFalse(lemlist.signed(self.d, self.api)); self.assertEqual((saved()["signature"], saved()["footer"]), ("<b>My own signature</b>", ""))
+
+    def test_a_box_without_its_own_campaign_uses_the_next_best_one(self):
+        every, shared = lemlist.filled({"modernise": "cam_1", "capacity": "cam_2", "join": "cam_9"})
+        self.assertEqual((every["join"], every["rules"], every["outside"], shared), ("cam_9", "cam_1", "cam_2", {"rules": "modernise", "outside": "capacity", "growth": "capacity"})); self.assertNotIn("ai", every)
+
+    def test_every_reason_has_its_way_of_writing_and_purchasing_has_its_own(self):
+        for k in message.BOXES: self.assertEqual((len(message.play(k, "")["mails"]), bool(message.play(k, "")["we"])), (5, True), k)
+        self.assertEqual(message.play("system", "Procurement & Vendor Management"), message.CFG["plays"]["supplier"])
+        for p in message.CFG["plays"].values(): self.assertFalse([say for rx, say in message.NEVER + message.AVOID if rx.search(p["we"])])
 
     def test_the_log_shows_counts_and_no_people(self):
         t = dashboard.totals(self.d); self.assertEqual((t[0][0], t[0][1]["people"], t[0][1]["answered"]), ("run (running)", 3, 1)); self.assertNotIn("Anna", str(t))

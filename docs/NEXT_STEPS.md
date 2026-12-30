@@ -38,6 +38,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 Messages, adding to lemlist, answers, one state and date per company, meetings, the Pipedrive log and results. Tested with invented companies, never yet with the real services. To do, in this order:
 - `WRITER_LIMIT` is 5 since 29 December 2026. Pat reads the first texts. **Done when** 7 of 10 go out with only light changes.
 - Four empty drafts in lemlist, one per kind of signal, are connected since 29 December 2026. They use only the mailboxes with a warm-up score of 90 or more. Pat starts them.
+- Four more drafts in lemlist, for `outside`, `join`, `growth` and `rules`, copies of the four that are there. Pat has to say yes first. Until then their people go into the old four.
 - Look at the first people in lemlist before starting a campaign. **Done when** 5 approved test people are in a campaign, with the right texts.
 - A running campaign takes new people since 30 December 2026 (`takes` in `config/lemlist.json`). **Done when** a test with Pat's own address shows that a person added to a running campaign waits under Launch and gets nothing before Pat launches them.
 - Turn on in lemlist: one active campaign per person, a break between campaigns, and pausing the company after an answer. The code may not do this.

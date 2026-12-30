@@ -66,6 +66,18 @@ def signature(page: str) -> str:
     return out.strip() if re.sub(r"<(?!img)[^>]*>|\s|&nbsp;", "", out) else ""
 
 
+GOODBYE = re.compile(r"(?:best(?: regards| wishes)?|kind regards|regards|thanks|pozdrawiam|z poważaniem)\s*,", re.I)
+
+
+def under(page: str) -> str:
+    """The signature that stands in a campaign email below its goodbye. '' when there is none, or when it has a field that only lemlist can fill."""
+    ends = [m.end() for m in GOODBYE.finditer(page or "")]
+    tail = page[ends[-1]:] if ends else ""
+    start = re.match(r"(?:\s|&nbsp;|<br[^>]*>|</?p[^>]*>)*", tail)
+    sign = "" if "{{" in tail or "{%" in tail else signature(tail[start.end():])
+    return sign if len(re.sub(r"<[^>]*>|\s", "", sign)) >= 20 else ""
+
+
 def finished(text: str, signed: bool) -> str:
     """The words as they go out. Without a signature the name stands under 'Best,'."""
     t = re.sub(r"\n{3,}", "\n\n", text.replace("\r\n", "\n")).strip()
