@@ -5,7 +5,7 @@ from unittest import mock
 
 import requests
 
-from agents import closer, desk, lemlist, store, writer
+from agents import approver, closer, desk, lemlist, store, writer
 from engine import company, dashboard, message, talks
 
 from .test_agents import DAY, db, feed, go
@@ -124,6 +124,38 @@ class Approving(Base):
 
     def test_nonsense_does_nothing(self):
         self.assertTrue(desk.act(self.d, {}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "approve", "id": "x"}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "back", "id": "9"}, DAY)[0])
+
+
+class ByItself(Base):
+    """What the engine approves without Pat."""
+    def setUp(self):
+        super().setUp(); self.d.execute("delete from decisions")
+    def choice(self): r = self.d.execute("select decision, note from decisions").fetchone(); return tuple(r) if r else None
+
+    def test_a_ready_person_and_clean_texts(self):
+        self.assertEqual(approver.people(self.d, DAY)["people"], 1); self.assertEqual(self.choice(), ("approve", approver.MARK)); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
+        self.write(); self.assertEqual(self.m()["approved_at"], ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 1); self.assertEqual(self.m()["state"], "approved")
+
+    def test_what_pat_chose_wins(self):
+        for choice in ("skip", "later", ""):
+            closer.decide(self.d, "A1", "C1", choice, ""); self.assertEqual(approver.people(self.d, DAY)["people"], 0); self.assertEqual(self.choice()[0], choice)
+
+    def test_nobody_who_is_not_ready(self):
+        self.d.execute("update outreach set state = 'Ask first'"); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
+
+    def test_marked_changed_or_taken_back_texts_wait_for_pat(self):
+        approver.people(self.d, DAY); self.write(wrong=[{"sentence": "x", "why": "y"}]); self.assertEqual(approver.texts(self.d, DAY), {"texts": 0, "for Pat to read": 1})
+        self.d.execute("delete from messages"); self.write(); approver.texts(self.d, DAY); self.assertEqual(self.act("back"), ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0); self.assertEqual(self.m()["state"], "draft")
+        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], ""); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
+
+    def test_only_so_many_in_a_week(self):
+        with mock.patch.dict(approver.CFG, people_per_week=0): self.assertEqual(approver.people(self.d, DAY), {"people": 0, "wait for next week": 1})
+
+    def test_texts_that_waited_too_long_are_not_paid_for_again(self):
+        approver.people(self.d, DAY); self.write(); self.d.execute("update messages set made_at = '2026-12-01 10:00:00'"); self.assertEqual(self.write()["written"], 0); self.assertEqual((self.asked, self.m()["state"]), ([], "old"))
+
+    def test_it_can_be_switched_off(self):
+        with mock.patch.dict(approver.CFG, people=False, texts=False): self.assertEqual((approver.people(self.d), approver.texts(self.d)), ({"people": "off"}, {"texts": "off"}))
 
 
 class Fake:

@@ -19,7 +19,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
+from agents import approver, checker, closer, crm, guard, lemlist, matcher, reader_ai, searcher, store, writer
 from engine import alarm, company, dashboard, example, import_people, lead_sheet
 
 if __name__ == "__main__":
@@ -76,12 +76,15 @@ if __name__ == "__main__":
         raise SystemExit
     if what in ("close", "once"):
         print("Closer  ", closer.run(db), flush=True)
+    if what == "once":
+        print("Approver", approver.people(db), flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
         print("Lemlist ", lemlist.run(db), flush=True)
         for name, n in dashboard.totals(db):                          # only counts, to compare with the numbers in lemlist
             print("Campaign", name, n, flush=True)
     if what in ("write", "once"):
         print("Writer  ", writer.run(db, int(os.environ.get("WRITER_LIMIT") or 0)), dict(writer.USED), flush=True)
+        print("Approver", approver.texts(db), flush=True)
     if what in ("log", "once"):
         print("Log     ", crm.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):

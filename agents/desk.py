@@ -36,7 +36,7 @@ def save(db, f, today, approve=False) -> str:
     say, approve = ("Saved, but not approved. " + ". ".join(r["stop"][:4]) + ".", False) if approve and r["stop"] else ("", approve)
     problems = r["stop"] + r["look"] + ([p for p in json.loads(m["problems"]) if p.startswith("Not ")] if fields == old else [])
     with db:
-        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp" if approve else "''") + " where id = ?",
+        db.execute("update messages set fields = ?, problems = ?, state = ?, approved_at = " + ("current_timestamp, note = ''" if approve else "''") + " where id = ?",
                    (json.dumps(fields, ensure_ascii=False), json.dumps(problems, ensure_ascii=False), "approved" if approve else "needs pat" if problems else "draft", m["id"]))
     return say
 
@@ -57,7 +57,7 @@ def again(db, f, today) -> str:
 def back(db, f, today) -> str:
     """Takes an approval back, as long as nobody was added."""
     with db:
-        n = db.execute("update messages set state = 'draft', approved_at = '' where id = ? and state = 'approved'", ((_message(db, f) or {}).get("id", 0),)).rowcount
+        n = db.execute("update messages set state = 'draft', approved_at = '', note = 'You took the approval back, so this one waits for you.' where id = ? and state = 'approved'", ((_message(db, f) or {}).get("id", 0),)).rowcount
     return "" if n else "Too late, this one is already on its way."
 
 
