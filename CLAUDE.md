@@ -12,7 +12,9 @@ A tool for The Codest, a software company. It finds companies that are about to 
 - Unknown stays unknown. Never guess a date, a person, an email address or a number of people.
 - Every signal keeps its link, its exact words and how it was matched.
 - Follow robots.txt. When a site says no or slow down, stop there. Don't look for a way around it.
-- Nothing is sent to anyone without Pat's approval of that person. Nothing in lemlist is paused, changed or launched by the code.
+- The engine may approve people at Ready companies, and texts in which no check found anything, by itself. Pat chose this on 30 December 2026. The limits are in `config/approve.json`. A Skip, a Later, a change or a take-back by a person always wins.
+- Nobody goes into lemlist or to Linked Helper without Pat's click. What the engine approved for email waits until he presses Add to lemlist (`wait_for_click` in `config/lemlist.json`). Don't switch this off without asking him.
+- The code may add a person to a campaign that is not running. It never pauses, changes or launches anything in lemlist. Pat starts every campaign.
 - All countries in `config/target.json` count. None is parked.
 - One signal is enough to write to a company.
 
