@@ -71,6 +71,23 @@ class Page(unittest.TestCase):
                 self.assertIn(f'href="{steps[(n + 1) % 5]["pages"][0][0]}"', dashboard.onward(path))
         self.assertEqual((dashboard.crumbs("/"), dashboard.guide("/checks"), dashboard.onward("/checks")), ("", "", ""))
 
+    def test_the_picture_on_how_to_has_words_for_every_stage_and_keeps_to_the_rules(self):
+        html, story = dashboard.page("/how-to", dashboard.collect(db(), DAY, {})), {s["id"]: s for s in dashboard.FLOW["story"]}
+        self.assertEqual(json.loads(re.search(r'id="data">(.*?)</script>', html, re.S)[1])["story"], dashboard.FLOW["story"])
+        art = html.split("ART = {", 1)[1].split("$('six')", 1)[0]
+        for i, s in story.items():
+            used = set(re.findall(r"\bw\.(\w+)", next(x for x in art.split("\n") if x.strip().startswith(i + ":"))))
+            self.assertEqual(used, set(s) - {"id", "name", "busy", "done", "does", "yours", "page"}, i)        # nothing missing in the picture, nothing written for nobody
+            self.assertIn(s["page"][0], dashboard.PAGES)
+        self.assertEqual([story["find"]["quote"].count("[["), sum(t.count("[[") for t in story["write"]["text"])], [1, 1])        # the reason is marked in the news and in the email
+        # what it shows is how the engine really works: the most points, the roles and the days
+        self.assertEqual([p[2] for p in story["assess"]["points"]], [50, 20])
+        roles = {r["name"] for r in json.loads((dashboard.HERE.parent / "config" / "committee.json").read_text())["roles"]}
+        self.assertLessEqual({job for _, job in story["people"]["people"][1:]}, roles)
+        plan = json.loads((dashboard.HERE.parent / "config" / "campaigns.json").read_text())["plans"]["both"]
+        self.assertEqual(story["write"]["days"][1:-1], [when.removeprefix("Day ") for when, _, by in plan if by == "lemlist"])
+        self.assertIn(story["write"]["campaign"], [c["name"] for c in dashboard.BOXES.values()])
+
     def test_every_page_has_the_same_bar_with_the_steps_and_the_search(self):
         d = dashboard.collect(self.d, DAY, {})
         for path in dashboard.PAGES:

@@ -1,5 +1,5 @@
 {
-  "about": "The path through the website: five steps, in the order of the work. Every page belongs to one step, or to the engine room behind them. 'engine' is what the tool does by itself, 'you' is what the person does. 'agents' are the parts of the engine that work in this step. 'example' is shown on How to and is invented. 'tabs' is the small line under each page's name at the top. 'stages' says how far a company is, from the signal to the answer: the first one that is true counts.",
+  "about": "The path through the website: five steps, in the order of the work. Every page belongs to one step, or to the engine room behind them. 'engine' is what the tool does by itself, 'you' is what the person does. 'agents' are the parts of the engine that work in this step. 'story' is the picture on How to: six stages from a signal to a meeting, with what each one says while it works and when it is done, what is yours, and an invented example. [[ ]] marks the reason, which is purple there. 'example' in the steps is the same story. 'tabs' is the small line under each page's name at the top. 'stages' says how far a company is, from the signal to the answer: the first one that is true counts.",
   "steps": [
     {"id": "find", "name": "Find", "agents": [["searcher", "Searcher"], ["scout", "Scout"], ["matcher", "Matcher"], ["reader", "AI Reader"], ["checker", "Checker"]], "question": "Who is about to buy?",
      "engine": "Reads thousands of news pages, job adverts and tenders, searches the web, and keeps only the reasons to talk.",
@@ -12,7 +12,7 @@
      "pages": [["/outreach", "Outreach"], ["/companies", "Companies"]],
      "example": {"label": "A person and a question", "title": "Edda Fennimore, Chief Technology Officer", "text": "Ask: which part of the old system has to move first?", "foot": "You press Approve"}},
     {"id": "write", "name": "Write", "agents": [["writer", "Writer"]], "question": "What do we say?",
-     "engine": "Writes five emails, a LinkedIn message and a call line for each person you approved, and compares each sentence with the source.",
+     "engine": "Writes five emails, a LinkedIn message and a call line for each approved person, and compares each sentence with the source.",
      "you": "Only read what a check marked. Clean texts go into their campaign box by themselves.",
      "pages": [["/messages", "Messages"]],
      "example": {"label": "A first email", "title": "Your old payment system", "text": "Hi Edda, I read that the current payment system goes by the end of next year. Which part has to move first?", "foot": "You approve the texts"}},
@@ -27,10 +27,18 @@
      "pages": [["/conversations", "Conversations"], ["/results", "Results"]],
      "example": {"label": "An answer", "title": "Edda wrote back", "text": "“Good timing. Can we talk on Thursday?”", "foot": "You send the reply and set the meeting"}}
   ],
+  "story": [
+    {"id": "find", "name": "Finds a signal", "busy": "Reading the news…", "done": "A reason to buy", "does": "Every hour it reads news, job adverts and tenders, and keeps the few that are a reason to buy.", "yours": "Look at what came in.", "page": ["/signals", "Signals"], "from": "News, 6 days ago", "company": "Northmoor Bank", "quote": "“We will [[retire the current payment system by the end of next year]].”"},
+    {"id": "assess", "name": "Assesses it", "busy": "Checking the company…", "done": "Worth writing to", "does": "It gives points for the reason and the fit, and stops at clients and people we wrote to lately.", "yours": "Nothing to do.", "page": ["/checks", "Checks"], "ask": "Is it worth it?", "points": [["Reason", 46, 50], ["Fits us", 20, 20]], "checks": ["Country, sector and size fit", "Not a client", "No message in 90 days"], "seal": "Yes, go on"},
+    {"id": "people", "name": "Finds the people", "busy": "Looking who decides…", "done": "The right person", "does": "It fills in who has a say in the purchase, and picks the one who has the problem.", "yours": "Press Skip if you don’t want somebody.", "page": ["/outreach", "Outreach"], "people": [["Edda Fennimore", "Chief Technology Officer"], ["Marek Kvist", "Holds the budget"], ["Tove Odell", "Chooses suppliers"], ["Jonas Sarn", "Checks security"]], "got": ["Email", "LinkedIn"], "seal": "Write to Edda first"},
+    {"id": "write", "name": "Writes the campaign", "busy": "Writing around the reason…", "done": "Checked against the source", "does": "It writes five emails, a LinkedIn message and a call line for this one person, and compares each sentence with the source.", "yours": "Read only what a check marked.", "page": ["/messages", "Messages"], "label": "Campaign for Edda", "campaign": "Replaces or builds a system", "subject": "Your old payment system", "text": ["Hi Edda, I read that [[the current payment system goes by the end of next year]].", "Which part has to move first?"], "days": ["in", "3", "7", "13", "19", "26", "call"], "plan": "LinkedIn, five emails by day, one call"},
+    {"id": "ready", "name": "Ready for lemlist", "busy": "Sorting into the campaign…", "done": "Waits for your click", "does": "Everything is in place. The engine stops here, and nothing goes out without you.", "yours": "Press Add to lemlist, then launch there.", "page": ["/sequences", "Campaign boxes"], "score": 94, "of": "of 100 points", "who": "Edda Fennimore", "firm": "Northmoor Bank", "checks": ["A fresh reason", "The right person", "Texts are finished"], "press": "Add to lemlist", "you": "You"},
+    {"id": "meeting", "name": "The meeting", "busy": "Edda answers…", "done": "The goal", "does": "It fetches the answer, stops all other messages to that company here, and drafts your reply.", "yours": "Send the reply and set the date.", "page": ["/conversations", "Conversations"], "answer": "“Good timing. Can we talk on Thursday?”", "who": "Edda Fennimore", "title": "Meeting booked", "with": "Northmoor Bank, Thursday", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"]}
+  ],
   "tabs": {
     "/signals": "Every reason to talk", "/patterns": "Companies that move most", "/outreach": "Who gets a message next", "/companies": "Everything about each one", "/messages": "The texts, before they go",
     "/sequences": "Ready to go, by reason", "/campaigns": "What happened to everyone", "/conversations": "Who wrote back", "/results": "From message to meeting",
-    "/how-to": "Your morning, step by step", "/leads": "People and emails", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
+    "/how-to": "The whole path in one picture", "/leads": "People and emails", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
   },
   "stages": [
     {"id": "talk", "name": "Answered", "say": "Somebody there wrote back.", "to": "/conversations"},
