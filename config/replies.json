@@ -4,7 +4,7 @@
   "send": true,
   "sends_per_day": 40,
   "drafts_per_day": 80,
-  "about_drafts": "The most AI drafts a day, because each one costs about a cent or two.",
+  "about_drafts": "The most AI drafts a day, because each one costs money. With Haiku it is far below a cent.",
   "retry_minutes": 10,
   "about_retry": "When lemlist gave no clear answer, the same reply can be tried again after this time, and only when lemlist shows that nothing went out.",
   "max_words": 120,

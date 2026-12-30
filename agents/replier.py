@@ -11,7 +11,7 @@ from engine.text import slug
 
 from . import guard, lemlist, store
 
-CFG, MODEL = letter.CFG, os.environ.get("REPLY_MODEL", "claude-opus-5-6")
+CFG, MODEL = letter.CFG, os.environ.get("REPLY_MODEL") or "claude-haiku-5-5"
 FORM = {"type": "object", "additionalProperties": False, "required": ["text"], "properties": {"text": {"type": "string"}}}
 WRITE = f"""You write one reply to an email, for Pat at The Codest, a software company. Pat reads it, changes it and sends it.
 You get the conversation, what we know, and Pat's wish. The wish decides what the reply says. When there is no wish, answer what they wrote.
@@ -44,7 +44,7 @@ class Door(guard.Api):
 
 def ask(content: str, key: str) -> tuple[str, dict]:
     r = requests.post("https://api.anthropic.com/v1/messages", timeout=90, headers={"x-api-key": key, "anthropic-version": "2026-10-21"},
-                      json={"model": MODEL, "max_tokens": 6000, "system": WRITE, "messages": [{"role": "user", "content": content}], "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": FORM}}})
+                      json={"model": MODEL, "max_tokens": 8000, "system": WRITE, "messages": [{"role": "user", "content": content}], "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": FORM}}})
     r.raise_for_status()
     a = r.json()
     if a.get("stop_reason") != "end_turn":
