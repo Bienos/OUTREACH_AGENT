@@ -55,7 +55,7 @@ const mail = (m, f, when, edit) => {
     f === 'sigBody1' ? el('div', {class: 'subj'}, el('small', {}, 'Subject '), edit ? box('sigSubject') : el('b', {}, m.fields.sigSubject)) : '',
     el('div', {class: 'in2'}, el('p', {}, `Hi ${m.who.split(' ')[0]},`), edit ? t : el('p', {}, m.fields[f]), el('p', {class: 'best'}, 'Best,'), footer(), el('div', {class: 'count2'}, edit ? count(t, f) : el('span', {}), edit ? '' : b)));
 };
-const seq = (m, make) => el('ol', {class: 'seq'}, ...P.plans[m.way].map(([when, f, by]) => el('li', {class: by}, el('time', {}, when), el('div', {}, el('small', {}, P.by[by]), f.startsWith('sigBody') ? mail(m, f, when, make === field) : f === 'liInvite' ? el('b', {style: 'display:block;font-size:14px;color:var(--navy)'}, F[f]) : make(m, f)))));
+const seq = (m, make) => el('ol', {class: 'seq'}, ...P.plans[m.way].map(([when, f, by]) => el('li', {class: by}, el('time', {}, when), el('div', {}, el('small', {}, P.by[by]), f.startsWith('sigBody') ? mail(m, f, when, make === field) : ['liFollow', 'liInvite'].includes(f) ? el('b', {style: 'display:block;font-size:14px;color:var(--navy)'}, F[f]) : make(m, f)))));
 const problems = m => m.problems.length ? el('div', {class: 'fix'}, el('b', {}, 'Read these first'), el('ul', {}, ...m.problems.map(p => el('li', {}, p)))) : '';
 const step = (m, value, say, cls = '') => el('form', {method: 'post', action: '/do', class: 'act'}, ...hid({...base(m), do: value === 'helper' ? 'helper' : 'linkedin', ...(value === 'helper' ? {} : {step: value})}), el('button', {class: cls}, say));
 const hand = m => D.tab === 'LinkedIn', edit = m => ['draft', 'needs pat'].includes(m.state);

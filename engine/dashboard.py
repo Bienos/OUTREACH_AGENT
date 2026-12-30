@@ -583,6 +583,16 @@ def box_step(m: dict, lead: dict | None, answered: bool) -> str:
     return "out" if m["sent_at"] and m["state"] != "sending" else "read"
 
 
+def stands(m: dict, step: str, mails: int, over: bool) -> list[str]:
+    """Which steps of the campaign this person waits at: the next email, and the next LinkedIn step. start: not in lemlist yet. accept: invited, no yes so far. end: got all emails."""
+    if step == "answered":
+        return ["answered"]
+    if step in ("wait", "going", "read"):
+        return ["start"]
+    mail = "" if m["state"] != "in lemlist" or over else "end" if mails >= len(message.CFG["email_fields"]) - 1 else f"sigBody{mails + 1}"
+    return [x for x in (mail, {"": "liInvite", "helper": "liInvite", "invited": "accept"}.get(m["linkedin"], "") if m["open_step"] else "") if x]
+
+
 def last_day(m: dict) -> str:
     """The last day on which texts that wait can still go in. The day after, agents/writer.py calls them old."""
     d = score.day((m["approved_at"] or m["made_at"])[:10])
@@ -605,9 +615,11 @@ def sequences(d: dict) -> list[dict]:
         out, back, lead = bool(m["sent_at"]), answered.get(m["account_id"], ""), leads.get(m.get("lead_id") or "-")
         back = back if out and back >= m["sent_at"][:10] else ""
         step, fact = box_step(m, lead, bool(back)), (m["facts"] or [{}])[0]
+        mails = max((e["step"] for e in lead["events"] if e["what"] == "sent" and not e["way"]), default=0) if lead else 0
+        at = stands(m, step, mails, bool(lead and (lead["bounced"] or lead["stopped"])))
         texts = m["fields"] if step in ("wait", "going", "read", "hand", "launch") else {}      # who was written to has the whole contact on the page of the company
         people[lemlist.GROUP.get(m["kind"], "")].append({**{k: m[k] for k in ("id", "account_id", "company", "who", "title", "country", "way", "state", "route", "linkedin", "profile", "sent_at", "approved_at", "open_step", "problems")},
-            "step": step, "until": last_day(m) if step in ("wait", "read", "hand") and m["state"] != "again" else "", "subject": m["fields"].get("sigSubject", "") if m["way"] != "linkedin" else "", "texts": {f: texts[f] for _, f, _ in message.PLAN["plans"][m["way"]] if texts.get(f)},
+            "step": step, "at": at, "mails": mails, "until": last_day(m) if step in ("wait", "read", "hand") and m["state"] != "again" else "", "subject": m["fields"].get("sigSubject", "") if m["way"] != "linkedin" else "", "texts": {f: texts[f] for _, f, _ in message.PLAN["plans"][m["way"]] if texts.get(f)},
             "fact": {k: fact.get(k, "") for k in ("kind", "text", "exact_words", "link", "reported_on")}, "more": max(0, len(m["facts"]) - 1), "answered": back, "meeting": met.get(m["account_id"], "") if out else "",
             "lead": {**{k: lead[k] for k in ("sent", "opened", "clicked", "bounced", "stopped")}, "last_at": lead["last_at"][:10], "campaign": status[lead["campaign_id"]]["name"], "status": status[lead["campaign_id"]]["status"]} if lead else None})
     done = {m["account_id"] for m in d["messages"] if m["state"] != "old" or m["sent_at"]}
@@ -618,7 +630,8 @@ def sequences(d: dict) -> list[dict]:
         if g or who:
             who.sort(key=lambda p: (STEPS.index(p["step"]), p["until"]))                   # who waits for a click stands first, and there the one whose texts get old first
             n = collections.Counter(p["step"] for p in who)
-            rows.append({"id": g, "name": name, "say": BOXES.get(g, {}).get("say", ""), "shares": BOXES.get(shared.get(g), {}).get("name", ""), "kinds": [score.CFG["kinds"][k]["name"].lower() for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])], "state": seen.get(g, ""), "coming": coming[g], "people": who[:BOX_SHOWS],
+            rows.append({"id": g, "name": name, "say": BOXES.get(g, {}).get("say", ""), "shares": BOXES.get(shared.get(g), {}).get("name", ""), "kinds": [score.CFG["kinds"][k]["name"].lower() for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])], "state": seen.get(g, ""), "to": shared.get(g, g) if seen.get(g) else "", "mails": message.CFG["plays"].get(g, {}).get("mails", []), "coming": coming[g],
+                         "at": collections.Counter(x for p in who for x in p["at"]), "got": {**{f"sigBody{i}": sum(p["mails"] >= i for p in who) for i in range(1, 6)}, "liInvite": sum(p["linkedin"] in ("invited", "written") for p in who), "liMessage": sum(p["linkedin"] == "written" for p in who)}, "people": who[:BOX_SHOWS],
                          "count": {"all": len(who), **{s: n[s] for s in STEPS}, "linkedin": sum(bool(p["open_step"]) for p in who), "met": sum(bool(p["meeting"]) for p in who)}})
     return rows
 

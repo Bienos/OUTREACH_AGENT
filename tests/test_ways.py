@@ -93,6 +93,21 @@ class Ways(Base):
         self.assertEqual((self.one()["step"], self.one()["lead"]["sent"], self.one()["texts"]), ("out", 1, {}))
         for c in self.boxes()["campaigns"]: self.assertEqual(sum(c["count"][s] for s in dashboard.STEPS), c["count"]["all"])
 
+    def test_the_tree_says_where_everyone_stands(self):
+        at = lambda: {k: v for c in self.boxes()["campaigns"] for k, v in c["at"].items() if v}
+        self.write(); self.assertEqual(at(), {"start": 1}); self.act("approve"); self.lemlist(); self.assertEqual(at(), {"sigBody1": 1, "liInvite": 1})
+        self.assertEqual(desk.act(self.d, self.form("linkedin", step="invited"), DAY)[0], ""); self.assertEqual(at(), {"sigBody1": 1, "accept": 1})
+        self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name, status) values ('cam_9', 'One', 'running')"); self.d.execute("insert into campaign_people(campaign_id, lead_id) values ('cam_9', 'lea_1')")
+        sent = lambda n, way="": self.d.execute("update campaign_people set events = ?", (json.dumps([{"_id": f"e{i}", "what": "sent", "way": way, "at": "2026-12-30 09:00:00", "step": i + 1, "subject": "", "words": ""} for i in range(n)]),))
+        sent(2); self.assertEqual(at(), {"sigBody3": 1, "accept": 1}); c = next(c for c in self.boxes()["campaigns"] if c["people"]); self.assertEqual((c["got"]["sigBody1"], c["got"]["sigBody2"], c["got"]["liInvite"]), (1, 1, 1))
+        sent(5); self.assertEqual(at(), {"end": 1, "accept": 1})
+        self.lemlist(Fake(emailsReplied=[said("a1", "Hi,", createdAt=f"{DAY + dt.timedelta(days=1)}T09:00:00.000Z")])); self.assertEqual(at(), {"answered": 1})
+
+    def test_every_box_says_which_campaign_it_feeds_and_what_its_emails_are_about(self):
+        self.write(); self.assertEqual({c["to"] for c in self.boxes()["campaigns"]}, {""}); self.act("approve"); self.lemlist(); C = {c["id"]: c for c in self.boxes()["campaigns"]}
+        self.assertEqual({C["join"]["to"], C["rules"]["to"], C["modernise"]["to"]}, {"modernise"})
+        for g, c in C.items(): self.assertEqual(len(c["mails"]), 5 if g else 0)
+
     def test_the_last_day_of_texts_is_the_one_the_writer_uses(self):
         last = dt.date.fromisoformat(dashboard.last_day({"approved_at": "2026-12-28 10:00:00", "made_at": ""}))
         self.assertEqual([message.too_old("2026-12-28", last + dt.timedelta(days=n)) for n in (0, 1)], [False, True])
@@ -101,11 +116,11 @@ class Ways(Base):
         self.assertEqual([desk.act(self.d, {"do": do, "from": page}, DAY)[1] for do, page in (("push", "/sequences"), ("push", "https://bad.example"), ("push", ""), ("tick", "/sequences"))], ["/sequences", "/messages", "/messages", "/conversations"])
 
     def test_with_both_ways_the_invitation_comes_before_the_first_email(self):
-        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[0], "liInvite"); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
+        steps = [f for _, f, _ in message.PLAN["plans"]["both"]]; self.assertEqual(steps[:2], ["liFollow", "liInvite"]); self.assertLess(steps.index("liInvite"), steps.index("sigBody1"))
 
     def test_the_plans_use_the_texts_that_are_written(self):
         for way, plan in message.PLAN["plans"].items():
-            self.assertEqual(({f for _, f, _ in plan} - {"liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
+            self.assertEqual(({f for _, f, _ in plan} - {"liFollow", "liInvite"}) | ({"sigSubject"} if way != "linkedin" else set()), set(message.needed({"route": "linkedin" if way == "linkedin" else "email", "way": way})))
             self.assertEqual("liInvite" in {f for _, f, _ in plan}, way != "email"); self.assertLessEqual({f for _, f, _ in plan}, set(message.CFG["names"]))
             self.assertLessEqual({by for *_, by in plan}, set(message.PLAN["by"]))
 
