@@ -43,8 +43,8 @@ PARAGRAPH = re.compile(r"<(?:p|li|h2|h3)\b[^>]*>(.*?)</(?:p|li|h2|h3)>", re.S | 
 DATE = re.compile(r"""(?:property|name|itemprop)=["'](?:article:published_time|datePublished|date|dc\.date)["'][^>]*content=["'](\d{4}-\d\d-\d\d)|"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)""", re.I)
 
 
-def story(web, link: str, title: str, most: int = 0) -> tuple[str, str, str, str]:
-    """-> (state and why as in look, the text of the page, its date). Only whole paragraphs, menus and buttons are short."""
+def story(web, link: str, title: str, most: int = 0, whole: bool = False) -> tuple[str, str, str, str]:
+    """-> (state and why as in look, the text of the page, its date). Only whole paragraphs, menus and buttons are short. whole: everything, because numbers often stand in small boxes."""
     try:
         if not web.allowed(link):
             return "said no", "Its rules (robots.txt) say no", "", ""
@@ -60,6 +60,8 @@ def story(web, link: str, title: str, most: int = 0) -> tuple[str, str, str, str
         return "no answer", "Not a page that we can read", "", ""
     t = data.decode(r.encoding or "utf8", "replace")
     parts, day = list(dict.fromkeys(p for p in map(plain, PARAGRAPH.findall(t)) if len(p) >= 60)), DATE.search(t)
+    if whole:
+        parts = [x for x in [plain(re.sub(r"<(nav|header|footer|script|style)\b.*?</\1>|<[^>]+>", " ", t, flags=re.S | re.I))] if len(x) >= 60]
     return "read" if parts else "no answer", "" if parts else "No text on the page", " ".join(parts)[:most or C["story"]], (day[1] or day[2]) if day else ""
 
 

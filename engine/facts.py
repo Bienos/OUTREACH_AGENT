@@ -24,6 +24,15 @@ def people(text: str) -> tuple[int, str] | None:
     return best
 
 
+def size(sentence: str) -> int | None:
+    """The number of people in one sentence that somebody picked because it speaks about the size of the company. Two different numbers say nothing."""
+    s, n = sentence or "", r"(\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+|\d{2,6})"
+    found = {m[1] for rx in (rf"(?<!\w)(?:{CFG['size_before']})\W{{1,4}}(?:(?:{CFG['size_between']})\s+){{0,2}}{n}(?![\d%]|[.,]\d)", rf"(?<![\d.,]){n}\s?\+?\s+(?:{CFG['size_after']}|{CFG['people_words']})(?!\w)") for m in re.finditer(rx, s, re.I)}
+    ns = {int(re.sub(r"\D", "", x)) for x in found}
+    ok = {x for x in ns if CFG["people_from"] <= x <= CFG["people_to"]}
+    return ok.pop() if len(ok) == 1 and not PART.search(re.sub(r"\b[Ii]t\b", "", s[:60])) else None            # 'It employs' is not the IT department
+
+
 def sector(name: str) -> str:
     return next((s for rx, s in SECTORS if rx.search(name)), "")
 
