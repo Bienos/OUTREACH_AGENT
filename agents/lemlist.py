@@ -122,7 +122,7 @@ def took(db, account: str, reply: dict, today: dt.date) -> None:
     if reply["kind"] == "stop":
         for kind, value in (("email", (reply["email"] or "").lower()), ("linkedin", slug(reply["linkedin"]))):
             if value:
-                db.execute("insert or ignore into blocks(kind, value, note, source) values (?,?,?,?)", (kind, value, "Asked us to stop", "Answer in lemlist"))
+                db.execute("insert or ignore into blocks(kind, value, note, source) values (?,?,?,?)", (kind, value, "Asked us to stop", reply.get("where", "Answer in lemlist")))
     if k["state"] and account:
         talks.put(db, account, k["state"], today, k["name"], days=k["days"], who=reply.get("who", "rules"))
 
