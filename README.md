@@ -52,9 +52,16 @@ Campaign boxes (step 1, Get the emails), Messages (No address) and Lead database
 - What came back stays (table `found_emails`), also when a newer tab LEADS does not have it yet. The sheet wins when it has a verified address, or says that exactly this one does not work.
 - A tool can bring the file itself: `POST /leads` with `x-leads-token`, the same way in as for the lead database.
 
+## Email addresses from Clay
+Clay works on the tab LEADS of the global Google Sheet. A tick in Send to Clay starts it, and it writes the address into the row and what it thinks of it into Clay status. `agents/clay.py` closes the circle, with the limits in `config/clay.json`. Pat asked for it on 31 December 2026.
+- At the end of a run it ticks people who are Ready and have no checked address, the best score first and `per_day` people at most. Only people whose own country allows emails (`countries`), because each one costs credits. It costs nothing else.
+- At the start of the next run it brings back the addresses that Clay calls verified, also of people whom somebody ticked by hand. Everything else, such as “unknown, hold”, brings no address. The Writer has the texts ready already, and Pat presses Send as before.
+- Nobody goes twice. The table `clay` remembers who went, and a row with anything in Clay status stays out. The tick is the only cell it changes, and only after it looked again that the row is still this person.
+- When 50 people wait for an answer, nobody new goes, and the page Lead database says so. Then look in Clay for credits.
+
 ## The global Google Sheet
 After each run the engine adds what is new to Pat's global lead database (`agents/sheet.py`, `config/sheet.json`): companies to ACCOUNTS, the people it found to LEADS, signals to BUYING SIGNALS. Pat asked for it on 30 December 2026.
-- It only adds rows, 10 companies in each run at most, the best first. It never changes or deletes a row, and never ticks Send to Clay. An address that is found later is therefore not written into a row that is there.
+- It only adds rows, 10 companies in each run at most, the best first. It never changes or deletes a row. Send to Clay is ticked by the Clay step only. An address that is found later is therefore not written into a row that is there.
 - Companies of the main group that have a reason that counts today, with the people of their buying committee, and since 31 December 2026 also leads outside the main group (`lower` in `config/sheet.json`). Those say in Research notes why they are not in it. Buyers of tenders stay out. A country or sector that the lists of the sheet do not have stands in Research notes.
 - A company or person that is there already is not added again. When it could be one that is there under another name, it is left out, and the page Lead database names it.
 - The table `sheet_rows` holds which row is which of ours (our `N00012` can be `A15047` there). With it the people come back to the right company when LEADS is loaded again. Emails that Clay found come back this way too.

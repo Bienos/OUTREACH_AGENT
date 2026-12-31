@@ -1,0 +1,19 @@
+{
+  "about": "Clay finds the email addresses of people who are Ready (agents/clay.py). The engine ticks Send to Clay in the tab LEADS of the global Google Sheet, Clay writes the address into the sheet, and the engine reads it back. Pat asked for it on 31 December 2026.",
+  "on": true,
+  "per_day": 25,
+  "about_per_day": "So many people go to Clay on one day (UTC) at most, the best score first. Clay costs credits for each. 0: nobody goes, and answers still come back.",
+  "countries": "email_first",
+  "about_countries": "email_first: only people in the countries where the engine may write emails (config/target.json), because an address is no use elsewhere. all: the others too, after them.",
+  "most_waiting": 50,
+  "about_most_waiting": "When so many people wait for an answer from Clay, nobody new goes. Then Clay is out of credits or its connection is broken.",
+  "late_hours": 24,
+  "about_late_hours": "Without an answer for this long somebody counts as late, and the page Lead database says so. They are not sent again, because that would cost twice.",
+  "tab": "LEADS",
+  "columns": {"id": "Contact ID", "first": "First name", "last": "Last name", "linkedin": "LinkedIn URL", "email": "Work email", "email_state": "Email status", "may": "Outreach permission", "outreach": "Outreach status", "tick": "Send to Clay", "status": "Clay status", "employer": "Employer check"},
+  "about_columns": "The headings in the first row of the tab. A heading may go on after these words.",
+  "answers": [["^(done: verified|skipped: verified)", "verified"], ["^done: unknown", "not sure"], ["^done: no email", "no address found"], ["^done: do not send", "do not send"], ["^excluded", "left out by the sheet"], ["^check", "to check by hand"]],
+  "about_answers": "What the column Clay status says, in our words. Only verified brings an address. Everything else brings none.",
+  "never": "^(do not contact|opted out|not interested)",
+  "about_never": "What stands in Outreach permission or Outreach status for people who must not be written to."
+}

@@ -1,5 +1,5 @@
 """Agent helper, the Sheet. It puts what the engine found into Pat's global lead database in Google Sheets: new companies into ACCOUNTS, the people it found into LEADS, the signals into BUYING SIGNALS.
-It only adds rows below the last one. It never changes or deletes a row that is there, and it leaves the column Send to Clay alone, because Clay costs credits.
+It only adds rows below the last one. It never changes or deletes a row that is there, and it leaves the column Send to Clay alone: that is the work of agents/clay.py, with its own limit.
 The table 'sheet_rows' remembers which row of the sheet is which of ours, so nothing goes in twice, and the people come back to the right company when the tab LEADS is loaded again (engine/import_people.py)."""
 import collections
 import datetime as dt
@@ -24,7 +24,7 @@ class Trouble(Exception):
 
 
 class Google:
-    """The five questions that this helper asks. Nothing here can change or delete a cell that has something in it, see 'put'."""
+    """The five questions that this helper asks. Nothing here can change or delete a cell that has something in it, see 'put'. Only a tick box can be pressed, see 'tick'."""
     def __init__(self, book: str, secret: str):
         from google.auth.transport.requests import AuthorizedSession
         from google.oauth2 import service_account
@@ -62,6 +62,10 @@ class Google:
 
     def new_tab(self, name: str) -> None:
         self._ask("POST", ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": name}}}]})
+
+    def tick(self, cells: list[str]) -> None:
+        """Presses tick boxes, only for the Clay step (agents/clay.py)."""
+        self._ask("POST", "/values:batchUpdate", json={"valueInputOption": "RAW", "data": [{"range": c, "values": [[True]]} for c in cells]})
 
     def put(self, area: str, rows: list[list]) -> None:
         """RAW: a name that starts with = stays a name. None leaves the cell as it is, so the formulas of the sheet can fill it."""

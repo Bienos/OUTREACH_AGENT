@@ -72,6 +72,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 ## 8. Email addresses and the global sheet: built and on
 - Done: emails are written before there is an address, for the UK and Sweden (31 December 2026). Sets that had LinkedIn texts only are written again once.
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
+- Clay is connected through the sheet (`agents/clay.py`). A test on 31 December 2026 showed that Clay starts by itself when a program ticks Send to Clay, also in a row without a tick box. **Done when** 10 people went and came back by themselves, and the credits for each are known. To decide with Pat: how many people each day, and whether people outside the UK and Sweden go too.
 - Adding to the global Google Sheet is on since 31 December 2026. To do: look at the first 10 new companies in the sheet.
 - The totals on START & COVERAGE count every row, so a new person shows there by itself. Some formulas behind them ended at a fixed row (LEADS, BUYING SIGNALS and MARKET COVERAGE). Pat agreed on 31 December 2026 to open them at the end, and that is done. ACCOUNTS still has formulas that end at row 15000, with room for about 1,500 more companies. Ask Pat before then, it is his sheet.
 
