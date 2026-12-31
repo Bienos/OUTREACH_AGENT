@@ -378,7 +378,7 @@ def work(db, today: dt.date) -> dict:
     states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": talks.due(r, today) == "due", "quiet": talks.due(r, today) == "quiet"} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
     by_hand = db.execute("select count(distinct person) from contacts where kind = 'written' and source = 'Messages page' and date = ?", (today.isoformat(),)).fetchone()[0]
-    return {"linkedin_today": by_hand, "decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **signatures(db), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "plans": plans.saved(db), "pushed": pusher.last(db), "placed": {r["message_id"]: r["campaign_id"] for r in db.execute("select message_id, campaign_id from placed where linkedin = 1")}, **ideas.every(db), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+    return {"linkedin_today": by_hand, "decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **signatures(db), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "plans": plans.saved(db), "pushed": pusher.last(db), "placed": {str(r["message_id"]): r["campaign_id"] for r in db.execute("select message_id, campaign_id from placed where linkedin = 1")}, **ideas.every(db), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
 
 
 def signatures(db) -> dict:
@@ -631,7 +631,7 @@ def sequences(d: dict) -> list[dict]:
         back = back if out and back >= m["sent_at"][:10] else ""
         step, fact = box_step(m, lead, bool(back)), (m["facts"] or [{}])[0]
         g_of = lemlist.GROUP.get(m["kind"], "") or next(iter(BOXES))
-        if m["id"] in (d.get("placed") or {}):                                           # lemlist does the LinkedIn steps of this person
+        if str(m["id"]) in (d.get("placed") or {}):                                           # lemlist does the LinkedIn steps of this person
             m = {**m, **by_lemlist(lead), "by_hand": False}
         mails = max((e["step"] for e in lead["events"] if e["what"] == "sent" and not e["way"]), default=0) if lead else 0
         at = stands(m, step, mails, bool(lead and (lead["bounced"] or lead["stopped"])), plans.mails(ways[g_of]))
