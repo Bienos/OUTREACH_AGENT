@@ -33,6 +33,7 @@ class ByItself(unittest.TestCase):
         n = self.ask(api=Lemlist(error=RuntimeError("lemlist answered 500"))); self.assertEqual((n["did not work"], n["companies"]), (1, 1)); self.assertIn("E03", finder.alone(self.d, NOW))
         with mock.patch.dict(finder.CFG["auto"], searches_per_day=0): self.assertIn("the searches for today are used", self.ask()); self.assertEqual(self.api.asked, [])
 
+    @mock.patch.dict(finder.CFG["auto"], leave_free=300)
     def test_it_leaves_searches_for_the_button(self):
         for free, companies in ((299, 1), (300, 2)):
             with self.d: self.d.execute("delete from lookups")

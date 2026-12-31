@@ -105,6 +105,7 @@ if __name__ == "__main__":
         print("Links   ", checker.stuck(db), "companies wait for their link", flush=True)
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
         print("Finder  ", finder.auto(db), flush=True)
+        print("Nobody  ", finder.nobody(db), flush=True)
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):

@@ -1,8 +1,20 @@
 """One company can stand twice in the database: once from the lead database, with its people, and once under the name that a news item used, with nobody.
-This finds such pairs by rule, so that the people we already have are used for the new signals. It never merges anything. A name alone is not enough when the countries differ."""
+This finds such pairs by rule, so that the people we already have are used for the new signals. A company whose people are all too junior gets those of its other entry too. It never merges anything. A name alone is not enough when the countries differ."""
 import collections
 
+from . import people as rules
 from .text import domain, names
+
+
+def able(ones: list[dict]) -> bool:
+    return any(map(rules.could, ones))
+
+
+def all_pairs(accounts: list[dict], people: dict[str, list[dict]]) -> dict[str, tuple[str, str]]:
+    """The entries with nobody, and the entries where nobody can be picked while the other entry has somebody."""
+    empty = pairs(accounts, people)
+    more = {i: x for i, x in pairs(accounts, {i: ones for i, ones in people.items() if able(ones)}).items() if people.get(i)}
+    return {**more, **{i: (more[o][0] if o in more else o, how) for i, (o, how) in empty.items()}}              # always straight to the entry that has the people
 
 
 def pairs(accounts: list[dict], people: dict[str, list[dict]]) -> dict[str, tuple[str, str]]:

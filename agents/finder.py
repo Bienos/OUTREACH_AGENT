@@ -113,6 +113,21 @@ def which(w: dict, api, wrong=()) -> tuple[dict | None, list[dict]]:
     return None, sorted(far, key=lambda c: -c["many"])[:CFG["choices"]]
 
 
+def settle(w: dict, choices: list[dict]) -> str:
+    """Which of the saved choices is the company, when our own data says it. '' when it does not, and then Pat has to say it.
+    A website or the email addresses of its people count first. Several entries with that website are the branches of one company, and the head has far more people. Then the size, for exactly our name in our country."""
+    sites = {w["website"], *w["mails"]} - {""}
+    there = sorted((c for c in choices if c["site"] and c["site"] in sites), key=lambda c: -c["many"])
+    if len(there) == 1 or (there and there[0]["many"] >= CFG["big"] and there[1]["many"] * CFG["head"] <= there[0]["many"]):
+        return there[0]["id"]
+    if there or not w["people"]:
+        return ""
+    ours, home = {k for n in w["names"] for k in names(n)}, w["seat"]
+    called = [c for c in choices if ours & set(names(c["name"])) and c["many"] and not (c["site"] and w["website"]) and home and c["country"] == home]
+    near = [c for c in called if max(c["many"], w["people"]) <= CFG["near_size"] * min(c["many"], w["people"])]
+    return near[0]["id"] if len(near) == 1 and w["people"] >= CFG["big"] else ""
+
+
 # ---- the people ----
 
 def person(p: dict, e: dict) -> dict:
@@ -359,7 +374,28 @@ def alone(db, now: dt.datetime) -> list[str]:
     for r in db.execute("select account_id, state, at from lookups order by id"):
         seen[r["account_id"]] = r["state"], str(r["at"])[:19]
     due = lambda i: i not in seen or seen[i][0] in ("failed", "busy") or (seen[i][0] in ("done", "no company") and seen[i][1] < old)
-    return [r[0] for r in db.execute("select account_id, line from outreach where state = 'One step missing' and person = '' order by score desc, account_id").fetchall() if "Find the person" in json.loads(r[1])["steps"] and due(r[0])]
+    return [i for i in waiting(db) if due(i)]
+
+
+def settled(db, now: dt.datetime) -> list[tuple[str, str]]:
+    """Companies that waited for Pat to say which one it is, and our own data says it: [(company, the entry in lemlist)]"""
+    out, no = [], {r[0] for r in db.execute("select account_id from lookups where state = 'wrong'")}      # where Pat said no once, he chooses himself
+    for r in waiting(db):
+        l = last(db, r)
+        if r not in no and l and l["state"] == "choose" and (w := company.wanted(db, r, now.date())) and (i := settle(w, l["note"].get("choices", []))):
+            out.append((r, i))
+    return out
+
+
+def waiting(db) -> list[str]:
+    """Companies that miss only a person, or that first, the highest score first"""
+    return [r[0] for r in db.execute("select account_id, line from outreach where state = 'One step missing' and person = '' order by score desc, account_id").fetchall() if "Find the person" in json.loads(r[1])["steps"]]
+
+
+def nobody(db) -> dict:
+    """Why the companies that wait for a person have none. Only counts."""
+    say = {"done": "lemlist has nobody who fits", "choose": "you have to say which company it is", "no company": "lemlist does not know it", "failed": "the search did not work", "busy": "is looked for now", "wrong": "you said it was another company"}
+    return dict(collections.Counter(say.get(l["state"], l["state"]) if (l := last(db, i)) else "not looked for yet" for i in waiting(db)).most_common())
 
 
 def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: int | None = None) -> dict:
@@ -369,7 +405,8 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
         return {"finder": "off"}
     if not api and not can(db, env, now.date())["people"]:
         return {"finder": "no key for lemlist"}
-    n, ones = collections.Counter(), alone(db, now)
+    n, chosen = collections.Counter(), dict(settled(db, now))
+    ones = [*chosen, *(i for i in alone(db, now) if i not in chosen)]                  # first those where only the right entry was missing: they need the fewest searches
     if not ones:
         return {"finder": "nobody waits for a person"}
     today = lambda: sum(json.loads(r[0]).get("searches", 0) for r in db.execute("select numbers from lookups where at >= ? and numbers like '%\"auto\": 1%'", (now.date().isoformat(),)))
@@ -378,7 +415,8 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
         if today() >= limits.most(CFG["auto"]["searches_per_day"]):
             n["the searches for today are used"] = 1
             break
-        run(db, i, "people", api=api, env=env, now=now, by_itself=True)
+        n["settled by our own data"] += i in chosen
+        run(db, i, "people", chosen.get(i, ""), api=api, env=env, now=now, by_itself=True)
         l = last(db, i)
         n["companies"] += 1
         n["people found"] += l["note"].get("new", 0)

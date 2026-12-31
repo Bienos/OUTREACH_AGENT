@@ -62,6 +62,11 @@ def rate(person: dict, kind: str, signal_country: str, company_people) -> dict |
     return {**person, "team": t, "level": lv, "points": total, "named": named}
 
 
+def could(person: dict) -> bool:
+    """Somebody whom the rules could pick for some reason: high enough, not a job we never write to, and allowed."""
+    return person.get("may_write") != "no" and bool(person.get("title")) and not NEVER.search(person["title"]) and level(person["title"], person.get("level", "")) in CFG["own_pick_levels"]
+
+
 def fits_topic(title: str, team_name: str, sector: str, text: str, kind: str) -> tuple[bool, int]:
     """-> (could lead this work, points). 'Head of Engineering' at a factory builds machines, and a purchasing head for steel doesn't buy software."""
     has = lambda rx, s: re.search(rx, s or "", re.I) is not None

@@ -80,11 +80,11 @@ def load(db, account_id: str | None = None) -> dict:
 
 
 def _with_leads(db, d: dict, account_id: str | None) -> dict:
-    """A company without people gets the ones that the lead database has under its other entry (engine/same.py).
+    """A company without people, or with nobody who can be picked, gets the ones that the lead database has under its other entry (engine/same.py).
     Contact with one entry counts for all of them, and only one of them can be written to, so nobody at the company gets two first messages."""
     if account_id:
         saved = {r[0]: (r[1], r[2]) for r in db.execute("select account_id, other_id, how from same_company where other_id = ? or other_id in (select other_id from same_company where account_id = ?) order by account_id", (account_id, account_id))}
-        d["same"] = {i: x for i, x in saved.items() if i != account_id or not d["people"].get(i)}
+        d["same"] = {i: x for i, x in saved.items() if i != account_id or not same.able(d["people"].get(i, []))}
         ids = sorted({account_id, *d["same"], *(o for o, _ in d["same"].values())})
         rows = lambda t, by: _by_account(db.execute(f"select * from {t} where account_id in ({', '.join('?' * len(ids))}) order by {by}", ids))
         people_, contacts = rows(PEOPLE, "id"), rows("contacts", "date desc, id")
@@ -93,12 +93,12 @@ def _with_leads(db, d: dict, account_id: str | None) -> dict:
         busy = {r[0] for r in db.execute(f"select distinct account_id from signals where account_id in ({', '.join('?' * len(ids))})", ids)}
         name = {r[0]: r[1] for r in db.execute(f"select id, name from accounts where id in ({', '.join('?' * len(ids))})", ids)}
     else:
-        d["same"] = same.pairs(list(d["accounts"].values()), d["people"])
+        d["same"] = same.all_pairs(list(d["accounts"].values()), d["people"])
         people_, contacts, busy, name = dict(d["people"]), dict(d["contacts"]), {i for i, s in d["signals"].items() if s}, {i: a["name"] for i, a in d["accounts"].items()}
     d["twin"], group = {}, collections.defaultdict(list)                                                             # twin: {entry: (the entry that is written to, its name)}
     for i, (other, _) in d["same"].items():
         group[other].append(i)
-        d["people"][i] = [{**p, "account_id": i} for p in people_.get(other, [])]
+        d["people"][i] = [*people_.get(i, []), *({**p, "account_id": i} for p in people_.get(other, []))]
     for other, ones in group.items():
         everyone_ = [other, *sorted(ones)]
         lead = next((i for i in everyone_ if i in busy), other)
@@ -697,7 +697,7 @@ def wanted(db, account_id: str, today: dt.date | None = None) -> dict | None:
     if not a:
         return None
     w = work_out(a, d, today or dt.date.today())
-    return {"id": account_id, "home": w["same"][0] if w["same"] else account_id, "name": a["name"], "names": [a["name"], *json.loads(a["aliases"] or "[]")], "website": domain(a["website"] or ""), "sector": a["sector"] or "", "people": a["people"],
+    return {"id": account_id, "home": w["same"][0] if w["same"] else account_id, "name": a["name"], "names": [a["name"], *json.loads(a["aliases"] or "[]")], "website": domain(a["website"] or ""), "sector": a["sector"] or "", "people": a["people"], "mails": sorted(m for m, n in collections.Counter(domain(p.get("email") or "") for p in w["everyone"] if not p["id"].startswith(("found:", "signal:"))).items() if m and n > 1),
             "country": (w["best"] or {}).get("country") or a["country"] or "", "seat": a["country"] or "", "kind": w["kind"], "everyone": w["everyone"], "blocked": d["blocked"], "best": w["best"],
             "empty": [s["id"] for s in w["seats"] if all(p["stop"] for p in s["people"])], "look_for": {s["id"]: s["look_for"] for s in w["seats"]}}
 

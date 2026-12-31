@@ -88,6 +88,24 @@ class Finding(unittest.TestCase):
             with self.d: self.d.execute("delete from lookups")
             self.go(api=Lemlist([f])); self.assertEqual(self.last()["state"], state, f)
 
+    def test_our_own_data_says_which_one_it_is(self):
+        w = {"website": "brunnwald.example", "mails": [], "names": ["Brunnwald Versicherung AG"], "seat": "Germany", "people": 2500}; no = {**w, "website": ""}
+        a = lambda i, site="", many=2600, country="Germany", name="Brunnwald Versicherung": {"id": i, "name": name, "site": site, "many": many, "country": country}
+        ours = "brunnwald.example"
+        for who, choices, want in ((w, [a("1", ours), a("2", "else.example")], "1"), (w, [a("1", ours), a("2", ours, 400)], "1"), (w, [a("1", ours), a("2", ours, 1000)], ""), ({**no, "mails": [ours]}, [a("1", ours), a("2")], "1"),
+                                   (no, [a("1"), a("2", many=90)], "1"), (no, [a("1"), a("2", many=3000)], ""), (no, [a("1", country="Austria")], ""), (no, [a("1", name="Brunnwald Stiftung")], ""), ({**no, "people": None}, [a("1")], ""), (w, [a("1", "else.example")], "")):
+            self.assertEqual(finder.settle(who, choices), want, choices)
+
+    def test_what_our_data_settles_is_searched_by_itself_but_not_after_a_no(self):
+        two = [firm(), firm("80", many="400", page="second")]
+        with self.d: self.d.execute("update outreach set state = 'One step missing', person = '', line = ? where account_id = 'E03'", (json.dumps({"steps": ["Find the person"], "state_why": "Find the person."}),))
+        self.go(api=Lemlist(two)); self.assertEqual(finder.nobody(self.d).get("you have to say which company it is"), 1)
+        self.assertEqual(finder.settled(self.d, NOW), [("E03", "77")])
+        with self.d: self.d.execute("insert into lookups(account_id, what, state, at) values ('E03', 'people', 'wrong', '2026-12-01 09:00:00')")
+        self.assertEqual(finder.settled(self.d, NOW), [])
+        with self.d: self.d.execute("delete from lookups where state = 'wrong'")
+        api = Lemlist(two); r = finder.auto(self.d, api, KEYS, NOW + dt.timedelta(minutes=9)); self.assertEqual(r["settled by our own data"], 1); self.assertEqual((self.last()["state"], self.last()["company_id"], len(self.names())), ("done", "77", 5))
+
     def test_the_wrong_company_can_be_taken_back(self):
         self.go(); self.assertTrue(finder.run(self.d, "E03", "wrong", env=KEYS)); self.assertEqual((self.names(), self.last()["note"]["gone"]), (set(), 5)); self.assertEqual(self.d.execute("select count(*) from found_people").fetchone()[0], 0)
         self.go(api=Lemlist([firm(), firm("80", page="second")]), now=NOW + dt.timedelta(days=9)); l = self.last(); self.assertEqual((l["state"], [c["id"] for c in l["note"]["choices"]]), ("choose", ["80"]))

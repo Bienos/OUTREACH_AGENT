@@ -43,6 +43,12 @@ class Same(unittest.TestCase):
         self.assertEqual((w["line"]["person"]["contact_id"] in ("P1", "P2"), w["same"]), (True, ("A1", "The same name and country")))
         self.assertEqual(company.one(self.d, "N1", DAY)["know"], 2)
 
+    def test_a_company_with_only_juniors_uses_the_people_of_its_other_entry(self):
+        self.signal("N1"); self.d.execute("insert into people(id, account_id, first, last, title, country, linkedin) values ('J1', 'N1', 'Bo', 'Tarn', 'Software Engineer', 'United Kingdom', 'https://www.linkedin.com/in/j1')")
+        now = self.refresh(); self.assertEqual((now["N1"][0], now["N1"][1] in ("P1", "P2")), ("Ready", True))
+        w = company._open(self.d, "N1", DAY); self.assertEqual((w["state"], w["same"][0], len(w["everyone"])), ("Ready", "A1", 3))        # alone it says the same, and its own people stay
+        self.d.execute("update people set title = 'Head of Software Engineering' where id = 'J1'"); self.assertEqual(self.refresh()["N1"][1], "J1"); self.assertIsNone(company._open(self.d, "N1", DAY)["same"])      # somebody of its own is enough
+
     def test_only_one_entry_is_written_to(self):
         for a in ("N1", "N2"): self.signal(a)
         now = self.refresh(); self.assertEqual((now["N1"][0], now["N2"][0]), ("Ready", "Not now"))
