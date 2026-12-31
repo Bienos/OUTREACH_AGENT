@@ -14,6 +14,7 @@
   <p id="said" role="status"></p>
   <p style="margin-top:14px;font-size:15px">Who asked us to stop, or must not be written to, stays that way. Addresses that bounced don’t come back.</p></div></section>
 <section><div class="in"><h2>The last files</h2><div id="files"></div></div></section>
+<section><div class="in"><h2>Email addresses from Clay</h2><div id="clay"></div></div></section>
 <section><div class="in"><h2>Your Google Sheet</h2><div id="sheet"></div></div></section>
 <script>
 {
@@ -23,8 +24,10 @@ $('big').append(...[[A.people, 'People', `At ${fmt(A.companies)} companies.`], [
 $('files').append(A.files.length ? el('table', {class: 'cards'}, el('tbody', {}, ...A.files.map(f => el('tr', {}, el('td', {}, el('b', {}, stamp(f.at))), el('td', {}, chip(...S[f.state])), el('td', {}, f.say || (f.state === 'waiting' ? 'The engine loads it at the start of its next hourly run, 10 minutes past the hour.' : '')))))) : el('p', {}, 'No file was brought in here yet.'));
 $('find').append(A.to_find ? el('a', {class: 'btn', style: 'margin:0', href: '/find-emails.csv', download: ''}, `Download the file (${fmt(A.to_find)})`) : 'Everyone who is Ready has a checked address.');
 const G = A.sheet;
-$('sheet').append(el('p', {}, 'The engine adds new companies that fit, the people it found there and their signals to the tabs ACCOUNTS, LEADS and BUYING SIGNALS. It never changes a row that is there, and it does not tick Send to Clay.'), G ? el('p', {style: 'margin-top:14px'}, chip(G.state === 'good' ? 'good' : 'look', G.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(G.at)}: ${G.say}`) : el('p', {style: 'margin-top:14px'}, chip('off', 'Nothing yet'), ' It has not written there so far.'),
+$('sheet').append(el('p', {}, 'The engine adds new companies that fit, the people it found there and their signals to the tabs ACCOUNTS, LEADS and BUYING SIGNALS. It never changes what stands there, except for the tick in Send to Clay.'), G ? el('p', {style: 'margin-top:14px'}, chip(G.state === 'good' ? 'good' : 'look', G.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(G.at)}: ${G.say}`) : el('p', {style: 'margin-top:14px'}, chip('off', 'Nothing yet'), ' It has not written there so far.'),
   G ? el('p', {}, `From the engine so far: ${fmt(G.accounts)} companies, ${fmt(G.leads)} people, ${fmt(G.signals)} signals.`) : '');
+const C = A.clay;
+$('clay').append(el('p', {}, 'Clay finds the email addresses of people who are Ready. The engine ticks Send to Clay in the tab LEADS, Clay writes what it found into the sheet, and the next hourly run brings verified addresses here. Each person goes once, because it costs credits.'), el('p', {style: 'margin-top:14px'}, ...(C ? [chip(C.state === 'good' ? 'good' : 'look', C.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(C.at)}: ${C.say}${C.send ? ` At most ${fmt(C.per_day)} people go on one day.` : ''}`] : [chip('off', 'Nothing yet'), ' Nobody was sent so far.'])));
 bring($('put'), $('file'), t => $('said').textContent = t);
 }
 </script>
