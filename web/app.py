@@ -22,7 +22,7 @@ from engine import company, dashboard
 HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "signal", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page", "rows"]
 LEADS = ["q", "at", "email", "level", "team", "country", "state", "sort", "page", "rows"]
-FITS = {"yes": "Fits", "check": "Check first", "unknown": "Not known yet", "no": "Does not fit"}
+FITS = {"yes": "Fits", "check": "Check first", "low": "Lead, not our main group", "unknown": "Not known yet", "no": "Does not fit"}
 LOGOS = 300                                                                        # how many logos stay in memory
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
 SAFE = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",

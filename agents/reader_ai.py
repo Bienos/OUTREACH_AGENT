@@ -6,7 +6,7 @@ import os
 
 import requests
 
-from engine.enrich import REGION
+from engine.enrich import COUNTRIES
 
 from . import store
 from .readers import plain
@@ -44,8 +44,8 @@ def check(answer: dict, text: str) -> str:
         return "No company named"
     if len(answer["exact_words"]) < 15 or squash(answer["exact_words"]) not in squash(text):
         return "The proof is not in the text"
-    if answer["country"] and answer["country"] not in REGION:
-        return f"{answer['country']} is outside our markets"
+    if answer["country"] and answer["country"] not in COUNTRIES:
+        return f"{answer['country']} is outside Europe"
     return ""
 
 

@@ -182,7 +182,7 @@ const bring = (put, pick, tell) => {
   for (const k of ['dragover', 'dragleave', 'drop']) put.addEventListener(k, e => { e.preventDefault(); put.classList.toggle('over', k === 'dragover'); if (k === 'drop' && !pick.disabled) send(e.dataTransfer.files[0]); }); };
 const chip = (tone, say) => el('span', {class: 'chip ' + tone}, say);
 const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, words) : words;
-const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};
+const FITS = {yes: 'Fits', check: 'Check first', low: 'Lead, not our main group', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', low: 'look', unknown: 'off', no: 'off'};
 const TRUST = {ok: 'Company confirmed', read: 'Read first', gone: 'Page is gone', closed: 'Could not open', waiting: 'Not opened yet'}, sure = {ok: 'good', read: 'look', gone: 'look', closed: 'off', waiting: 'off'};
 // how sure we are that the signal belongs to this company, for all signals in the same way
 const states = (bar, key, S) => stacked(bar, key, Object.values(S).reduce((a, b) => a + b, 0), [[S.ok, 'confirmed', 'The source or the page names the company.', 'p4'], [S.read + S.gone, 'to read first', 'The company is not sure, or the page is gone.', 'orange'], [S.closed, 'could not be opened', 'The site said no, did not answer, or there is no link.', 'p1'], [S.waiting, 'not opened yet', 'Their turn comes in the next batches.', 'grey']]);

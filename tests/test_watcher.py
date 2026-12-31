@@ -100,7 +100,7 @@ class Watching(unittest.TestCase):
         self.assertEqual(watcher.run(self.d, DAY, Web(SITE))["sources that work again"], 1); self.assertEqual(self.sources()["news:N1"][:3], ("rss", "https://www.eastfield.example/feed.xml", 1))
 
     def test_a_company_that_does_not_fit_is_taken_off_again(self):
-        watcher.run(self.d, DAY, Web(SITE)); self.d.execute("update accounts set people = 60, sector = 'Payments' where id = 'N1'"); self.d.commit()
+        watcher.run(self.d, DAY, Web(SITE)); self.d.execute("update accounts set people = 20, sector = 'Payments' where id = 'N1'"); self.d.commit()
         self.assertEqual(watcher.run(self.d, DAY, Web(SITE))["do not fit any more"], 2); self.assertEqual({v[2] for v in self.sources().values()}, {0}); self.assertEqual(self.d.execute("select active from sources where id = 'own'").fetchone()[0], 1)
 
     def test_one_strange_website_does_not_stop_the_others(self):

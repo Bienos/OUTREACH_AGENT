@@ -67,7 +67,7 @@ dense('bar2', 'signals', 'signals');
 $('rows').append(...L.rows.map(s => {
   const li = el('li', {}, el('div', {class: 'row'},
     el('span', {class: 'pt2', style: `--p:${2 * s.points}%`, title: `${s.points} of 50 points`}, el('span', {}, String(s.points))),
-    el('div', {}, firm(s.account_id, s.company), el('small', {}, s.country), el('small', {}, [s.people ? `${fmt(s.people)} people` : '', s.sector].filter(Boolean).join(', ')), s.fits === 'yes' ? '' : el('small', {}, {check: 'May not fit us, check first', unknown: 'Not known if it fits us', no: 'Does not fit us'}[s.fits])),
+    el('div', {}, firm(s.account_id, s.company), el('small', {}, s.country), el('small', {}, [s.people ? `${fmt(s.people)} people` : '', s.sector].filter(Boolean).join(', ')), s.fits === 'yes' ? '' : el('small', {}, {check: 'May not fit us, check first', low: 'A lead, but not in our main group', unknown: 'Not known if it fits us', no: 'Does not fit us'}[s.fits])),
     el('div', {class: 'what'}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', from two sources' : ''}`, el('span', {class: 'added'}, `. Added ${short(when(s.saved)[0])}`)), el('span', {class: 'clip', style: 'margin-top:6px', title: s.title}, link(s.link, s.title)), opener('Read it here', () => full(s), () => li)),
     chip(STAGE[s.stage], at[s.stage].name), chip(sure[s.trust], TRUST[s.trust])));
   return li;
