@@ -25,13 +25,6 @@ $('find').append(A.to_find ? el('a', {class: 'btn', style: 'margin:0', href: '/f
 const G = A.sheet;
 $('sheet').append(el('p', {}, 'The engine adds new companies that fit, the people it found there and their signals to the tabs ACCOUNTS, LEADS and BUYING SIGNALS. It never changes a row that is there, and it does not tick Send to Clay.'), G ? el('p', {style: 'margin-top:14px'}, chip(G.state === 'good' ? 'good' : 'look', G.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(G.at)}: ${G.say}`) : el('p', {style: 'margin-top:14px'}, chip('off', 'Nothing yet'), ' It has not written there so far.'),
   G ? el('p', {}, `From the engine so far: ${fmt(G.accounts)} companies, ${fmt(G.leads)} people, ${fmt(G.signals)} signals.`) : '');
-const tell = t => $('said').textContent = t, put = $('put'), pick = $('file');
-const send = async file => {
-  if (!file) return; if (!/\.(csv|xlsx)$/i.test(file.name)) return tell('Only a CSV or an Excel file.');
-  pick.disabled = true; tell(`Sending ${file.name}. Keep this page open.`); let a;
-  try { const small = /csv$/i.test(file.name) && self.CompressionStream ? await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob() : file; a = await (await fetch('/leads', {method: 'POST', body: small})).json(); } catch { a = {wrong: 'It did not arrive. Try again.'}; }
-  pick.disabled = false; pick.value = ''; tell(a.ok ? 'The file is here. What came of it stands under The last files.' : a.wrong); if (a.ok) setTimeout(() => location.reload(), 2500); };
-pick.addEventListener('change', () => send(pick.files[0]));
-for (const k of ['dragover', 'dragleave', 'drop']) put.addEventListener(k, e => { e.preventDefault(); put.classList.toggle('over', k === 'dragover'); if (k === 'drop' && !pick.disabled) send(e.dataTransfer.files[0]); });
+bring($('put'), $('file'), t => $('said').textContent = t);
 }
 </script>

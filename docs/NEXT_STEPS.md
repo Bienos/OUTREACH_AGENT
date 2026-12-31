@@ -63,6 +63,10 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Campaigns from Pat's own words are built (Your own campaign). Tested with invented companies and a pretend AI, never yet with the real one. **Done when** Pat spoke 3 ideas, the plans needed only light changes, and 7 of the first 10 sets of texts go out with light changes.
 - Not built: a campaign for companies without a signal, and a lemlist campaign of its own for each idea. Ask Pat first.
 
+- The checks held back 104 of 115 sets of emails on 31 December 2026, most of them for nothing: the second look did not know the name of the reader, refused what the Writer was told to write, and one word too many was enough. Changed the same day, tested with a pretend AI only. **Done when** the first run after the deploy says under `checked again` how many are fine now, Pat read 10 of those, and fewer than 3 of 10 new sets are held back.
+- Campaign boxes has the three steps Get the emails, Look at the texts and Send since 31 December 2026. **Done when** one file from Pat's email tool went through it and those people stood under Send.
+- To decide with Pat: emails go only to people in the UK and Sweden (`email_first` in `config/target.json`). More than half of the Ready people are in other countries and get LinkedIn only, also when we have their checked address.
+
 ## 8. Email addresses and the global sheet: built, the sheet waits for its key
 - Done: emails are written before there is an address, for the UK and Sweden (31 December 2026). Sets that had LinkedIn texts only are written again once.
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.

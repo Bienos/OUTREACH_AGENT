@@ -239,6 +239,79 @@ class Approving(Base):
         self.assertTrue(desk.act(self.d, {}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "approve", "id": "x"}, DAY)[0]); self.assertTrue(desk.act(self.d, {"do": "back", "id": "9"}, DAY)[0])
 
 
+class FalseAlarms(Base):
+    """On 31 December 2026 the checks held back 104 of 115 sets of emails, most of them for nothing."""
+    def case(self): return message.case(company._open(self.d, "A1", DAY))
+    def look(self, **k): return " ".join(message.check({**GOOD, **k}, self.case())["look"])
+    def hold(self, problems, fields=GOOD, checks=1):
+        """A set as an older check left it."""
+        self.write(); c = {**json.loads(self.m()["given"]), "checks": checks}; js = json.dumps(fields)
+        self.d.execute("update messages set state = 'needs pat', problems = ?, given = ?, fields = ?, first = ?", (json.dumps(problems), json.dumps(c), js, js)); self.d.commit()
+
+    def test_the_second_look_knows_the_reader(self):
+        """'Thanks for connecting, Anna' was no proven name, and the job title was not in the facts."""
+        self.write(); system, content = self.asked[1]
+        for word in ("<to>", "Anna", "Chief Technology Officer", "Northmoor Bank"): self.assertIn(word, content)
+        self.assertIn("accepted the invitation", system); self.assertNotIn('"checks"', self.asked[0][1])
+
+    def test_one_word_too_many_holds_nobody_back(self):
+        text = lambda n: GOOD["sigBody1"].replace("the next morning.", "the next morning" + " again" * (n - message.words(GOOD["sigBody1"])) + ".")
+        most = message.CFG["words"]["sigBody1"][1]
+        self.assertEqual(self.look(sigBody1=text(most + 1)), ""); self.assertEqual(self.look(sigBody1=text(most + message.CFG["words_over"])), ""); self.assertIn("words, it should have", self.look(sigBody1=text(most + message.CFG["words_over"] + 1)))
+
+    def test_our_own_fixed_email_does_not_count_as_a_repeat(self):
+        two = GOOD["sigBody2"].replace("It can help to move a few of those first.", "We could test a few of those first.")
+        self.assertIn("We can build", FIVE); self.assertEqual(self.look(sigBody2=two), "")
+        self.assertIn("stands in 3 emails", self.look(sigBody2=two, sigBody4=GOOD["sigBody4"].replace("Two of our developers would build it", "We would build it")))
+
+    def test_every_day_of_the_week_is_a_known_word(self):
+        for day in ("Monday", "Saturday", "Sunday"): self.assertEqual(self.look(sigBody3=GOOD["sigBody3"].replace("A customer calls", f"On a {day} a customer calls")), "", day)
+
+    def test_held_sets_are_checked_again_once_and_not_written_again(self):
+        self.hold(["Not proven: “Thanks for connecting.” No name in the facts"]); r = self.write()
+        self.assertEqual((r["checked again"], r["written"], len(self.asked)), ({"fine now": 1}, 0, 1)); self.assertEqual((self.m()["state"], self.m()["problems"], json.loads(self.m()["fields"])), ("draft", "[]", GOOD))
+        self.assertEqual(approver.texts(self.d, DAY)["texts"], 1); self.assertEqual(self.m()["note"], lemlist.WAITS)                 # and it still waits for the click
+
+    def test_what_is_still_wrong_stays_held_back_and_is_not_asked_twice(self):
+        self.hold(["Email 1: 81 words, it should have 40 to 80"]); r = self.write(wrong=[{"sentence": "It ends in May.", "why": "No date"}])
+        self.assertEqual((r["checked again"], self.m()["state"]), ({"still held back": 1}, "needs pat")); self.assertIn("It ends in May", self.m()["problems"])
+        self.assertNotIn("checked again", self.write()); self.assertEqual(self.asked, [])
+
+    def test_what_a_person_has_to_decide_is_not_checked_again(self):
+        for problem in (f"{message.THIN} an advert for a buyer", f"{writer.FAILED} in 3 runs", "lemlist said no (400)"):
+            self.d.execute("delete from messages"); self.hold([problem]); self.assertNotIn("checked again", self.write(), problem); self.assertEqual(self.m()["state"], "needs pat")
+        self.d.execute("delete from messages"); self.hold(["x"]); self.d.execute("update messages set first = '{}'"); self.assertNotIn("checked again", self.write())
+
+    def test_a_service_that_is_down_changes_nothing(self):
+        self.hold(["x"])
+        def down(*a): raise requests.ConnectionError()
+        self.assertEqual(writer.run(self.d, 5, DAY, down, "key")["checked again"], {"no answer": 1}); self.assertEqual((self.m()["state"], self.m()["problems"], json.loads(self.m()["given"])["checks"]), ("needs pat", '["x"]', 1))
+
+    STYLE = {**GOOD, "liMessage": GOOD["liMessage"].replace("I read about", "I came across")}
+    def page(self, name="sequences"): return dashboard.view(name, dashboard.collect(self.d, DAY, {}), {})
+    def accept(self, **k): s = self.page()["small"]; return desk.act(self.d, {"do": "accept", "until": s["until"], "n": str(s["n"]), "from": "/sequences", **k}, DAY)
+
+    def test_style_notes_go_with_one_press_and_their_facts_were_checked(self):
+        self.write(self.STYLE); self.assertEqual((self.m()["state"], len(self.asked)), ("needs pat", 3)); self.assertIs(self.asked[2][0], writer.CHECK)      # written twice, then the second look
+        self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)                                                           # the engine itself never takes a marked set
+        self.assertEqual(self.page()["small"]["n"], 1); self.assertIn("Nothing was approved", self.accept(until="2000")[0]); self.assertIn("Nothing was approved", self.accept(n="0")[0])
+        self.assertEqual(self.accept(), ("", "/sequences")); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", lemlist.WAITS)); self.assertTrue(self.accept()[0])
+
+    def test_one_press_never_takes_what_may_be_untrue(self):
+        self.write(self.STYLE, wrong=[{"sentence": "It ends in May.", "why": "No date"}]); self.assertEqual(self.page()["small"]["n"], 0); self.assertTrue(self.accept()[0]); self.assertEqual(self.m()["state"], "needs pat")
+        for fields, checks in ((self.STYLE, 1), ({**self.STYLE, "sigBody2": GOOD["sigBody2"].replace("the old ones", "what Klarna holds")}, message.CFG["checks"]), ({**self.STYLE, "sigBody2": GOOD["sigBody2"] + " We did it for MUFG."}, message.CFG["checks"])):
+            r = message.check(fields, self.case()); self.d.execute("delete from messages"); self.hold(r["stop"] + r["look"], fields, checks); self.assertEqual(self.page()["small"]["n"], 0)
+
+    def test_the_boxes_count_everybody_without_an_address(self):
+        self.d.execute("update people set email = '', email_state = ''"); closer.run(self.d, DAY); self.write(self.STYLE); v = self.page()
+        self.assertEqual((v["no_address"], v["to_find"], v["counts"]["write"]), (1, 1, 1))
+        self.d.execute("update people set email = 'c1@northmoor.example', email_state = 'Verified'"); self.assertEqual(self.page()["no_address"], 0)
+
+    def test_outreach_says_where_somebody_is_now(self):
+        step = lambda: self.page("outreach")["list"]["rows"][0]["step"]
+        self.assertEqual(step(), ""); self.write(); approver.texts(self.d, DAY); self.assertEqual(step(), "wait"); self.assertEqual(self.send(), ""); self.assertEqual(step(), "going")
+
+
 class ByItself(Base):
     """What the engine approves without Pat."""
     def setUp(self):
