@@ -8,7 +8,8 @@ import json
 import re
 import zlib
 
-from engine.text import tender_name
+from engine import facts
+from engine.text import employer_site, tender_name
 
 from . import store
 from .readers import JOB_READERS, OWN_WORDS, READERS, Refused, Web, near
@@ -21,6 +22,7 @@ TOPIC, NOT_TENDER = re.compile(CFG["tender_topic"], re.I), re.compile(CFG["tende
 OLD_NEWS_DAYS = CFG["news_days"]
 FEED = {k: re.compile(v, re.I) for k, v in CFG["tender_feed"].items()}
 NEAR = re.compile(CFG["near"]["words"], re.I)
+EMPLOYERS = {k: re.compile(v, re.I) if isinstance(v, str) else v for k, v in CFG["employers"].items()}
 
 
 def sentence(text: str, spots: list[int]) -> str:
@@ -86,12 +88,30 @@ def jobs(items: list[dict], today) -> list[dict]:
     return out
 
 
+def employers(items: list[dict], today) -> list[dict]:
+    """The job feed of a whole country -> the same signals as from the job page of each employer. Firms that rent out people, and public offices, are left out."""
+    by, out = collections.defaultdict(list), []
+    for i in items:
+        if i["company"]:
+            by[i["company"]].append(i)
+    for name, own in by.items():
+        if EMPLOYERS["not"].search(name) or EMPLOYERS["public"].search(name) or sum(bool(EMPLOYERS["client"].search(i["body"])) for i in own) >= len(own) * EMPLOYERS["client_share"]:
+            continue
+        site = next((x for x in (employer_site(i.get("site", "")) for i in own) if x), "")
+        size = max(filter(None, (facts.people(i["body"]) for i in own)), default=None)
+        about = (f"Employer website: {site} . " if site else "") + (f"{size[1]} . " if size else "")
+        out += [{**s, "body": about + s["body"]} for s in jobs(own, today)]
+    return out
+
+
 def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict], list[str]]:
     """-> (finds, items seen for the first time)"""
     fresh = [i for i in items if i["item"] not in known and i["title"]]
     first_visit = not known
     if source["reader"] in JOB_READERS:
         return jobs(items, today), [i["item"] for i in fresh]
+    if source["reader"] == "jobtech" and source["address"].startswith("field:"):
+        return employers(items, today), [i["item"] for i in fresh]
     no_date = [i for i in items if not i["published"]]
     moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []

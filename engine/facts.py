@@ -12,7 +12,7 @@ PEOPLE = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,   ]\d{3})+|\d{2,6})\s?\+?\s+(?:"
 PART = re.compile(CFG["part_of"], re.I)
 SECTORS = [(re.compile(rx, re.I), name) for rx, name in CFG["sectors"]]
 YEAR = re.compile(r"(?:19|20)\d\d")                        # 2,025 and 2.025 are numbers of people, 2025 alone after the word is not
-WEBSITE = re.compile(r"Buyer website: (\S+)")
+WEBSITE = re.compile(r"(?:Buyer|Employer) website: (\S+)")
 
 
 def people(text: str) -> tuple[int, str] | None:

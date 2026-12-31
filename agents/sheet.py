@@ -12,7 +12,7 @@ from engine import company, outreach, score
 from engine.match import Accounts, match
 from engine.text import domain, key, slug
 
-from . import store
+from . import store, watcher
 
 CFG = json.loads((store.ROOT / "config" / "sheet.json").read_text())
 TABS = CFG["tabs"]
@@ -24,7 +24,7 @@ class Trouble(Exception):
 
 
 class Google:
-    """The four questions that this helper asks. Nothing here can change or delete a cell that has something in it, see 'put'."""
+    """The five questions that this helper asks. Nothing here can change or delete a cell that has something in it, see 'put'."""
     def __init__(self, book: str, secret: str):
         from google.auth.transport.requests import AuthorizedSession
         from google.oauth2 import service_account
@@ -59,6 +59,9 @@ class Google:
 
     def longer(self, number: int, rows: int) -> None:
         self._ask("POST", ":batchUpdate", json={"requests": [{"appendDimension": {"sheetId": number, "dimension": "ROWS", "length": rows}}]})
+
+    def new_tab(self, name: str) -> None:
+        self._ask("POST", ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": name}}}]})
 
     def put(self, area: str, rows: list[list]) -> None:
         """RAW: a name that starts with = stays a name. None leaves the cell as it is, so the formulas of the sheet can fill it."""
@@ -321,6 +324,44 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
         _say(db, "look", "The last try did not work. The engine tries again with its next run.")
     store.finish(db, run_id, n)
     return n
+
+
+def sources(db, api=None, env=os.environ) -> dict:
+    """The pages of each company go into a tab of their own. It only adds rows. A row that somebody took out does not come back, and what stands there already is not added again."""
+    book, secret, c = env.get("GLOBAL_SHEET_ID", "").strip(), env.get("GOOGLE_SHEETS_KEY", "").strip(), CFG["sources"]
+    if not CFG["on"] or not api and not (book and secret):
+        return {"sources": "off"}
+    name, columns, ours = c["tab"], c["columns"], lambda r: f"{r['Account ID']} {r['Address']}"[:1000]
+    sent = {r[0] for r in db.execute("select ours from sheet_rows where tab = 'sources'")}
+    todo = [r for r in watcher.table(db) if ours(r) not in sent]
+    if not todo:
+        return {"sources": "nothing new"}
+    try:
+        api = api or Google(book, secret)
+        if name not in api.sizes():
+            api.new_tab(name)
+        number, rows = api.sizes()[name]
+        last = letter(len(columns) - 1)
+        there = api.get([f"'{name}'!A1:{last}"])[0]
+        if not there:
+            api.put(f"'{name}'!A1:{last}1", [columns])
+            there = [columns]
+        if [str(h).strip() for h in there[0][:len(columns)]] != columns:
+            raise Trouble(f"The first row of the tab {name} has other columns. Nothing was added.")
+        have, at = {f"{r[0]} {r[5]}"[:1000] for r in there[1:] if len(r) > 5}, len(there) + 1
+        new = [r for r in todo if ours(r) not in have][:c["per_run"]]
+        if new:
+            if at + len(new) - 1 > rows:
+                api.longer(number, at + len(new) - 1 - rows + CFG["more_rows"])
+            api.put(f"'{name}'!A{at}:{last}{at + len(new) - 1}", [[str(r[h]) for h in columns] for r in new])
+        done = [r for r in todo if ours(r) in have] + new
+        with db:
+            db.executemany("insert into sheet_rows(tab, ours, theirs, state) values ('sources', ?, ?, 'added') on conflict (tab, ours) do nothing", [(ours(r), r["Account ID"]) for r in done])
+        return {"added": len(new), "left for the next run": len(todo) - len(done)}
+    except Trouble as e:
+        return {"stopped": str(e)}
+    except Exception as e:                                                                       # Google was away: the next run finds the rows that did arrive in the sheet
+        return {"tries again": type(e).__name__}
 
 
 def about(db) -> dict | None:

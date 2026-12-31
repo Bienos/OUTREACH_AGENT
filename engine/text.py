@@ -75,6 +75,16 @@ def domain(url: str) -> str:
     return u if "." in u and not any(u == h or u.endswith("." + h) for h in SHARED_HOSTS) else ""
 
 
+JOB_SITE = re.compile(r"^(?:jobs?\w*|careers?\w*|karriere?|karriär|kariera|lediga-jobb|work)\.")
+JOB_SYSTEM = re.compile(r"(?:teamtailor|varbi|reachmee|jobylon|greenhouse|ashbyhq|lever|smartrecruiters|personio|recruitee|workable|myworkdayjobs|successfactors|softgarden|linkedin|facebook)\.")
+
+
+def employer_site(url: str) -> str:
+    """'https://jobs.northmoor.example/open' -> 'northmoor.example'. '' for the address of a job system, because that is not the company."""
+    d = JOB_SITE.sub("", domain(url))
+    return "" if JOB_SYSTEM.search(d + ".") or "." not in d else d
+
+
 def tender_name(title: str) -> str:
     """'Sweden – IT services: consulting, software development, Internet and support – New customer system' -> 'New customer system'. The start is the same for hundreds of notices."""
     parts = re.split(r" – ", title or "")

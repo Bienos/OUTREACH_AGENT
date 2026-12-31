@@ -19,5 +19,7 @@
   "signal_types": {"system": "Platform modernisation", "hands": "Hiring", "leader": "Leadership change", "join": "M&A", "money": "Funding", "ai": "AI initiative", "product": "Product launch"},
   "signal_types_by_name": {"New country or market": "Expansion", "New site or team": "Expansion", "Open tender": "Supplier review / RFP", "Open supplier list": "Supplier review / RFP", "Purchase in planning": "Supplier review / RFP", "Tender, closing date not known": "Supplier review / RFP", "Changes in purchasing": "Supplier review / RFP", "Works with outside teams": "Partnership"},
   "about_signal_types": "Our kinds of reason (config/scoring.json) in the words of the sheet. What is not here becomes Other, and our own name always stands in the text.",
-  "more_rows": 500
+  "more_rows": 500,
+  "sources": {"tab": "SOURCES", "per_run": 500, "columns": ["Account ID", "Company", "Country", "Website", "What it is", "Address", "Read by the engine", "Added on"]},
+  "about_sources": "The tab with the pages of each company: job lists, news feeds and profiles (agents/watcher.py). The engine makes the tab when it is not there, and only adds rows. Columns to the right of these are yours."
 }

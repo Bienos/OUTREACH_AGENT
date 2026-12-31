@@ -3,6 +3,7 @@
 import datetime as dt
 import html
 import json
+import pathlib
 import re
 import threading
 import time
@@ -198,7 +199,18 @@ def workable(web, s):
 
 
 def jobtech(web, s):
-    """All public job adverts in Sweden. The address is the words to search for."""
+    """All public job adverts in Sweden. The address is the words to search for, or field: and the number of a line of work. That brings every open advert of the last 30 days in it, the newest first."""
+    if s["address"].startswith("field:"):
+        since, out = (dt.datetime.now() - dt.timedelta(days=30)).strftime("%Y-%m-%dT00:00:00"), []
+        for n in range(OPEN_PAGES):                                                              # the feed answers up to number 2,100
+            data, _ = web.get("https://jobsearch.api.jobtechdev.se/search?" + up.urlencode({"occupation-field": s["address"][6:], "published-after": since, "limit": 100, "offset": n * 100, "sort": "pubdate-desc"}))
+            hits = json.loads(data)["hits"]
+            for j in hits:
+                boss = j.get("employer") or {}
+                out.append({**item(j["id"], j["headline"], (j.get("description") or {}).get("text") or "", j.get("webpage_url") or "", j.get("publication_date"), boss.get("name") or "", "Sweden", "Sweden"), "site": boss.get("url") or ""})
+            if len(hits) < 100:
+                break
+        return out
     since = (dt.datetime.now() - dt.timedelta(days=10)).strftime("%Y-%m-%dT00:00:00")
     data, _ = web.get("https://jobsearch.api.jobtechdev.se/search?" + up.urlencode({"q": s["address"], "published-after": since, "limit": 100}))
     return [item(j["id"], j["headline"], (j.get("description") or {}).get("text", ""), j.get("webpage_url", ""), j.get("publication_date"), (j.get("employer") or {}).get("name", ""), "Sweden") for j in json.loads(data)["hits"]]
@@ -282,6 +294,7 @@ def verama(web, s):
 
 
 READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender)}
+OPEN_PAGES = json.loads((pathlib.Path(__file__).parent.parent / "config" / "look_for.json").read_text())["employers"]["open_pages"]
 OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
 JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "teamtailor", "personio", "recruitee", "workable"}
 

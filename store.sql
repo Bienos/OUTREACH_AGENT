@@ -127,6 +127,10 @@ create table if not exists facts (account_id text not null references accounts(i
 -- which pages the Checker opened to fetch the text of a new signal. Apart from 'checks', which says if the page proves the company
 create table if not exists texts (signal_id integer primary key references signals(id), state text not null, note text not null default '', tries integer not null default 1, at text not null default current_timestamp);
 -- small things Pat writes once on the website, such as the footer of the emails
+-- the pages of a company that the Watcher found on its website (agents/watcher.py). source_id is empty when the engine only keeps the link
+create table if not exists places (account_id text not null references accounts(id), kind text not null, address text not null, source_id text not null default '', at text not null default current_timestamp, primary key (account_id, address));
+-- when the Watcher looked at a company: read | said no | no answer
+create table if not exists watched (account_id text primary key references accounts(id), state text not null, at text not null default current_timestamp);
 create table if not exists settings (name text primary key, value text not null default '', at text not null default current_timestamp);
 -- the logo of a company, from its own website (agents/logos.py). data: the picture in base64. state: found | none | said no | no answer
 create table if not exists logos (account_id text primary key references accounts(id), site text not null, state text not null, note text not null default '', kind text not null default '', data text not null default '', tries integer not null default 1, at text not null default current_timestamp);

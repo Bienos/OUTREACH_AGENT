@@ -223,7 +223,7 @@ def imports(rows: list[dict], lines: list[dict]) -> dict:
             "new": len(new), "size": sum(bool(r["people"]) for r in new.values()), "sector": sum(bool(r["sector"]) for r in new.values()), "website": sum(bool(r["website"]) for r in new.values()), "person": sum(a in person for a in new)}
 
 
-NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans")                                              # these tables change without a new number on these pages
+NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched")                                              # these tables change without a new number on these pages
 
 
 def mark(db, today: dt.date | None = None) -> str:
