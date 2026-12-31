@@ -60,6 +60,11 @@ class Page(unittest.TestCase):
         self.assertEqual((columns.count("minmax("), columns.count("minmax(max-content,")), (3, 3))              # no button gets narrower than its word
         self.assertIn(".list .on::before", html)                                                                # and a decided one has a tick, not only another colour
 
+    def test_the_pink_outline_belongs_to_the_search_only(self):
+        """Ask them on a company page has the class ask too, and the outline of the search went around the whole window."""
+        look = (dashboard.HERE / "assets" / "brand.css").read_text()
+        self.assertEqual({x.strip() for x in re.findall(r"[^{},]*\.ask[^{},]*::after", look)}, {".filters .ask::after", ".filters .ask:focus-within::after"})
+
     def test_every_page_can_be_written_also_when_empty(self):
         self.sheet()
         for d in (dashboard.collect(self.d, DAY, {}), dashboard.collect(db(), DAY, {})):
