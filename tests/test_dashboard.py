@@ -167,6 +167,13 @@ class Page(unittest.TestCase):
         for name in ("Date of the signal", "Added", "Size", "Sector", "Is it the right company", "Does it fit us"):
             self.assertIn(f"['{name}'", facts)
 
+    def test_compact_outreach_keeps_the_decision_and_loses_nothing(self):
+        html = dashboard.page("/outreach", dashboard.collect(self.d, DAY, {}), "")
+        self.assertIn("dense('bar2', 'leads', 'outreach')", html); self.assertIn('id="bar2"', html); self.assertIn('id="leads"', html)
+        self.assertRegex(html, r"pair\('The company', \[x\.company, x\.sector, x\.country, x\.people")          # what Compact hides stands in the open row
+        hidden = [rule for rule in re.findall(r"([^{}]*)\{display:none(?:!important)?\}", html) if ".tight" in rule]
+        self.assertTrue(hidden); self.assertFalse([rule for rule in hidden if re.search(r"\.(act|ways|only)\b", rule)])
+
     def test_a_headline_cannot_break_the_page(self):
         self.d.execute("update signals set title = '</script><script>alert(1)</script>'")
         d = dashboard.collect(self.d, DAY, {})

@@ -1,5 +1,5 @@
 <style>
-.list .row{grid-template-columns:52px minmax(0,3fr) minmax(0,4.2fr) minmax(0,3.3fr) 300px;align-items:start}.list .row>.pt{text-align:left;font-size:24px;padding-top:1px}.list .row b,.list .row .firm{font-size:16px;line-height:1.4}.list .row.names>*{font-size:14px;white-space:nowrap}.list .firm{width:fit-content;max-width:100%;overflow-wrap:anywhere;hyphens:auto}.list .what .clip{margin-top:4px}.list .what>b{margin-right:6px}.list .what time{font-size:14px;white-space:nowrap}
+.list .row{grid-template-columns:52px minmax(0,3fr) minmax(0,4.2fr) minmax(0,3.3fr) 300px;align-items:start}.list .row>.pt{text-align:left;font-size:24px;padding-top:1px}.list .row b,.list .row .firm{font-size:16px;line-height:1.4}.list .row.names>*{font-size:14px;white-space:nowrap}.list .firm{width:fit-content;max-width:100%;overflow-wrap:anywhere;hyphens:auto}.list .what .clip{margin-top:4px}.list .what>b{margin-right:6px}.list .what time{font-size:14px;white-space:nowrap}.list .what .chip{white-space:normal}
 /* the way to write stands under the person. A light choice, so that the decision is the only strong thing in the line */
 .list .ways,.list .only{margin-top:10px}.list .ways{border-color:var(--edge)}.list .ways label{padding:7px 9px;color:var(--text);white-space:nowrap}.list .ways label+label{border-color:var(--edge)}.list .ways label:hover{color:var(--navy);background:var(--blue-tint)}.list .ways label:has(:checked){background:var(--sky);color:var(--navy)}.list .ways label:has(:disabled){color:var(--grey);background:none}.list .only{font-weight:400;color:var(--text)}
 .now5{margin-top:10px}.now5 a{text-decoration:none}
@@ -10,13 +10,23 @@
 @media(max-width:1180px){.list .row{grid-template-columns:52px minmax(0,1fr) minmax(0,1fr)}.list .row.names{display:none}.list .row>.pt{grid-row:span 2}.list .rows{border-top:2px solid var(--navy);margin-top:14px}}
 @media(max-width:700px){#lines .row>:nth-child(n){grid-area:auto/2/auto/-1}#lines .row>.pt{grid-area:1/1/span 6/auto}#lines .row{row-gap:14px}.part small{display:block;margin:4px 0 0}}
 @media(max-width:1000px){.deep{grid-template-columns:minmax(0,1fr)}}
+/* Compact: short lines, and the way to write and the decision stay in reach. What is left out stands in the row when it is opened */
+#leads.tight .row{align-items:center;gap:4px 16px;padding:8px 12px;line-height:1.35}@media(min-width:701px){#leads.tight .row>*{grid-area:auto}}#leads.tight .co small:last-child{display:block}.tight .row>.pt{font-size:20px;padding:0}.tight .row b,.tight .row .firm{font-size:15px}
+.tight .what{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.tight .what>b{margin:0}.tight .what .open{order:1;margin:0;white-space:nowrap}.tight .what .clip{order:2;flex:0 0 100%}.tight .what>div{order:3;flex:0 0 100%;margin-top:4px!important}#leads.tight .long{display:none}
+.tight .to{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}.tight .to>*{grid-column:1}.tight .to>small~small:not(:last-child){display:none}.tight .to>.ways,.tight .to>.only{grid-area:1/2/span 2/auto;margin:0}.tight .ways label{padding:7px;font-size:13px}
+.tight .act button:not([aria-hidden]){padding:9px 6px}.tight .now5{margin-top:4px}
+@media(min-width:1181px){#leads.tight .row{grid-template-columns:32px minmax(0,2.2fr) minmax(0,4fr) minmax(0,3.9fr) 236px}}
+@media(min-width:701px) and (max-width:1180px){#leads.tight .row{grid-template-columns:32px minmax(0,1fr) 250px}#leads.tight .row>.pt{grid-area:1/1/span 3/auto}#leads.tight .row>.co{grid-area:1/2}#leads.tight .row>.act,#leads.tight .row>.do5{grid-area:1/3/span 2/auto}#leads.tight .row>.what{grid-area:2/2}#leads.tight .row>.to{grid-area:3/2/auto/-1}}
+@media(max-width:1180px){.tight .co,.tight .to{display:flex;align-items:baseline;gap:4px 12px}.tight .co .firm{min-width:0}.tight .co small{flex:none}.tight .to{flex-wrap:wrap}.tight .to>.ways,.tight .to>.only{margin-left:auto}}
+@media(max-width:700px){#leads.tight #lines .row{row-gap:6px;padding:12px}.tight .to>.ways,.tight .to>.only{margin-left:0}}
 </style>
 <section id="list"><div class="in">
   <nav class="tabs" id="tabs" aria-label="State"></nav>
   <p style="margin-top:10px;font-size:15px;max-width:none" id="say"></p>
   <div id="all"></div>
   <form class="filters" id="filters" action="/outreach#list"></form>
-  <div class="list airy"><div class="row names"><span>Points<br><small>of 100</small></span><span>Company</span><span>Why now</span><span>Write to, and how</span><span>Your decision</span></div><ul class="rows" id="lines"></ul></div>
+  <div class="bar2" id="bar2"><p class="count" id="count"></p></div>
+  <div class="list airy" id="leads"><div class="row names"><span>Points<br><small>of 100</small></span><span>Company</span><span>Why now</span><span>Write to, and how</span><span>Your decision</span></div><ul class="rows" id="lines"></ul></div>
   <div class="pages" id="pages"></div>
 </div></section>
 <script>
@@ -53,6 +63,8 @@ search('filters', 'Company or person');
 choose('filters', 'kind', 'Reason', 'All', C.kind);
 choose('filters', 'country', 'Country', 'All', C.country);
 choose('filters', 'decision', 'Your decision', 'All', C.decision, v => DONE[v]);
+$('count').textContent = L.found ? `${fmt(L.found)} ${L.found === 1 ? 'company' : 'companies'}` : 'Nothing matches.';
+dense('bar2', 'leads', 'outreach');
 const person = (p, title) => p ? el('div', {class: 'who'}, el('small', {}, title), el('b', {style: 'color:var(--navy)'}, p.name), el('div', {}, [p.title, p.country].filter(Boolean).join(', ')), el('small', {}, p.why), el('small', {}, link(p.linkedin, 'LinkedIn profile') === 'LinkedIn profile' ? '' : link(p.linkedin, 'LinkedIn profile'), p.linkedin && p.email ? ' · ' : '', p.email ? `${p.email} (${(p.email_state || 'not checked').toLowerCase()})` : '')) : '';
 const pair = (dt, dd, cls = '') => dd ? [el('dt', {}, dt), el('dd', cls ? {class: cls} : {}, dd)] : [];
 const why = x => D.tab === 'One step missing' ? x.steps.map(s => el('div', {}, chip('look', s))) : D.tab === 'Ready' || D.tab === 'Tender' ? [] : [el('div', {}, chip('look', x.state_why))];
@@ -64,15 +76,15 @@ $('lines').append(...L.rows.flatMap((x, n) => {
   // the note belongs to every button of the line, also while the line is closed
   const note = el('input', {name: 'note', form: id, placeholder: 'Your note, saved with the choice', 'aria-label': 'Your note', maxlength: '1000', value: x.note}), quiet = el('input', {type: 'hidden', name: 'note', value: x.note});
   form.append(quiet);
-  const rest = () => { quiet.remove(); return el('div', {class: 'deep'}, el('dl', {}, ...pair(`${x.signal}, ${short(x.date)}`, link(x.link, cut(x.happened, 400))), ...pair('What to ask', x.ask, 'ask'), ...pair('What to offer', x.offer), ...pair('Careful', x.watch),
+  const rest = () => { quiet.remove(); return el('div', {class: 'deep'}, el('dl', {}, ...pair(`${x.signal}, ${short(x.date)}`, link(x.link, cut(x.happened, 400))), ...pair('What to ask', x.ask, 'ask'), ...pair('What to offer', x.offer), ...pair('Careful', x.watch), ...pair('The company', [x.company, x.sector, x.country, x.people ? `${fmt(x.people)} people` : ''].filter(Boolean).join(', ')),
       ...pair('More reasons here', x.more.length ? el('ul', {class: 'why'}, ...x.more.slice(0, 3).map(m => el('li', {}, `${m.short}, ${short(m.date)}: `, link(m.link, cut(m.text, 110))))) : '')),
     el('div', {}, person(p, 'Write to') || el('div', {class: 'who'}, el('b', {style: 'color:var(--navy)'}, 'Nobody found yet'), el('div', {}, 'No contact in the lead database has the right job.')), person(x.second, 'If the first is quiet'), x.start_note ? el('small', {style: 'display:block;margin-top:10px;font-size:14px'}, x.start_note) : '', el('p', {style: 'margin-top:10px;font-size:15px'}, el('a', {href: '/companies/' + encodeURIComponent(x.account_id)}, 'Open the company page'))),
     x.way ? el('div', {class: 'plan2'}, el('b', {style: 'color:var(--navy)'}, `How it would go: ${P.ways[x.way].name}`), track(x.way, P, F, stepsOf(x.box, x.way))) : '', el('div', {class: 'note2'}, note, el('button', {class: 'mini', form: id, name: 'decision', value: save.value}, 'Save the note'))); };
   const li = el('li', {}, el('div', {class: 'row'}, el('span', {class: 'pt', title: `${x.score} of 100 points`}, String(Math.round(x.score))),
-    el('div', {}, name(x), el('small', {}, x.sector), el('small', {}, [x.country, x.people ? `${fmt(x.people)} people` : ''].filter(Boolean).join(', '))),
-    el('div', {class: 'what'}, el('b', {}, x.signal), ' ', x.date ? el('time', {datetime: x.date, title: day(x.date)}, ago(x.date)) : el('time', {}, 'No date'), el('span', {class: 'clip', title: x.happened}, x.happened), ...why(x).map(w => (w.style.marginTop = '8px', w)), opener('Why and what to ask', rest, () => li)),
-    el('div', {}, p ? el('b', {}, p.name) : chip('look', 'Nobody found yet'), el('small', {}, p ? p.title : ''), p && p.country && p.country !== x.country ? el('small', {}, p.country) : '',
-      p && x.ways.length ? waysOf({...x, form: id}, P, x.decision === 'approve' ? () => form.requestSubmit(save) : null) : el('small', {}, p ? 'No way to reach them yet' : '')), D.tab === 'Ready' && x.decision === 'approve' ? el('div', {}, form, el('div', {class: 'now5'}, NOW[x.step] ? el('a', {href: NOW[x.step][2]}, chip(NOW[x.step][0], NOW[x.step][1])) : chip('off', 'Texts are being written'))) : form));
+    el('div', {class: 'co'}, name(x), el('small', {class: 'long'}, x.sector), el('small', {}, x.country, x.people ? el('span', {class: 'long'}, `${x.country ? ', ' : ''}${fmt(x.people)} people`) : '')),
+    el('div', {class: 'what'}, el('b', {}, x.signal), ' ', x.date ? el('time', {datetime: x.date, title: day(x.date)}, ago(x.date)) : el('time', {}, 'No date'), el('span', {class: 'clip', title: x.happened}, x.happened), ...why(x).map(w => (w.style.marginTop = '8px', w)), opener(el('span', {}, 'Why', el('span', {class: 'long'}, ' and what to ask')), rest, () => li)),
+    el('div', {class: 'to'}, p ? el('b', {}, p.name) : chip('look', 'Nobody found yet'), el('small', {}, p ? p.title : ''), p && p.country && p.country !== x.country ? el('small', {}, p.country) : '',
+      p && x.ways.length ? waysOf({...x, form: id}, P, x.decision === 'approve' ? () => form.requestSubmit(save) : null) : el('small', {}, p ? 'No way to reach them yet' : '')), D.tab === 'Ready' && x.decision === 'approve' ? el('div', {class: 'do5'}, form, el('div', {class: 'now5'}, NOW[x.step] ? el('a', {href: NOW[x.step][2]}, chip(NOW[x.step][0], NOW[x.step][1])) : chip('off', 'Texts are being written'))) : form));
   // the open ones stand first, then the decided ones, each from the best score down. Without a heading the points look out of order
   const done = x.decision !== 'none', part = anyDone && (!n || done !== (L.rows[n - 1].decision !== 'none')) ? [el('li', {class: 'part'}, done ? 'Decided' : 'Open', el('small', {}, done ? 'Who is approved goes on without you. Press the marked one again to take it back' : 'Best first'))] : [];
   return [...part, li];
