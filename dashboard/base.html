@@ -221,6 +221,7 @@ const did = (agent, n) => { const v = k => fmt(n[k] || 0); return {
   checker: () => `Opened ${v('links opened')} links: ${v('named')} name the company, ${v('not named')} do not, ${v('gone')} are gone`, reader: () => `Read ${v('read')} unclear finds, sent ${v('sent back to the Matcher')} back to the Matcher, dropped ${v('dropped')}`,
   searcher: () => `Read ${v('sources read')} sources, ${v('new items')} new items, ${v('finds')} finds`, scout: () => `Searched the web ${v('searches')} times, opened ${v('opened')} pages, kept ${v('saved')} finds`, matcher: () => `Took ${v('finds taken')} finds, saved ${v('signals saved')} signals, ${v('new companies')} new companies`,
   writer: () => `Wrote ${fmt((n.written || 0) + (n['for Pat to read'] || 0))} sets of texts, ${v('for Pat to read')} with a question for you`, lemlist: () => `Fetched ${v('answers')} ${n.answers === 1 ? 'answer' : 'answers'}, added ${v('added')} ${n.added === 1 ? 'person' : 'people'}`,
+  watcher: () => `Looked at ${v('companies')} companies, found ${v('job lists')} job lists and ${v('news feeds')} news feeds`,
   sheet: () => n.stopped || n['tries again'] ? 'Could not write to your Google Sheet' : `Added ${v('companies added')} companies, ${v('people added')} people and ${v('signals added')} signals to your Google Sheet`}[agent]?.() || 'Finished'; };
 // the name of a company always leads to its page
 const firm = (id, name) => id ? el('a', {class: 'firm', href: '/companies/' + encodeURIComponent(id)}, name) : el('b', {}, name);
