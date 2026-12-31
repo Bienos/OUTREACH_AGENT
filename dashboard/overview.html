@@ -1,4 +1,7 @@
 <style>
+.heads{display:grid}.heads>.hero{grid-area:1/1;visibility:hidden;opacity:0}.heads>.on{visibility:visible;opacity:1}
+.picks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:20px}.picks button{font:700 14px/1.3 var(--body);color:var(--text);background:none;border:0;border-bottom:3px solid var(--line);padding:8px 0 6px;margin:0;cursor:pointer}.picks button:hover{color:var(--navy);border-color:var(--p2)}.picks [aria-pressed=true]{color:var(--navy);border-color:var(--navy)}.picks .turn{border-color:transparent;font-weight:400;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){.heads>.hero{transition:opacity .35s}}
 .todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
 .todo>li{position:relative;display:flex;flex-direction:column;padding:20px 24px 22px}.todo>li+li{border-left:1px solid var(--line)}
 .todo>li:not(:last-child)::after{content:"";position:absolute;z-index:1;right:-9px;top:30px;width:14px;height:14px;background:var(--white);border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
@@ -50,18 +53,34 @@
 <script>
 {
 const N = D.count, S = D.steps, A = D.agents, C = D.chain, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`;
-// the nearest to a meeting comes first: answers, dates that Pat chose, the click before lemlist, LinkedIn steps, people, news. Texts that a check marked are held back and wait on the card Send: nobody has to read them
-const [next, title, why, href, press] = N.talk ? ['talk', `${many(N.talk, 'answer waits', 'answers wait')} for you`, 'Answer the same day. This is the closest you are to a meeting.', '/conversations', 'Open the answers']
-  : N.due ? ['talk', `${many(N.due, 'date is', 'dates are')} due`, 'You chose this day to come back to them.', '/conversations#dates', 'See who is due']
-  : N.send ? ['send', `${many(N.send, 'person is', 'people are')} ready to send`, 'The people are chosen and the texts are written. One press on Send for all of them, and the engine does the rest in lemlist.', '/sequences', 'Go to Send']
-  : N.hand ? ['send', `${many(N.hand, 'person waits', 'people wait')} for you on LinkedIn`, 'The texts are written. Give these people to Linked Helper, or write to them by hand. The best ones stand on top.', '/messages?state=LinkedIn', 'Go to LinkedIn']
-  : N.choose && !N.auto ? ['find', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask.', '/outreach?state=Ready&decision=none', 'Choose who to write to']
-  : N.write ? ['send', 'Nothing to send right now', `${many(N.write, 'set of texts is', 'sets of texts are')} held back, because something in them needs a look. Read them if you want these people to get a message.`, '/messages?state=To+read', 'Read them']
-  : ['find', N.find ? `${many(N.find, 'new signal fits', 'new signals fit')} us` : 'Nothing waits for you', N.auto && N.choose ? `Nothing to approve. The engine takes the best of ${many(N.choose, 'company that is', 'companies that are')} ready, and writes the texts.` : 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?group=best&sort=new', 'See the newest signals'];
+// everything that matters now, the nearest to a meeting first. The first one stands on top when the page opens, then the headline goes through the others. Only what has a number is in it. [step, title, why, where, button, short name for the choice below]
+const NEWS = [
+  N.talk && ['talk', `${many(N.talk, 'answer waits', 'answers wait')} for you`, 'Answer the same day. This is the closest you are to a meeting.', '/conversations', 'Open the answers', 'Answers'],
+  N.due && ['talk', `${many(N.due, 'date is', 'dates are')} due`, 'You chose this day to come back to them.', '/conversations#dates', 'See who is due', 'Dates'],
+  N.send && ['send', `${many(N.send, 'person is', 'people are')} ready to send`, 'The people are chosen and the texts are written. One press on Send for all of them, and the engine does the rest in lemlist.', '/sequences', 'Go to Send', 'Send'],
+  N.hand && ['send', `${many(N.hand, 'person waits', 'people wait')} for you on LinkedIn`, 'The texts are written. Give these people to Linked Helper, or write to them by hand. The best ones stand on top.', '/messages?state=LinkedIn', 'Go to LinkedIn', 'LinkedIn'],
+  N.choose && !N.auto && ['find', `${many(N.choose, 'company is', 'companies are')} ready for you`, 'Each one has a reason, a person and a question to ask.', '/outreach?state=Ready&decision=none', 'Choose who to write to', 'Ready'],
+  N.quiet && ['talk', `${many(N.quiet, 'company', 'companies')} answered, and no next date`, 'Nobody there gets a new message until you choose a date or move them.', '/conversations#dates', 'Choose a date', 'No date'],
+  N.write && ['send', `${many(N.write, 'set of texts needs', 'sets of texts need')} a look`, 'They are held back, because something in them is not right. Read them if you want these people to get a message.', '/messages?state=To+read', 'Read them', 'Held back'],
+  N.find && ['find', `${many(N.find, 'new signal fits', 'new signals fit')} us`, 'Found since yesterday. Nothing to approve, just have a look at the newest reasons to write.', '/signals?group=best&sort=new', 'See the newest signals', 'New signals'],
+  N.choose && N.auto && ['find', `${many(N.choose, 'company is', 'companies are')} ready to write to`, 'Nothing to approve. The engine takes the best ones and writes the texts.', '/outreach?state=Ready', 'See the companies', 'Ready'],
+].filter(Boolean);
+if (!NEWS.length) NEWS.push(['find', 'Nothing waits for you', 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?group=best&sort=new', 'See the newest signals', '']);
+const next = NEWS[0][0];
 // today in the reader's own time
 const today = when(new Date().toISOString().slice(0, 19).replace('T', ' '))[0], found = D.found_at.filter(x => when(x[0])[0] === today), runs = D.run_at.filter(s => when(s)[0] === today).length, web = found.filter(x => x[2]).length;
 const say = `${many(found.length, 'signal', 'signals')} found today in ${many(runs, 'run', 'runs')}`, more = [`${fmt(found.filter(x => x[1]).length)} fit us`, web ? `${fmt(web)} from the AI web search` : ''].filter(Boolean).join(', ');
-$('head').append(el('div', {class: 'hero'}, el('div', {}, el('h1', {}, title), el('p', {}, why)), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))));
+// all of them lie in the same place, so the page below does not jump when the headline changes
+const slides = NEWS.map(([, title, why, href, press], i) => el('div', {class: 'hero'}, el('div', {}, el(i ? 'h2' : 'h1', {}, title), el('p', {}, why)), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press)))), stack = el('div', {class: 'heads'}, ...slides);
+const picks = NEWS.map(([, title, , , , short], i) => el('button', {type: 'button', 'aria-label': title}, short)), turn = el('button', {type: 'button', class: 'turn'}), hero = el('div', {}, stack, NEWS.length > 1 ? el('div', {class: 'picks', role: 'group', 'aria-label': 'What the headline shows'}, ...picks, turn) : '');
+let at = 0, moving = NEWS.length > 1 && !matchMedia('(prefers-reduced-motion:reduce)').matches, rests = false;
+const put = i => { at = i; slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.inert = k !== i; }); picks.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); };
+const move = on => { moving = on; turn.textContent = on ? 'Stop' : 'Play'; turn.setAttribute('aria-label', on ? 'Stop changing the headline' : 'Change the headline by itself'); };
+picks.forEach((b, i) => b.addEventListener('click', () => { put(i); move(false); })); turn.addEventListener('click', () => move(!moving));
+// it waits while somebody points at it or is inside with the keyboard, and while the page is not in sight
+for (const [e, v] of [['mouseenter', true], ['mouseleave', false], ['focusin', true], ['focusout', false]]) hero.addEventListener(e, () => { rests = v; });
+put(0); move(moving); if (NEWS.length > 1) setInterval(() => { if (moving && !rests && !document.hidden) put((at + 1) % NEWS.length); }, 8000);
+$('head').append(hero);
 const held = N.write ? ` ${many(N.write, 'set of texts is', 'sets of texts are')} held back, because something in them needs a look. They stop nobody else.` : '';
 const TODO = {
   find: [N.find, 'new signals that fit us', `Found since yesterday. ${fmt(C.ready)} ${C.ready === 1 ? 'company is' : 'companies are'} ready to write to. ` + (N.auto ? `The engine takes the best ones and writes the texts by itself, ${fmt(C.approved)} so far.` : `${fmt(N.choose)} wait for your choice on Outreach.`), N.auto || !N.choose ? '/signals' : '/outreach?state=Ready&decision=none', N.auto || !N.choose ? 'Look at them' : 'Choose'],

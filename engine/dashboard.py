@@ -261,7 +261,7 @@ def counts(d: dict) -> dict:
     """What waits in each step. The start page and the marks in the menu show the same numbers."""
     since = (dt.date.fromisoformat(d["today"]) - dt.timedelta(days=1)).isoformat()
     return {"find": sum(r["from"] == "engine" and r["fits"] == "yes" and r["saved"][:10] >= since for r in d["rows"]), "choose": sum(x["state"] == "Ready" and decision(d, x) == "none" for x in d["lines"]), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "write": sum(m["state"] in TO_READ for m in d["messages"]),
-            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "send": sum(m["state"] == "approved" and m.get("route") == "email" and bool(m.get("waits")) for m in d["messages"]), "hand": sum(bool(m.get("open_step")) and m.get("linkedin", "") in ("", "written") for m in d["messages"]), "auto": APPROVE["people"]}
+            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "quiet": sum(t.get("quiet", False) for t in d["talks"]), "send": sum(m["state"] == "approved" and m.get("route") == "email" and bool(m.get("waits")) for m in d["messages"]), "hand": sum(bool(m.get("open_step")) and m.get("linkedin", "") in ("", "written") for m in d["messages"]), "auto": APPROVE["people"]}
 
 
 def stages(d: dict) -> dict[str, str]:
