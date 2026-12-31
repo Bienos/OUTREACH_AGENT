@@ -14,7 +14,7 @@ import re
 import statistics
 import urllib.parse as up
 
-from . import alarm, enrich, ideas, letter, linkedin, message, outreach, plans, score, talks
+from . import alarm, demand, enrich, ideas, letter, linkedin, message, outreach, plans, score, talks
 from .text import first_link, key, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
@@ -22,7 +22,7 @@ PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "
 FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the three steps, their words and their pages. /companies and /people are their own program: web/app.py
 AI = json.loads((HERE.parent / "config" / "ai.json").read_text())
 KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["kinds"]
-PER_PAGE = {"signals": 50, "sources": 50, "companies": 15, "lines": 25, "messages": 25, "people": 50}
+PER_PAGE = {"signals": 50, "sources": 50, "lines": 25, "messages": 25, "people": 50}
 READER_NAMES = {"page": "News pages", "rss": "News feeds", "workable": "Job pages on Workable", "ted": "Tenders", "find_a_tender": "Tenders"}            # every other reader reads job pages
 IDEA_SHOWS = 100                                       # companies that fit a campaign of Pat's own, on the page
 BOX_SHOWS = 100                                        # people in one campaign box on the page
@@ -133,63 +133,26 @@ def _stage(run, newest: int = 0, clock: dt.datetime | None = None) -> dict:
     return {"tone": "look", "say": "Did not finish its last run"}
 
 
-def patterns(db, today: dt.date) -> dict:
-    """What all signals say together, the ones from the sheet too. The many signal names are put into the reasons of config/scoring.json, and weak ones do not count.
-    Everything counts companies, not signals: ten headlines about one company are one."""
-    cfg = score.CFG["patterns"]
-    since, names = (today - dt.timedelta(days=cfg["days"])).isoformat(), {k: v["name"] for k, v in score.CFG["kinds"].items()}
-    firms, used = {}, collections.Counter()
-    now, before, weeks = (collections.defaultdict(set) for _ in range(3))
-    for r in db.execute("select s.account_id, s.signal, s.title, s.link, s.published, s.source_id, a.name, a.country, a.sector, a.people from signals s join accounts a on a.id = s.account_id where s.published >= ? and s.published <= ? order by s.id", (since, today.isoformat())):
-        day = score.day(r["published"])
-        if not day:
-            continue
-        f = firms.setdefault(r["account_id"], {"account_id": r["account_id"], "company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "why": {}, "first": {}})
-        p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened"}, today)
-        if p["base"] < score.CFG["min_reason_points"]:
-            used["weak"] += 1
-            continue
-        used["signals"] += 1
-        k, age = p["kind"], (today - day).days
-        if age < 2 * cfg["compare_days"]:
-            (now if age < cfg["compare_days"] else before)[k].add(r["account_id"])
-        if age < 7 * cfg["weeks"]:
-            weeks[k, cfg["weeks"] - 1 - age // 7].add(r["account_id"])
-        f["first"][k] = min(f["first"].get(k, "9999"), day.isoformat())
-        old = f["why"].get(k)
-        if not old or p["points"] > old["points"]:
-            f["why"][k] = {"points": p["points"], "base": p["base"], "signal": r["signal"], "title": r["title"], "link": r["link"] or "", "date": r["published"]}
-    ours = []
-    for f in firms.values():
-        if f["why"]:
-            f["fits"] = enrich.target(f, max(w["base"] for w in f["why"].values()))[0]
-            if f["fits"] in ("yes", "check"):
-                ours.append(f)
-    both = collections.Counter(p for f in ours for p in itertools.combinations(sorted(f["why"]), 2))
-    several = sorted((f for f in ours if len(f["why"]) >= cfg["several"]), key=lambda f: (-len(f["why"]), f["fits"] != "yes", -sum(w["points"] for w in f["why"].values()), f["company"]))
-
-    def share(field):
-        groups = collections.defaultdict(list)
-        for f in firms.values():
-            groups[f[field] or "Not known"].append(f)
-        return [{"name": g, "n": len(fs), "share": {k: round(100 * sum(k in f["why"] for f in fs) / len(fs)) for k in names}} for g, fs in sorted(groups.items(), key=lambda x: -len(x[1])) if len(fs) >= cfg["sector_companies"] and g not in ("Other", "Not known")][:12]
-
-    order = []
-    for (a, b), _ in both.items():                                      # which reason tends to come first at the same company
-        gaps = [(dt.date.fromisoformat(f["first"][b]) - dt.date.fromisoformat(f["first"][a])).days for f in ours if a in f["first"] and b in f["first"] and f["first"][a] != f["first"][b]]
+def order(db, today: dt.date) -> dict:
+    """Which reason tends to come first at the same company. The many signal names are put into the reasons of config/scoring.json, weak ones do not count, and each company counts once.
+    What companies want stands in engine/demand.py."""
+    cfg, names = score.CFG["patterns"], {k: v["name"] for k, v in score.CFG["kinds"].items()}
+    since, firms = (today - dt.timedelta(days=cfg["days"])).isoformat(), {}
+    for r in db.execute("select s.account_id, s.signal, s.published, a.country, a.sector, a.people from signals s join accounts a on a.id = s.account_id where s.published >= ? and s.published <= ? order by s.id", (since, today.isoformat())):
+        day, p = score.day(r["published"]), score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened"}, today)
+        if day and p["base"] >= score.CFG["min_reason_points"]:
+            f = firms.setdefault(r["account_id"], {"country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "base": 0, "first": {}})
+            f["base"] = max(f["base"], p["base"])
+            f["first"][p["kind"]] = min(f["first"].get(p["kind"], day), day)
+    ours, out = [f["first"] for f in firms.values() if enrich.target(f, f["base"])[0] in ("yes", "check")], []
+    for a, b in {p for f in ours for p in itertools.combinations(sorted(f), 2)}:
+        gaps = [(f[b] - f[a]).days for f in ours if a in f and b in f and f[a] != f[b]]
         if len(gaps) >= cfg["order_companies"]:
             ahead = sum(g > 0 for g in gaps)
             if ahead * 2 < len(gaps):
                 a, b, ahead, gaps = b, a, len(gaps) - ahead, [-g for g in gaps]
-            order.append({"first": a, "then": b, "share": round(100 * ahead / len(gaps)), "n": len(gaps), "days": round(statistics.median(g for g in gaps if g > 0))})
-    return {
-        "days": cfg["days"], "several": cfg["several"], "compare": cfg["compare_days"], "names": names, "used": {"signals": used["signals"], "weak": used["weak"]}, "firms": len(ours),
-        "moves": sorted(({"kind": k, "now": len(now[k]), "before": len(before[k]), "weeks": [len(weeks[k, w]) for w in range(cfg["weeks"])]} for k in names if now[k] or before[k]), key=lambda m: -m["now"]),
-        "top": [{**{k: f[k] for k in ("account_id", "company", "country", "sector", "people", "fits")}, "why": [{"kind": k, **{x: w[x] for x in ("signal", "title", "link", "date")}} for k, w in sorted(f["why"].items(), key=lambda x: -x[1]["points"])]} for f in several],
-        "pairs": [{"a": a, "b": b, "n": n} for (a, b), n in both.most_common(8)],
-        "order": sorted(order, key=lambda o: (-o["share"], -o["n"]))[:6], "order_companies": cfg["order_companies"],
-        "sectors": share("sector"), "countries": share("country"),
-    }
+            out.append({"first": a, "then": b, "share": round(100 * ahead / len(gaps)), "n": len(gaps), "days": round(statistics.median(g for g in gaps if g > 0))})
+    return {"names": names, "order": sorted(out, key=lambda o: (-o["share"], -o["n"], o["first"], o["then"]))[:6], "order_companies": cfg["order_companies"]}
 
 
 def plan(sources: list[dict], now: dt.datetime, hours=24) -> list[dict]:
@@ -288,7 +251,10 @@ def keep(db, d: dict) -> None:
 def kept(db) -> dict | None:
     r = db.execute("select data from counted where name = 'site' and program = ?", (program(),)).fetchone()
     d = json.loads(gzip.decompress(base64.b64decode(r[0]))) if r else None
-    return {**d, "ways": {k: tuple(v) for k, v in d["ways"].items()}} if d else None
+    if not d:
+        return None
+    demand.remember(d["rows"])
+    return {**d, "ways": {k: tuple(v) for k, v in d["ways"].items()}}
 
 
 def counts(d: dict) -> dict:
@@ -499,8 +465,9 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         link = r["link"] or ""
         link = link if link.startswith("http") and " " not in link else first_link(link)
         by_source[r["source_id"]] += own
-        body = r["body"] or ""
-        rows.append({"account_id": r["account_id"], "website": r["website"] or "", "new": r["origin"] == "found by the Searcher", "long": len(body) >= 200, "body": body if own else "", "group": group_of(p["kind"], r["signal"]), "company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": tender_name(r["title"]), "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
+        body, title, new = r["body"] or "", tender_name(r["title"]), demand.fresh(r["published"] or "", date)
+        tags = demand.tag(r["name"], r["signal"], title, body if own else "") if new else {k: [] for k in demand.FIELDS}
+        rows.append({**tags, "tagged": new, "account_id": r["account_id"], "website": r["website"] or "", "new": r["origin"] == "found by the Searcher", "long": len(body) >= 200, "body": body if own else "", "group": group_of(p["kind"], r["signal"]), "company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": title, "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
                      "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet", "by": "search" if r["source_id"] == FOUND_BY else "sources" if own else "sheet",
                      "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
     rows.sort(key=lambda r: (-r["points"], r["future"], r["date"] == "", [-ord(x) for x in r["date"]], r["id"]))
@@ -541,7 +508,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
         "left_out": [dict(r) for r in db.execute("select link, title, source, country, published from left_out order by day desc, link limit 40")],
-        "patterns": patterns(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": known["people"], "mails": known["verified"], "leads": known, "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
+        "patterns": order(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": known["people"], "mails": known["verified"], "leads": known, "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
     }
 
 
@@ -695,17 +662,18 @@ def this_week(d: dict) -> int:
     return sum(m["state"] in ("in lemlist", "sending") and m["sent_at"][:10] >= since for m in d["messages"])
 
 
-SIGNAL_FILTERS = {"stage": "stage", "fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust", "by": "by"}
+SIGNAL_FILTERS = {"stage": "stage", "fits": "fits", "reason": "kind", "signal": "signal", "country": "country", "trust": "trust", "by": "by", **{k: k for k in demand.FIELDS}}
 SOURCE_FILTERS = {"group": "group", "state": "state"}
 
 
 def _filter(rows: list[dict], q: dict, filters: dict, text: tuple) -> tuple[list[dict], dict]:
-    """-> (what is left, for every filter its choices with a count). The counts follow the other filters, so no choice leads to an empty list."""
+    """-> (what is left, for every filter its choices with a count). The counts follow the other filters, so no choice leads to an empty list. A signal can have several needs or technologies: then each of them counts."""
     find = q.get("q", "").lower().split()
     rows = [r for r in rows if all(any(w in str(r[t]).lower() for t in text) for w in find)] if find else rows
     on = {name: q[name] for name in filters if q.get(name)}
-    fits = lambda r, but=None: all((r[filters[n]] or "Not known") == v for n, v in on.items() if n != but)
-    return [r for r in rows if fits(r)], {n: collections.Counter(r[f] or "Not known" for r in rows if fits(r, n)).most_common() for n, f in filters.items()}
+    each = lambda x: x if isinstance(x, list) else [x or "Not known"]
+    fits = lambda r, but=None: all(v in each(r[filters[n]]) for n, v in on.items() if n != but)
+    return [r for r in rows if fits(r)], {n: collections.Counter(x for r in rows if fits(r, n) for x in each(r[f])).most_common() for n, f in filters.items()}
 
 
 def _cut(rows: list, q: dict, name: str) -> dict:
@@ -785,7 +753,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         return {**out, "about": KINDS, **has("imports", "total", "stages", "agents", "finds", "states", "blocks_at", "looked", "sources", "source_why", "groups", "rhythm", "plan", "batch", "runs", "items"), "choices": choices, "ready": sum(x["state"] == "Ready" for x in d["lines"]), "list": _cut(rows, q, "sources")}
     if name == "signals":
         # a link that asks for one kind of signal or for the newest gets all of them, everybody else starts with the reasons to write
-        tab = q.get("group") if q.get("group") in (*GROUPS, "best", "all") else "all" if any(q.get(k) for k in ("q", "signal", "reason", "trust", "fits", "stage", "sort")) else "best"
+        tab = q.get("group") if q.get("group") in (*GROUPS, "best", "all") else "all" if any(q.get(k) for k in ("q", "signal", "reason", "trust", "fits", "stage", "sort", *demand.FIELDS)) else "best"
         tabs, of = collections.Counter(r["group"] for r in d["rows"]), stages(d)
         out.update(standing(d, of), tab=tab, tabs=[{"id": "best", "name": "All reasons", "say": "Every reason to write, the strongest first. Tenders are apart.", "n": len(d["rows"]) - tabs["tender"]}, *({"id": k, "name": GROUPS[k][0], "say": GROUPS[k][1], "n": tabs[k]} for k in GROUPS)])
         for r in d["rows"]:
@@ -793,12 +761,9 @@ def view(name: str, d: dict, q: dict) -> dict:
         rows, choices = _filter([r for r in d["rows"] if tab in ("all", r["group"]) or (tab == "best" and r["group"] != "tender")], q, SIGNAL_FILTERS, ("company", "title", "words", "signal"))
         if q.get("sort") == "new":
             rows = sorted(rows, key=lambda r: (not r["future"], r["date"]), reverse=True)
-        return {**out, **has("total"), "names": d["patterns"]["names"], "choices": choices, "list": _cut(rows, q, "signals")}
+        return {**out, **has("total"), "names": d["patterns"]["names"], "needs": {k: v["name"] for k, v in demand.NEEDS.items()}, "topics": {k: v["name"] for k, v in demand.TOPICS.items()}, "choices": choices, "list": _cut(rows, q, "signals")}
     if name == "patterns":
-        p, pair = d["patterns"], [k for k in q.get("pair", "").split("+") if k in d["patterns"]["names"]]
-        of = stages(d)
-        top = [{**f, "stage": of.get(f["account_id"], "no")} for f in p["top"] if all(any(w["kind"] == k for w in f["why"]) for k in pair)]
-        return {**out, **{k: v for k, v in p.items() if k != "top"}, "pair": pair, "stages": FLOW["stages"], "all": len(p["top"]), "list": _cut(top, q, "companies")}
+        return {**out, **d["patterns"], "order_days": score.CFG["patterns"]["days"], "stages": FLOW["stages"], "demand": demand.summary(d["rows"], d["today"], stages(d), q)}
     if name == "checks":
         doubt = sorted((r for r in d["rows"] if r["trust"] == "read"), key=lambda r: (r["fits"] != "yes", r["sure"] != "check"))
         return {**out, **has("trust", "states", "future", "total", "checker"), "doubt": doubt[:50], "doubts": len(doubt), "left_out": d["left_out"]}
@@ -806,14 +771,12 @@ def view(name: str, d: dict, q: dict) -> dict:
     looks = collections.defaultdict(list)
     for s, (k, _) in score.CFG["signals"].items():
         looks[k].append(s)
-    return {**out, **has("batch", "checker", "total", "sources", "looked"), "steps": FLOW["steps"], "story": FLOW["story"], "per_run": searcher.CFG["per_run"], "kinds": [{"name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
+    return {**out, **has("batch", "checker", "total", "sources", "looked"), "steps": FLOW["steps"], "more": [FLOW["book"], FLOW["room"]], "story": FLOW["story"], "per_run": searcher.CFG["per_run"], "kinds": [{"id": k, "name": v["name"], "ask": v["ask"], "signals": looks[k]} for k, v in score.CFG["kinds"].items()]}
 
 
 def page(path: str, d: dict, query: str = "") -> str:
     name, title = PAGES[path]
     q = {k: v[0][:200].strip() for k, v in up.parse_qs(query).items()}
-    if "pair" in q:
-        q["pair"] = q["pair"].replace(" ", "+")                                    # a plus in an address means a space
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
     html = (HERE / "base.html").read_text()
     for mark, text in {"<!--TITLE-->": title, "<!--BAR-->": bar(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--LIVE-->": LIVE, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():

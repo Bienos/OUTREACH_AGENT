@@ -67,55 +67,53 @@ main>section.story.story{padding:0;background:linear-gradient(90deg,#f7f8ff 10%,
 @media(max-width:1239px){main>section.story.story{background:linear-gradient(180deg,#f7f8ff,#f7efff 60%,#fff0f5)}.six{display:block;padding:30px 20px 10px;max-width:820px}.six>li{grid-template:auto auto 1fr/330px minmax(0,1fr);gap:0 36px;padding:0 0 38px 70px}.name{grid-column:1/-1;padding-bottom:14px}.name h2{margin-top:0;padding-top:2px;font-size:22px}.stop{position:absolute;left:-70px;top:0}.art{grid-area:2/1/4/2}.six .does{grid-area:2/2;padding-top:4px}.six .yours{grid-area:3/2;align-self:start}
 .rail0,.rail1{left:21px;top:54px;width:2px;right:auto;height:calc(100% - 64px)}.rail1::after{right:-3px;top:auto;bottom:-1px;transform:rotate(135deg)}@keyframes go{from{height:0}}.seal{position:static;margin-top:16px}.fine{max-width:820px;padding:0 20px 26px}}
 @media(max-width:760px){.six>li{grid-template:none/minmax(0,1fr);padding-left:58px}.stop{left:-58px}.six>li>*{grid-area:auto!important}.six .does{padding-top:16px}.art{max-width:340px}}
-.crew{gap:30px}.crew dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 20px;margin:8px 0 0}.crew dt{font-weight:700;color:var(--navy)}.crew dd{margin:0;max-width:80ch}.crew li>b{font:900 20px/40px var(--display)}
-@media(max-width:700px){.crew dl{grid-template-columns:minmax(0,1fr);gap:0}.crew dd{margin-bottom:10px}}
+/* below the story: one part at a time, chosen by the line on top */
+.parts{position:sticky;top:76px;z-index:6;background:var(--white);border-bottom:2px solid var(--navy);padding:0}.parts .in{display:flex;flex-wrap:wrap}.parts button{all:unset;box-sizing:border-box;cursor:pointer;padding:18px 22px;font:900 17px/1.2 var(--display);color:var(--navy)}.parts button:hover{background:var(--pink-tint)}.parts button:focus-visible{outline:2px solid var(--navy);outline-offset:-4px}.parts [aria-selected=true]{background:var(--navy);color:var(--white)}
+main>section.part{background:var(--blue-tint);padding-block:34px 44px;scroll-margin-top:150px}.part>.in>p{max-width:82ch}
+.go6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px;align-items:start}.go6>div{background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p4)}.go6 h3{display:flex;align-items:center;gap:12px;padding:16px 20px}.go6 h3 i,.team h3 i{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--navy);color:var(--white);font:900 15px/1 var(--display)}
+.go6 ul{margin:0;padding:0;list-style:none}.go6 li a{display:block;padding:13px 20px 14px;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:15px;line-height:1.4}.go6 li a:hover{background:var(--blue-tint)}.go6 li b{display:block;color:var(--navy);font-size:16px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.team{margin-top:26px}.team h3{display:flex;align-items:center;gap:12px;font-size:22px}.team ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 0;padding:0;list-style:none}.team li{padding:16px 20px 18px;background:var(--white);box-shadow:0 0 0 1px var(--edge);font-size:15px;line-height:1.45}.team b{color:var(--navy);font-size:17px}.team em{float:right;margin-left:8px;padding:3px 9px;background:#f3e8ff;color:#5b2a9d;font:700 13px/1.4 var(--body)}.team strong{display:block;margin:2px 0 6px;color:var(--p4);font-size:15px}
+.ask6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0 0;padding:0;list-style:none}.ask6 li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 16px;padding:18px 20px;background:var(--white);box-shadow:0 0 0 1px var(--edge)}.ask6 .ico{width:44px;height:44px}.ask6 h3 a{text-decoration-color:var(--line)}.ask6 p{margin-top:4px;font-size:15px;line-height:1.45}.ask6 .q6{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--navy);font-weight:700}
+.mean{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0 0}.mean>div{padding:16px 20px 18px;background:var(--white);box-shadow:0 0 0 1px var(--edge)}.mean dt{margin-bottom:6px}.mean dt b{font-size:17px;color:var(--navy)}.mean dd{margin:0;font-size:15px;line-height:1.5}.mean.never>div{border-left:5px solid var(--orange)}
+@media(max-width:1330px){.parts{top:126px}}
+@media(max-width:1000px){.go6{grid-template-columns:minmax(0,1fr)}.team ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.parts{top:58px}.parts .in{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-inline:0}.parts button{flex:none;padding:14px 16px;font-size:15px}.team ul,.ask6,.mean{grid-template-columns:minmax(0,1fr)}main>section.part{padding-block:24px 32px;scroll-margin-top:116px}}
 </style>
 <section class="story" id="story" aria-label="How one piece of news becomes a meeting, in six stages">
   <ol class="six" id="six"></ol>
   <div class="fine"><p>Purple is the reason to write: the same words from the news to the email. The bank and the people are invented. <button type="button" id="again">Play again</button></p></div>
 </section>
-<section><div class="in">
-  <h2>Where to look something up</h2>
-  <dl class="terms">
-    <dt><a href="/">Start</a></dt><dd>Begin here every morning. What waits for you, the nearest to a meeting first.</dd>
-    <dt><a href="/patterns">Patterns</a></dt><dd>In step 1, Find. What happens across the market: what grows, what comes together, what comes first, and in which sector.</dd>
-    <dt><a href="/companies">Companies</a></dt><dd>Always in the menu. Everything we know about one company: its signals, its buying committee and our contact so far.</dd>
-    <dt><a href="/people">Leads</a></dt><dd>Always in the menu. Every person we know, with the company, the email and where they stand.</dd>
-    <dt><a href="/outreach">Outreach</a></dt><dd>In step 1, Find. Whom the engine picked and why. Here you say Skip or Later.</dd>
-    <dt><a href="/messages">Messages</a></dt><dd>In step 2, Send. All texts, also the ones that a check held back.</dd>
-    <dt><a href="/searches">Searches</a></dt><dd>In the engine room. Is it working, where does it look, and which sources give signals?</dd>
-    <dt><a href="/checks">Checks</a></dt><dd>In the engine room. What is proven, and what should you read twice?</dd>
-  </dl>
+<nav class="parts" aria-label="Parts of this page"><div class="in" role="tablist" id="parts"></div></nav>
+<section class="part" id="where" data-name="Where is what"><div class="in">
+  <h2>Where is what</h2>
+  <p>The menu follows the work: find, send, talk. Start shows every morning what waits for you.</p>
+  <div class="go6" id="pages"></div>
 </div></section>
-<section><div class="in">
-  <h2>Who does what inside</h2>
-  <p>The engine is a team of small programs. Most of them work every hour, one after the other. The numbers are the three steps at the top of the page.</p>
-  <ol class="do crew" id="work"></ol>
+<section class="part" id="team" data-name="Who does what"><div class="in">
+  <h2>Who does what</h2>
+  <p>The engine is a team of small programs. Most of them work every hour, one after the other. Those marked with AI cost a little money, the others follow fixed rules.</p>
+  <div id="work"></div>
 </div></section>
-<section><div class="in">
+<section class="part" id="reasons" data-name="What it looks for"><div class="in">
   <h2>What it looks for, and what to ask</h2>
   <p>Ten reasons to talk. The Searcher knows the words for them in English, German, Swedish, Danish, Norwegian, Finnish and Polish.</p>
-  <table class="cards"><thead><tr><th style="width:22%">Reason</th><th>Signals, for example</th><th style="width:32%">Question to ask</th></tr></thead><tbody id="kinds"></tbody></table>
+  <ul class="ask6" id="kinds"></ul>
 </div></section>
-<section><div class="in">
+<section class="part" id="words" data-name="What the words mean"><div class="in">
   <h2>What the words mean</h2>
-  <dl class="terms">
-    <dt>Fits</dt><dd>Country, sector and size match our target. “Check first” means the size is right but it is not a main sector.</dd>
-    <dt>Not known yet</dt><dd>We miss the country, the sector or the number of people. The engine never guesses them.</dd>
-    <dt>Company confirmed</dt><dd>The company’s own page, the tender or the advert names it, or we opened the link and the name is there. It does not prove the signal.</dd>
-    <dt>Read first</dt><dd>The name was found in a headline, the AI Reader named it, or it is not on the page. It can be the wrong company.</dd>
-    <dt>Not opened yet</dt><dd>The Checker has not opened the link so far. Its turn comes in one of the next batches.</dd>
-    <dt>Points</dt><dd>Up to 50. The kind of signal, its age and its proof. They do not count the company or the person.</dd>
-  </dl>
+  <p>The same marks stand on every page.</p>
+  <dl class="mean" id="mean"></dl>
 </div></section>
-<section><div class="in">
-  <h2>What it does not do</h2>
-  <dl class="terms">
-    <dt>It sends nothing by itself</dt><dd>It adds people to the lemlist campaign of their signal and launches them there only after you pressed Send. Before each launch it looks once more: the campaign runs, nobody at the company answered, and the text in lemlist is the one you sent. You start every campaign yourself. Keep auto-launch off in lemlist. One thing leaves from this website: a reply to somebody who wrote to us, when you press Send now under the finished email.</dd>
-    <dt>It finds no email addresses by itself</dt><dd>On <a href="/leads">Lead database</a> you download everyone who is Ready but has no checked address, your email tool fills in the file, and you drop it there again. To find people, it picks from the contacts in the lead database first. When nobody there fits, it searches lemlist for the right people, free, and they wait for you on Outreach. To search the web with AI too, open the company, People and buying committee, and press the button there.</dd>
-    <dt>Approve does not write to anyone</dt><dd>The engine approves the best people and the clean texts by itself, and you can do it too. Nobody gets a message from that. Your Skip, Later or change always wins.</dd>
-    <dt>It does not open LinkedIn</dt><dd>LinkedIn steps are yours. You do them by hand, or give the people to Linked Helper with a file. LinkedIn’s rules forbid tools that click for you, and it can limit an account that uses one.</dd>
-    <dt>It does not force its way in</dt><dd>When a site says no, it stops there. Some sites are therefore missing.</dd>
+<section class="part" id="never" data-name="What it never does"><div class="in">
+  <h2>What it never does</h2>
+  <p>These limits hold on every page and for every button.</p>
+  <dl class="mean never">
+    <div><dt><b>It sends nothing by itself</b></dt><dd>People go into lemlist and are launched there only after you pressed Send. Before each launch it looks once more: the campaign runs, nobody at the company answered, and the text in lemlist is the one you sent. You start every campaign yourself, and auto-launch stays off in lemlist. A reply to somebody who wrote to us leaves only when you press Send now under the finished email.</dd></div>
+    <div><dt><b>It writes to nobody because of an Approve</b></dt><dd>The engine approves the best people and the clean texts by itself, and you can do it too. Nobody gets a message from that. Your Skip, Later or change always wins.</dd></div>
+    <div><dt><b>It finds no email addresses by itself</b></dt><dd>On <a href="/leads">Lead database</a> you download everyone who is Ready but has no checked address, your email tool fills in the file, and you drop it there again.</dd></div>
+    <div><dt><b>It guesses no people</b></dt><dd>It picks from the lead database first. When nobody there fits, it searches lemlist for the right people, free. To search the web with AI too, open the company, People and buying committee, and press the button there.</dd></div>
+    <div><dt><b>It does not open LinkedIn</b></dt><dd>LinkedIn steps are yours. You do them by hand, or give the people to Linked Helper with a file. LinkedIn’s rules forbid tools that click for you, and it can limit an account that uses one.</dd></div>
+    <div><dt><b>It does not force its way in</b></dt><dd>When a site says no, it stops there. Some sites are therefore missing.</dd></div>
   </dl>
 </div></section>
 <script>
@@ -154,7 +152,20 @@ const CREW = {
     ['Writer', 'It writes with AI: five emails and two LinkedIn messages for each approved person. Rules check every text, then a second look compares each sentence with the source. What is not proven is held back, and you can read it on Messages.']],
   send: [['lemlist', 'After you pressed Send it adds these people to the campaign of their signal, launches them there, and reads every few hours what happened to them. It never starts, stops or changes a campaign.']],
   talk: [['Replier', 'It drafts a reply when you ask for one. It goes out only when you press Send now under the finished email.']]};
-$('work').append(...D.steps.map(s => el('li', {}, el('b', {}, s.name), el('dl', {}, ...CREW[s.id].flatMap(([who, what]) => [el('dt', {}, who), el('dd', {}, what)])))));
-$('kinds').append(...D.kinds.map(k => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, k.signals.slice(0, 5).join(', ')), el('td', {'data-l': 'Ask'}, k.ask))));
+const JOB = {"Searcher": "Reads the news", "Scout": "Searches the web with AI", "Matcher": "Knows the companies", "AI Reader": "Reads what is unclear", "Checker": "Opens the links", "Points": "Puts them in order", "Guard": "Knows who to leave alone", "Closer": "Picks company and person", "Approver": "Says yes to the best", "Writer": "Writes the texts", "lemlist": "Adds and launches people", "Replier": "Drafts your answer"}, AI = ['Scout', 'AI Reader', 'Writer', 'Replier'];
+$('work').append(...D.steps.map((s, i) => el('div', {class: 'team'}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('ul', {}, ...CREW[s.id].map(([who, what]) => el('li', {}, AI.includes(who) ? el('em', {}, 'with AI') : '', el('b', {}, who), el('strong', {}, JOB[who] || ''), what))))));
+$('kinds').append(...D.kinds.map(k => el('li', {}, icon(D.box_of[k.id]), el('div', {}, el('h3', {}, el('a', {href: '/signals?reason=' + k.id}, k.name)), el('p', {}, k.signals.slice(0, 5).join(', ')), el('p', {class: 'q6'}, k.ask)))));
+// every page with what it is for, in the order of the menu
+const PAGE = {'/signals': 'Every fact that says a company may buy, and where that company stands.', '/patterns': 'What companies want now: needs, jobs and technologies that come up again and again.', '/outreach': 'Whom the engine picked and why. Here you say Skip or Later.', '/sequences': 'Everyone with finished texts, by reason. Here you press Send.', '/ideas': 'Say what you want to offer, and the texts are written for it.', '/messages': 'All texts, also the ones that a check held back. The LinkedIn steps too.', '/campaigns': 'What happened to everybody in lemlist.', '/conversations': 'Who wrote back, with a draft for your answer.', '/results': 'What brings answers and meetings, and if the mailboxes are healthy.',
+  '/companies': 'Everything about one company: its signals, its buying committee and our contact so far.', '/people': 'Every person we know, with the company, the email and where they stand.', '/leads': 'Bring in a file with people, or take one out for your email tool.', '/how-to': 'This page.', '/searches': 'Is it working, where does it look, and which sources give signals.', '/checks': 'What is proven, and what you should read twice.', '/ai': 'What the AI costs, day by day.'};
+const group = (g, n) => el('div', {}, el('h3', {}, n ? el('i', {}, String(n)) : '', g.name), el('ul', {}, ...g.pages.map(([p, name]) => el('li', {}, el('a', {href: p}, el('b', {}, name), PAGE[p] || '')))));
+$('pages').append(...D.steps.map((s, i) => group(s, i + 1)), ...D.more.map(g => group(g, 0)));
+$('mean').append(...[[chip('good', 'Fits'), 'Country, sector and size match our target.'], [chip('look', 'Check first'), 'The size is right, but it is not a main sector.'], [chip('off', 'Not known yet'), 'The country, the sector or the number of people is missing. The engine never guesses them.'],
+  [chip('good', 'Company confirmed'), 'The company’s own page, the tender or the advert names it, or we opened the link and the name is there. It does not prove the signal.'], [chip('look', 'Read first'), 'The name was found in a headline, the AI Reader named it, or it is not on the page. It can be the wrong company.'], [chip('off', 'Not opened yet'), 'The Checker has not opened the link so far. Its turn comes in one of the next batches.'],
+  [el('b', {}, 'Points of a signal'), 'Up to 50: the kind of signal, its age and its proof. They stand on Signals.'], [el('b', {}, 'Points of a company'), 'Up to 100: the best reason, how well the company fits, and the person. They stand on Outreach.']].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))));
+// one part at a time. The address remembers it, so a link can open one
+const PARTS = [...document.querySelectorAll('.part')], open = (id, move) => { const one = PARTS.find(p => p.id === id) || PARTS[0]; for (const p of PARTS) { p.hidden = p !== one; $('t-' + p.id).setAttribute('aria-selected', String(p === one)); $('t-' + p.id).tabIndex = p === one ? 0 : -1; } if (move) { history.replaceState(null, '', '#' + one.id); one.scrollIntoView({block: 'start'}); } };
+$('parts').append(...PARTS.map((p, i) => { const b = el('button', {type: 'button', role: 'tab', id: 't-' + p.id, 'aria-controls': p.id}, p.dataset.name); p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', 't-' + p.id); b.addEventListener('click', () => open(p.id, true)); b.addEventListener('keydown', e => { const n = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (n) { const next = PARTS[(i + n + PARTS.length) % PARTS.length]; open(next.id, true); $('t-' + next.id).focus({preventScroll: true}); } }); return b; }));
+open(location.hash.slice(1)); addEventListener('hashchange', () => open(location.hash.slice(1)));
 }
 </script>
