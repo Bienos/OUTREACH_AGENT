@@ -2,6 +2,7 @@ import datetime as dt
 import json
 import re
 import unittest
+from unittest import mock
 
 from agents import reader_ai
 from engine import dashboard
@@ -105,9 +106,15 @@ class Page(unittest.TestCase):
         d = dashboard.collect(self.d, DAY, {})
         d["lines"] = [{"account_id": a, "state": s, "person": {"contact_id": "C" + a}} for a, s in (("1", "Ready"), ("2", "Ready"), ("3", "Wait"))]
         d["decided"] = {"1": {"account_id": "1", "person": "C1", "decision": "approve", "note": ""}}
-        d["messages"], d["replies"], d["talks"] = [{"state": "draft"}, {"state": "approved", "route": "email", "waits": True}, *({"state": "approved", "route": "linkedin", "open_step": True, "linkedin": x} for x in ("", "written", "helper", "invited"))], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False, "quiet": True}]
+        d["messages"], d["replies"], d["talks"] = [{"state": "needs pat", "problems": ["x"]}, {"state": "draft", "problems": []}, {"state": "approved", "route": "email", "waits": True}, *({"state": "approved", "route": "linkedin", "open_step": True, "linkedin": x} for x in ("", "written", "helper", "invited"))], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False, "quiet": True}]
         n = dashboard.view("overview", d, {})["count"]
         self.assertEqual((n["choose"], n["write"], n["talk"], n["due"], n["quiet"], n["send"], n["hand"]), (1, 1, 1, 1, 1, 1, 2))          # with Linked Helper, or invited and no yes yet: nothing to do
+
+    def test_only_texts_that_need_a_person_are_held_back(self):
+        """'114 sets of texts need a look', but 77 had passed every check and only waited for the end of the run."""
+        for want, m in ((False, {"state": "draft"}), (True, {"state": "draft", "changed": True}), (True, {"state": "draft", "note": "Took it back"}), (True, {"state": "needs pat", "problems": ["x"]}), (True, {"state": "sending"}), (False, {"state": "approved"})):
+            self.assertEqual(dashboard.held(m), want, m)
+        with mock.patch.dict(dashboard.APPROVE, {"texts": False}): self.assertTrue(dashboard.held({"state": "draft"}))       # without the engine every text waits for a person
 
     def test_every_company_stands_at_one_stage_and_the_furthest_one_counts(self):
         self.sheet("A1"); self.sheet("A2"); d = dashboard.collect(self.d, DAY, {})
