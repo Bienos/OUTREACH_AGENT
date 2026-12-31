@@ -77,18 +77,39 @@ USED = collections.Counter()
 TOO_LONG = "They waited too long."                      # written again only when Pat asks, or it would cost money every week
 
 
+FAILED = "The writer got no finished set"               # stands first in the reason, so that such a set is not written again by itself
+
+
+class Cut(ValueError):
+    """The answer was longer than it may be."""
+
+
 class Refused(Exception):
     """The key is wrong or the model said no to the request itself: the next one would fail in the same way."""
 
 
 def ask(system: str, content: str, form: dict, key: str) -> dict:
-    r = requests.post("https://api.anthropic.com/v1/messages", timeout=300, headers={"x-api-key": key, "anthropic-version": "2026-10-21"},
-                      json={"model": MODEL, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": content}], "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": form}}})
+    """One answer. When it is cut off because the model thought too long, it is asked once more to think less."""
+    how = CFG["answer"]
+    for effort in how["effort"]:
+        try:
+            return _ask(system, content, form, key, effort)
+        except Cut:
+            USED["cut off"] += 1
+            if effort == how["effort"][-1]:
+                raise
+
+
+def _ask(system: str, content: str, form: dict, key: str, effort: str) -> dict:
+    r = requests.post("https://api.anthropic.com/v1/messages", timeout=CFG["answer"]["seconds"], headers={"x-api-key": key, "anthropic-version": "2026-10-21"},
+                      json={"model": MODEL, "max_tokens": CFG["answer"]["most_tokens"], "system": system, "messages": [{"role": "user", "content": content}], "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": form}}})
     if r.status_code in (400, 401, 403, 404):
         raise Refused(f"answered {r.status_code}")
     r.raise_for_status()
     a = r.json()
     USED.update({k: a.get("usage", {}).get(k, 0) for k in ("input_tokens", "output_tokens")})
+    if a.get("stop_reason") == "max_tokens":
+        raise Cut("cut off, too long")
     if a.get("stop_reason") != "end_turn":                                             # cut off, refused, or not the form
         raise ValueError(f"stopped: {a.get('stop_reason')}")
     return json.loads(next(b["text"] for b in a["content"] if b["type"] == "text"))
@@ -130,7 +151,7 @@ def earlier(db, c: dict) -> tuple[list, list]:
 
 
 def waiting(db, today: dt.date) -> list[tuple[dict, dict | None]]:
-    """-> [(case, the message that is there already)] for approved people without a fresh set of texts, those in a campaign of Pat's own first, then the best score"""
+    """-> [(case, the message that is there already)] for approved people without a fresh set of texts, those that did not fail yet first, then those in a campaign of Pat's own, then the best score"""
     out = []
     for r in db.execute("select d.account_id, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person left join idea_people i on i.account_id = d.account_id and i.person = d.person where d.decision = 'approve' and o.state = 'Ready' order by case when i.idea_id is null then 1 else 0 end, o.score desc, d.account_id").fetchall():
         w = company._open(db, r["account_id"], today)                                  # worked out now, not the saved line
@@ -139,16 +160,39 @@ def waiting(db, today: dt.date) -> list[tuple[dict, dict | None]]:
             continue
         m = db.execute("select * from messages where account_id = ? and person = ? and signal_id = ?", (c["account_id"], c["person_id"], c["signal_id"])).fetchone()
         if not m or m["state"] == "again" or (m["state"] == "old" and not m["sent_at"] and m["note"] != TOO_LONG):
-            if not m or m["tries"] < 3:
+            if not m or m["tries"] < CFG["answer"]["visits"]:
                 out.append((c, m and dict(m)))
-    return out
+    return sorted(out, key=lambda x: x[1]["tries"] if x[1] else 0)                     # one person who fails again and again may not hold up the others
+
+
+def why(e: Exception) -> str:
+    """Why there is no set, in a few words for the log and for Pat. Never the texts themselves."""
+    if isinstance(e, requests.Timeout):
+        return "no answer in time"
+    if isinstance(e, requests.RequestException):
+        code = getattr(e.response, "status_code", "")
+        return f"the service answered {code}" if code else "the service can't be reached"
+    return str(e)[:60] if isinstance(e, Cut) or str(e).startswith("stopped: ") else "not in the form we asked for"
+
+
+def failed(db, c: dict, m: dict | None, e: Exception) -> None:
+    """Remembers a try without a set. A service that is down says nothing about this person, so that does not count."""
+    if isinstance(e, requests.RequestException) and not isinstance(e, requests.ReadTimeout):
+        return
+    js, empty, (route, done) = lambda x: json.dumps(x, ensure_ascii=False), {f: "" for f in message.FIELDS}, message.columns(c["way"])
+    with db:
+        if not m:
+            db.execute("insert or ignore into messages(account_id, person, signal_id, kind, country, route, given, fields, first, state, team, linkedin) values (?,?,?,?,?,?,?,?,?,'again',?,?)", (c["account_id"], c["person_id"], c["signal_id"], c["kind"], c["person"]["country"], route, js(c), js(empty), js(empty), c["team"], done))
+        key = (c["account_id"], c["person_id"], c["signal_id"])
+        db.execute("update messages set tries = tries + 1 where account_id = ? and person = ? and signal_id = ?", key)
+        db.execute("update messages set state = 'needs pat', approved_at = '', problems = ?, made_at = current_timestamp where account_id = ? and person = ? and signal_id = ? and tries >= ?", (js([f"{FAILED} in {CFG['answer']['visits']} runs: {why(e)}. Press Write again, or write it yourself."]), *key, CFG["answer"]["visits"]))
 
 
 def renew(db) -> int:
     """Texts from before a big change of the rules are written again, once. Only those that nobody changed, that wait for a person and that did not go out: what Pat wrote or clicked stays as it is."""
     n = 0
     for m in db.execute("select id, fields, given, state, note, problems from messages where state in ('draft', 'needs pat', 'approved') and fields = first and sent_at = ''").fetchall():
-        old = json.loads(m["given"]).get("rules", 1) < CFG["rules"] and (m["state"] != "approved" or m["note"] == lemlist.WAITS) and "lemlist said no" not in m["problems"]
+        old = json.loads(m["given"]).get("rules", 1) < CFG["rules"] and (m["state"] != "approved" or m["note"] == lemlist.WAITS) and "lemlist said no" not in m["problems"] and FAILED not in m["problems"]
         two = m["state"] != "needs pat" and any(message.two_asks(t) for f, t in json.loads(m["fields"]).items() if f in message.FIELDS)
         if old or two:
             n += 1
@@ -184,11 +228,10 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
             except Refused as e:
                 n["stopped"] = str(e)
                 break
-            except (requests.RequestException, ValueError, KeyError, StopIteration, TypeError):
+            except (requests.RequestException, ValueError, KeyError, StopIteration, TypeError) as e:
                 n["no answer"] += 1
-                if m:
-                    with db:
-                        db.execute("update messages set tries = tries + 1 where id = ?", (m["id"],))
+                n[f"why: {why(e)}"] += 1
+                failed(db, c, m, e)
                 continue
             state, js = "needs pat" if a["problems"] else "draft", lambda x: json.dumps(x, ensure_ascii=False)
             route, done = message.columns(c["way"])

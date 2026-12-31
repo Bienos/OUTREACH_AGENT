@@ -171,6 +171,29 @@ class Writing(Base):
         def busy(*a): raise requests.ConnectionError()
         self.assertEqual(writer.run(self.d, 5, DAY, busy, "key")["no answer"], 1); self.assertEqual(self.d.execute("select count(*) from messages").fetchone()[0], 0)
 
+    def test_a_long_answer_is_asked_once_more_with_less_thinking(self):
+        cut, good = ({"stop_reason": s, "content": [{"type": "text", "text": '{"a": 1}'}]} for s in ("max_tokens", "end_turn"))
+        with mock.patch.object(writer.requests, "post", side_effect=[mock.Mock(status_code=200, json=lambda: cut), mock.Mock(status_code=200, json=lambda: good)]) as post: self.assertEqual(writer.ask("s", "c", {}, "k"), {"a": 1})
+        self.assertEqual([x.kwargs["json"]["output_config"]["effort"] for x in post.call_args_list], ["high", "medium"]); self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], message.CFG["answer"]["most_tokens"])
+
+    def test_who_fails_goes_to_the_back_and_after_three_runs_to_pat(self):
+        def cut(*a): raise writer.Cut("cut off, too long")
+        for n in (1, 2): r = writer.run(self.d, 5, DAY, cut, "key"); self.assertEqual((r["why: cut off, too long"], self.m()["state"], self.m()["tries"]), (1, "again", n))
+        self.assertEqual(len(writer.waiting(self.d, DAY)), 1)
+        for page, q in (("messages", {"state": "Old"}), ("sequences", {}), ("overview", {})): dashboard.page("/" + page if page != "overview" else "/", dashboard.collect(self.d, DAY, {}), "&".join(f"{k}={v}" for k, v in q.items()))
+        writer.run(self.d, 5, DAY, cut, "key"); self.assertEqual(self.m()["state"], "needs pat"); self.assertIn("cut off", self.m()["problems"])
+        self.assertTrue(self.act("approve")); self.assertEqual(self.m()["approved_at"], "")                          # empty texts never go out
+        self.write(); self.assertEqual(self.asked, []); self.assertEqual(writer.renew(self.d), 0)                      # nobody pays for it again by itself
+        self.assertEqual(self.act("again"), ""); self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["tries"], self.m()["problems"]), ("draft", 0, "[]"))
+
+    def test_people_who_did_not_fail_come_first(self):
+        case = message.case(company._open(self.d, "A1", DAY)); self.write(limit=0)
+        writer.failed(self.d, case, None, writer.Cut("cut off, too long"))
+        self.d.execute("insert into accounts(id, name, country, sector, people) values ('A8', 'Quarry Bank plc', 'United Kingdom', 'Banking', 9000)"); self.d.execute("insert into signals(account_id, signal, title, body, proof, link, published, source_id, sure) select 'A8', signal, title, body, proof, link, published, source_id, sure from signals where account_id = 'A1' limit 1")
+        self.d.execute("insert into people(id, account_id, first, last, title, country, linkedin, email, email_state) values ('C8', 'A8', 'Bo', 'Tarn', 'Chief Technology Officer', 'United Kingdom', 'https://www.linkedin.com/in/c8', 'c8@quarry.example', 'Verified')"); self.d.execute("insert into company_checks values ('A8', ?)", (DAY.isoformat(),))
+        closer.run(self.d, DAY); closer.decide(self.d, "A8", "C8", "approve", ""); self.d.execute("update outreach set score = 1 where account_id = 'A8'")
+        self.assertEqual([c["account_id"] for c, _ in writer.waiting(self.d, DAY)], ["A8", "A1"])
+
     def test_an_answer_that_was_cut_off_is_not_used(self):
         r = mock.Mock(status_code=200, json=lambda: {"stop_reason": "max_tokens", "content": [{"type": "text", "text": "{}"}]})
         with mock.patch.object(writer.requests, "post", return_value=r), self.assertRaises(ValueError): writer.ask("s", "c", {}, "k")
