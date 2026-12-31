@@ -61,6 +61,12 @@ def _say(db, state: str, say: str) -> None:
         db.execute("insert into settings(name, value) values ('clay', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (json.dumps({"state": state, "say": say}, ensure_ascii=False),))
 
 
+def dry(db) -> bool:
+    """Clay found nothing for the last people, so something there is wrong. It is a lot to lose: nobody goes twice."""
+    last = [r[0] for r in db.execute("select state from clay where state not in ('ticking', 'sent') order by answered_at desc, person_id limit ?", (CFG["empty"],))]
+    return len(last) >= CFG["empty"] and "verified" not in last
+
+
 def _tell(db, now: dt.datetime) -> None:
     """The two sentences for the page Lead database"""
     n = collections.Counter({r[0]: int(r[1]) for r in db.execute("select state, count(*) from clay group by state")})
@@ -69,9 +75,11 @@ def _tell(db, now: dt.datetime) -> None:
     say = f"{sum(n.values()):,} people went to Clay so far. " + (", ".join(f"{k:,} {s}" for s, k in sorted(done.items(), key=lambda x: -x[1])) + ". " if done else "") + (f"{waiting:,} wait for an answer." if waiting else "Nobody waits for an answer.")
     if waiting >= CFG["most_waiting"]:
         say += " Nobody new goes until Clay answers. Look in Clay if there are credits left and if its table still runs."
+    elif dry(db):
+        say += f" The last {CFG['empty']} brought no verified address, so only one person goes each day until it works again. Look in Clay if there are credits left."
     elif late:
         say += f" {late:,} of them wait for more than {CFG['late_hours']} hours. Look at them in the sheet."
-    _say(db, "look" if late or waiting >= CFG["most_waiting"] else "good", say)
+    _say(db, "look" if late or dry(db) or waiting >= CFG["most_waiting"] else "good", say)
 
 
 def _guarded(db, what, api, env) -> dict:
@@ -141,11 +149,11 @@ def send(db, api=None, env=os.environ, now: dt.datetime | None = None) -> dict:
     def work(api) -> dict:
         today = db.execute("select count(*) from clay where at >= ?", (now.strftime("%Y-%m-%d"),)).fetchone()[0]
         waiting = db.execute("select count(*) from clay where state in ('ticking', 'sent')").fetchone()[0]
-        room = min(CFG["per_day"] - today, CFG["most_waiting"] - waiting)
+        room = min((min(CFG["per_day"], 1) if dry(db) else CFG["per_day"]) - today, CFG["most_waiting"] - waiting)
         gone = {r[0] for r in db.execute("select person_id from clay")}
         line, n = [p for p in who(db) if p["id"] not in gone], collections.Counter()
         if room < 1 or not line:
-            return {"wait for tomorrow" if line and today >= CFG["per_day"] else "wait": len(line)} if line else {"clay": "nobody to send"}
+            return {"wait for tomorrow" if CFG["most_waiting"] > waiting else "wait": len(line)} if line else {"clay": "nobody to send"}
         at, there = _table(api)
         theirs, todo = _theirs(db), []
         for p in line:

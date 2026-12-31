@@ -7,6 +7,8 @@
   "about_countries": "email_first: only people in the countries where the engine may write emails (config/target.json), because an address is no use elsewhere. all: the others too, after them.",
   "most_waiting": 50,
   "about_most_waiting": "When so many people wait for an answer from Clay, nobody new goes. Then Clay is out of credits or its connection is broken.",
+  "empty": 10,
+  "about_empty": "When the last so many answers brought no verified address, something in Clay is wrong, such as no credits left. Then only one person goes each day, to see if it works again.",
   "late_hours": 24,
   "about_late_hours": "Without an answer for this long somebody counts as late, and the page Lead database says so. They are not sent again, because that would cost twice.",
   "tab": "LEADS",

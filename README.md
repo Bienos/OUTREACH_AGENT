@@ -57,7 +57,7 @@ Clay works on the tab LEADS of the global Google Sheet. A tick in Send to Clay s
 - At the end of a run it ticks people who are Ready and have no checked address, the best score first and `per_day` people at most. Only people whose own country allows emails (`countries`), because each one costs credits. It costs nothing else.
 - At the start of the next run it brings back the addresses that Clay calls verified, also of people whom somebody ticked by hand. Everything else, such as “unknown, hold”, brings no address. The Writer has the texts ready already, and Pat presses Send as before.
 - Nobody goes twice. The table `clay` remembers who went, and a row with anything in Clay status stays out. The tick is the only cell it changes, and only after it looked again that the row is still this person.
-- When 50 people wait for an answer, nobody new goes, and the page Lead database says so. Then look in Clay for credits.
+- When 50 people wait for an answer, nobody new goes, and when the last 10 answers brought no verified address, only one person goes each day (`empty`). The page Lead database says so. Then look in Clay for credits.
 
 ## The global Google Sheet
 After each run the engine adds what is new to Pat's global lead database (`agents/sheet.py`, `config/sheet.json`): companies to ACCOUNTS, the people it found to LEADS, signals to BUYING SIGNALS. Pat asked for it on 30 December 2026.

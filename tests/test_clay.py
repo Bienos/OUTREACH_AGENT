@@ -83,6 +83,12 @@ class Clay(test_messages.Base):
         self.d.executemany("insert into clay(person_id, theirs, state, at) values (?, ?, 'sent', '2026-12-20 08:00:00')", [(f"x{i}", f"x{i}") for i in range(clay.CFG["most_waiting"])])
         self.assertEqual(self.send(), {"wait": 1}); self.back(); a = clay.about(self.d); self.assertEqual(a["state"], "look"); self.assertIn("credits", a["say"])
 
+    def test_when_clay_finds_nothing_only_one_goes_each_day(self):
+        self.d.executemany("insert into clay(person_id, theirs, state, at, answered_at) values (?, ?, ?, '2026-12-20 08:00:00', ?)", [("x", "x", "verified", "2026-12-20 09:00:00"), *((f"x{i}", f"x{i}", "no address found", "2026-12-21 09:00:00") for i in range(clay.CFG["empty"]))])
+        self.assertTrue(clay.dry(self.d)); self.back(); a = clay.about(self.d); self.assertEqual(a["state"], "look"); self.assertIn("only one person", a["say"])
+        self.d.execute("insert into clay(person_id, theirs, state, at) values ('y', 'y', 'sent', '2026-12-29 08:00:00')"); self.assertEqual(self.send(), {"wait for tomorrow": 1}); self.assertEqual(self.send(NOW + dt.timedelta(days=1)), {"sent to Clay": 1})
+        self.d.execute("update clay set state = 'verified', answered_at = '2026-12-30 09:00:00' where person_id = 'y'"); self.assertFalse(clay.dry(self.d))                              # it works again
+
     def test_the_tab_was_sorted_in_between(self):
         self.b.sorted = True; self.assertIn("rows moved", self.send()["tries again"]); self.assertEqual((self.b.ticks, self.state()), ([], [])); self.assertEqual(self.send(), {"sent to Clay": 1}); self.assertEqual(self.b.ticks, ["'LEADS'!J2"])
 
