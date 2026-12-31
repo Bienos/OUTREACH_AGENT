@@ -66,7 +66,9 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Not built: a campaign for companies without a signal, and a lemlist campaign of its own for each idea. Ask Pat first.
 
 - The checks held back 104 of 115 sets of emails on 31 December 2026, most of them for nothing: the second look did not know the name of the reader, refused what the Writer was told to write, and one word too many was enough. Changed the same day, tested with a pretend AI only. **Done when** the first run after the deploy says under `checked again` how many are fine now, Pat read 10 of those, and fewer than 3 of 10 new sets are held back.
-- Campaign boxes has the three steps Get the emails, Look at the texts and Send since 31 December 2026. **Done when** one file from Pat's email tool went through it and those people stood under Send.
+- Under the campaigns stands what holds people back: missing emails, texts held back, LinkedIn by hand. **Done when** one file from Pat's email tool went through it and those people stood under Send.
+- Put into lemlist is built (31 December 2026) and tested with a pretend lemlist, never yet with the real one. To do, in this order: Pat gets the plan with LinkedIn in lemlist and connects his account, press the button for one campaign, look at the draft there, choose the LinkedIn account under Senders, start it, and send one or two people first. **Done when** one person got a LinkedIn step and an email from it on the right days.
+- Not built: adding people who get LinkedIn only to the campaign in lemlist. Their side of the campaign is there already. Do it when the first campaign with LinkedIn works.
 - To decide with Pat: emails go only to people in the UK and Sweden (`email_first` in `config/target.json`). More than half of the Ready people are in other countries and get LinkedIn only, also when we have their checked address.
 
 ## 8. Email addresses and the global sheet: built and on

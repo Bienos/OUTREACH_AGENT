@@ -33,8 +33,11 @@ def queue(db, today: dt.date | None = None) -> list[dict]:
     answered = {}
     for r in db.execute("select account_id, at from replies where kind <> 'away' and account_id <> ''"):
         answered[r["account_id"]] = max(answered.get(r["account_id"], ""), str(r["at"])[:10])
+    by_lemlist = {r[0] for r in db.execute("select message_id from placed where linkedin = 1")}      # or the person would get everything twice
     out, wrote = [], {r["message_id"]: r["at"] for r in db.execute("select message_id, at from linkedin_steps where step = 'written'")}
     for m in db.execute("select m.*, a.name as company from messages m join accounts a on a.id = m.account_id where m.linkedin in ('', 'helper', 'invited', 'written') and (m.state in ('in lemlist', 'by hand') or (m.state = 'approved' and m.route = 'linkedin')) order by m.id").fetchall():
+        if m["id"] in by_lemlist:
+            continue
         c, link = json.loads(m["given"]), known.get((m["account_id"], m["person"]), "")
         if message.way_of(c) == "email" or not link or (slug(link) or "-") in no or m["account_id"] in talking or answered.get(m["account_id"], "") >= str(m["made_at"])[:10]:
             continue

@@ -88,6 +88,10 @@ create table if not exists messages (
   unique (account_id, person, signal_id));                                          -- state: draft | needs pat | again | approved | sending | in lemlist | by hand | old. linkedin: '' | helper (given to Linked Helper) | invited | written | written2 (the second message) | left
 -- whom somebody sent with the button on Send. Only these people are launched in lemlist, and only with the texts that were approved then: a set that is approved again needs a new press. state: asked | done | no. say: why not yet, or why not
 create table if not exists launches (message_id integer primary key, approved_at text not null, state text not null default 'asked', say text not null default '', asked_at text not null default current_timestamp, done_at text not null default '');
+-- campaigns that somebody put into lemlist from the page Send (agents/pusher.py), the newest of a box counts. plan: the steps as they were then. steps: {step in lemlist: the number of the email}. state: asked | busy | done | failed. live: yes when people go into it. say: what is missing, or what went wrong
+create table if not exists pushed (id integer primary key, box text not null, plan text not null, campaign_id text not null default '', name text not null default '', steps text not null default '{}', state text not null default 'asked', live text not null default '', say text not null default '', asked_at text not null default current_timestamp, done_at text not null default '');
+-- which campaign a person went into. linkedin: 1 when lemlist does the LinkedIn steps too, then nobody does them by hand
+create table if not exists placed (message_id integer primary key, campaign_id text not null, linkedin integer not null default 0);
 -- the day of each LinkedIn step that Pat pressed on Messages, so that the second message can come a week after the first
 create table if not exists linkedin_steps (message_id integer not null, step text not null, at text not null, primary key (message_id, step));
 -- answers that came in through lemlist. preview: the first words, that is all lemlist gives. text: what Pat pasted

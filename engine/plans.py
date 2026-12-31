@@ -1,4 +1,4 @@
-"""The steps of a campaign: which way, in which order, on which day. The standard steps stand in config/campaigns.json. What Pat changes on Campaign boxes is saved in the database and counts there, for one lemlist campaign or for all.
+"""The steps of a campaign: which way, in which order, on which day. The standard steps stand in config/campaigns.json. What Pat changes on Campaigns is saved in the database and counts there, for one lemlist campaign or for all.
 A plan only describes. Nothing here talks to lemlist or Linked Helper: 'against' says what somebody has to change in lemlist so that both are the same."""
 import json
 import re
@@ -113,16 +113,16 @@ def save(db, campaign: str, way: str, given, everywhere: bool) -> str:
         plan[other] = write(follow(read(plan[other]), [d for k, d in steps if k == "sigBody"]))
         if day(plan[other][-1][0]) > LONGEST or max(day(w) for w, *_ in plan[other]) > LONGEST:
             return f"That is too long. The last step can be on day {LONGEST} at most."
-    _keep(db, {"all": plan} if everywhere else {**have, campaign: plan})
+    keep(db, {"all": plan} if everywhere else {**have, campaign: plan})
     return ""
 
 
 def reset(db, campaign: str, everywhere: bool) -> None:
     """Back to the standard steps of config/campaigns.json."""
-    _keep(db, {} if everywhere else {**saved(db), campaign: STANDARD})
+    keep(db, {} if everywhere else {**saved(db), campaign: STANDARD})
 
 
-def _keep(db, plans: dict) -> None:
+def keep(db, plans: dict) -> None:
     with db:
         db.execute("insert into settings(name, value) values ('plans', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (json.dumps(plans, ensure_ascii=False),))
 

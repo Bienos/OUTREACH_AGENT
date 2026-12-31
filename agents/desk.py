@@ -1,11 +1,12 @@
-"""What the buttons on the pages Messages and Conversations do. Everything is saved in our own database. Nothing here talks to lemlist, Pipedrive or anyone else."""
+"""What the buttons on the pages Messages and Conversations do. Everything is saved in our own database. Nothing here talks to Pipedrive or anyone else, and only one button to lemlist: Put into lemlist makes a new draft there (agents/pusher.py)."""
 import datetime as dt
 import json
+import os
 
 from engine import company, limits, ideas, letter, linkedin as waiting, message, plans, talks
 from engine.text import day, slug
 
-from . import closer, lemlist, store
+from . import closer, lemlist, pusher, store
 
 MAX = 3000
 WAITS = lemlist.WAITS
@@ -67,10 +68,11 @@ def again(db, f, today) -> str:
 
 
 def push(db, f, today) -> str:
-    """The button Send: one person, one campaign box, or everyone who waits. They go into lemlist with the next run and are launched there.
+    """The button Send: one person, one campaign, all campaigns that are ready (boxes), or everyone who waits. They go into lemlist with the next run and are launched there.
     until and n: the newest approval or address and the number of people that the page showed. Somebody who came in after that was not seen, so nobody is sent. Who has no checked address yet stays."""
-    box = lemlist.CFG["campaigns"].get(f.get("box", ""), {}).get("kinds", [])
-    if f.get("box") and not box:
+    names = [x for x in (f.get("boxes") or f.get("box", "")).split(",") if x]
+    box = [k for g in names for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])]
+    if names and not all(g in lemlist.CFG["campaigns"] for g in names):
         return "This box does not exist."
     one, what = (f" and kind in ({','.join('?' * len(box))})", box) if box else ("", []) if f.get("all") else (" and id = ?", [(_message(db, f) or {}).get("id", 0)])
     with db:
@@ -89,7 +91,7 @@ def push(db, f, today) -> str:
 
 
 def plan(db, f, today) -> str:
-    """The steps of a campaign, from the editor on Campaign boxes. It changes what the pages say, and nothing in lemlist or Linked Helper."""
+    """The steps of a campaign, from the editor on Campaigns. It changes what the pages say, and nothing in lemlist or Linked Helper."""
     if f.get("box") not in lemlist.CFG["campaigns"]:
         return "This box does not exist."
     if f.get("standard"):
@@ -100,6 +102,14 @@ def plan(db, f, today) -> str:
     except ValueError:
         given = None
     return plans.save(db, f["box"], f.get("way", ""), given, bool(f.get("all")))
+
+
+def into(db, f, today, api=None) -> str:
+    """The button Put into lemlist: a new draft there with exactly the steps of this page. Without the key here the next hourly run does it."""
+    if why := pusher.ask(db, f.get("box", ""), f.get("plan", "")):
+        return why
+    api = api or pusher.door(os.environ.get("LEMLIST_API_KEY", "").strip())
+    return pusher.work(db, api, today).get(f["box"], "") if api else ""
 
 
 def _idea(db, f):
@@ -321,12 +331,12 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (accept, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (accept, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (into, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:
     """-> (what went wrong or '', the page to go back to)"""
     do, page = DO.get(form.get("do", ""), (None, "/messages"))
-    if form.get("from") == "/sequences" and page == "/messages":                        # the same buttons stand on Campaign boxes, and whoever presses one there stays there
+    if form.get("from") == "/sequences" and page == "/messages":                        # the same buttons stand on Campaigns, and whoever presses one there stays there
         page = "/sequences"
     return (do(db, form, today or dt.date.today()) if do else "This button does not exist.", page)

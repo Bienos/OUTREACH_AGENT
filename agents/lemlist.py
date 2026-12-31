@@ -87,7 +87,7 @@ def _all(api, path: str, slim=lambda x: x, **k) -> list[dict]:
 
 def _slim(x: dict) -> dict:
     """Only what the pages need. lemlist sends the whole person with every step."""
-    return {"_id": x["_id"], "campaign": x.get("campaignId") or "", "lead": x.get("leadId") or "", "mailbox": (x.get("sendUserEmail") or "").lower(), "at": (x.get("createdAt") or "")[:19].replace("T", " "),
+    return {"_id": x["_id"], "sid": x.get("stepId") or "", "campaign": x.get("campaignId") or "", "lead": x.get("leadId") or "", "mailbox": (x.get("sendUserEmail") or "").lower(), "at": (x.get("createdAt") or "")[:19].replace("T", " "),
             "step": x["sequenceStep"] + 1 if isinstance(x.get("sequenceStep"), int) else 0, "subject": (x.get("subject") or "")[:200], "words": (x.get("messagePreview") or "")[:500]}
 
 
@@ -106,10 +106,11 @@ def read_campaigns(db, api, now: dt.datetime) -> int:
     at, since = now.strftime("%Y-%m-%d %H:%M:%S"), (now - dt.timedelta(days=CFG["days"])).strftime("%Y-%m-%d %H:%M:%S")
     all_, find, n = {c["_id"]: c for c in _all(api, "campaigns")}, guard.Finder(db), collections.defaultdict(lambda: collections.defaultdict(set))
     shown = {i: c for i, c in all_.items() if c.get("status") in CFG["shown"] and not re.search(CFG["hide"], c["name"])}
-    did = collections.defaultdict(list)
+    from . import pusher
+    did, nth = collections.defaultdict(list), pusher.mails(db)                          # between LinkedIn steps lemlist gives an email another number than we do
     for kind, what in CFG["events"].items():
         for x in _all(api, "activities", _slim, type=kind):
-            did[x["campaign"], x["lead"]].append({"what": what, "way": "LinkedIn" if kind.startswith("linkedin") else "", **{k: x[k] for k in ("_id", "at", "step", "subject", "words")}})
+            did[x["campaign"], x["lead"]].append({"what": what, "way": "LinkedIn" if kind.startswith("linkedin") else "", **{k: x[k] for k in ("_id", "at", "subject", "words")}, "step": nth[x["campaign"]].get(x["sid"], 0) if x["campaign"] in nth else x["step"]})
             word = {"sent": "sent", "bounced": "bounced", "stopped": "stopped", "answered": "replied"}.get(what)
             if word and x["at"] >= since and not kind.startswith("linkedin"):
                 for k in (("campaign", x["campaign"]), ("mailbox", x["mailbox"])):
@@ -319,7 +320,7 @@ def ready(db, m, stopped: set, today: dt.date) -> tuple[dict | None, str]:
     if stop := message.check(fields, c)["stop"]:
         return None, stop[0]
     return {"email": p["email"], "firstName": c["person"]["first"], "lastName": c["person"]["last"], "companyName": c["company"], "jobTitle": p["title"], **({"linkedinUrl": p["linkedin"]} if p["linkedin"] else {}),
-            **{f: message.html(fields[f]) if f.startswith("sigBody") else fields[f] for f in message.FIELDS}, "signalId": str(m["signal_id"])}, ""
+            **{f: message.html(fields[f]) if f.startswith("sigBody") else fields[f] for f in message.FIELDS}, "signalId": str(m["signal_id"]), CFG["push"]["way_field"]: message.way_of(c)}, ""
 
 
 def only_waits(db, api) -> set:
@@ -336,6 +337,8 @@ def _mails(have: dict, campaigns: dict, g: str) -> int:
 
 
 def add(db, api, campaigns: dict, today: dt.date) -> dict:
+    from . import pusher
+    made = set(pusher.live(db).values())                                               # there lemlist does the LinkedIn steps too
     n, shut, have = collections.Counter({"added": 0}), {}, plans.saved(db)
     planned = lambda g: _mails(have, campaigns, g)
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
@@ -386,6 +389,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
         kept = [f for f in message.CFG["email_fields"] if f in a and a[f] != person[f]]
         with db:
             db.execute("update messages set state = 'in lemlist', lead_id = ?, note = ? where id = ?", (a.get("_id", ""), "Read this one in lemlist before you launch it, the text there is different." if kept else "", m["id"]))
+            db.execute("insert into placed(message_id, campaign_id, linkedin) values (?,?,?) on conflict (message_id) do update set campaign_id = excluded.campaign_id, linkedin = excluded.linkedin", (m["id"], campaign, int(campaign in made)))
             db.execute("insert or ignore into contacts(account_id, person, kind, what, source) values (?,?,?,?,?)", (m["account_id"], person["email"].lower(), "campaign", a.get("campaignName") or "Our campaign", guard.SOURCE))
             talks.put(db, m["account_id"], "In sequence", today, "Added to lemlist")
             company.refresh(db, m["account_id"], today)
@@ -417,7 +421,7 @@ def _stop(db, m, stopped: set, today: dt.date) -> str:
     return ""
 
 
-def _launch(db, api, m, campaigns: dict, stopped: set, today: dt.date) -> tuple[str, str]:
+def _launch(db, api, m, campaigns: dict, stopped: set, today: dt.date, before: dict) -> tuple[str, str]:
     """One person. Everything is looked at once more, in lemlist too: from here on nobody reads the texts again. -> (done | wait | no, why)"""
     if m["note"] or not m["lead_id"]:
         return "no", m["note"] or "We don’t know which entry in lemlist this is. Launch this person there"
@@ -428,7 +432,7 @@ def _launch(db, api, m, campaigns: dict, stopped: set, today: dt.date) -> tuple[
         return "no", "This person is not in lemlist any more"
     group = GROUP.get(m["kind"], "")
     campaign = (lead.get("campaign") or {}).get("id") or ""
-    if not campaign or campaign != campaigns.get(group):
+    if not campaign or campaign not in (campaigns.get(group), before.get(group)):        # who went in before the box got a new campaign stays in the old one
         return "no", "This person is in another campaign than the one of this box"
     if lead.get("isPaused"):
         return LAUNCH["LEAD_PAUSED"]
@@ -443,7 +447,7 @@ def _launch(db, api, m, campaigns: dict, stopped: set, today: dt.date) -> tuple[
     return api.launch(m["lead_id"])
 
 
-def launch(db, api, campaigns: dict, today: dt.date) -> dict:
+def launch(db, api, campaigns: dict, today: dt.date, before: dict | None = None) -> dict:
     """Launches the people whom Pat sent with the button, and nobody else. Who can't be launched yet is tried again with every run."""
     todo = db.execute("select m.*, l.asked_at from launches l join messages m on m.id = l.message_id and m.approved_at = l.approved_at where l.state = 'asked' and m.state = 'in lemlist' order by l.asked_at, m.id").fetchall()
     if not todo or not CFG["send_launches"]:
@@ -453,7 +457,7 @@ def launch(db, api, campaigns: dict, today: dt.date) -> dict:
         if n["launched"] >= limits.most(CFG["per_run"]):
             break
         try:
-            state, say = _launch(db, api, m, campaigns, stopped, today)
+            state, say = _launch(db, api, m, campaigns, stopped, today, before or {})
         except (RuntimeError, AttributeError, TypeError, ValueError, requests.RequestException) as e:
             state, say = "wait", f"lemlist could not be read ({str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__})"
         n[{"done": "launched", "wait": "wait for their launch", "no": "not launched"}[state]] += 1
@@ -493,11 +497,19 @@ def _texts(x) -> list[str]:
 
 
 def waits_of(api, campaign: str) -> list[int] | None:
-    """The days between the emails as they are set in lemlist, for the comparison on Campaign boxes. Only reads."""
+    """The days between the emails as they are set in lemlist, for the comparison on Campaigns. Only reads."""
     try:
         return plans.in_lemlist(api.get(f"campaigns/{campaign}/sequences"))
     except (RuntimeError, AttributeError, ValueError, TypeError, requests.RequestException):
         return None
+
+
+def _status(api, campaign: str) -> str:
+    """draft, running, paused or ended, for the page Send."""
+    try:
+        return api.get(f"campaigns/{campaign}").get("status") or ""
+    except (RuntimeError, AttributeError, ValueError, requests.RequestException):
+        return ""
 
 
 def signed(db, api) -> bool:
@@ -559,17 +571,23 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             out["people in campaigns"] = people
         if people or not db.execute("select 1 from settings where name = 'signature'").fetchone():
             signed(db, api)
-        campaigns, shared = filled(numbers(env.get("LEMLIST_CAMPAIGNS", "")))
+        from . import pusher
+        if made := pusher.work(db, pusher.door(key), today) if key else {}:
+            out["put into lemlist"] = made
+        pusher.look(db, api)
+        first = numbers(env.get("LEMLIST_CAMPAIGNS", ""))
+        before, (campaigns, shared) = filled(first)[0], filled({**first, **pusher.live(db)})
         if CFG["on"] and campaigns:
             have, own = plans.saved(db), {c: g for g, c in campaigns.items() if g not in shared}
             seen = {c: not_now(db, api, c, today, plans.mails(plans.of(have, g))) or "ready" for c, g in own.items()}
             out["waits"] = {g: w for c, g in own.items() if (w := waits_of(api, c))}
-            out["campaigns"] = {g: seen[c] for g, c in campaigns.items()}
+            out["campaigns"], out["ids"] = {g: seen[c] for g, c in campaigns.items()}, campaigns
+            out["runs"] = {g: s for g, c in campaigns.items() if (s := _status(api, c))}
             if shared:
                 out["shared"] = shared
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
-            out.update(launch(db, api, campaigns, today))
+            out.update(launch(db, api, campaigns, today, before))
             if n := free(db):
                 out["free again"] = n
             where(db, api)

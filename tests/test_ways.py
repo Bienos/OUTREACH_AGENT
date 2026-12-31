@@ -81,6 +81,10 @@ class Ways(Base):
     def boxes(self, **q): return dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), q)
     def one(self): return next(p for c in self.boxes()["campaigns"] for p in c["people"])
 
+    def test_a_person_has_their_photo_when_we_have_one_and_only_then(self):
+        self.write(); p = self.one(); self.assertEqual((p["who"], p["title"], p["company"], p["slug"], p["face"]), ("Anna Reed", "Chief Technology Officer", "Northmoor Bank plc", "c1", ""))
+        self.d.execute("insert into faces(slug, state, at) values ('c1', 'none', '2026-12-31 10:00:00')"); self.assertEqual(self.one()["face"], ""); self.d.execute("update faces set state = 'found'"); self.assertEqual(self.one()["face"], "20261231100000")
+
     def test_everyone_in_a_box_has_one_step_and_the_counts_say_the_same(self):
         self.write(); self.assertEqual((self.one()["step"], self.one()["until"]), ("read", dashboard.last_day({"approved_at": "", "made_at": self.m()["made_at"]})))
         self.act("approve"); self.d.execute("update messages set note = ?, approved_at = '2026-12-28 10:00:00'", (lemlist.WAITS,))
