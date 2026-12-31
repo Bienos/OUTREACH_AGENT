@@ -282,4 +282,10 @@ def verama(web, s):
 
 
 READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender)}
+OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
 JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "teamtailor", "personio", "recruitee", "workable"}
+
+
+def near(source) -> str:
+    """Where the readers of a source are. It helps to tell two companies with one name apart. A news search in English also brings companies from America and Asia, so there it says nothing."""
+    return "" if "news.google.com" in source["address"] and source["country"] == "United Kingdom" else source["country"] or ""
