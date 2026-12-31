@@ -48,5 +48,7 @@ def texts(db, today: dt.date | None = None) -> dict:
     with db:                                                                           # Pat gave the click for everyone who was approved until then
         n["clicked for lemlist"] = db.execute("""update messages set note = '' where state = 'approved' and route = 'email' and note = ? and exists
           (select 1 from decisions d where d.account_id = messages.account_id and d.person = messages.person and d.decision = 'approve' and d.note = ? and d.at <= ?)""", (desk.WAITS, MARK, lemlist.CFG.get("clicked_until", ""))).rowcount
-    n["wait for the click"] = db.execute("select count(*) from messages where state = 'approved' and route = 'email' and note = ?", (desk.WAITS,)).fetchone()[0]
+    have, waits = message.addresses(db), [r[0] for r in db.execute("select person from messages where state = 'approved' and route = 'email' and note = ?", (desk.WAITS,))]
+    n["wait for the click"] = sum(p in have for p in waits)
+    n["wait for an email address"] = len(waits) - n["wait for the click"]
     return n

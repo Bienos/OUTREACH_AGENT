@@ -312,6 +312,8 @@ def ready(db, m, stopped: set, today: dt.date) -> tuple[dict | None, str]:
     p, fields = w["line"]["person"], {**{f: "" for f in message.FIELDS}, **{f: t for f, t in json.loads(m["fields"]).items() if f in message.needed(c)}}
     if c["route"] != "email" or c["way"] == "linkedin":
         return None, "This person gets no email"
+    if not message.has_address(p):
+        return None, "wait: no checked email address yet"
     if p["email"].lower() in stopped or "@" + p["email"].lower().split("@")[-1] in stopped or (slug(p["linkedin"]) or "-") in {slug(s) for s in stopped if "linkedin.com/in/" in s}:
         return None, "This person is on the block list in lemlist"
     if stop := message.check(fields, c)["stop"]:
@@ -337,7 +339,11 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
     n, shut, have = collections.Counter({"added": 0}), {}, plans.saved(db)
     planned = lambda g: _mails(have, campaigns, g)
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
-    todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' and note <> ? order by approved_at, id", (WAITS,)).fetchall()
+    todo, known = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' and note <> ? order by approved_at, id", (WAITS,)).fetchall(), message.addresses(db)
+    if none := [m["id"] for m in todo if m["person"] not in known]:                    # sent for an address that is gone, or never there: a new one needs a new click
+        with db:
+            db.executemany("update messages set note = ? where id = ? and state = 'approved'", [(WAITS, i) for i in none])
+        n["no address yet"], todo = len(none), [m for m in todo if m["person"] in known]
     room = max(0, min(limits.most(CFG["per_run"]), limits.most(CFG["per_week"]) - week))
     if not todo or not room:
         return dict(n)

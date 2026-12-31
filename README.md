@@ -27,7 +27,7 @@ Rules in `config/alarm.json`, work in `engine/alarm.py`. The dashboard shows eve
 A source that can be read but gives nothing any more, for example after a redesign, is not seen yet.
 
 ## Email, LinkedIn or both
-Pat chooses the way for each person on Outreach, and can change it on Messages until the person is in lemlist or was written to. A change takes the approval of the texts back. When a text is missing, the Writer writes the set again, which costs money. Email is offered only where `email_first` in `config/target.json` allows it and the address is checked. The steps and days that the pages show are in `config/campaigns.json`. The emails go out on the days set in lemlist, so change them there first.
+Pat chooses the way for each person on Outreach, and can change it on Messages until the person is in lemlist or was written to. A change takes the approval of the texts back. When a text is missing, the Writer writes the set again, which costs money. Email is offered only where `email_first` in `config/target.json` allows it. The emails are written before there is an address (Pat asked for it on 31 December 2026). Until a checked one comes in, the set waits on Messages under No address, for 21 days at most, and Send leaves it out. When the tool finds none, “LinkedIn only for all of them” there takes the emails out. The steps and days that the pages show are in `config/campaigns.json`. The emails go out on the days set in lemlist, so change them there first.
 
 ## Linked Helper
 The engine does not ask Linked Helper for anything and does not open LinkedIn. On Messages, LinkedIn, Pat gives people to it and downloads a file (`engine/linkedin.py`). The file goes into the queue of a Linked Helper campaign (`profile_url`) and under its custom variables (`cs_message` and `cs_message2`, this needs its plug-in "Custom template variables"). Only approved texts are in it. Who answered or asked us to stop is left out, but Pat has to stop them in Linked Helper too. Its invitations do not come back by themselves. LinkedIn's rules forbid such tools and it can limit the account.
@@ -38,7 +38,7 @@ Answers come back by themselves once a campaign is connected (`agents/linkedhelp
 - Pat answers in LinkedIn or Sales Navigator himself. Nothing is sent from here.
 
 ## Finding email addresses with your own tool
-Outreach (Ready) and Lead database have the button Download the file. In it is everyone who is Ready and has no checked address (`agents/emails.py`, `config/emails.json`). The tool fills in “Found work email” and “Email status”, and the file goes back on Lead database, where it is read at once.
+Outreach (Ready) and Lead database have the button Download the file. In it is everyone who is Ready and has no checked address (`agents/emails.py`, `config/emails.json`). Their texts are written without waiting for it. When a checked address comes in, the set moves to Approved, and from that day there are 7 days to press Send. The tool fills in “Found work email” and “Email status”, and the file goes back on Lead database, where it is read at once.
 - Only a clear yes such as Verified or valid counts as checked. Everything else is saved as Unverified and gets no email. The words are in `config/emails.json`.
 - Left out: addresses that bounced, people who must not be written to, and people who have a verified address already.
 - What came back stays (table `found_emails`), also when a newer tab LEADS does not have it yet. The sheet wins when it has a verified address, or says that exactly this one does not work.

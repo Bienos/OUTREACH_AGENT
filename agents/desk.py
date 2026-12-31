@@ -28,7 +28,8 @@ def save(db, f, today, approve=False) -> str:
     given, old = json.loads(m["given"]), json.loads(m["fields"])
     fields = {k: f.get(k, "" if k in f else old.get(k, "")).replace("\r\n", "\n").strip()[:MAX] for k in message.FIELDS}
     r = message.check(fields, given)
-    if approve and message.too_old(m["made_at"], today, m["route"]):
+    have = message.addresses(db) if approve else {}
+    if approve and message.too_old(m["made_at"], today, m["route"], m["person"] in have, have.get(m["person"], "")):
         return "Not approved. The texts are too old, let them be written again."
     if approve:
         d = db.execute("select d.decision, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.account_id = ?", (m["account_id"],)).fetchone()
@@ -57,14 +58,18 @@ def again(db, f, today) -> str:
 
 def push(db, f, today) -> str:
     """The button Send: one person, one campaign box, or everyone who waits. They go into lemlist with the next run and are launched there.
-    until and n: the newest approval and the number of people that the page showed. Somebody who came in after that was not seen, so nobody is sent."""
+    until and n: the newest approval or address and the number of people that the page showed. Somebody who came in after that was not seen, so nobody is sent. Who has no checked address yet stays."""
     box = lemlist.CFG["campaigns"].get(f.get("box", ""), {}).get("kinds", [])
     if f.get("box") and not box:
         return "This box does not exist."
     one, what = (f" and kind in ({','.join('?' * len(box))})", box) if box else ("", []) if f.get("all") else (" and id = ?", [(_message(db, f) or {}).get("id", 0)])
     with db:
-        who = db.execute("select id, approved_at from messages where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).fetchall()
-        if any(str(m["approved_at"]) > f.get("until", "") for m in who) or f.get("n", "").isdigit() and len(who) > int(f["n"]):
+        have = message.addresses(db)
+        all_ = db.execute("select id, person, approved_at from messages where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).fetchall()
+        who = [m for m in all_ if m["person"] in have]
+        if all_ and not who:
+            return "There is no checked email address yet. Bring it in on Lead database, then press Send."
+        if any(max(str(m["approved_at"]), have[m["person"]]) > f.get("until", "") for m in who) or f.get("n", "").isdigit() and len(who) > int(f["n"]):
             return "New people or new texts came in since you opened this page. Nobody was sent. Look again, then press Send."
         for m in who:
             db.execute("update messages set note = '' where id = ?", (m["id"],))
@@ -212,6 +217,14 @@ def way(db, f, today) -> str:
     return closer.set_way(db, m["account_id"], m["person"], f.get("way", ""))
 
 
+def only_linkedin(db, f, today) -> str:
+    """Pat's tool found no address for these people, so they get the LinkedIn messages only. The emails stay saved."""
+    have, n = message.addresses(db), 0
+    for m in db.execute("select account_id, person from messages where state = 'approved' and route = 'email'").fetchall():
+        n += m["person"] not in have and not closer.set_way(db, m["account_id"], m["person"], "linkedin")
+    return "" if n else "Nobody here can be reached on LinkedIn instead."
+
+
 def settle(db, f, today) -> str:
     """lemlist gave no clear answer. Pat looked and says whether the person is there."""
     m = _message(db, f)
@@ -298,7 +311,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:

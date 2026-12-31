@@ -3,11 +3,13 @@ import csv
 import gzip
 import io
 import json
+import datetime as dt
+from unittest import mock
 
 import openpyxl
 
-from agents import closer, emails, guard, leads
-from engine import company, import_people
+from agents import approver, closer, desk, emails, guard, leads, lemlist, writer
+from engine import company, dashboard, import_people, linkedin, message
 
 from . import test_lead_sheet, test_messages
 from .test_agents import DAY
@@ -15,7 +17,7 @@ from .test_agents import DAY
 
 class Finding(test_messages.Base):
     def setUp(self):
-        super().setUp(); self.d.execute("update people set email = '', email_state = 'Missing'"); closer.run(self.d, DAY)
+        test_messages.Base.setUp(self); self.d.execute("update people set email = '', email_state = 'Missing'"); closer.run(self.d, DAY)
 
     def rows(self): return list(csv.DictReader(io.StringIO(emails.file(self.d).lstrip("\ufeff"))))
     def back(self, **k):
@@ -86,3 +88,58 @@ class Finding(test_messages.Base):
         emails.take(self.d, self.back(Found_work_email="edda@b.example", Email_status="ok"), DAY)
         self.assertEqual(tuple(self.d.execute("select id, email from people").fetchone()), ("found:edda", "edda@b.example")); self.assertEqual(self.d.execute("select person from decisions").fetchone()[0], "found:edda")
         self.assertEqual(self.d.execute("select person from outreach").fetchone()[0], "found:edda"); self.assertEqual(self.rows(), [])
+
+
+class WrittenFirst(test_messages.Base):
+    """Pat's order: all texts are written, then the addresses come in, then he presses Send."""
+    setUp, rows, back = Finding.setUp, Finding.rows, Finding.back
+    def lemlist(self):
+        self.api = test_messages.Fake()
+        with mock.patch.dict(lemlist.CFG, on=True): return lemlist.run(self.d, DAY, self.api, test_messages.Adding.ENV)
+    def page(self, state="No address"): return dashboard.view("messages", dashboard.collect(self.d, DAY, {}), {"state": state})
+    def box(self): return next(p for c in dashboard.view("sequences", dashboard.collect(self.d, DAY, {}), {})["campaigns"] for p in c["people"])
+    def found(self, **k): return emails.take(self.d, self.back(**{"Found_work_email": "anna@northmoor.example", "Email_status": "valid", **k}), DAY)
+
+    def test_the_texts_the_address_and_then_send(self):
+        self.assertEqual(self.write()["written"], 1); m = self.m(); self.assertEqual((m["route"], m["state"], json.loads(m["fields"])["sigBody1"]), ("email", "draft", test_messages.GOOD["sigBody1"]))
+        n = approver.texts(self.d, DAY); self.assertEqual((n["texts"], n["wait for the click"], n["wait for an email address"]), (1, 0, 1))
+        v = self.page(); self.assertEqual((v["tabs"]["No address"], v["tabs"]["Approved"], v["to_push"], v["list"]["rows"][0]["waits"], self.box()["step"], self.box()["at"]), (1, 0, 0, False, "mail", ["start"]))
+        self.assertIn("no checked email address", self.send()); self.assertEqual(self.m()["note"], lemlist.WAITS); self.lemlist(); self.assertEqual(self.api.added, [])
+        self.found(); v = self.page("Approved"); self.assertEqual((v["tabs"]["No address"], v["tabs"]["Approved"], v["to_push"], self.box()["step"]), (0, 1, 1, "wait")); self.lemlist(); self.assertEqual(self.api.added, [])       # the address alone sends nothing
+        self.assertEqual(self.send(), ""); self.assertEqual(self.lemlist()["added"], 1); self.assertEqual((self.api.added[0]["email"], self.m()["state"]), ("anna@northmoor.example", "in lemlist")); self.assertEqual(self.write()["written"], 0)
+
+    def test_an_address_that_nobody_checked_is_not_enough(self):
+        self.write(); approver.texts(self.d, DAY); self.found(Email_status="catch-all"); self.assertEqual(self.page()["tabs"]["No address"], 1); self.assertTrue(self.send()); self.lemlist(); self.assertEqual(self.api.added, [])
+
+    def test_a_click_does_not_count_for_an_address_that_comes_later(self):
+        self.write(); approver.texts(self.d, DAY); self.d.execute("update messages set note = ''"); self.assertEqual(self.lemlist()["no address yet"], 1); self.assertEqual((self.api.added, self.m()["note"], self.m()["state"]), ([], lemlist.WAITS, "approved"))
+        self.found(); self.lemlist(); self.assertEqual(self.api.added, [])
+
+    def test_who_got_an_address_after_the_page_was_opened_is_not_sent(self):
+        self.write(); approver.texts(self.d, DAY); self.d.execute("update messages set approved_at = '2026-12-28 08:00:00'"); self.found(); self.d.execute("update found_emails set at = '2026-12-28 10:00:00'")
+        self.assertIn("Look again", self.send(until="2026-12-28 09:00:00", n="1")); self.assertEqual(self.send(until=self.page("Approved")["seen"], n="1"), "")
+
+    def test_the_texts_wait_three_weeks_and_then_a_week_from_the_address(self):
+        day = lambda n: DAY + dt.timedelta(days=n); start = DAY.isoformat()
+        self.assertEqual([message.last_day(start, "email", *x) for x in ((True, ""), (False, ""), (True, day(10).isoformat() + " 09:00:00"), (True, "2026-01-01"))], [day(7), day(21), day(17), day(7)])
+        self.write(); self.d.execute("update messages set made_at = ?", (start + " 08:00:00",)); self.assertEqual(writer.tidy(self.d, day(20)), 0)
+        self.found(); self.d.execute("update found_emails set at = ?", (day(18).isoformat() + " 08:00:00",)); self.assertEqual((writer.tidy(self.d, day(25)), writer.tidy(self.d, day(26))), (0, 1))
+
+    def only_linkedin_as_before(self):
+        self.write({**test_messages.GOOD, **{f: "" for f in message.CFG["email_fields"]}}); m = self.m(); given = {**json.loads(m["given"]), "route": "linkedin", "way": "linkedin"}
+        texts = json.dumps({f: t if f.startswith("li") else "" for f, t in json.loads(m["fields"]).items()}); self.d.execute("update messages set route = 'linkedin', state = 'approved', approved_at = '2026-12-28', problems = '[]', given = ?, fields = ?, first = ?", (json.dumps(given), texts, texts))
+
+    def test_older_sets_without_emails_are_written_again_once(self):
+        self.only_linkedin_as_before(); r = self.write(); self.assertEqual((r["written again with emails"], r["written"], self.m()["route"]), (1, 1, "email")); self.assertEqual(self.write()["written"], 0); self.assertEqual(self.asked, [])
+
+    def test_what_a_person_chose_or_did_is_not_written_again(self):
+        for sql in ("update messages set linkedin = 'helper'", "update messages set fields = '{\"liMessage\": \"Mine\"}'", "insert into ways(account_id, person, way) values ('A1', 'C1', 'linkedin')", "update people set country = 'Germany'"):
+            with self.subTest(sql):
+                self.d.execute("delete from messages"); self.only_linkedin_as_before(); self.d.execute(sql); closer.run(self.d, DAY) if "country" in sql else None; self.assertEqual(writer.fuller(self.d), 0)
+                self.d.execute("update people set country = 'United Kingdom'"); self.d.execute("delete from ways"); closer.run(self.d, DAY)
+
+    def test_without_an_address_linkedin_is_left(self):
+        self.write(); approver.texts(self.d, DAY); self.assertEqual(desk.act(self.d, {"do": "only_linkedin"}, DAY), ("", "/messages")); approver.texts(self.d, DAY)
+        self.assertEqual((self.m()["route"], self.m()["state"], len(linkedin.queue(self.d, DAY)), self.page()["tabs"]["No address"]), ("linkedin", "approved", 1, 0)); self.assertEqual(self.write()["written"], 0); self.assertEqual(self.asked, [])
+        self.assertTrue(desk.act(self.d, {"do": "only_linkedin"}, DAY)[0])
+

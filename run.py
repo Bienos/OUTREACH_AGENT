@@ -110,7 +110,7 @@ if __name__ == "__main__":
         print("Approver", approver.people(db), flush=True)
         if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):
             with db:                                                  # before anyone is added to lemlist
-                print("Renewed ", writer.renew(db), "sets that asked for two things", flush=True)
+                print("Renewed ", writer.renew(db), "sets go back to the Writer", flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
         print("Lemlist ", lemlist.run(db), flush=True)
         if no := lemlist.said_no(db):

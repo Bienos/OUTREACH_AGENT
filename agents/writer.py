@@ -204,12 +204,23 @@ def renew(db) -> int:
     return n
 
 
+def fuller(db) -> int:
+    """Sets with LinkedIn texts only, from when emails were written only for a known address: the Writer makes them again with the emails. Not when Pat chose the way, changed the texts or did a LinkedIn step."""
+    n = 0
+    for m in db.execute("""select m.id, m.problems, o.line from messages m join outreach o on o.account_id = m.account_id and o.person = m.person join decisions d on d.account_id = m.account_id and d.person = m.person
+      where m.state in ('draft', 'needs pat', 'approved') and m.route = 'linkedin' and m.linkedin = '' and m.sent_at = '' and m.fields = m.first and o.state = 'Ready' and d.decision = 'approve'
+      and not exists (select 1 from ways w where w.account_id = m.account_id and w.person = m.person)""").fetchall():
+        if message.route(json.loads(m["line"])["person"], "") == "email" and FAILED not in m["problems"]:
+            n += db.execute("update messages set state = 'again', approved_at = '', tries = 0, note = '' where id = ?", (m["id"],)).rowcount
+    return n
+
+
 def tidy(db, today: dt.date) -> int:
     """Texts that waited too long, or whose person or reason changed, are old. They never go out by themselves."""
-    n = 0
+    n, have = 0, message.addresses(db)
     for m in db.execute("select m.id, m.route, m.made_at, m.approved_at, m.person, m.signal_id, o.person as now, o.line, o.state as line_state from messages m left join outreach o on o.account_id = m.account_id where m.state in ('draft', 'needs pat', 'approved')").fetchall():
         line = json.loads(m["line"]) if m["line"] else {}
-        why = TOO_LONG if message.too_old(m["approved_at"] or m["made_at"], today, m["route"]) else "The person or the reason has changed." if m["now"] != m["person"] or line.get("signal_id") != m["signal_id"] else ""
+        why = TOO_LONG if message.too_old(m["approved_at"] or m["made_at"], today, m["route"], m["person"] in have, have.get(m["person"], "")) else "The person or the reason has changed." if m["now"] != m["person"] or line.get("signal_id") != m["signal_id"] else ""
         if why:
             n += 1
             db.execute("update messages set state = 'old', approved_at = '', note = ? where id = ?", (why, m["id"]))
@@ -242,7 +253,7 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
     if limit < 1 or not key:
         return {"writer": "off" if limit < 1 else "off, no key", "too old": old}
     with db:
-        renewed = renew(db)
+        renewed, more = renew(db), fuller(db)
     n, run_id = collections.Counter({"written": 0, "for Pat to read": 0, "no answer": 0, "too old": old}), store.start(db, "writer")
     try:
         for c, m, answer in at_once(db, waiting(db, today)[:limit], key, ask):
@@ -265,4 +276,4 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
                            (c["account_id"], c["person_id"], c["signal_id"], c["kind"], c["person"]["country"], route, js(c), js(a["fields"]), js(a["fields"]), js(a["uses"]), js(a["problems"]), state, c["team"], done))
     finally:
         store.finish(db, run_id, {**n, **USED, "model": MODEL})
-    return {**n, **({"written again for new rules": renewed} if renewed else {})}
+    return {**n, **({"written again for new rules": renewed} if renewed else {}), **({"written again with emails": more} if more else {})}
