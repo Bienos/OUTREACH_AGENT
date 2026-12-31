@@ -14,11 +14,11 @@ import re
 import statistics
 import urllib.parse as up
 
-from . import alarm, demand, enrich, ideas, letter, linkedin, message, outreach, plans, score, talks
+from . import activity, alarm, demand, enrich, ideas, letter, linkedin, message, outreach, plans, score, talks
 from .text import first_link, key, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
-PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaigns"), "/ideas": ("ideas", "Your own campaign"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
+PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaigns"), "/ideas": ("ideas", "Your own campaign"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/activity": ("activity", "Activity"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
 FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the three steps, their words and their pages. /companies and /people are their own program: web/app.py
 AI = json.loads((HERE.parent / "config" / "ai.json").read_text())
 KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["kinds"]
@@ -514,7 +514,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},
         "states": {**{k: 0 for k in ("ok", "read", "gone", "closed", "waiting")}, **collections.Counter(r["trust"] for r in rows)}, "future": sum(r["future"] for r in rows),
         "left_out": [dict(r) for r in db.execute("select link, title, source, country, published from left_out order by day desc, link limit 40")],
-        "patterns": order(db, date), "lines": lines, "ai": ai_use(db, date), "imports": imports(rows, lines), "contacts": known["people"], "mails": known["verified"], "leads": known, "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
+        "patterns": order(db, date), "lines": lines, "ai": ai_use(db, date), "activity": activity.by_hour(db, date), "imports": imports(rows, lines), "contacts": known["people"], "mails": known["verified"], "leads": known, "matched": one("select count(*) from same_company"), "blocks_at": checked, **work(db, date), **campaigns_of(db), "looked": "Pipedrive and lemlist" if json.loads((HERE.parent / "config" / "guard.json").read_text())["pipedrive"] else "lemlist",
     }
 
 
@@ -791,6 +791,8 @@ def view(name: str, d: dict, q: dict) -> dict:
         return {**out, **has("results", "sending"), "lines": lemlist.CFG["stop_at"], "blocks": lemlist.CFG["stop_blocks"], "days": lemlist.CFG["days"], "min_sent": lemlist.CFG["min_sent"]}
     if name == "leads":
         return {**out, **has("leads")}
+    if name == "activity":
+        return {**out, **has("activity")}
     if name == "ai":
         return {**out, **has("ai"), "free": [[a[1], s["name"]] for s in FLOW["steps"] for a in s["agents"] if a[0] not in AI["agents"]], "total": AI["days"]}
     if name == "searches":

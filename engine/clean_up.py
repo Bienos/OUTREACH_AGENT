@@ -21,5 +21,7 @@ def run(db) -> dict:
             for a, wrong in step.get("size", {}).items():
                 n["sizes emptied"] = n.get("sizes emptied", 0) + db.execute("update accounts set people = null where id = ? and people = ?", (a, wrong)).rowcount
                 db.execute("delete from facts where account_id = ? and field = 'people' and value = ?", (a, str(wrong)))
+            for i in step.get("sources off", []):
+                n["sources off"] = n.get("sources off", 0) + db.execute("update sources set active = 0, last_state = 'retired' where id = ? and active = 1", (i,)).rowcount
             db.execute("insert into settings(name, value) values (?, ?)", (name, json.dumps(n)))
     return n

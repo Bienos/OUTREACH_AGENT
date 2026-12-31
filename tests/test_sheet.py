@@ -82,13 +82,22 @@ class Sheet(unittest.TestCase):
         self.d.execute("update accounts set people = 40 where id = 'N00001'"); self.assertEqual(self.run_it(), {"sheet": "nothing new"})
         self.d.execute("update accounts set people = 6000 where id = 'N00001'"); self.d.execute("insert into signal_reviews(signal_id, answer) select id, 'wrong company' from signals"); self.assertEqual(self.run_it(), {"sheet": "nothing new"})
 
+    def test_a_lead_outside_the_main_group_goes_in_with_the_reason_and_no_buyer_of_tenders(self):
+        self.d.execute("update accounts set country = 'France' where id = 'N00001'"); self.assertEqual(self.run_it()["companies added"], 1); a = self.b.found("ACCOUNTS", 2)[0]
+        self.assertIn(a["Country"], (None, "")); self.assertIn("outside the main group: France is not one of our main countries.", a["Research notes"]); self.assertIn("Country: France.", a["Research notes"])      # the list of the sheet has no France
+        for change in ("update signals set signal = 'Open tender'", "update signals set published = '2026-01-05'"):
+            self.setUp(); self.d.execute("update accounts set country = 'France' where id = 'N00001'"); self.d.execute(change); self.assertEqual(self.run_it(), {"sheet": "nothing new"}, change)
+
+    def test_the_main_group_has_no_such_note(self):
+        self.run_it(); self.assertNotIn("main group", self.b.found("ACCOUNTS", 2)[0]["Research notes"])
+
     def test_people_we_must_not_write_to_stay_out(self):
         self.d.execute("update people set may_write = 'no'"); self.assertEqual(self.run_it(), {"companies added": 1, "signals added": 1})
 
     def test_nothing_goes_below_the_end_of_the_formulas(self):
         self.b = Book(ends=2); self.b.t["ACCOUNTS"][1][7] = "=ARRAYFORMULA(A2:A)"; self.b.t["BUYING SIGNALS"][1][2] = "=ARRAYFORMULA(IF(B2:B3=\"\",1))"; self.signal("N00001", "Tarnhelm Pay moves its billing to the cloud", "https://paper.example/2", "Move to the cloud")
         self.assertEqual(self.run_it(), {"companies added": 1, "signals added": 1, "rows without room in LEADS": 1, "rows without room in BUYING SIGNALS": 1}); self.assertIn("LEADS end at row 2", leads.about(self.d)["sheet"]["say"])
-        self.b.t["LEADS"][1][2] = self.b.t["BUYING SIGNALS"][1][2] = "=ARRAYFORMULA(B2:B)"; self.assertEqual(self.run_it(), {"people added": 1, "signals added": 1})                              # they go in as soon as there is room
+        self.b.t["LEADS"][1][2] = self.b.t["BUYING SIGNALS"][1][2] = "=ARRAYFORMULA(IF(B2:B=\"\",\"\",VLOOKUP(B2:B,ACCOUNTS!A2:N2,2,FALSE)))"; self.assertEqual(self.run_it(), {"people added": 1, "signals added": 1})                              # they go in as soon as there is room
 
     def test_a_full_tab_gets_more_rows(self):
         self.b = Book(ends=""); self.b.rows["ACCOUNTS"] = 2; self.run_it(); self.assertEqual(self.b.longer_by, 501); self.assertEqual(len(self.b.found("ACCOUNTS", 2)), 1)

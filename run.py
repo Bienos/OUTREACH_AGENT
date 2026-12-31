@@ -6,6 +6,7 @@ python3 run.py faces     gets the photos of the people in the buying committees 
 python3 run.py watch     looks for the job lists and news feeds of companies that fit and puts them on the source list (config/watch.json). Free
 python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
+python3 run.py clay      reads the email addresses that Clay found in the global Google Sheet, and sends it people who are Ready, a few each day (config/clay.json). It costs Clay credits
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off, all is no limit. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
@@ -24,7 +25,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, watcher, writer
+from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, import_people, lead_sheet, limits
 
 if __name__ == "__main__":
@@ -44,7 +45,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "once", "move", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -68,6 +69,8 @@ if __name__ == "__main__":
         print("Clean up", n, flush=True)
     if what in ("leads-in", "once"):                                  # first, so that this run already works with the new people
         print("Leads   ", leads.run(db), flush=True)
+    if what in ("clay", "once"):                                      # what Clay found since the last run, before the companies are sorted and the texts are written
+        print("Clay    ", "back", clay.back(db), flush=True)
     if what in ("search", "once"):
         print("Searcher starts", flush=True)
         print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
@@ -132,6 +135,8 @@ if __name__ == "__main__":
     if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company
         print("Sheet   ", sheet.run(db), flush=True)
         print("Sheet   ", "tab SOURCES", sheet.sources(db), flush=True)
+    if what in ("clay", "once"):                                      # after the sheet, so that new people have their row
+        print("Clay    ", "sent", clay.send(db), flush=True)
     if what in ("logos", "once"):                                     # last, because nothing waits for it
         print("Logos   ", logos.run(db), flush=True)
     if what in ("faces", "once"):

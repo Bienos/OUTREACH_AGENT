@@ -59,11 +59,17 @@ def anchors(page: str, base: str) -> list[tuple[str, str]]:
     return out
 
 
-def feed_of(page: str, base: str) -> str:
-    """The news feed that the page names. The feed of the comments is none."""
+def feed_of(page: str, base: str, sites: set[str]) -> str:
+    """The news feed that the page names, on a website of the company or in a known newsroom (news_hosts). Another address there is a counter of visits or a tool. The feed of the comments is none."""
     for tag in re.findall(r"<link\b[^>]*>", page, re.I):
         if re.search(r"application/(?:rss|atom)\+xml", tag, re.I) and not re.search(r"comment|kommentar", tag, re.I) and (m := re.search(r"href=[\"']([^\"']+)", tag)):
-            return up.urljoin(base, html.unescape(m[1]))
+            try:
+                feed = up.urljoin(base, html.unescape(m[1]))
+                host = up.urlparse(feed).hostname or ""
+            except ValueError:                                                             # an address that is none
+                continue
+            if any(host == s or host.endswith("." + s) for s in {*sites, *CFG["news_hosts"]} - {""}):
+                return feed
     return ""
 
 
@@ -154,12 +160,13 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
         if m := next((m for u, _ in links if (m := rx.match(u))), None):
             out.append({"kind": kind, "address": m[0]})
     news = next((u for u, words in links if domain(u).endswith(site) and (R["news_words"].search(up.urlparse(u).path) or len(words) < 30 and R["news_words"].search(words))), "")
-    feed = feed_of(page, url)
+    sites = {site, domain(url)}                                                                # a website can send us on to the one it uses today
+    feed = feed_of(page, url, sites)
     if news:
         out.append({"kind": "News page", "address": news})
         if not feed:
             try:
-                feed = feed_of(*visit.open(news))
+                feed = feed_of(*visit.open(news), sites)
             except (Refused, Shut, *FAILED):
                 pass
     if feed:

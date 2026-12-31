@@ -1,5 +1,5 @@
 """Agent helper, the Sheet. It puts what the engine found into Pat's global lead database in Google Sheets: new companies into ACCOUNTS, the people it found into LEADS, the signals into BUYING SIGNALS.
-It only adds rows below the last one. It never changes or deletes a row that is there, and it leaves the column Send to Clay alone, because Clay costs credits.
+It only adds rows below the last one. It never changes or deletes a row that is there, and it leaves the column Send to Clay alone: that is the work of agents/clay.py, with its own limit.
 The table 'sheet_rows' remembers which row of the sheet is which of ours, so nothing goes in twice, and the people come back to the right company when the tab LEADS is loaded again (engine/import_people.py)."""
 import collections
 import datetime as dt
@@ -24,7 +24,7 @@ class Trouble(Exception):
 
 
 class Google:
-    """The five questions that this helper asks. Nothing here can change or delete a cell that has something in it, see 'put'."""
+    """The five questions that this helper asks. Nothing here can change or delete a cell that has something in it, see 'put'. Only a tick box can be pressed, see 'tick'."""
     def __init__(self, book: str, secret: str):
         from google.auth.transport.requests import AuthorizedSession
         from google.oauth2 import service_account
@@ -63,6 +63,10 @@ class Google:
     def new_tab(self, name: str) -> None:
         self._ask("POST", ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": name}}}]})
 
+    def tick(self, cells: list[str]) -> None:
+        """Presses tick boxes, only for the Clay step (agents/clay.py)."""
+        self._ask("POST", "/values:batchUpdate", json={"valueInputOption": "RAW", "data": [{"range": c, "values": [[True]]} for c in cells]})
+
     def put(self, area: str, rows: list[list]) -> None:
         """RAW: a name that starts with = stays a name. None leaves the cell as it is, so the formulas of the sheet can fill it."""
         self._ask("POST", "/values:batchUpdate", json={"valueInputOption": "RAW", "data": [{"range": area, "values": rows}]})
@@ -95,8 +99,8 @@ class Tab:
         if lost := [h for h in [*self.c["read"], self.c["reach"]] if h not in self.at]:
             raise Trouble(f"The tab {self.name} has no column {', '.join(lost)} in its first row. Nothing was added.")
         cell = str((second[0] if second else [])[self.at[self.c["reach"]]:][:1] or "")
-        ends = re.search(r"\$?[A-Z]+\$?2:\$?[A-Z]+\$?(\d+)", cell)                               # 'B2:B52145'. Without a last row the formula has no end
-        self.reach = int(ends[1]) if ends else None
+        ends = re.search(r"(?<![!$\w])\$?[A-Z]+\$?2:\$?[A-Z]+\$?(\d*)", cell)                      # 'B2:B52145'. 'B2:B' has no end, and 'ACCOUNTS!A2:N15000' is another tab
+        self.reach = int(ends[1]) if ends and ends[1] else None
         cols = api.get([f"'{self.name}'!{letter(self.at[h])}2:{letter(self.at[h])}" for h in self.c["read"]])
         n = max(map(len, cols), default=0)
         text = lambda col, i: str(col[i][0]).strip() if i < len(col) and col[i] else ""
@@ -132,15 +136,16 @@ class Tab:
 # ---- what is new ----
 
 def wanted(db, today: dt.date) -> list[dict]:
-    """Companies that fit and have a reason that counts today, with what the sheet does not have from us yet. The best score first."""
+    """Companies that fit and have a reason that counts today, and leads outside the main group (lower in config/sheet.json), with what the sheet does not have from us yet. The best score first."""
     have = {(r["tab"], r["ours"]) for r in db.execute("select tab, ours from sheet_rows")}
-    fits = {r[0] for r in db.execute("select account_id from lines where fits = 'yes' and signals > 0")}
+    low = CFG["lower"]
+    fits = {r[0] for r in db.execute(f"select account_id from lines where fits in ('yes'{', ?' * len(low['fits'])}) and signals > 0", low["fits"])}
     if not fits:
         return []
     d, out = company.load(db), []
     for i in sorted(fits & d["accounts"].keys()):
         w = company.work_out(d["accounts"][i], d, today)
-        if w["fits"] != "yes" or not w["line"]:
+        if not w["line"] or w["fits"] != "yes" and (w["fits"] not in low["fits"] or w["line"]["state"] in low["not_states"]):
             continue
         main = [s for s in outreach.usable(w["now"])[0] if s["own"] and s["fits"] != "No" and s["link"]]
         main = sorted(main, key=lambda s: -score.points(s, today)["points"])[:CFG["signals_per_company"]]
@@ -150,7 +155,7 @@ def wanted(db, today: dt.date) -> list[dict]:
         lead = (w["line"]["person"] or {}).get("contact_id", "")
         who = sorted(sit.values(), key=lambda p: p["id"] != lead)[:CFG["people_per_company"]]
         x = {"account": w["account"], "same": w["same"][0] if w["same"] else "", "score": w["line"]["score"], "signals": [s for s in main if ("signals", s["id"]) not in have], "people": [p for p in who if ("leads", p["id"]) not in have],
-             "persona": (w["line"]["person"] or {}).get("team", ""), "ask": w["line"]["ask"], "best": w["best"]}
+             "persona": (w["line"]["person"] or {}).get("team", ""), "ask": w["line"]["ask"], "best": w["best"], "outside": "" if w["fits"] == "yes" else w["fits_why"]}
         if x["signals"] or x["people"] or ("accounts", i) not in have:
             out.append(x)
     return sorted(out, key=lambda x: (-x["score"], x["account"]["id"]))
@@ -166,7 +171,7 @@ def allowed(row: dict, lists: dict) -> dict:
 def account_row(x: dict, sizes_from: str, today: dt.date) -> dict:
     a, s = x["account"], x["best"]
     return {"Company": a["name"], "Website / domain": a["website"] or "", "Country": a["country"] or "", "Sector": a["sector"] or "", "Employees": a["people"], "Buying autonomy": "Unknown", "Headcount source": sizes_from if a["people"] else "",
-            "Account source URL": s["link"], "Last researched": number(today), "Next action": x["ask"], "Research notes": f"Added {today} by the signal engine ({a['id']}). Found through: {s['headline'][:300]}. No outreach approval implied."}
+            "Account source URL": s["link"], "Last researched": number(today), "Next action": x["ask"], "Research notes": f"Added {today} by the signal engine ({a['id']}). Found through: {s['headline'][:300]}. {f"A lead outside the main group: {x['outside']} " if x["outside"] else ""}No outreach approval implied."}
 
 
 def lead_row(p: dict, theirs: str, today: dt.date) -> dict:
@@ -240,7 +245,11 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
             if theirs:
                 _remember(db, "accounts", a["id"], theirs, "known")
             else:
-                theirs = acc.add(allowed(account_row(x, size_from.get(a["id"], "") or "The Codest signal engine", today), lists))
+                full = account_row(x, size_from.get(a["id"], "") or "The Codest signal engine", today)
+                row = allowed(full, lists)
+                if lost := [f"{h}: {full[h]}." for h in ("Country", "Sector") if full[h] and not row[h]]:         # a word that the lists of the sheet do not have stays readable
+                    row["Research notes"] += " " + " ".join(lost)
+                theirs = acc.add(row)
                 acc.ids.add(theirs)
                 _remember(db, "accounts", a["id"], theirs, "writing")
                 n["companies added"] += 1

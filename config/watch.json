@@ -14,6 +14,8 @@
   "job_words": "career|karriere|kariera|karriär|\\bjobs?\\b|vacanc|jobb|\\bpraca\\b|rekry|työpaik|avoimet|\\bledig|stilling|join-us|work-(?:with|for)-us|working-at|stellen",
   "more_jobs": "search|all[- ]?(?:jobs|vacanc)|open|current|stellen|lediga|ledige|oferty|avoimet|vacanc|jobs",
   "news_words": "\\bnews|press|\\bmedia\\b|\\bblog|insights|aktuell|nyhet|nyheder|uutis|tiedott|aktualno|\\bstories\\b",
+  "news_hosts": ["feedburner.com", "news.cision.com", "mynewsdesk.com", "globenewswire.com", "prnewswire.com", "presseportal.de"],
+  "about_news_hosts": "Newsrooms that companies rent. A news feed counts when it is there or on the company's own website.",
   "other_systems": "myworkdayjobs\\.com|successfactors\\.(?:eu|com)|sapsf\\.(?:eu|com)|icims\\.com|taleo\\.net|oraclecloud\\.com|avature\\.net|jobylon\\.com|varbi\\.com|reachmee\\.com|webcruiter\\.(?:no|com)|eightfold\\.ai|hr-manager\\.net|emply\\.com|csod\\.com|bamboohr\\.com|pinpointhq\\.com|traffit\\.com|erecruiter\\.pl|softgarden\\.io|rexx-systems\\.com|umantis\\.com|jobvite\\.com|tal\\.net",
   "about_other_systems": "Job systems without an open list. The address is kept as a link, and nothing is read there.",
   "profiles": {
