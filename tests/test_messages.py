@@ -644,6 +644,14 @@ class Answering(Base):
         t = {"state": "Resting", "next_at": "2027-01-10", "why": ""}
         self.assertEqual(talks.holds(t, DAY)[0], "Wait"); self.assertIsNone(talks.holds(t, dt.date(2027, 1, 10)))
 
+    def test_only_a_date_that_pat_chose_is_due(self):
+        """The start page said '18 dates are due, you wanted to come back to them'. The rules had set all 18, and every answer was done."""
+        late = DAY + dt.timedelta(days=40); look = lambda: [(t["due"], t["quiet"]) for t in dashboard.work(self.d, late)["talks"]]
+        self.go(said("a1", "What exactly do you offer to banks?")); self.assertEqual((self.state()[0], look()), ("Talking", [(False, True)]))
+        desk.act(self.d, {"do": "talk", "account": "A1", "state": "Talking", "next_at": late.isoformat()}, DAY); self.assertEqual(look(), [(True, False)])
+        self.assertEqual(talks.due({"state": "Talking", "next_at": late.isoformat(), "by_who": "Pat"}, DAY), "")
+        for state in ("In sequence", "Resting"): self.assertEqual(talks.due({"state": state, "next_at": DAY.isoformat(), "by_who": "rules"}, late), "", state)       # the engine goes on by itself
+
     def test_silence_becomes_a_rest(self):
         talks.put(self.d, "A1", "In sequence", DAY); self.go(); self.assertEqual(self.state()[0], "In sequence")
         talks.tick(self.d, DAY + dt.timedelta(days=31)); self.assertEqual(self.state()[0], "Resting")

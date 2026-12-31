@@ -261,7 +261,7 @@ def counts(d: dict) -> dict:
     """What waits in each step. The start page and the marks in the menu show the same numbers."""
     since = (dt.date.fromisoformat(d["today"]) - dt.timedelta(days=1)).isoformat()
     return {"find": sum(r["from"] == "engine" and r["fits"] == "yes" and r["saved"][:10] >= since for r in d["rows"]), "choose": sum(x["state"] == "Ready" and decision(d, x) == "none" for x in d["lines"]), "ready": sum(x["state"] == "Ready" for x in d["lines"]), "write": sum(m["state"] in TO_READ for m in d["messages"]),
-            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "send": sum(m["state"] == "approved" and m.get("route") == "email" and bool(m.get("waits")) for m in d["messages"]), "auto": APPROVE["people"]}
+            "talk": sum(r["state"] == "open" for r in d["replies"]), "due": sum(t["due"] for t in d["talks"]), "send": sum(m["state"] == "approved" and m.get("route") == "email" and bool(m.get("waits")) for m in d["messages"]), "hand": sum(bool(m.get("open_step")) and m.get("linkedin", "") in ("", "written") for m in d["messages"]), "auto": APPROVE["people"]}
 
 
 def stages(d: dict) -> dict[str, str]:
@@ -367,7 +367,7 @@ def work(db, today: dt.date) -> dict:
     for m in reversed(texts):
         wrote[m["account_id"]].append(m)
     prepared = [{**{k: m[k] for k in ("id", "account_id", "person", "name", "day", "clock", "state", "notes", "crm")}, "company": firms.get(m["account_id"], ""), "log": crm.note(db, m), "prep": talks.prepare(m, lines.get(m["account_id"]), said[m["account_id"]], wrote[m["account_id"]]) if m["state"] == "booked" else None} for m in meetings]
-    states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": bool(r["next_at"]) and r["next_at"] <= today.isoformat()} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
+    states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": talks.due(r, today) == "due", "quiet": talks.due(r, today) == "quiet"} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
     by_hand = db.execute("select count(distinct person) from contacts where kind = 'written' and source = 'Messages page' and date = ?", (today.isoformat(),)).fetchone()[0]
     return {"linkedin_today": by_hand, "decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **signatures(db), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "plans": plans.saved(db), **ideas.every(db), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
@@ -728,7 +728,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         read = max((r["ended"] for r in d["runs"] if r["agent"] == "lemlist" and r["ended"]), default="")
         firms = sorted({(x["account_id"], x["company"]) for k in ("replies", "talks", "messages") for x in d[k] if x["account_id"] and x["company"]}, key=lambda x: x[1].lower())
         return {**out, "signature": d["signature"], "signature_from": d["signature_from"], "pen": {"send": letter.CFG["send"] and bool(os.environ.get("LEMLIST_API_KEY")), "ai": bool(os.environ.get("ANTHROPIC_API_KEY")), "tones": {k: v["name"] for k, v in letter.CFG["tones"].items()}, "wishes": letter.CFG["wishes"], "name": letter.NAME}, "replies": cut[:40], "read_at": read, "open": len(cut), "done": [r for r in d["replies"] if r["state"] == "done"][:40], "kinds": {k: [v["name"], v["say"]] for k, v in talks.CFG["kinds"].items()}, "states": {k: v["about"] for k, v in talks.CFG["states"].items()},
-                "talks": d["talks"][:200], "due": sum(t["due"] for t in d["talks"]), "meetings": d["meetings"][:30], "firms": firms, "logging": d["logging"]}
+                "talks": d["talks"][:200], "due": sum(t["due"] for t in d["talks"]), "quiet": sum(t["quiet"] for t in d["talks"]), "meetings": d["meetings"][:30], "firms": firms, "logging": d["logging"]}
     if name == "campaigns":
         one = next((c for c in d["campaigns"] if c["id"] == q.get("id")), None)
         names, by = {c["id"]: c for c in d["campaigns"]}, collections.defaultdict(list)
