@@ -52,6 +52,13 @@ class Page(unittest.TestCase):
         days = [r["date"] for r in see(sort="new")["rows"]]
         self.assertEqual(days, sorted(days, reverse=True))
 
+    def test_a_decision_is_never_cut_off(self):
+        """In a browser with bigger letters the last letter of Approved was gone, so open and approved looked the same."""
+        html = dashboard.page("/outreach", dashboard.collect(self.d, DAY, {}), "")
+        columns = re.search(r"\.list \.act\{display:grid;grid-template-columns:([^}]*)\}", html)[1]
+        self.assertEqual((columns.count("minmax("), columns.count("minmax(max-content,")), (3, 3))              # no button gets narrower than its word
+        self.assertIn(".list .on::before", html)                                                                # and a decided one has a tick, not only another colour
+
     def test_every_page_can_be_written_also_when_empty(self):
         self.sheet()
         for d in (dashboard.collect(self.d, DAY, {}), dashboard.collect(db(), DAY, {})):
