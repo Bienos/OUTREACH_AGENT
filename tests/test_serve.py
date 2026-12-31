@@ -2,13 +2,16 @@ import hashlib
 import http.client
 import http.server
 import json
+import os
+import re
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import serve
 from agents import store
-from engine import example
+from engine import dashboard, example
 from web import app
 
 
@@ -58,6 +61,15 @@ class Door(unittest.TestCase):
         code, headers, _ = self.ask("GET", "/assets/logo-white.svg")
         self.assertEqual((code, headers["Content-Type"]), (200, "image/svg+xml"))
         self.assertNotEqual(self.ask("GET", "/assets/../../run.py")[0], 200)
+
+    def test_the_icons_and_the_card_of_a_shared_link_are_open(self):
+        with mock.patch.dict(os.environ, {"RENDER_EXTERNAL_URL": "https://site.example"}): login = self.ask("GET", "/signals")[2]
+        picture = re.search(r'property="og:image" content="https://site\.example(/assets/share\.png\?\w+)"', login)[1]
+        self.assertNotIn("<!--SITE", login); self.assertNotIn("secret numbers", login)
+        for path, kind in ((picture, "image/png"), ("/favicon.ico", "image/x-icon"), ("/apple-touch-icon.png", "image/png"), *((p, None) for p in re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"', login))):
+            code, headers, _ = self.ask("HEAD", path); self.assertEqual(code, 200, path); self.assertIn(headers["Content-Type"], [kind] if kind else ["image/x-icon", "image/svg+xml", "image/png"])
+        size = (dashboard.HERE / "assets" / "share.png").read_bytes()[16:24]; self.assertEqual((int.from_bytes(size[:4]), int.from_bytes(size[4:])), (1200, 630))
+        for page in (dashboard.HERE / "base.html", dashboard.HERE / "login.html", dashboard.HERE.parent / "web" / "templates" / "base.html"): self.assertEqual(page.read_text().count('rel="icon"'), 2, page)
 
     def test_a_decision_needs_the_password_and_our_own_page(self):
         got, ticket = [], f"ticket={self.site.ticket()}"
