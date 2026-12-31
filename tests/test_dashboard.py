@@ -105,9 +105,9 @@ class Page(unittest.TestCase):
         d = dashboard.collect(self.d, DAY, {})
         d["lines"] = [{"account_id": a, "state": s, "person": {"contact_id": "C" + a}} for a, s in (("1", "Ready"), ("2", "Ready"), ("3", "Wait"))]
         d["decided"] = {"1": {"account_id": "1", "person": "C1", "decision": "approve", "note": ""}}
-        d["messages"], d["replies"], d["talks"] = [{"state": "draft"}, {"state": "approved", "route": "email", "waits": True}], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False}]
+        d["messages"], d["replies"], d["talks"] = [{"state": "draft"}, {"state": "approved", "route": "email", "waits": True}, *({"state": "approved", "route": "linkedin", "open_step": True, "linkedin": x} for x in ("", "written", "helper", "invited"))], [{"state": "open"}, {"state": "done"}], [{"due": True}, {"due": False, "quiet": True}]
         n = dashboard.view("overview", d, {})["count"]
-        self.assertEqual((n["choose"], n["write"], n["talk"], n["due"], n["send"]), (1, 1, 1, 1, 1))
+        self.assertEqual((n["choose"], n["write"], n["talk"], n["due"], n["quiet"], n["send"], n["hand"]), (1, 1, 1, 1, 1, 1, 2))          # with Linked Helper, or invited and no yes yet: nothing to do
 
     def test_every_company_stands_at_one_stage_and_the_furthest_one_counts(self):
         self.sheet("A1"); self.sheet("A2"); d = dashboard.collect(self.d, DAY, {})

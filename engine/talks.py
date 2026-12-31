@@ -122,6 +122,13 @@ def holds(talk: dict | None, today: dt.date) -> tuple[str, str] | None:
     return h[0], h[1]
 
 
+def due(talk: dict, today: dt.date) -> str:
+    """'due': a date that Pat chose is here. 'quiet': they answered and nobody chose a date since. The rules put a date on every answer, so theirs asks nobody to do anything."""
+    if not talk["next_at"] or talk["next_at"] > today.isoformat():
+        return ""
+    return "due" if talk["by_who"] == "Pat" else "quiet" if talk["state"] == "Talking" else ""
+
+
 def tick(db, today: dt.date) -> int:
     """No answer until the date: the next person gets a turn, and after that the company rests. -> how many rest now"""
     n = 0
