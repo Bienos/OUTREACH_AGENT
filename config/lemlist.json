@@ -1,13 +1,13 @@
 {
-  "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Pat starts every campaign. The code can add one person and launch one person, and nothing else.",
+  "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Pat starts every campaign. The code can add one person, launch one person, and make a new draft when Pat presses Put into lemlist (see push below), and nothing else.",
   "on": true,
-  "about_wait": "true: approved texts stop at the last step, on Campaign boxes and on Messages under Approved, until somebody presses Send. false: all go in with the next run, and nobody is launched.",
+  "about_wait": "true: approved texts stop at the last step, on Campaigns and on Messages under Approved, until somebody presses Send. false: all go in with the next run, and nobody is launched.",
   "wait_for_click": true,
   "about_send_launches": "true: the button Send also launches these people in lemlist, so that their emails go out. Pat asked for it on 30 December 2026. Only people whom somebody sent with the button, only in a campaign that runs, and only when the texts in lemlist are the ones that were approved. false: they wait in lemlist under Launch until Pat launches them there.",
   "send_launches": true,
   "about_clicked": "Pat said on 30 December 2026 that everyone approved so far goes into lemlist. It counts as the click for people the engine approved until this moment (UTC). Later ones wait for the click again.",
   "clicked_until": "2026-12-30 00:26:00",
-  "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. 'until': as long as a box has no number of its own, its people go into the campaign of that other box. A box without a number and without 'until' gets nobody. 'say' is shown on Signals and on Campaign boxes: the same categories are used everywhere.",
+  "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. 'until': as long as a box has no number of its own, its people go into the campaign of that other box. A box without a number and without 'until' gets nobody. 'say' is shown on Signals and on Campaigns: the same categories are used everywhere.",
   "campaigns": {
     "outside": {"name": "Looks for outside help", "kinds": ["outside"], "until": "capacity", "say": "They ask for contractors, work with outside teams or change how they buy."},
     "modernise": {"name": "Replaces or builds a system", "kinds": ["system"], "say": "An old system goes, a new platform comes, or something moves to the cloud."},
@@ -39,5 +39,18 @@
   "stop_blocks": false,
   "stop_at": {"bounced": 2, "stopped": 2},
   "about_reply_days": "Answers of the last days are read again in every run, with the whole conversation.",
-  "reply_days": 60
+  "reply_days": 60,
+  "about_push": "The button Put into lemlist (agents/pusher.py). Pat asked for it on 31 December 2026. Each press makes one new draft with exactly the steps of the page. It never changes, starts or deletes a campaign. 'types': what each step is called there. 'way_field' goes in with each person and says which side of the first fork they take. lemlist looks for a yes to the invitation for 'accept_days' at most, and never longer than until the day before the next step, so that the emails keep their days. 'accept_days_linkedin' is the same without emails. 'message_after': days from the yes to the first LinkedIn message. 'email': what stands around each text, the same as in the first four drafts.",
+  "push": {
+    "on": true,
+    "name": "SIGNAL ENGINE | {box} | LinkedIn and email | {day} | {n}",
+    "emoji": "🎯",
+    "timezone": "Europe/London",
+    "way_field": "signalWay",
+    "accept_days": 4,
+    "accept_days_linkedin": 14,
+    "message_after": 2,
+    "types": {"liVisit": "linkedinVisit", "liFollow": "linkedinFollow", "liLike": "linkedinLikeLastPost", "liInvite": "linkedinInvite", "liMessage": "linkedinSend", "liMessage2": "linkedinSend"},
+    "email": "Hi {{firstName}},<br><br>{{text}}<br><br>Best,<br><br>{{signature}}<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#888888\"><a href=\"{{unsubscribeUrl}}\" style=\"color:#888888\">Unsubscribe</a></div>"
+  }
 }

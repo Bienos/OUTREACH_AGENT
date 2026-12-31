@@ -18,7 +18,7 @@ from . import alarm, demand, enrich, ideas, letter, linkedin, message, outreach,
 from .text import first_link, key, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
-PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaign boxes"), "/ideas": ("ideas", "Your own campaign"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
+PAGES = {"/": ("overview", "Overview"), "/outreach": ("outreach", "Outreach"), "/messages": ("messages", "Messages"), "/sequences": ("sequences", "Campaigns"), "/ideas": ("ideas", "Your own campaign"), "/conversations": ("conversations", "Conversations"), "/results": ("results", "Results"), "/campaigns": ("campaigns", "In lemlist"), "/searches": ("searches", "Searches"), "/signals": ("signals", "Signals"), "/patterns": ("patterns", "Patterns"), "/checks": ("checks", "Checks"), "/how-to": ("how-to", "How to"), "/leads": ("leads", "Lead database"), "/ai": ("ai", "AI use")}
 FLOW = json.loads((HERE.parent / "config" / "flow.json").read_text())                 # the three steps, their words and their pages. /companies and /people are their own program: web/app.py
 AI = json.loads((HERE.parent / "config" / "ai.json").read_text())
 KINDS = json.loads((HERE.parent / "config" / "source_kinds.json").read_text())["kinds"]
@@ -333,7 +333,7 @@ def runs_of(db, agent: str, limit: int) -> list[dict]:
 
 def work(db, today: dt.date) -> dict:
     """Messages, answers, states, meetings and results. Small, so it is counted again after every button."""
-    from agents import crm, lemlist
+    from agents import crm, lemlist, pusher
     links, open_steps = linkedin.profiles(db), {m["id"] for m in linkedin.queue(db, today)}
     firms = {r["id"]: r["name"] for r in db.execute("select id, name from accounts where id in (select account_id from messages union select account_id from replies union select account_id from talks union select account_id from meetings)")}
     lines = {r["account_id"]: json.loads(r["line"]) for r in db.execute("select account_id, line from outreach where account_id in (select account_id from messages union select account_id from meetings union select account_id from replies)")}
@@ -376,7 +376,7 @@ def work(db, today: dt.date) -> dict:
     states = [{**{k: r[k] for k in ("account_id", "state", "next_at", "why", "by_who")}, "company": firms.get(r["account_id"], ""), "due": talks.due(r, today) == "due", "quiet": talks.due(r, today) == "quiet"} for r in db.execute("select * from talks order by next_at = '', next_at, account_id")]
     sending = [{**dict(r), "at": str(r["at"]), "over": lemlist.over(r)} for r in db.execute("select * from sending order by kind, sent desc, value")]
     by_hand = db.execute("select count(distinct person) from contacts where kind = 'written' and source = 'Messages page' and date = ?", (today.isoformat(),)).fetchone()[0]
-    return {"linkedin_today": by_hand, "decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **signatures(db), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "plans": plans.saved(db), **ideas.every(db), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
+    return {"linkedin_today": by_hand, "decided": {r["account_id"]: dict(r) for r in db.execute("select * from decisions")}, **signatures(db), "ways": {r["account_id"]: (r["person"], r["way"]) for r in db.execute("select account_id, person, way from ways")}, "messages": show, "replies": answers, "talks": states, "meetings": prepared, "sending": sending, "results": results(texts, replies, meetings, firms), "plans": plans.saved(db), "pushed": pusher.last(db), "placed": {r["message_id"]: r["campaign_id"] for r in db.execute("select message_id, campaign_id from placed where linkedin = 1")}, **ideas.every(db), "adding": lemlist.CFG["on"], "logging": crm.CFG["on"]}
 
 
 def signatures(db) -> dict:
@@ -566,8 +566,20 @@ def box_step(m: dict, lead: dict | None, answered: bool) -> str:
 
 def steps_of(d: dict) -> dict:
     """{box: {way: steps}}. Boxes that share a campaign in lemlist share its steps."""
-    shared = ((d["agents"]["lemlist"]["last"] or {}).get("numbers") or {}).get("shared") or {}
-    return {g: plans.of(d.get("plans") or {}, shared.get(g, g)) for g in BOXES}
+    return {g: plans.of(d.get("plans") or {}, k) for g, k in keys_of(d).items()}
+
+
+def keys_of(d: dict) -> dict:
+    """{box: whose steps it has}. A box that was put into lemlist from here has its own, the others share those of the campaign they go into."""
+    shared, own = ((d["agents"]["lemlist"]["last"] or {}).get("numbers") or {}).get("shared") or {}, d.get("pushed") or {}
+    return {g: g if own.get(g, {}).get("own") else shared.get(g, g) for g in BOXES}
+
+
+def by_lemlist(lead: dict | None) -> dict:
+    """How far lemlist is with the LinkedIn steps of a person whose campaign has them. open_step: somebody still has to do something, here lemlist itself."""
+    done = [e["what"] for e in (lead or {}).get("events", []) if e["way"] == "LinkedIn"]
+    at = "written2" if done.count("sent") > 1 else "written" if "sent" in done else "invited" if "invited" in done or "accepted" in done else ""
+    return {"linkedin": at, "open_step": at != "written2"}
 
 
 def stands(m: dict, step: str, mails: int, over: bool, all_: int = 5) -> list[str]:
@@ -586,11 +598,25 @@ def last_day(m: dict) -> str:
     return d.isoformat() if d else ""
 
 
+def _todo(p: dict, now: dict) -> list[str]:
+    from agents import pusher
+    return [] if pusher.mark(p["plan"]) == pusher.mark(now) else ["The steps on this page changed since. Put them into lemlist again, then new people get the new steps"]
+
+
+def _push(p: dict | None, now: dict) -> dict:
+    """What the button Put into lemlist did for this box, and what lemlist looks for at the fork. live: people go into a campaign that was made here. ready: into the newest one."""
+    from agents import pusher
+    fork = {w: next((s["delay"] for s in pusher.branch(now[w]) if s["type"] == "conditional"), 0) for w in now}
+    p = p or {}
+    return {"fork": fork, "steps": {w: len(now[w]) for w in now}, "on": pusher.CFG["on"], "state": p.get("state", ""), "say": p.get("say", ""), "name": p.get("name", ""), "campaign": p.get("campaign_id", ""), "at": str(p.get("asked_at", ""))[:10], "ready": bool(p.get("live")), "live": bool(p.get("old")), "same": bool(p) and pusher.mark(p["plan"]) == pusher.mark(now)}
+
+
 def sequences(d: dict) -> list[dict]:
     """The campaign boxes, each with its people and what is open for them. 'state' is what the last lemlist run saw, and empty when nobody looked."""
-    from agents import lemlist
+    from agents import lemlist, pusher
     last = (d["agents"]["lemlist"]["last"] or {}).get("numbers") or {}
     seen, shared, waits, ways = last.get("campaigns") or {}, last.get("shared") or {}, last.get("waits") or {}, steps_of(d)
+    keys, pushed, runs = keys_of(d), d.get("pushed") or {}, last.get("runs") or {}
     answered, met, people = {}, {m["account_id"]: m["state"] for m in reversed(d["meetings"]) if m["state"] != "cancelled"}, collections.defaultdict(list)
     leads, status = {p["lead_id"]: p for p in d["campaign_people"] if p.get("lead_id")}, {c["id"]: c for c in d["campaigns"]}
     for r in d["replies"]:
@@ -603,10 +629,12 @@ def sequences(d: dict) -> list[dict]:
         back = back if out and back >= m["sent_at"][:10] else ""
         step, fact = box_step(m, lead, bool(back)), (m["facts"] or [{}])[0]
         g_of = lemlist.GROUP.get(m["kind"], "") or next(iter(BOXES))
+        if m["id"] in (d.get("placed") or {}):                                           # lemlist does the LinkedIn steps of this person
+            m = {**m, **by_lemlist(lead), "by_hand": False}
         mails = max((e["step"] for e in lead["events"] if e["what"] == "sent" and not e["way"]), default=0) if lead else 0
         at = stands(m, step, mails, bool(lead and (lead["bounced"] or lead["stopped"])), plans.mails(ways[g_of]))
         texts = m["fields"] if step in ("wait", "going", "mail", "read", "hand", "launch", "soon") else {}      # who was written to has the whole contact on the page of the company
-        people[lemlist.GROUP.get(m["kind"], "")].append({**{k: m[k] for k in ("id", "account_id", "company", "who", "title", "country", "kind", "way", "state", "route", "linkedin", "profile", "sent_at", "approved_at", "seen", "launch", "launch_say", "open_step", "problems", "own")},
+        people[lemlist.GROUP.get(m["kind"], "")].append({**{k: m[k] for k in ("id", "account_id", "company", "who", "title", "country", "kind", "way", "state", "route", "linkedin", "profile", "sent_at", "approved_at", "seen", "launch", "launch_say", "problems", "own")}, "open_step": m["open_step"] and m.get("by_hand", True),
             "step": step, "at": at, "mails": mails, "until": last_day(m) if step in ("wait", "mail", "read", "hand") and m["state"] != "again" else "", "subject": m["fields"].get("sigSubject", "") if m["way"] != "linkedin" else "", "texts": {f: texts[f] for _, f, _ in ways[g_of][m["way"]] if texts.get(f)},
             "fact": {k: fact.get(k, "") for k in ("kind", "text", "exact_words", "link", "reported_on")}, "more": max(0, len(m["facts"]) - 1), "answered": back, "meeting": met.get(m["account_id"], "") if out else "",
             "lead": {**{k: lead[k] for k in ("sent", "opened", "clicked", "bounced", "stopped")}, "last_at": lead["last_at"][:10], "campaign": status[lead["campaign_id"]]["name"], "status": status[lead["campaign_id"]]["status"]} if lead else None})
@@ -618,7 +646,8 @@ def sequences(d: dict) -> list[dict]:
         if g or who:
             who.sort(key=lambda p: (STEPS.index(p["step"]), p["until"]))                   # who waits for a click stands first, and there the one whose texts get old first
             n = collections.Counter(p["step"] for p in who)
-            rows.append({"id": g, "name": name, "say": BOXES.get(g, {}).get("say", ""), "shares": BOXES.get(shared.get(g), {}).get("name", ""), "kinds": [score.CFG["kinds"][k]["name"].lower() for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])], "state": seen.get(g, ""), "to": shared.get(g, g) if seen.get(g) else "", "key": shared.get(g, g), "plans": ways.get(g, message.PLAN["plans"]), "own_steps": shared.get(g, g) in (d.get("plans") or {}) or "all" in (d.get("plans") or {}), "todo": plans.against(ways[g], waits[shared.get(g, g)]) if g and waits.get(shared.get(g, g)) else None,
+            rows.append({"id": g, "name": name, "say": BOXES.get(g, {}).get("say", ""), "shares": "" if keys.get(g) == g else BOXES.get(shared.get(g), {}).get("name", ""), "kinds": [score.CFG["kinds"][k]["name"].lower() for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])], "state": seen.get(g, ""), "to": shared.get(g, g) if seen.get(g) else "", "key": keys.get(g, g), "plans": ways.get(g, message.PLAN["plans"]), "own_steps": keys.get(g, g) in (d.get("plans") or {}) or "all" in (d.get("plans") or {}), "todo": _todo(pushed.get(g), ways.get(g)) if (pushed.get(g) or {}).get("old") else plans.against(ways[g], waits[shared.get(g, g)]) if g and waits.get(shared.get(g, g)) else None,
+                         "runs": runs.get(g, ""), "push": _push(pushed.get(g), ways[g]) if g else None, "mark": pusher.mark(ways[g]) if g else "",
                          "mails": message.CFG["shown"] if g else [], "coming": coming[g],
                          "at": collections.Counter(x for p in who for x in p["at"]), "got": {**{f"sigBody{i}": sum(p["mails"] >= i for p in who) for i in range(1, 6)}, "liInvite": sum(p["linkedin"] in ("invited", "written", "written2") for p in who), "liMessage": sum(p["linkedin"] in ("written", "written2") for p in who), "liMessage2": sum(p["linkedin"] == "written2" for p in who)}, "people": who[:BOX_SHOWS],
                          "count": {"all": len(who), **{s: n[s] for s in STEPS}, "linkedin": sum(bool(p["open_step"]) for p in who), "met": sum(bool(p["meeting"]) for p in who)}})

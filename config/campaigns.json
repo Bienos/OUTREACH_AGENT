@@ -5,7 +5,7 @@
     "email": {"name": "Email only", "short": "Email"},
     "linkedin": {"name": "LinkedIn only", "short": "LinkedIn"}
   },
-  "about_steps": "What the editor on Campaign boxes may use. by: who does it. most: how often in one campaign. keep: it cannot be taken out, because the buttons on Messages follow it. dated false: it has no day, and 'when' says what it waits for. after_days: so many days after the first LinkedIn message the second one is shown as open. 'there' is the name of the step in Linked Helper. longest: the last day a step can be on. What Pat saves in the editor stands in the database and counts more than 'plans' below.",
+  "about_steps": "What the editor on Campaigns may use. by: who does it. most: how often in one campaign. keep: it cannot be taken out, because the buttons on Messages follow it. dated false: it has no day, and 'when' says what it waits for. after_days: so many days after the first LinkedIn message the second one is shown as open. 'there' is the name of the step in Linked Helper. longest: the last day a step can be on. What Pat saves in the editor stands in the database and counts more than 'plans' below.",
   "longest": 90,
   "steps": {
     "liVisit": {"by": "you", "most": 2, "there": "Visit and extract profiles"},

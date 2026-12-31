@@ -1,4 +1,4 @@
-"""The editor on Campaign boxes: what it accepts, what it keeps the same, and what it says about lemlist."""
+"""The editor on Campaigns: what it accepts, what it keeps the same, and what it says about lemlist."""
 import datetime as dt
 import json
 from unittest import mock
