@@ -8,14 +8,18 @@ if (form) {
   // Back in the browser brings the old page, and its fields have to say the same as its address
   addEventListener('pageshow', e => { if (e.persisted) form.reset(); });
 }
-// The line under the chart says what a dot is and how many points a week had, for the mouse and for the keyboard
+// A small box next to the mouse says what a dot is and how many points a week had. The keyboard gets it too
 const tip = document.getElementById('tip');
-if (tip) {
-  const first = tip.textContent;
-  for (const a of document.querySelectorAll('.chart a, .chart .week')) {
-    for (const on of ['mouseenter', 'focus']) a.addEventListener(on, () => { tip.textContent = a.dataset.say || a.getAttribute('aria-label'); });
-    for (const off of ['mouseleave', 'blur']) a.addEventListener(off, () => { tip.textContent = first; });
-  }
+if (tip) for (const a of document.querySelectorAll('.chart svg a, .chart .week')) {
+  const show = () => {
+    const b = document.createElement('b'); b.textContent = a.dataset.say;
+    tip.replaceChildren(b, a.dataset.more); tip.hidden = false;
+    const all = tip.parentElement.getBoundingClientRect(), at = a.querySelector('circle:last-of-type').getBoundingClientRect(), x = at.left + at.width / 2 - all.left;
+    tip.style.left = Math.max(0, Math.min(x + 14 + tip.offsetWidth > all.width ? x - 14 - tip.offsetWidth : x + 14, all.width - tip.offsetWidth)) + 'px';
+    tip.style.top = at.bottom - all.top + 14 + 'px';
+  };
+  for (const on of ['mouseenter', 'focus']) a.addEventListener(on, show);
+  for (const off of ['mouseleave', 'blur']) a.addEventListener(off, () => { tip.hidden = true; });
 }
 // A search takes a while: the button says so, and a second click does nothing
 for (const f of document.querySelectorAll('form[data-wait]')) f.addEventListener('submit', e => {

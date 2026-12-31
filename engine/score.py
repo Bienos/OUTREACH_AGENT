@@ -41,11 +41,14 @@ def reason(signals: list[dict], today) -> dict:
     """Best signal, plus a little for other kinds of reason at the same company. The best one is the one we write about."""
     scored = sorted(({**points(s, today), "signal": s} for s in signals), key=lambda x: -x["points"])
     if not scored:
-        return {"points": 0, "best": None, "others": [], "say": "No usable signal."}
+        return {"points": 0, "best": None, "others": [], "added": [], "say": "No usable signal."}
     best, kinds, extra, others = scored[0], {scored[0]["kind"]}, 0, []
+    added = []
     for s in scored[1:]:
         if s["kind"] not in kinds and s["points"] >= 6 and len(kinds) < 3:
-            extra += CFG["more_signals"]["second_kind" if len(kinds) == 1 else "third_kind"]
+            more = CFG["more_signals"]["second_kind" if len(kinds) == 1 else "third_kind"]
+            extra += more
+            added.append({"signal": s["signal"], "points": more})
             kinds.add(s["kind"])
         others.append(s)
     total = min(CFG["max"]["reason"], round(best["points"] + extra))
@@ -56,7 +59,7 @@ def reason(signals: list[dict], today) -> dict:
     say = f"{best['signal'].get('short') or best['signal'].get('category')}, {when}, {best['signal'].get('proof', '').lower().replace('linkedin', 'LinkedIn') or 'not opened yet'}"
     if extra:
         say += f". {len(kinds)} different reasons"
-    return {"points": total, "best": best, "others": others, "say": say + "."}
+    return {"points": total, "best": best, "others": others, "added": added, "say": say + "."}
 
 
 def fit(verdict: str, why: str, people) -> dict:

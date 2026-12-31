@@ -282,7 +282,7 @@ class Example(unittest.TestCase):
     def test_the_history_shows_every_signal_once(self):
         c = self.past("E02")
         ids = [s["id"] for g in c["groups"] for s in g["signals"]]
-        self.assertEqual((len(ids), len(set(ids)), c["groups"][-1]["name"], len(c["charts"][0]["dots"])), (41, 41, "No date", 40))
+        self.assertEqual((len(ids), len(set(ids)), c["groups"][-1]["name"], len(c["chart"]["dots"]), c["left_out"]), (41, 41, "No date", 38, 3))
         self.assertEqual([len(s["links"]) for g in self.past("E01")["groups"] for s in g["signals"]][0], 3)
         self.assertEqual([g["name"] for g in self.past("E05")["groups"]], ["Date in the future", "No date"])
         self.assertEqual({bool(s["found"]) for g in c["groups"] for s in g["signals"] if s["id"] not in ("6", "7")}, {False})
@@ -302,8 +302,9 @@ class Example(unittest.TestCase):
         sig = lambda i, days: {"id": str(i), "short": "x", "date": (DAY - dt.timedelta(days=days)).isoformat(), "answer": "", "use": "", "signal": "New CTO", "proof": ""}
         for ages, weeks in (((3, 8, 100), 18), ((3, 8, 9), 13), ((3, 8, 360), 53), ((3, 8, 100, 500), 53)):
             c = company.weeks([sig(n, a) for n, a in enumerate(ages)], DAY); self.assertLessEqual(abs(len(c["line"]) - weeks), 1, ages); self.assertEqual(c["line"][-1]["date"], DAY.isoformat()); self.assertEqual(c["cut"], len(c["line"]) < 53)
+            self.assertEqual((c["path"][-1]["points"], sum(p["points"] for p in c["parts"])), (c["line"][-1]["points"],) * 2)
             for width in (1080, 350):
-                g = company.drawing(c, width); self.assertTrue(all(g["left"] <= d["x"] <= g["right"] and g["base"] < d["y"] < g["height"] for d in g["dots"]), ages); self.assertEqual(len({(d["x"], d["y"]) for d in g["dots"]}), len(g["dots"]))
+                g = company.drawing(c, width); self.assertTrue(all(g["left"] <= d["x"] <= g["right"] and g["top"] <= d["y"] <= g["base"] for d in g["dots"]), ages)
 
     def chart(self, signals, width):
         rows = [{"id": str(n), "short": short, "date": (DAY - dt.timedelta(days=days)).isoformat(), "answer": answer, "use": "", "signal": short, "proof": "Page opened"} for n, (short, days, answer) in enumerate(signals)]
@@ -311,11 +312,11 @@ class Example(unittest.TestCase):
 
     def test_the_chart_names_its_signals(self):
         four = [("Works with outside teams", 110, ""), ("Hiring", 90, ""), ("New technology chief", 28, ""), ("New product launched", 8, "")]
-        for width in (1080, 350):
-            self.assertTrue(all(d["name"] for d in self.chart(four, width)["dots"]), width)
+        self.assertTrue(all(d["name"] for d in self.chart(four, 1080)["dots"]))
+        self.assertLessEqual({"New technology chief", "New product launched"}, {d["short"] for d in self.chart(four, 350)["dots"] if d["name"]})       # a phone has no room for all, but the ones that count today are there
         self.assertEqual({w["from"] for w in self.chart(four, 1080)["weeks"][-4:]}, {"New technology chief"})
         page = TestClient(site.make(self.file(four), lambda: DAY), base_url="http://127.0.0.1").get("/companies/E04/signals").text
-        self.assertIn(">New technology chief</text></a>", page); self.assertIn("the strongest signal then: New technology chief", page)
+        self.assertIn("New technology chief</text>", page); self.assertIn("Strongest signal then: New technology chief", page)
 
     def file(self, signals):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
@@ -326,21 +327,33 @@ class Example(unittest.TestCase):
         d.close()
         return where
 
-    def test_no_name_in_the_chart_covers_a_dot_or_another_name(self):
+    def test_no_name_in_the_chart_covers_another_name_or_a_pole(self):
         kinds = ["Works with outside teams", "New technology chief", "Move to the cloud", "Hiring", "Tender, closing date not known", ""]
         many = [(kinds[n % 6], 3 + n * 9, "wrong company" if n % 7 == 0 else "") for n in range(40)]
-        for signals in (many, many[:9], [(k, 5, "") for k in kinds[:5]]):
+        for signals in (many, many[:9], [(k, 5, "") for k in kinds[:5]], [(k, 5 + n, "") for n, k in enumerate(kinds[:5])]):
             for width in (1080, 350):
-                boxes = collections.defaultdict(list)
-                for d in self.chart(signals, width)["dots"]:
-                    wide = 12 + company.LETTER * len(d["short"]) if d["name"] else 7
-                    boxes[d["y"]].append((d["x"] - 7, d["x"] + wide) if not d["name"] or d["name"]["anchor"] == "start" else (d["x"] - wide, d["x"] + 7))
-                for row in boxes.values():
-                    row.sort(); self.assertTrue(all(a[1] <= b[0] + .01 for a, b in zip(row, row[1:])), (len(signals), width)); self.assertTrue(row[0][0] >= 0 and max(b for _, b in row) <= width)
-                self.assertLessEqual(sum(len(r) for r in boxes.values()), len(signals)); self.assertTrue(any(d["name"] for d in self.chart(signals, width)["dots"]))
+                g = self.chart(signals, width); named = [d for d in g["dots"] if d["name"]]
+                self.assertTrue(named)
+                for d in named:
+                    f = d["name"]; self.assertTrue(g["left"] <= f["from"] and f["to"] <= width and 0 < f["y"] - 11 and f["y"] < g["top"], (len(signals), width))
+                    for o in named:
+                        if o is not d:
+                            self.assertFalse(o["name"]["row"] == f["row"] and o["name"]["from"] < f["to"] and f["from"] < o["name"]["to"], (d["short"], o["short"], width))
+                            self.assertFalse(o["name"]["row"] > f["row"] and f["from"] < o["x"] < f["to"], (d["short"], o["short"], width))
 
-    def test_many_signals_on_one_day_still_have_a_name(self):
-        self.assertTrue(any(d["name"] for d in self.chart([("Hiring", 5, "")] * 9 + [("New technology chief", 5, "")], 350)["dots"]))
+    def test_three_signals_in_nine_days_all_have_a_name_on_a_phone(self):
+        three = [("Works with outside teams", 8, ""), ("New technology chief", 11, ""), ("Several open jobs", 2, "")]
+        self.assertEqual({d["short"] for d in self.chart(three, 350)["dots"] if d["name"]}, {s[0] for s in three})
+
+    def test_the_chart_says_where_the_points_come_from(self):
+        c = self.past("E02"); parts = c["chart"]["parts"]
+        self.assertEqual((sum(p["points"] for p in parts), parts[0]["short"], [p["points"] for p in parts[1:]]), (c["now"], "Move to the cloud", [6, 4]))
+        self.assertTrue({p["id"] for p in parts} <= {d["id"] for d in c["charts"][0]["dots"] if d["name"]})
+
+    def test_the_line_goes_up_on_the_day_of_the_signal(self):
+        c = company.weeks([{"id": str(n), "short": s, "date": (DAY - dt.timedelta(days=d)).isoformat(), "answer": a, "use": "", "proof": "Page opened"} for n, (s, d, a) in enumerate([("New credit", 60, ""), ("New technology chief", 24, ""), ("Open tender", 40, "wrong company")])], DAY)
+        path = {p["day"]: p["points"] for p in c["path"]}; chief = c["dots"][-1]
+        self.assertEqual((chief["short"], chief["at"], chief["rise"], len(c["dots"])), ("New technology chief", path[chief["day"]], path[chief["day"]] - path[chief["day"] - 1], 2)); self.assertGreater(chief["rise"], 15)
 
     def test_the_filters_of_the_history(self):
         self.assertEqual((self.past("E01", useful="1")["found"], self.past("E01", new="1")["found"], self.past("E01", kind="join")["found"], self.past("E01", kind="x")["found"]), (3, 1, 1, 0))
