@@ -104,12 +104,20 @@ class Money(unittest.TestCase):
         with mock.patch.dict("os.environ", {}, clear=True): self.assertEqual((go(d, ask, None, budget=0), go(d, ask, None, key=None), scout.fill(d, 0)), ({"scout": "off"}, {"scout": "off"}, {"filler": "off"}))
         self.assertEqual((ask.asked, d.execute("select count(*) from runs").fetchone()[0]), ([], 0))
 
+    def test_it_is_cheap_and_each_keeps_to_its_own_part(self):
+        self.assertAlmostEqual(sum(scout.CFG["share"].values()), 1); self.assertLessEqual((scout.CFG["searches"] + scout.CFG["companies"] * scout.CFG["firm_searches"]) * scout.AI["search"] / 1000, 0.05)      # dollars for the searches of one run
+        d, at = db(), dt.datetime(2026, 12, 31, 0, tzinfo=dt.timezone.utc)
+        d.execute("insert into runs(agent, started, numbers) values ('scout', '2026-12-02 08:00:00', '{\"usd\": 7.5}')")
+        self.assertIn("rests", scout.ready(d, 10, at, "k", "scout")); self.assertEqual(scout.ready(d, 10, at, "k", "filler"), "")
+
+    @mock.patch.dict(scout.CFG, keep_back=0.25, share={"scout": 1, "filler": 1})
     def test_the_budget_is_spread_over_the_month_and_never_passed(self):
         d = db(); at = lambda day: dt.datetime(2026, 12, day, 0, tzinfo=dt.timezone.utc)
-        self.assertAlmostEqual(scout.free(d, 31, at(1)), 1); self.assertAlmostEqual(scout.free(d, 31, at(10)), 10); self.assertAlmostEqual(scout.free(d, 31, at(31)), 31)
-        d.execute("insert into runs(agent, started, numbers) values ('scout', '2026-12-02 08:00:00', '{\"usd\": 6}'), ('filler', '2026-12-03 08:00:00', '{\"usd\": 3.9}'), ('scout', '2026-11-30 08:00:00', '{\"usd\": 50}'), ('writer', '2026-12-03 08:00:00', '{\"usd\": 50}')")
+        self.assertAlmostEqual(scout.free(d, 31, at(1), "scout"), 1); self.assertAlmostEqual(scout.free(d, 31, at(10), "scout"), 10); self.assertAlmostEqual(scout.free(d, 31, at(31), "scout"), 31)
+        d.execute("insert into runs(agent, started, numbers) values ('scout', '2026-12-02 08:00:00', '{\"usd\": 9.9}'), ('filler', '2026-12-03 08:00:00', '{\"usd\": 0}'), ('scout', '2026-11-30 08:00:00', '{\"usd\": 50}'), ('writer', '2026-12-03 08:00:00', '{\"usd\": 50}')")
         self.assertAlmostEqual(scout.spent(d, DAY), 9.9); self.assertIn("rests", go(d, claude(), None, budget=31, now=at(10))["scout"]); self.assertEqual(go(d, claude([]), Web({}), budget=31, now=at(11))["places"], 0)
 
+    @mock.patch.dict(scout.CFG, keep_back=0.25)
     def test_one_run_stops_when_it_costs_too_much_and_the_bill_is_kept(self):
         d = db(); n = go(d, claude([U, U + "2", U + "3"], cost=0.2), Web({U: DATED})); self.assertEqual((n["opened"], n["left for the budget"]), (1, 2)); self.assertAlmostEqual(scout.spent(d, DAY), 0.4)
         a = next(x for x in dashboard.ai_use(d, dt.date.today())["agents"] if x["id"] == "scout"); self.assertAlmostEqual(a["cost"], 0.4)

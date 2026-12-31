@@ -85,6 +85,7 @@ if __name__ == "__main__":
         print("Facts   ", facts.run(db), flush=True)
     if what in ("scout", "once"):
         print("Look-up ", scout.fill(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
+        print("Web cost", f"{scout.spent(db, dt.datetime.now(dt.timezone.utc).date()):.2f} of {float(os.environ.get('SCOUT_BUDGET') or 0):.2f} dollars this month", flush=True)
     if what in ("guard", "once"):
         print("Guard   ", guard.run(db, force=what == "guard"), flush=True)
     if what == "people":

@@ -30,7 +30,7 @@ services:
       - key: WRITER_LIMIT     # the most people the Writer writes for in one run. all is no limit, 0 is off. Each person costs money
         value: "all"
       - key: SCOUT_BUDGET     # the most US dollars a month for the web search and the company look-up. 0 is off. Pat sets it
-        value: "0"
+        value: "10"
       # Added by hand in Render, never here: ANTHROPIC_API_KEY, PIPEDRIVE_API_TOKEN, LEMLIST_API_KEY, LEMLIST_CAMPAIGNS
       # Also by hand, for the global Google Sheet: GOOGLE_SHEETS_KEY (the whole key file of a Google service account) and GLOBAL_SHEET_ID (from the address of the sheet)
       - key: WORKERS

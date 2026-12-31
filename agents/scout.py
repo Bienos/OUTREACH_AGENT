@@ -111,16 +111,16 @@ def known(db, today: dt.date) -> list[dict]:
     return [r for r in rows if r["account_id"] not in had and json.loads(r["line"])["state_why"] == outreach.WATCHED][:CFG["known_companies"]]
 
 
-def spent(db, today: dt.date) -> float:
-    """US dollars in this calendar month."""
-    return sum(json.loads(r[0] or "{}").get("usd", 0) for r in db.execute("select numbers from runs where agent in ('scout', 'filler') and started >= ?", (today.replace(day=1).isoformat(),)))
+def spent(db, today: dt.date, agent: str = "") -> float:
+    """US dollars in this calendar month, of both or of one."""
+    return sum(json.loads(r[0] or "{}").get("usd", 0) for r in db.execute("select numbers from runs where agent in (?, ?) and started >= ?", (agent or "scout", agent or "filler", today.replace(day=1).isoformat())))
 
 
-def free(db, budget: float, now: dt.datetime) -> float:
+def free(db, budget: float, now: dt.datetime, agent: str) -> float:
     """What may be spent now. The budget is spread over the month, so that the last week still has its searches."""
     days = calendar.monthrange(now.year, now.month)[1]
     hours = (now.day - 1) * 24 + now.hour + CFG["first_hours"]
-    return budget * min(1, hours / (days * 24)) - spent(db, now.date())
+    return budget * CFG["share"][agent] * min(1, hours / (days * 24)) - spent(db, now.date(), agent)
 
 
 def usable(link: str) -> bool:
@@ -159,18 +159,18 @@ def wrong(a: dict, text: str, day: str, today: dt.date) -> str:
     return ""
 
 
-def ready(db, budget: float, now: dt.datetime, key: str | None) -> str:
-    """'' when the Scout may work, else why not."""
+def ready(db, budget: float, now: dt.datetime, key: str | None, agent: str) -> str:
+    """'' when the Scout or the look-up may work, else why not."""
     if not key or budget <= 0:
         return "off"
     price(MODEL, 0, 0)                                                                     # a model without a price is a mistake that should be seen, before it costs anything
-    left = free(db, budget, now)
-    return "" if left >= CFG["keep_back"] else f"rests, {spent(db, now.date()):.2f} of {budget:.2f} dollars used this month"
+    left = free(db, budget, now, agent)
+    return "" if left >= CFG["keep_back"] else f"rests, {spent(db, now.date(), agent):.2f} of {budget * CFG['share'][agent]:.2f} dollars used this month"
 
 
 def run(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=None, key: str | None = None) -> dict:
     key, now = key or os.environ.get("ANTHROPIC_API_KEY"), now or dt.datetime.now(dt.timezone.utc)
-    if why := ready(db, budget, now, key):
+    if why := ready(db, budget, now, key, "scout"):
         return {"scout": why}
     today, t, bill, web = now.date(), turn(db), Bill(), web or Web()
     ones = known(db, today)
@@ -228,7 +228,7 @@ def stands(day: str, text: str) -> bool:
 def fill(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=None, key: str | None = None) -> dict:
     """New companies without a size, a website or a sector: one search for each, and again after a month when something is still missing. The engine opens the pages, and only what stands there is saved, with the words. The number itself is read by rule."""
     key, now = key or os.environ.get("ANTHROPIC_API_KEY"), now or dt.datetime.now(dt.timezone.utc)
-    if why := ready(db, budget, now, key):
+    if why := ready(db, budget, now, key, "filler"):
         return {"filler": why}
     rows = [dict(r) for r in db.execute("""select a.id, a.name, a.country, a.sector, a.people, a.website, max(s.points) as points, max(case when s.source_id = ? then 1 else 0 end) as ours from accounts a join signals s on s.account_id = a.id
       where a.origin = 'found by the Searcher' and (a.people is null or coalesce(a.website, '') = '' or coalesce(a.sector, '') = '') and s.source_id is not null and s.fits <> 'no'
@@ -242,7 +242,7 @@ def fill(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=Non
             if bill.usd >= CFG["keep_back"]:
                 break
             try:
-                w = ask(FIND_FIRM, f"The company: {r['name']}. Country: {r['country'] or 'not known'}.", WHERE, key, bill, search(2))
+                w = ask(FIND_FIRM, f"The company: {r['name']}. Country: {r['country'] or 'not known'}.", WHERE, key, bill, search(CFG["firm_searches"]))
                 found, site = {}, w["website"].strip()
                 if not r["website"] and usable(site) and checker.look(web, site, [r["name"]])[0] == "named":
                     found["website"] = domain(site), "The site names the company", site
