@@ -73,7 +73,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Done: emails are written before there is an address, for the UK and Sweden (31 December 2026). Sets that had LinkedIn texts only are written again once.
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
 - Adding to the global Google Sheet is on since 31 December 2026. To do: look at the first 10 new companies in the sheet.
-- The totals on START & COVERAGE count every row, so a new person shows there by itself (seen on 31 December 2026). The formulas behind some columns end at a row and have to be open at the end. LEADS C, J, K, L, AB and AC end at row 52145, 18 rows below the last person, and nobody goes in below that. LEADS AD (Readiness) ends at row 52126. BUYING SIGNALS C, D and E look the company up only to row 11000 of ACCOUNTS, so a new company shows as “Review account ID”. MARKET COVERAGE K and L count only to that row. Ask Pat first, it is his sheet.
+- The totals on START & COVERAGE count every row, so a new person shows there by itself. Some formulas behind them ended at a fixed row (LEADS, BUYING SIGNALS and MARKET COVERAGE). Pat agreed on 31 December 2026 to open them at the end, and that is done. ACCOUNTS still has formulas that end at row 15000, with room for about 1,500 more companies. Ask Pat before then, it is his sheet.
 
 ## Traffic jams, found and changed on 30 December 2026
 - A weak signal that nobody opened waits for its link now, so the Checker opens it. Before, it waited for a better reason and nobody ever opened it.
