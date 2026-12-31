@@ -24,6 +24,7 @@ DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    #
 LOOK, REST = 15, 120                                                           # an open page asks for news: seconds between two looks into the database, and between two counts
 FILES = dashboard.assets()
 LOGIN = pathlib.Path(__file__).parent / "dashboard" / "login.html"
+ROOT = {"/favicon.ico": "/assets/favicon.ico", "/apple-touch-icon.png": "/assets/apple-touch-icon.png", "/apple-touch-icon-precomposed.png": "/assets/apple-touch-icon.png"}      # browsers, phones and chat apps ask for these without reading the page
 
 
 class Site:
@@ -177,7 +178,7 @@ def make(site: Site):
                 self.close_connection = True
 
         def login(self, code=200, say=""):
-            self.send(code, LOGIN.read_text().replace("<!--SAY-->", say).replace("<!--LOOK-->", dashboard.LOOK))
+            self.send(code, LOGIN.read_text().replace("<!--SAY-->", say).replace("<!--LOOK-->", dashboard.LOOK).replace("<!--SITE-->", html.escape(os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/"))))      # the picture of a shared link needs a whole address, and Render says what ours is
 
         def inside(self) -> bool:
             try:
@@ -188,7 +189,7 @@ def make(site: Site):
 
         def do_GET(self):
             url = up.urlparse(self.path)
-            path = url.path
+            path = ROOT.get(url.path, url.path)
             if path in FILES:                                                                # logo, fonts and the background, nothing about companies
                 data, kind = FILES[path]
                 return self.send(200, data, Content_Type=kind, Cache_Control="public, max-age=86400")

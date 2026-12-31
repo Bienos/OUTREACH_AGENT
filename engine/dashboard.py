@@ -796,18 +796,18 @@ def page(path: str, d: dict, query: str = "") -> str:
     name, title = PAGES[path]
     q = {k: v[0][:200].strip() for k, v in up.parse_qs(query).items()}
     data = json.dumps(view(name, d, q), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")          # a headline can hold </script>
-    html = (HERE / "base.html").read_text()
-    for mark, text in {"<!--TITLE-->": title, "<!--BAR-->": bar(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LOOK-->": LOOK, "<!--LIVE-->": LIVE, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
+    html = (HERE / "base.html").read_text().replace("<!--LOOK-->", LOOK)                                              # it stands there more than once
+    for mark, text in {"<!--TITLE-->": title, "<!--BAR-->": bar(path), "<!--CRUMBS-->": crumbs(path), "<!--GUIDE-->": guide(path), "<!--ONWARD-->": onward(path), "<!--LIVE-->": LIVE, "<!--PAGE-->": (HERE / f"{name}.html").read_text(), "<!--DATA-->": data}.items():
         html = html.replace(mark, text, 1)
     return html
 
 
-LOOK = hashlib.sha256(b"".join(f.read_bytes() for f in (HERE / "assets" / "brand.css", HERE / "assets" / "live.js", *sorted((HERE.parent / "web" / "static").iterdir())) if f.is_file())).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
+LOOK = hashlib.sha256(b"".join(f.read_bytes() for f in (*(HERE / "assets" / n for n in ("brand.css", "live.js", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "share.png")), *sorted((HERE.parent / "web" / "static").iterdir())) if f.is_file())).hexdigest()[:8]            # a changed look gets a new address, so no browser keeps the old one for a day
 
 
 LIVE = (HERE / "assets" / "live.js").read_text()
 
 
 def assets() -> dict[str, tuple[bytes, str]]:
-    kinds = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml"}
+    kinds = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
     return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds}
