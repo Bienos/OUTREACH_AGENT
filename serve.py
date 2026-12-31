@@ -18,7 +18,7 @@ import time
 import urllib.parse as up
 
 from agents import closer, desk, emails, inbox, leads, linkedhelper, picture, planner, replier, store, watcher
-from engine import dashboard, linkedin
+from engine import dashboard, linkedin, polish
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds until the numbers are counted again where nobody can say that something changed, wrong passwords per address in 15 minutes
 LOOK, REST = 15, 120                                                           # an open page asks for news: seconds between two looks into the database, and between two counts
@@ -150,8 +150,9 @@ class Site:
 
 def only_this_script(html: str) -> str:
     """The browser may run the scripts of this page and no others, not even one that slips in through a headline."""
+    ours = " 'self'" if polish.TAG in html else ""                                            # the Polish words come as a file of our own
     marks = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'" for s in re.findall(r"<script>(.*?)</script>", html, re.S)) or "'none'"
-    return f"default-src 'none'; script-src {marks}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return f"default-src 'none'; script-src {marks}{ours}; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
 def of_companies(path: str) -> bool:
@@ -164,6 +165,8 @@ def make(site: Site):
         server_version, sys_version = "site", ""
 
         def send(self, code: int, html: str | bytes = "", **headers):
+            if html and isinstance(html, str) and self.polish():
+                html = polish.dress(html)
             data = html if isinstance(html, bytes) else html.encode()
             html = "" if isinstance(html, bytes) else html
             self.send_response(code)
@@ -177,8 +180,12 @@ def make(site: Site):
             except (BrokenPipeError, ConnectionResetError):                                   # the visitor has already gone to another page
                 self.close_connection = True
 
+        def polish(self) -> bool:
+            return polish.on(self.headers.get("Cookie", ""))
+
         def login(self, code=200, say=""):
-            self.send(code, LOGIN.read_text().replace("<!--SAY-->", say).replace("<!--LOOK-->", dashboard.LOOK).replace("<!--SITE-->", html.escape(os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/"))))      # the picture of a shared link needs a whole address, and Render says what ours is
+            page = LOGIN.read_text().replace("<!--SAY-->", say).replace("<!--LANGUAGE-->", polish.SWITCH)
+            self.send(code, (polish.door(page) if self.polish() else page).replace("<!--LOOK-->", dashboard.LOOK).replace("<!--SITE-->", html.escape(os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/"))).encode())      # the picture of a shared link needs a whole address, and Render says what ours is
 
         def inside(self) -> bool:
             try:
@@ -197,6 +204,10 @@ def make(site: Site):
                 return self.send(200, "ok")
             if path == "/logout":
                 return self.send(303, Location="/", Set_Cookie="ticket=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
+            if path == "/language":
+                return self.send(303, Location=polish.back(self.headers.get("Referer", ""), self.headers.get("Host", "")), Set_Cookie=polish.choice(url.query))
+            if path == polish.ADDRESS:
+                return self.send(200, polish.SCRIPT, Content_Type="text/javascript; charset=utf-8", Cache_Control="private, max-age=604800") if self.inside() else self.send(401)
             if path in ("/now", "/linked-helper.csv", "/find-emails.csv", "/company-sources.csv"):
                 if not self.inside():
                     return self.send(401)
@@ -324,6 +335,8 @@ def make(site: Site):
             if self.command == "POST":
                 site.changed(up.unquote(path.split("/")[2]))                                     # the other pages say the same
             headers.pop("Content-Length", None)
+            if data and headers.get("Content-Type", "").startswith("text/html") and self.polish():
+                data = polish.dress(data.decode()).encode()
             self.send(code, data, **headers)
 
         def acted(self, form):

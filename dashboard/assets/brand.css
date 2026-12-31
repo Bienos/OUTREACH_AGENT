@@ -57,13 +57,15 @@ html{scroll-padding-top:92px}
 .hero{display:flex;flex-wrap:wrap;gap:22px 60px;align-items:center;justify-content:space-between;padding-top:14px}:is(.hero h1,.hero h2){font-size:44px;line-height:1.12;max-width:24ch}.hero p{margin-top:12px;font-size:18px;max-width:56ch}.hero .btn{margin:0}.hero .wrap::after{inset:4px -4px -4px 4px}
 .guide,.onward{background:linear-gradient(90deg,#f8edff,#fff0f5)}.guide{font-size:15px;line-height:1.45}.guide .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 40px;padding-block:13px}.guide p{margin:0;max-width:none}.guide b{color:var(--navy);margin-right:8px}
 .fold{display:none}
+/* English or Polish, after the search. The chosen one is filled */
+.lang{display:flex;flex:none;border:2px solid var(--navy)}.lang>*{display:grid;place-items:center;min-width:36px;height:38px;font:900 14px/1 var(--display);color:var(--navy);text-decoration:none}.lang a:hover{color:var(--pink-hover)}.lang b{background:var(--navy);color:var(--white)}
 /* laptop and tablet: the steps get their own line */
-@media(max-width:1330px){.bar>.in{flex-wrap:wrap;padding-top:12px}.bar .logo{margin-right:auto}.find{flex-basis:320px}.path{order:3;flex:none;width:100%;padding-bottom:10px}.path>a[aria-current]::after{bottom:-10px}html{scroll-padding-top:138px}}
+@media(max-width:1429px){.bar>.in{flex-wrap:wrap;padding-top:12px}.bar .logo{margin-right:auto}.find{flex-basis:320px}.path{order:3;flex:none;width:100%;padding-bottom:10px}.path>a[aria-current]::after{bottom:-10px}html{scroll-padding-top:138px}}
 @media(max-width:900px){.path{--tip:11px;gap:0 14px}.path a{gap:6px;font-size:16px}.path li a{padding-inline:22px}.path li:first-child a{padding-left:14px}.path .book{margin-left:4px}.path .book .icon,.path .long{display:none}:is(.hero h1,.hero h2){font-size:38px}}
 /* phone: logo and search on top, the steps at the bottom under the thumb */
 @media(max-width:700px){
 html{scroll-padding-top:68px}body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
-.bar>.in{flex-wrap:nowrap;gap:14px;min-height:58px;padding-block:0}.bar .logo{margin:0}.bar .logo img{width:112px;height:28px}.find{flex:1 1 0}
+.bar>.in{flex-wrap:nowrap;gap:14px;min-height:58px;padding-block:0}.bar .logo{margin:0}.bar .logo img{width:112px;height:28px}.find{flex:1 1 0}.bar .lang>*{min-width:30px}
 .path{position:fixed;z-index:30;inset:auto 0 0;width:auto;gap:0;padding:0 4px env(safe-area-inset-bottom);background:var(--white);border-top:2px solid var(--grey-light)}.path ol{flex:3 1 0;background:var(--sky)}.path li,.path>a{flex:1 1 0;min-width:0}.path li+li,.path .book,.path .room{margin-left:0}
 .path a,.path .room,.path li a,.path li:first-child a{flex-direction:column;justify-content:center;gap:5px;min-height:62px;padding:6px 0;font:900 12px/1 var(--display);color:var(--navy);background:none;clip-path:none}.path .icon,.path .book .icon{display:grid;height:26px;place-items:center}
 .path li i{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--navy);border-radius:50%;font-size:14px;color:var(--navy)}.path li a[aria-current],.path li a:focus-visible{background:var(--navy);color:var(--white)}.path li a[aria-current] i,.path li a:focus-visible i{border-color:var(--white);color:var(--white)}
@@ -73,6 +75,8 @@ html{scroll-padding-top:68px}body{padding-bottom:calc(66px + env(safe-area-inset
 :is(.hero h1,.hero h2){font-size:32px}.hero p{font-size:16px}.guide .in{display:block}.guide p:first-child{display:none}
 .fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-top:14px;padding:0 16px;font:700 16px/1 var(--body);color:var(--navy);background:var(--white);border:2px solid var(--navy);cursor:pointer}.fold::after{content:"▾"}.fold[aria-expanded=true]::after{content:"▴"}form.filters:not(.show)>:not(.ask,.fold){display:none!important}
 .tabs{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}.tabs>*{flex:none}.onward .btn{width:100%}}
+/* the Polish words in the menu are longer */
+@media(max-width:480px){html:lang(pl) .path :is(a,li a,li:first-child a,.room){font-size:10.5px}}
 @media(max-width:360px){.path a,.path .room,.path li a,.path li:first-child a{font-size:11px}.bar .logo img{width:96px;height:24px}}
 /* a finger needs more room than a mouse */
 @media(pointer:coarse){.act button,.mini,.ways label,.pages a,.wishes button{min-height:44px}.mini,.ways label{align-content:center}input,select{min-height:44px}.open{padding-block:6px}}
