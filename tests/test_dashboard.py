@@ -63,7 +63,13 @@ class Page(unittest.TestCase):
     def test_the_pink_outline_belongs_to_the_search_only(self):
         """Ask them on a company page has the class ask too, and the outline of the search went around the whole window."""
         look = (dashboard.HERE / "assets" / "brand.css").read_text()
-        self.assertEqual({x.strip() for x in re.findall(r"[^{},]*\.ask[^{},]*::after", look)}, {".filters .ask::after", ".filters .ask:focus-within::after"})
+        self.assertEqual({who.strip() for who, what in re.findall(r"([^{}]*\.ask[^{}]*)\{([^{}]*)\}", look) if "var(--pink)" in what}, {".filters .ask", ".filters .ask:focus-within"})
+
+    def test_the_search_keeps_its_own_border(self):
+        """The outline was a box behind the search, and its white covered the dark border on the right and at the bottom. A shadow is only drawn outside the border."""
+        look = (dashboard.HERE / "assets" / "brand.css").read_text()
+        self.assertNotRegex(look, r"\.ask[^{},]*::(before|after)")
+        self.assertRegex(look, r"\.filters \.ask\{[^}]*border:2px solid var\(--navy\);box-shadow:")
 
     def test_every_page_can_be_written_also_when_empty(self):
         self.sheet()
