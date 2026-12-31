@@ -1,0 +1,25 @@
+"""Corrects once what older rules saved wrongly (config/clean_up.json). It deletes no signal: it marks them, like the buttons Wrong company and Not a real reason, and what a person marked before stays."""
+import json
+import pathlib
+
+CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "clean_up.json").read_text())
+
+
+def run(db) -> dict:
+    n = {}
+    for step in CFG["steps"]:
+        name = f"clean up {step['name']}"
+        if db.execute("select 1 from settings where name = ?", (name,)).fetchone():
+            continue
+        ours = lambda i: db.execute("select account_id from signals where id = ? and source_id is not null and saved_at < ?", (i, step["before"])).fetchone()      # another database has other rows under these numbers
+        with db:
+            for answer in ("wrong company", "not a real reason"):
+                for i in filter(ours, step.get(answer, [])):
+                    n["marked"] = n.get("marked", 0) + db.execute("insert or ignore into signal_reviews(signal_id, answer, note) values (?, ?, 'Cleaned up by the engine')", (i, answer)).rowcount
+            for a in {ours(i)[0] for i in filter(ours, step.get("country unknown", []))}:                      # the look-up finds the right one
+                n["countries emptied"] = n.get("countries emptied", 0) + db.execute("update accounts set country = '' where id = ? and origin = 'found by the Searcher'", (a,)).rowcount
+            for a, wrong in step.get("size", {}).items():
+                n["sizes emptied"] = n.get("sizes emptied", 0) + db.execute("update accounts set people = null where id = ? and people = ?", (a, wrong)).rowcount
+                db.execute("delete from facts where account_id = ? and field = 'people' and value = ?", (a, str(wrong)))
+            db.execute("insert into settings(name, value) values (?, ?)", (name, json.dumps(n)))
+    return n
