@@ -90,6 +90,7 @@ aside{font-size:15px}
 @container(max-width:520px){.run li{grid-template-columns:minmax(0,1fr)}.nth{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}.run,.talk header{padding-inline:14px}.back-from-them{margin-inline:-14px;padding-inline:14px}.track i{width:18px}}
 .facts{display:grid;grid-template-columns:84px minmax(0,1fr);margin-top:10px}.facts dt,.facts dd{padding-block:9px;border-top:1px solid var(--line);overflow-wrap:anywhere}.facts dt{font-weight:700;color:var(--navy)}.facts .meta{display:block}
 
+@media(max-width:1000px){.list th,.list .chip{white-space:normal}}
 @media(max-width:1180px){.cols{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:minmax(0,1fr)}.answer{border-left:0;border-top:1px solid var(--on-navy-line)}}
 @media(max-width:800px){
 .glance dl{grid-template-columns:repeat(2,minmax(0,1fr))}.glance div{padding:12px 14px}.glance dd b{font-size:17px}

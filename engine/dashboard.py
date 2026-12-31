@@ -14,7 +14,7 @@ import re
 import statistics
 import urllib.parse as up
 
-from . import activity, alarm, demand, enrich, ideas, letter, linkedin, message, outreach, plans, score, talks
+from . import activity, alarm, demand, enrich, ideas, letter, linkedin, message, outreach, plans, polish, score, talks
 from .text import first_link, key, slug, tender_name
 
 HERE = pathlib.Path(__file__).parent.parent / "dashboard"
@@ -70,7 +70,7 @@ FIND = '''<form class="find" action="/companies" role="search"><input type="sear
 
 def bar(path: str) -> str:
     """The white bar on top of every page: the logo, the steps and one place to find a company. On a phone the steps stand at the bottom of the screen."""
-    return f'<header class="bar"><div class="in"><a class="logo" href="/"><img src="/assets/logo-navy.svg" width="144" height="36" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps">{menu(path)}</nav>{FIND}</div></header>'
+    return f'<header class="bar"><div class="in"><a class="logo" href="/"><img src="/assets/logo-navy.svg" width="144" height="36" alt="The Codest. In code we trust"></a><nav class="path" aria-label="Steps">{menu(path)}</nav>{FIND}{polish.SWITCH}</div></header>'
 
 
 def crumbs(path: str, inside: bool = False) -> str:
@@ -843,4 +843,4 @@ LIVE = (HERE / "assets" / "live.js").read_text()
 
 def assets() -> dict[str, tuple[bytes, str]]:
     kinds = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
-    return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds}
+    return {f"/assets/{f.name}": (f.read_bytes(), kinds[f.suffix]) for f in (HERE / "assets").iterdir() if f.suffix in kinds and f.name != "polish.js"}          # engine/polish.py gives that one out, with its words
