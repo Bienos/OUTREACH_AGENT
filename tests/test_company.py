@@ -1,3 +1,4 @@
+import collections
 import csv
 import datetime as dt
 import json
@@ -303,6 +304,43 @@ class Example(unittest.TestCase):
             c = company.weeks([sig(n, a) for n, a in enumerate(ages)], DAY); self.assertLessEqual(abs(len(c["line"]) - weeks), 1, ages); self.assertEqual(c["line"][-1]["date"], DAY.isoformat()); self.assertEqual(c["cut"], len(c["line"]) < 53)
             for width in (1080, 350):
                 g = company.drawing(c, width); self.assertTrue(all(g["left"] <= d["x"] <= g["right"] and g["base"] < d["y"] < g["height"] for d in g["dots"]), ages); self.assertEqual(len({(d["x"], d["y"]) for d in g["dots"]}), len(g["dots"]))
+
+    def chart(self, signals, width):
+        rows = [{"id": str(n), "short": short, "date": (DAY - dt.timedelta(days=days)).isoformat(), "answer": answer, "use": "", "signal": short, "proof": "Page opened"} for n, (short, days, answer) in enumerate(signals)]
+        return company.drawing(company.weeks(rows, DAY), width)
+
+    def test_the_chart_names_its_signals(self):
+        four = [("Works with outside teams", 110, ""), ("Hiring", 90, ""), ("New technology chief", 28, ""), ("New product launched", 8, "")]
+        for width in (1080, 350):
+            self.assertTrue(all(d["name"] for d in self.chart(four, width)["dots"]), width)
+        self.assertEqual({w["from"] for w in self.chart(four, 1080)["weeks"][-4:]}, {"New technology chief"})
+        page = TestClient(site.make(self.file(four), lambda: DAY), base_url="http://127.0.0.1").get("/companies/E04/signals").text
+        self.assertIn(">New technology chief</text></a>", page); self.assertIn("the strongest signal then: New technology chief", page)
+
+    def file(self, signals):
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
+        where = str(pathlib.Path(folder.name) / "x.db"); d = store.connect(where); example.fill(d, DAY)
+        with d:
+            for n, (short, days, _) in enumerate(signals):
+                d.execute("insert into signals(id, account_id, signal, title, link, published, how, sure, fits, proof) values (?, 'E04', ?, ?, ?, ?, '', 'certain', '', '')", (90000 + n, short, short, f"https://paper.example/{90000 + n}", (DAY - dt.timedelta(days=days)).isoformat()))
+        d.close()
+        return where
+
+    def test_no_name_in_the_chart_covers_a_dot_or_another_name(self):
+        kinds = ["Works with outside teams", "New technology chief", "Move to the cloud", "Hiring", "Tender, closing date not known", ""]
+        many = [(kinds[n % 6], 3 + n * 9, "wrong company" if n % 7 == 0 else "") for n in range(40)]
+        for signals in (many, many[:9], [(k, 5, "") for k in kinds[:5]]):
+            for width in (1080, 350):
+                boxes = collections.defaultdict(list)
+                for d in self.chart(signals, width)["dots"]:
+                    wide = 12 + company.LETTER * len(d["short"]) if d["name"] else 7
+                    boxes[d["y"]].append((d["x"] - 7, d["x"] + wide) if not d["name"] or d["name"]["anchor"] == "start" else (d["x"] - wide, d["x"] + 7))
+                for row in boxes.values():
+                    row.sort(); self.assertTrue(all(a[1] <= b[0] + .01 for a, b in zip(row, row[1:])), (len(signals), width)); self.assertTrue(row[0][0] >= 0 and max(b for _, b in row) <= width)
+                self.assertLessEqual(sum(len(r) for r in boxes.values()), len(signals)); self.assertTrue(any(d["name"] for d in self.chart(signals, width)["dots"]))
+
+    def test_many_signals_on_one_day_still_have_a_name(self):
+        self.assertTrue(any(d["name"] for d in self.chart([("Hiring", 5, "")] * 9 + [("New technology chief", 5, "")], 350)["dots"]))
 
     def test_the_filters_of_the_history(self):
         self.assertEqual((self.past("E01", useful="1")["found"], self.past("E01", new="1")["found"], self.past("E01", kind="join")["found"], self.past("E01", kind="x")["found"]), (3, 1, 1, 0))

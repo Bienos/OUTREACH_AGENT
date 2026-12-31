@@ -829,7 +829,7 @@ def weeks(signals: list[dict], today: dt.date) -> dict | None:
         end = first + dt.timedelta(days=7 * n)
         out = [s for s in dated if counts(s) and s["date"] <= end.isoformat() and (n < 52 or s["use"] != "Too old")]
         r = score.reason(out, end)
-        line.append({"date": end.isoformat(), "points": r["points"]})
+        line.append({"date": end.isoformat(), "points": r["points"], "from": r["best"]["signal"]["short"] if r["best"] else ""})
     begin = next((n for n, p in enumerate(line) if p["points"] or p["date"] >= min(s["date"] for s in dots)), 0)
     begin = max(0, min(begin - 2, 52 - CFG["chart_weeks"]))                                                          # empty months before the first signal say nothing and press the rest together
     line, first = line[begin:], first + dt.timedelta(days=7 * begin)
@@ -838,22 +838,46 @@ def weeks(signals: list[dict], today: dt.date) -> dict | None:
             "dots": [{"id": s["id"], "short": s["short"], "date": s["date"], "counts": counts(s), "day": (day(s["date"]) - first).days, "points": round(score.points(s, day(s["date"]))["points"])} for s in sorted(dots, key=lambda s: (s["date"], int(s["id"])))]}
 
 
+LETTER = 7.4                                                                                                         # a letter of a name in the chart is never wider than this on average
+
+
+def _rows(c: dict, x, width: int, most: int) -> tuple[list[dict], int, int]:
+    """Puts each signal into a row under the chart, and the names of the strongest ones next to their dots. -> the dots, the number of rows, and how many dots lie on something else"""
+    rows, put, best = [[] for _ in range(CFG["chart_rows"])], {}, c["best"] and c["best"]["id"]
+    free = lambda n, a, b: all(b <= p or a >= q for p, q in rows[n])
+    few, seen = len(c["dots"]) <= CFG["chart_names"], set()
+    for d in sorted(c["dots"], key=lambda d: (d["id"] != best, not d["counts"], -d["points"], -d["day"])):
+        if len(put) == most or not d["short"] or (d["short"] in seen and not few):                                   # among many signals each name stands once
+            continue
+        at, wide = x(d["day"]), 26 + LETTER * len(d["short"])                                                        # with a gap at the end, so that the next dot does not look like the dot of this name
+        spot = next(((n, *s) for n in range(len(rows)) for s in ((at - 7, at + wide, "start"), (at - wide, at + 7, "end")) if s[0] >= -14 and s[1] <= width + 14 and free(n, *s[:2])), None)
+        if spot:
+            n, *place, anchor = spot
+            rows[n].append(place)
+            seen.add(d["short"])
+            put[d["id"]] = {**d, "x": at, "row": n, "name": {"x": round(at + (10 if anchor == "start" else -10), 1), "anchor": anchor}}
+    crowded = 0
+    for d in c["dots"]:
+        if d["id"] not in put:
+            at = x(d["day"])
+            n = next((n for n in range(len(rows)) if free(n, at - 7, at + 7)), None)                                 # two on the same day: the next one goes below
+            crowded, n = crowded + (n is None), len(rows) - 1 if n is None else n
+            rows[n].append((at - 7, at + 7))
+            put[d["id"]] = {**d, "x": at, "row": n, "name": None}
+    return [put[d["id"]] for d in c["dots"]], sum(1 for r in rows if r), crowded
+
+
 def drawing(c: dict, width: int, plot: int = 190) -> dict:
     """The chart as places on the screen: made twice, for a wide and for a narrow screen, so that letters keep their size.
-    The line has the scale of points for itself. The signals stand in rows under it, each below its day, because their own points are another number."""
-    left, right, top, row, days = 34, 44, 16, 16, 7 * (len(c["line"]) - 1)
+    The line has the scale of points for itself. The signals stand in rows under it, each below its day, because their own points are another number.
+    The strongest ones have their name next to the dot. There are fewer names when they would press the dots together."""
+    left, right, top, row, days = 34, 44, 16, 20, 7 * (len(c["line"]) - 1)
     x = lambda n: round(left + n / days * (width - left - right), 1)
     y = lambda p: round(top + (1 - p / c["max"]) * plot, 1)
-    dots, rows = [], []
-    for d in c["dots"]:
-        at = x(d["day"])
-        n = next((n for n, last in enumerate(rows) if at - last >= 14), len(rows))                                   # two on the same day: the next one goes below
-        if n == len(rows) and n < CFG["chart_rows"]:
-            rows.append(at)
-        n = min(n, CFG["chart_rows"] - 1)
-        rows[n] = at
-        dots.append({**d, "x": at, "y": round(y(0) + 20 + row * n, 1)})
-    first, months, bottom = dt.date.fromisoformat(c["line"][0]["date"]), [], y(0) + 20 + row * len(rows)
+    least = _rows(c, x, width, 0)[2]
+    dots, rows, _ = next(r for most in range(CFG["chart_names"], -1, -1) if (r := _rows(c, x, width, most))[2] <= least)
+    dots = [{**d, "y": round(y(0) + 20 + row * d["row"], 1)} for d in dots]
+    first, months, bottom = dt.date.fromisoformat(c["line"][0]["date"]), [], y(0) + 20 + row * rows
     for n in range(days + 1):
         t = first + dt.timedelta(days=n)
         if t.day == 1 and x(n) < width - right - 20 and (not months or x(n) - months[-1]["x"] >= (56 if width < 600 else 72)):
@@ -861,7 +885,7 @@ def drawing(c: dict, width: int, plot: int = 190) -> dict:
     points = [(x(7 * n), y(p["points"])) for n, p in enumerate(c["line"])]
     half = (x(7) - x(0)) / 2
     return {"width": width, "height": round(bottom + 22, 1), "left": left, "right": width - right, "top": top, "base": y(0), "bottom": round(bottom - 4, 1), "line": " ".join(f"{a},{b}" for a, b in points), "area": f"{left},{y(0)} " + " ".join(f"{a},{b}" for a, b in points) + f" {points[-1][0]},{y(0)}",
-            "weeks": [{"x": round(a - half, 1), "wide": round(2 * half, 1), "at": a, "y": b, "date": p["date"], "points": p["points"]} for (a, b), p in zip(points, c["line"])], "end": {"x": points[-1][0], "y": points[-1][1], "say": c["line"][-1]["points"]}, "dots": dots, "months": months, "lines": [{"y": y(p), "say": p} for p in range(0, c["max"] + 1, 25)]}
+            "weeks": [{"x": round(a - half, 1), "wide": round(2 * half, 1), "at": a, "y": b, "date": p["date"], "points": p["points"], "from": p["from"]} for (a, b), p in zip(points, c["line"])], "end": {"x": points[-1][0], "y": points[-1][1], "say": c["line"][-1]["points"]}, "dots": dots, "months": months, "lines": [{"y": y(p), "say": p} for p in range(0, c["max"] + 1, 25)]}
 
 
 def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:

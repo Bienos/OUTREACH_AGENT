@@ -152,7 +152,7 @@ a.one:hover{background:var(--blue-tint)}a.one:hover b{text-decoration:underline;
 
 main>section.chart{background-image:none!important}.chart svg{display:block;width:100%;height:auto;margin-top:14px;overflow:visible}.chart text{font:14px var(--body);fill:var(--text)}.narrow{display:none!important}
 .grid{stroke:var(--line)}.area{fill:var(--sky)}.line{fill:none;stroke:var(--p3);stroke-width:2;stroke-linejoin:round}
-.hit{fill:transparent}.dot{fill:var(--p4);stroke:var(--white);stroke-width:2}.dot.no{fill:var(--white);stroke:var(--grey)}.chart a{cursor:pointer;outline-offset:0}.chart a:hover .dot,.chart a:focus .dot{r:8px}
+.hit{fill:transparent}.dot{fill:var(--p4);stroke:var(--white);stroke-width:2}.dot.no{fill:var(--white);stroke:var(--grey)}.chart a{cursor:pointer;outline-offset:0}.chart a:hover .dot,.chart a:focus .dot{r:7px}.chart a text{fill:var(--navy);paint-order:stroke;stroke:var(--white);stroke-width:5px;stroke-linejoin:round}.chart a:hover text,.chart a:focus text{text-decoration:underline}
 .chart .meta{display:block}.chart .meta a{margin:0}.base{stroke:var(--grey)}.end{fill:var(--p3);stroke:var(--white);stroke-width:2}.chart .now{font-weight:700;font-size:17px;fill:var(--navy)}
 .week rect{fill:transparent}.week line{stroke:var(--grey)}.week circle{fill:var(--p3);stroke:var(--white);stroke-width:2}.week line,.week circle{visibility:hidden;pointer-events:none}.week:hover line,.week:hover circle{visibility:visible}
 .key{display:flex;flex-wrap:wrap;gap:4px 24px;margin:8px 0;padding:0;list-style:none;font-size:15px}.key li{display:flex;align-items:center;gap:8px}.stroke{width:20px;height:2px;background:var(--p3)}.spot{width:10px;height:10px;border-radius:50%;background:var(--p4)}.spot.no{background:var(--white);border:2px solid var(--grey)}
