@@ -17,6 +17,17 @@
 @media(max-width:700px){.gtabs{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px;background:none;border:0}.gtabs a{flex:none;width:176px;border:1px solid var(--line)}
 .stand header{padding:14px 16px}.stand li>a,.stand .off3 li>a{grid-template-columns:62px minmax(0,1fr);gap:2px 14px;padding:12px 16px;min-height:0}.stand .off3 li>a>:nth-child(3){grid-column:2;font-size:14px}.stand .top5{display:none}.lack{margin:0 16px 14px}#rows .row>.pt2{grid-row:1/span 4}}
 @media(max-width:1000px){.full{grid-template-columns:minmax(0,1fr)}}
+/* Compact: short lines. What is left out stands in the row when it is opened */
+.tight .names{display:none!important}.tight .rows{margin-top:14px;border-top:2px solid var(--navy)}
+#signals.tight .row{grid-template-columns:34px minmax(0,3fr) minmax(0,7fr) 140px 158px!important;align-items:center;gap:2px 16px;padding:7px 12px;line-height:1.35}
+.tight .row>:nth-child(n){grid-area:auto}
+.tight .pt2{width:32px;height:32px;font-size:13px}.tight .pt2 span{width:25px;height:25px}
+.tight .row small{margin:0}.tight .row .firm,.tight .row .what b{font-size:15px}.tight .row .firm{display:block;width:fit-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tight .row .firm~small~small{display:none}
+.tight .what{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;align-items:baseline}.tight .what .clip{grid-area:2/1/auto/3;margin:0!important;-webkit-line-clamp:1}.tight .what .open{grid-area:1/3/span 2/auto;align-self:center;margin:0}
+.tight .chip{padding:3px 8px;font-size:13px}.tight .added{display:none}
+@media(max-width:1180px){#signals.tight .row{grid-template-columns:34px minmax(0,1fr) auto auto!important}.tight .row>.pt2{grid-area:1/1/span 2/auto}.tight .row>.what{grid-area:2/2/auto/-1}}
+@media(min-width:701px) and (max-width:1180px){.tight .row>.pt2+div{display:flex;align-items:baseline;gap:12px}.tight .row .firm{flex:0 1 auto;min-width:0}.tight .row .firm+small{flex:none}.tight .what{grid-template-columns:auto auto minmax(0,1fr) auto}.tight .what .clip,.tight .what .open{grid-area:auto}}
+@media(max-width:700px){#signals.tight .row{grid-template-columns:34px minmax(0,1fr) auto!important;padding:9px 12px}.tight .row>.pt2{align-self:start}.tight .row>.chip:last-child{display:none}.tight .what{grid-template-columns:minmax(0,1fr) auto}.tight .what>small{display:none}.tight .what .clip{grid-area:2/1/auto/-1}.tight .what .open{grid-area:1/2}}
 </style>
 <section><div class="in">
   <h2>Where these companies stand</h2>
@@ -31,9 +42,9 @@
   <nav class="gtabs" id="groups" aria-label="Kind of reason"></nav>
   <p style="margin-top:12px;font-size:15px;max-width:none" id="say"></p>
   <form class="filters" id="filters"></form>
-  <p class="count" id="count"></p>
+  <div class="bar2" id="bar2"><p class="count" id="count"></p></div>
   <div class="only2" id="only"></div>
-  <div class="list airy"><div class="row names"><span>Points<br><small>of 50</small></span><span>Company</span><span>What happened<br><small>The signal, its date, and the headline with its link</small></span><span>Company stands at</span><span>Is it the right company?</span></div><ul class="rows" id="rows"></ul></div>
+  <div class="list airy" id="signals"><div class="row names"><span>Points<br><small>of 50</small></span><span>Company</span><span>What happened<br><small>The signal, its date, and the headline with its link</small></span><span>Company stands at</span><span>Is it the right company?</span></div><ul class="rows" id="rows"></ul></div>
   <div class="pages" id="pages"></div>
 </div></section>
 <section><div class="in">
@@ -70,14 +81,15 @@ choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Ne
 for (const [k, what, say] of [['reason', 'Reason', v => D.names[v]], ['topic', 'Topic', v => D.topics[v]], ['role', 'Job', v => v], ['tech', 'Technology', v => v]]) if (D.q[k]) { $('filters').append(el('input', {type: 'hidden', name: k, value: D.q[k]})); $('only').append(el('a', {href: to({group: D.tab, [k]: ''}) + '#list', title: 'Take this away'}, `${what}: ${say(D.q[k]) || D.q[k]}`, el('span', {'aria-hidden': 'true'}, '×'))); }
 $('count').append(L.found ? `${fmt(L.found)} of ${fmt(G ? G.n : T.all)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => !['page', 'sort', 'group'].includes(k)) ? [el('a', {href: '/signals?group=' + D.tab}, 'Clear all filters')] : []));
 const site = w => link(/^https?:/.test(w) ? w : 'https://' + w, w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
-const facts = s => [['Added', stamp(s.saved) + (s.from === 'sheet' ? ', with your sheet' : ', by the engine')], ['Size', s.people ? `${fmt(s.people)} people` : 'Not known yet'], ['Sector', s.sector || 'Not known yet'], ['Website', s.website ? site(s.website) : 'Not known yet'], ['How we know the company', s.how || 'It came with your sheet'], ['Does it fit us', s.why || FITS[s.fits]], ['More', el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, 'Open the company page')]].flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, v)]);
+const facts = s => [['Date of the signal', short(s.date) + (s.future ? ', in the future' : '')], ['Added', stamp(s.saved) + (s.from === 'sheet' ? ', with your sheet' : ', by the engine')], ['Size', s.people ? `${fmt(s.people)} people` : 'Not known yet'], ['Sector', s.sector || 'Not known yet'], ['Website', s.website ? site(s.website) : 'Not known yet'], ['Is it the right company', TRUST[s.trust]], ['How we know the company', s.how || 'It came with your sheet'], ['Does it fit us', s.why || FITS[s.fits]], ['More', el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, 'Open the company page')]].flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, v)]);
 const text = s => s.body || s.words;
 const full = s => el('div', {class: 'full'}, el('div', {}, text(s) ? el('p', {class: 'txt', tabindex: '0'}, text(s) + (s.body.length >= 1500 ? '…' : '')) : el('p', {}, 'Only the headline is saved. Open the page to read more.'), el('p', {style: 'margin-top:10px'}, link(s.link, 'Open the page'))), el('dl', {}, ...facts(s)));
+dense('bar2', 'signals', 'signals');
 $('rows').append(...L.rows.map(s => {
   const li = el('li', {}, el('div', {class: 'row'},
     el('span', {class: 'pt2', style: `--p:${2 * s.points}%`, title: `${s.points} of 50 points`}, el('span', {}, String(s.points))),
     el('div', {}, firm(s.account_id, s.company), el('small', {}, s.country), el('small', {}, [s.people ? `${fmt(s.people)} people` : '', s.sector].filter(Boolean).join(', ')), s.fits === 'yes' ? '' : el('small', {}, {check: 'May not fit us, check first', unknown: 'Not known if it fits us', no: 'Does not fit us'}[s.fits])),
-    el('div', {class: 'what'}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', from two sources' : ''}. Added ${short(when(s.saved)[0])}`), el('span', {class: 'clip', style: 'margin-top:6px', title: s.title}, link(s.link, s.title)), opener('Read it here', () => full(s), () => li)),
+    el('div', {class: 'what'}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', from two sources' : ''}`, el('span', {class: 'added'}, `. Added ${short(when(s.saved)[0])}`)), el('span', {class: 'clip', style: 'margin-top:6px', title: s.title}, link(s.link, s.title)), opener('Read it here', () => full(s), () => li)),
     chip(STAGE[s.stage], at[s.stage].name), chip(sure[s.trust], TRUST[s.trust])));
   return li;
 }));
