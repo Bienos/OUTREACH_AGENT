@@ -91,4 +91,5 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Every source has its own hour of the day, so reading does not come in one wave.
 - Checks shows fresh headlines that sound right but that no rule took. **To do each week:** look at them and add the missing words.
 - **Done when** a week of runs shows more signals that Pat calls Right, and not only more signals.
+- Counted by hand on 31 December 2026: 44 of 187 signals from the news were right, 96 were about companies outside our markets. The country came from the search. Changed the same day, together with the look-up (82 of 86 went to buyers of tenders), stories of software companies about their own product, and a year that was read as a size. **Done when** half of 50 new signals from the news are right. Companies that were saved before keep their wrong country. Ask Pat before cleaning them up.
 - News on pages without a date counts from the last visit before it was first seen (`first_seen` in `engine/score.py`). Before, it had 40% of its points and could never be Ready. The day is never shown as the date of the news and never gets into a text.

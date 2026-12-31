@@ -73,9 +73,10 @@ class Searching(unittest.TestCase):
         s = {"account_id": None, "every_hours": 24, "find_count": 0, "read_count": 0, "address": "https://news.google.com/rss/search?q=x"}
         self.assertEqual([searcher.pause(s, False, True), searcher.pause({**s, "read_count": 4}, False, True), searcher.pause({**s, "address": "https://paper.example"}, False, True)], [168, 24, 24])
 
-    def test_a_news_search_in_english_does_not_say_which_country(self):
-        s = {"address": "https://news.google.com/rss/search?q=x", "country": "United Kingdom"}
-        self.assertEqual([searcher.home(s), searcher.home({**s, "country": "Finland"}), searcher.home({**s, "address": "https://paper.example"})], ["", "Finland", "United Kingdom"])
+    def test_news_does_not_say_which_country_a_company_is_from(self):
+        s = {"address": "https://news.google.com/rss/search?q=x", "country": "Austria", "reader": "rss", "account_id": None, "kind": "Web search"}
+        self.assertEqual([searcher.home({**s, **x}) for x in ({}, {"address": "https://paper.example", "kind": "Trade press"}, {"kind": "Job adverts"}, {"reader": "ted", "kind": "Tenders"}, {"account_id": "A1"})], ["", "", "Austria", "Austria", "Austria"])
+        self.assertEqual([readers.near(s), readers.near({**s, "country": "United Kingdom"})], ["Austria", ""])            # it still helps to tell two companies with one name apart
 
     def test_a_page_that_was_built_again_brings_no_old_news(self):
         page = lambda a, b: [dict(item=str(n), title=f"Northmoor Bank replaces its core banking system {n}", body="", link="l", published="", company="", country="") for n in range(a, b)]
@@ -177,6 +178,28 @@ class Matching(unittest.TestCase):
         reader_ai.run(d, ask=lambda t, k: dict(useful=True, company="Quillfeather", country="United Kingdom", signal="Replacing an old system", exact_words="replaces its core banking system"), key="test")
         matcher.Matcher(d, DAY).run()
         self.assertEqual(tuple(d.execute("select a.name, s.sure, s.how from signals s join accounts a on a.id = s.account_id").fetchone()), ("Quillfeather", "likely", "Named by the AI Reader, not in the database yet"))
+
+    def test_a_new_company_from_the_news_does_not_get_the_country_of_the_paper(self):
+        for said, want in (("", ("", "unknown")), ("Germany", ("Germany", "unknown")), ("Japan", None)):
+            d = db(); go(d, feed("Quillfeather replaces its core banking system")); self.answers(d, country=said); matcher.Matcher(d, DAY).run()
+            r = d.execute("select a.country, s.fits from signals s join accounts a on a.id = s.account_id where a.name = 'Quillfeather'").fetchone(); self.assertEqual(r and tuple(r), want)
+
+    def test_the_country_of_the_paper_still_tells_two_companies_apart(self):
+        d = db(); d.execute("insert into accounts(id, name, country, sector, people) values ('A4', 'Northmoor Bank', 'Germany', 'Banking', 8000)"); d.commit()
+        go(d, feed("Northmoor Bank replaces its core banking system")); self.assertEqual([r[0] for r in self.one(d)], ["A1"])
+
+    def test_a_software_company_about_its_own_product_is_no_need(self):
+        d = db(); d.execute("update accounts set sector = 'SaaS' where id = 'A1'"); d.commit()
+        _, n = go(d, own=feed("Alder: KI-Assistent im Einsatz", "We are replacing our core banking system")); self.assertEqual((self.one(d), n["a software company about its own product, dropped"]), ([], 2))
+        self.assertEqual({tuple(r) for r in d.execute("select state, note from finds")}, {("dropped", matcher.VENDOR)})
+        d = db(); go(d, own=feed("We are replacing our core banking system")); self.assertEqual(len(self.one(d)), 1)               # a bank that says so means itself
+
+    def test_a_supplier_that_names_a_software_company_is_no_need_but_its_adverts_are(self):
+        d = db(); d.execute("update accounts set sector = 'SaaS' where id = 'A1'"); d.execute("update sources set kind = 'Software suppliers' where id = 'news'"); d.commit()
+        go(d, feed("Northmoor Bank replaces core banking system in weeks")); self.assertEqual(self.one(d), [])
+        self.answers(d, company="Northmoor Bank"); matcher.Matcher(d, DAY).run(); self.assertEqual(self.one(d), [])                   # not by the way around the Reader either
+        d.execute("update sources set reader = 'greenhouse' where id = 'own'"); d.execute("insert into finds(source_id, item, title, signal) values ('own', 'j', 'A job advert names an old system', 'Replacing an old system')"); d.commit()
+        matcher.Matcher(d, DAY).run(); self.assertEqual(self.one(d), [("A1", "Replacing an old system", "certain")])
 
     def test_first_ai_answers_are_corrected_once(self):
         d = db()

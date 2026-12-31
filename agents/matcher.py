@@ -10,6 +10,7 @@ from engine.match import Accounts, match
 from engine.text import GENERIC, key
 
 from . import inbox, store
+from .readers import OWN_WORDS, near
 
 BOTH = {"Takeover done", "Takeover planned", "Many systems become one", "Part of the company sold"}      # two companies in one headline both have the signal
 SAME_FACT_DAYS = 30
@@ -17,6 +18,8 @@ AI = "Read by AI"                                      # the Reader leaves this 
 WORD = re.compile(r"[^\W_][\w&.'’+/-]*", re.U)
 PUBLIC = re.compile(r"minister|council|kommun|kommune|stadt|gemeinde|landkreis|bundes|landes|kanton|universit|hochschule|NHS|hospital|klinikum|region|agency|amt\b|urząd|miasto|gmina|szpital|police|authority|department|college|sairaala|kaupunki|hyvinvointialue|sykehus|direktorat|verket|styrelsen", re.I)
 EVERYDAY = set("one next blue green smart first star box dash wise tide monday notion slack zoom square stripe circle block chime plaid ramp brex shell boots target gap apple orange three sky virgin king hero spring summer flow pulse signal vision focus atlas apollo orbit nova alpha beta delta omega sigma prime core base cloud data digital global united national express direct active advance bridge compass horizon summit peak pioneer liberty phoenix eagle lion tiger falcon london berlin paris europe europa deutschland polska sverige norge danmark suomi finland germany poland sweden norway denmark austria switzerland munich hamburg wien zurich warsaw january february march april may june july august september october november december january monday tuesday wednesday thursday friday saturday sunday bank banken versicherung insurance group fintech tech software payments media news reuters bloomberg google microsoft amazon openai anthropic linkedin expert experts wind insights blink norwegian swedish danish finnish german polish british zero advent meta union european capital energy power norddeutschland expert:innen customers klient".split())
+TOPICS = set(json.loads((store.ROOT / "config" / "look_for.json").read_text())["vendor_topics"])
+VENDOR = "A software company writes about its own product"
 SOFTWARE = {"Enterprise Software", "SaaS", "Financial Software", "Internet", "IoT", "AdTech", "HRTech", "RegTech", "InsurTech", "Financial Data & Analytics", "Consulting & IT Services"}
 
 
@@ -64,12 +67,22 @@ class Matcher:
         self.db.execute("insert into accounts(id, name, country, sector, origin, state) values (?,?,?,?,'found by the Searcher','new: fill in details')", (a["id"], name, country, a["sector"]))
         return self.accounts.add(a)
 
+    def own_story(self, f: dict, a: dict) -> bool:
+        """A software company that writes on its own pages about AI, the cloud or old systems sells something. That is no need. Its job adverts are not meant."""
+        theirs = f["account_id"] and f["reader"] in OWN_WORDS or f["kind"] == "Software suppliers"
+        return bool(theirs) and a.get("sector") in SOFTWARE and f["signal"] in TOPICS
+
     def companies(self, f: dict) -> tuple[list[tuple[dict, str, str]], str]:
         """-> ([(account, how, sure)], state when there is none)"""
+        country = f["company_country"] or near({"address": f["address"], "country": f["source_country"]})      # only to find a company that we know. A new one gets no country from the paper
         if f["account_id"]:
+            if self.own_story(f, self.accounts.by_id[f["account_id"]]):
+                return [], VENDOR
             return [(self.accounts.by_id[f["account_id"]], "The company's own page", "certain")], ""
         if f["company"]:
-            m = match({"company": f["company"], "country": f["company_country"], "link": ""}, self.accounts)
+            m = match({"company": f["company"], "country": country, "link": ""}, self.accounts)
+            if m["account"] and self.own_story(f, m["account"]):
+                return [], VENDOR
             if m["account"] and m["sure"] != "check":
                 return [(m["account"], m["how"], m["sure"])], ""
             if m["account"]:
@@ -77,13 +90,15 @@ class Matcher:
             return [(self.new_account(f["company"], f["company_country"]), "Named by the source, not in the database yet", "certain")], "new company"
         hits = []
         for _, text, single in spans(f["title"], self.accounts, self.plain):
-            m = match({"company": text, "country": f["company_country"], "link": ""}, self.accounts)
+            m = match({"company": text, "country": country, "link": ""}, self.accounts)
+            if m["account"] and self.own_story(f, m["account"]):                                                  # another name in the same headline can be the one with the need
+                continue
             if m["account"] and f["signal"] == "AI project" and m["account"].get("sector") in SOFTWARE:            # their own product news, not a need
                 continue
             if m["account"] and m["account"].get("country") and m["account"]["country"] not in enrich.REGION:      # outside our markets
                 continue
             if m["account"] and m["account"]["id"] not in [a["id"] for a, _, _ in hits]:
-                here = not f["company_country"] or not m["account"].get("country") or m["account"]["country"] == f["company_country"]
+                here = not country or not m["account"].get("country") or m["account"]["country"] == country
                 hits.append((m["account"], "Name in the headline", "likely" if m["sure"] != "check" and (here or not single) else "check"))
         if not hits:
             return [], "needs reader"
@@ -113,7 +128,7 @@ class Matcher:
             ids = [r[0] for r in self.db.execute("select id from finds where state = 'waiting' order by id limit ?" + getattr(self.db, "skip_locked", ""), (limit,))]
             self.db.executemany("update finds set state = 'taken', taken_at = current_timestamp, tries = tries + 1 where id = ? and state = 'waiting'", [(i,) for i in ids])
         for i in ids:
-            f = dict(self.db.execute("select f.*, s.account_id, s.reader from finds f join sources s on s.id = f.source_id where f.id = ?", (i,)).fetchone())
+            f = dict(self.db.execute("select f.*, s.account_id, s.reader, s.address, s.kind, s.country as source_country from finds f join sources s on s.id = f.source_id where f.id = ?", (i,)).fetchone())
             with self.db:
                 hits, state = self.companies(f)
                 if f["note"] == AI:
@@ -129,6 +144,10 @@ class Matcher:
                 if state == "needs reader" and score.kind({"short": f["signal"]})[1] < 24:                 # not worth a question to the reader
                     state = "dropped"
                 n["weak and no company, dropped"] += state == "dropped"
+                if state == VENDOR:
+                    n["a software company about its own product, dropped"] += 1
+                    self.db.execute("update finds set note = ? where id = ?", (VENDOR, i))
+                    state = "dropped"
                 n["new companies"] += state == "new company"
                 n["waiting for the reader"] += state == "needs reader"
                 n["finds taken"] += 1

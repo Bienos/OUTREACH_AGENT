@@ -11,7 +11,7 @@ import zlib
 from engine.text import tender_name
 
 from . import store
-from .readers import JOB_READERS, READERS, Refused, Web
+from .readers import JOB_READERS, OWN_WORDS, READERS, Refused, Web, near
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER = re.compile(CFG["never"], re.I)
@@ -191,8 +191,9 @@ def rhythm(db, rows) -> int:
 
 
 def home(source: dict) -> str:
-    """The country of a find when the item says none. A news search in English also brings companies from America and Asia, so there it stays open."""
-    return "" if "news.google.com" in source["address"] and source["country"] == "United Kingdom" else source["country"]
+    """The country of a find when the item says none. A paper or a news search writes about companies from everywhere, so there it stays open: its own country says nothing about them. A list of jobs or purchases is about its own country."""
+    news = source["reader"] in OWN_WORDS and not source["account_id"] and source["kind"] not in ("Job adverts", "Tenders")
+    return "" if news else near(source)
 
 
 def retire(db, gone: list[str]) -> int:

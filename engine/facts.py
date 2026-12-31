@@ -11,6 +11,7 @@ CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "target.json
 PEOPLE = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,   ]\d{3})+|\d{2,6})\s?\+?\s+(?:" + CFG["people_words"] + ")", re.I)
 PART = re.compile(CFG["part_of"], re.I)
 SECTORS = [(re.compile(rx, re.I), name) for rx, name in CFG["sectors"]]
+YEAR = re.compile(r"(?:19|20)\d\d")                        # 2,025 and 2.025 are numbers of people, 2025 alone after the word is not
 WEBSITE = re.compile(r"Buyer website: (\S+)")
 
 
@@ -25,9 +26,9 @@ def people(text: str) -> tuple[int, str] | None:
 
 
 def size(sentence: str) -> int | None:
-    """The number of people in one sentence that somebody picked because it speaks about the size of the company. Two different numbers say nothing."""
-    s, n = sentence or "", r"(\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+|\d{2,6})"
-    found = {m[1] for rx in (rf"(?<!\w)(?:{CFG['size_before']})\W{{1,4}}(?:(?:{CFG['size_between']})\s+){{0,2}}{n}(?![\d%]|[.,]\d)", rf"(?<![\d.,]){n}\s?\+?\s+(?:{CFG['size_after']}|{CFG['people_words']})(?!\w)") for m in re.finditer(rx, s, re.I)}
+    """The number of people in one sentence that somebody picked because it speaks about the size of the company. Two different numbers say nothing, and neither does a year: '16 anställda 2025'."""
+    s, n = sentence or "", r"(?P<n>\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+|\d{2,6})"
+    found = {m["n"] for rx in (rf"(?<!\w)(?:{CFG['size_before']})\W{{1,4}}(?P<about>(?:(?:{CFG['size_between']})\s+){{0,2}}){n}(?![\d%]|[.,]\d)", rf"(?<![\d.,]){n}\s?\+?\s+(?:{CFG['size_after']}|{CFG['people_words']})(?!\w)") for m in re.finditer(rx, s, re.I) if m.groupdict().get("about", "x") or not YEAR.fullmatch(m["n"])}
     ns = {int(re.sub(r"\D", "", x)) for x in found}
     ok = {x for x in ns if CFG["people_from"] <= x <= CFG["people_to"]}
     return ok.pop() if len(ok) == 1 and not PART.search(re.sub(r"\b[Ii]t\b", "", s[:60])) else None            # 'It employs' is not the IT department
