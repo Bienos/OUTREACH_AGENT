@@ -1,3 +1,6 @@
 {% macro state(name, tone) %}<span class="chip {{ tone.get(name, 'off') }}">{{ name }}</span>{% endmacro %}
 {% macro sign(id, name, logo) %}<span class="sign{{ "" if logo else " letters" }}" aria-hidden="true">{% if logo %}<img src="/companies/{{ id|urlencode }}/logo?v={{ logo }}" alt="" width="36" height="36" loading="lazy">{% else %}{{ name|letters }}{% endif %}</span>{% endmacro %}
 {% macro out(url, words, cls="") %}<a{% if cls %} class="{{ cls }}"{% endif %} href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ words }}<span class="hide"> (opens in a new tab)</span></a>{% endmacro %}
+{% macro face(id, p, size=48, cls="") %}<span class="face{{ " " ~ cls if cls }}" aria-hidden="true">{% if p.face %}<img src="/companies/{{ id|urlencode }}/photo?who={{ p.profile|urlencode }}&amp;v={{ p.face }}" alt="" width="{{ size }}" height="{{ size }}" loading="lazy">{% else %}{{ p.name|initials }}{% endif %}</span>{% endmacro %}
+{# a long address breaks before the @ and nowhere else #}
+{% macro mail(x) %}{% for part in x.split("@") %}{% if not loop.first %}<wbr>@{% endif %}{{ part }}{% endfor %}{% endmacro %}

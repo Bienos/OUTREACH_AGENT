@@ -238,9 +238,26 @@ def refresh(db, account_id: str | None = None, today: dt.date | None = None) -> 
     return len(rows)
 
 
-SORTS = {"score": "score is null, score desc, name, account_id", "newest": "new_at desc, score is null, score desc, account_id", "name": "lower(name), account_id", "contact": "last_contact desc, name, account_id"}
+SORTS = {"score": "score is null, score desc, signals = 0, name, account_id", "newest": "new_at desc, score is null, score desc, account_id", "name": "lower(name), account_id", "contact": "last_contact desc, name, account_id",
+         "large": "people is null, people desc, name, account_id", "small": "people is null, people, name, account_id", "signals": "signals desc, score is null, score desc, account_id", "country": "country = '', country, score is null, score desc, account_id"}
+ORDER = {"score": "Best score", "newest": "Newest signal", "signals": "Most signals", "contact": "Last contact", "name": "Name, A to Z", "country": "Country, A to Z", "large": "Largest company", "small": "Smallest company"}      # the words for them, in this order
+BEST = "l.score is null, l.score desc, a.name, p.account_id, o.person is null, p.last, p.first, p.id"                 # the best company first, and there the one the engine picked
+LEVELS = ["C-Level", "VP", "Head", "Director", "Lead", "Manager", "Individual Contributor"]
+LEAD_SORTS = {"score": BEST, "newest": f"coalesce(l.best_date, '') desc, {BEST}", "level": "case p.level " + " ".join(f"when '{x}' then {i}" for i, x in enumerate(LEVELS)) + f" else 9 end, {BEST}", "name": "lower(p.first), lower(p.last), p.id", "last": "lower(p.last), lower(p.first), p.id",
+              "company": "lower(a.name), p.account_id, lower(p.last), p.id", "large": f"a.people is null, a.people desc, {BEST}", "small": f"a.people is null, a.people, {BEST}", "added": "p.added_at desc, p.id"}
+LEAD_ORDER = {"score": "Best score", "newest": "Newest reason", "level": "Highest level", "added": "Added last", "name": "First name, A to Z", "last": "Last name, A to Z", "company": "Company, A to Z", "large": "Largest company", "small": "Smallest company"}
 COMMITTEE = {"complete": "Complete", "missing": "Someone is missing", "nobody": "Nobody found"}
-PER_PAGE = 50
+PER_PAGE = (100, 50, 200)                                                                                            # rows on one page of Companies and Leads: the first is the usual one, the others can be chosen
+
+
+def size(q: dict) -> int:
+    return next((n for n in PER_PAGE if str(n) == q.get("rows")), PER_PAGE[0])
+
+
+def numbers(n: int, pages: int) -> list[int | None]:
+    """The pages one can go to from page n: the first, the last, the ones next to it, and 10 and 100 further. None is a gap. dashboard/base.html does the same."""
+    near = sorted(x for x in {1, pages, *range(n - 2, n + 3), n - 10, n + 10, n - 100, n + 100} if 1 <= x <= pages)
+    return [y for i, x in enumerate(near) for y in ([None, x] if i and x - near[i - 1] > 1 else [x])]
 
 
 def logos(db, ids: list[str]) -> dict[str, str]:
@@ -289,15 +306,16 @@ def _like(word: str) -> str:
 
 
 def companies(db, q: dict, today: dt.date | None = None) -> dict:
-    """One page of the list. q: q, state, country, sector, fits, kind, committee, new, sort, page. Anything we don't know is left out."""
-    today, where, args = today or dt.date.today(), [], []
+    """One page of the list. q: q, signal, state, country, sector, fits, kind, committee, new, sort, page, rows. Anything we don't know is left out.
+    Every company counts, also the ones without a signal: they stand last."""
+    today, where, args = today or dt.date.today(), ["1 = 1"], []
     words = [_like(w) for w in plain(q.get("q", "")).split()[:6]]
     if words:                                                                                                        # all words in the company, or all of them in one person's name
         ours, theirs = (" and ".join([f"{t}.search like ? escape '!'"] * len(words)) for t in ("l", "p"))
         where.append(f"(({ours}) or l.account_id in (select p.account_id from people p where {theirs}))")
         args += words * 2
-    else:
-        where.append("l.signals > 0")
+    if q.get("signal") in ("yes", "no"):
+        where.append("l.signals > 0" if q["signal"] == "yes" else "l.signals = 0")
     for f in ("state", "country", "sector", "fits"):
         if q.get(f):
             where.append(f"l.{f} = ?")
@@ -312,11 +330,11 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
         args.append((today - dt.timedelta(days=CFG["new_days"])).isoformat())
     cond = " from lines l where " + " and ".join(where)
     found = db.execute("select count(*)" + cond, args).fetchone()[0]
-    pages = max(1, -(-found // PER_PAGE))
+    pages = max(1, -(-found // size(q)))
     page = q.get("page", "")
     n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
     sort = q.get("sort") if q.get("sort") in SORTS else "score"
-    rows = [dict(r) for r in db.execute(f"select l.*{cond} order by {SORTS[sort]} limit {PER_PAGE} offset {(n - 1) * PER_PAGE}", args)]
+    rows = [dict(r) for r in db.execute(f"select l.*{cond} order by {SORTS[sort]} limit {size(q)} offset {(n - 1) * size(q)}", args)]
     have = logos(db, [r["account_id"] for r in rows])
     for r in rows:
         r["logo"] = have.get(r["account_id"], "")
@@ -325,10 +343,11 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
         hit = _by_account(db.execute(f"select account_id, first, last, title from people p where account_id in ({', '.join('?' * len(ids))}) and {theirs} order by id", [*ids, *words]))
         for r in rows:
             r["who"] = [f"{p['first']} {p['last']}, {p['title']}" for p in hit.get(r["account_id"], [])[:2]]
-    count = lambda f: [(r[0], r[1]) for r in db.execute(f"select {f}, count(*) from lines where signals > 0 group by {f} order by 2 desc, 1")]
+    count = lambda f: [(r[0], r[1]) for r in db.execute(f"select {f}, count(*) from lines group by {f} order by 2 desc, 1")]
     states = dict(count("state"))
-    kinds = db.execute("select " + ", ".join(f"sum(case when kinds like '%|{k}|%' then 1 else 0 end)" for k in score.CFG["kinds"]) + " from lines where signals > 0").fetchone()
-    return {"rows": rows, "found": found, "page": n, "pages": pages, "sort": sort, "ready": states.get("Ready", 0), "with_signal": sum(states.values()), "at": db.execute("select min(at) from lines").fetchone()[0] or "",
+    total = db.execute("select count(*), sum(case when signals > 0 then 1 else 0 end), sum(case when new_at >= ? then 1 else 0 end) from lines", ((today - dt.timedelta(days=CFG["new_days"])).isoformat(),)).fetchone()
+    kinds = db.execute("select " + ", ".join(f"sum(case when kinds like '%|{k}|%' then 1 else 0 end)" for k in score.CFG["kinds"]) + " from lines").fetchone()
+    return {"rows": rows, "found": found, "page": n, "pages": pages, "size": size(q), "sort": sort, "ready": states.get("Ready", 0), "all": total[0], "with_signal": int(total[1] or 0), "new": int(total[2] or 0), "at": db.execute("select min(at) from lines").fetchone()[0] or "",
             "choices": {"state": [(s, states[s]) for s in STATES if s in states], "country": count("country"), "sector": count("sector"), "fits": count("fits"), "kind": [(k, v["name"], int(c or 0)) for (k, v), c in zip(score.CFG["kinds"].items(), kinds)]}}
 
 
@@ -357,7 +376,7 @@ def _stands(p: dict, texts: list[dict], line: dict | None) -> tuple[str, str]:
 
 
 def leads(db, q: dict) -> dict:
-    """One page of the people we know, those at the best companies first, and there the one whom the engine picked. q: q, at, email, country, state, page. Anything we don't know is left out."""
+    """One page of the people we know, those at the best companies first when no other order is chosen. q: q, at, email, level, team, country, state, sort, page, rows. Anything we don't know is left out."""
     where, args = ["1 = 1"], []
     for w in plain(q.get("q", "")).split()[:6]:                                                                      # each word in the name, the job title or the company
         where.append("(p.search like ? escape '!' or lower(p.title) like ? escape '!' or l.search like ? escape '!')")
@@ -369,33 +388,47 @@ def leads(db, q: dict) -> dict:
         args += has
     if q.get("email") in EMAIL:
         where.append(EMAIL[q["email"]])
-    for f, column in (("country", "p.country"), ("state", "l.state")):
+    for f, column in (("level", "p.level"), ("team", "p.team"), ("country", "p.country"), ("state", "l.state")):
         if q.get(f):
             where.append(f"{column} = ?")
             args.append("" if q[f] == "-" else q[f])
     cond = " from people p join accounts a on a.id = p.account_id left join lines l on l.account_id = p.account_id left join outreach o on o.account_id = p.account_id and o.person = p.id where " + " and ".join(where)
     found = db.execute("select count(*)" + cond, args).fetchone()[0]
-    pages, page = max(1, -(-found // PER_PAGE)), q.get("page", "")
+    pages, page = max(1, -(-found // size(q))), q.get("page", "")
     n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
-    rows = [dict(r) for r in db.execute(f"""select p.id, p.account_id, p.first, p.last, p.title, p.country, p.linkedin, p.email, p.email_state, p.may_write, a.name as company, coalesce(l.state, '') as state, l.score, case when {IN_LEMLIST} then 1 else 0 end as in_lemlist
-      {cond} order by l.score is null, l.score desc, a.name, p.account_id, o.person is null, p.last, p.first, p.id limit {PER_PAGE} offset {(n - 1) * PER_PAGE}""", args)]
+    sort = q.get("sort") if q.get("sort") in LEAD_SORTS else "score"
+    page_ = [r[0] for r in db.execute(f"select p.id {cond} order by {LEAD_SORTS[sort]} limit {size(q)} offset {(n - 1) * size(q)}", args)]      # first only who, then the long texts for these few: sorting everything with its texts is slow on a page far back
+    got = {r["id"]: dict(r) for r in db.execute(f"""select p.id, p.account_id, p.first, p.last, p.title, p.country, p.linkedin, p.email, p.email_state, p.may_write, p.team, p.level, p.since, a.name as company, a.sector, a.people as size, a.country as seat, coalesce(l.state, '') as state, l.score, l.best, l.best_date, l.best_text, case when {IN_LEMLIST} then 1 else 0 end as in_lemlist
+      from people p join accounts a on a.id = p.account_id left join lines l on l.account_id = p.account_id where p.id in ({', '.join('?' * len(page_))})""", page_)} if page_ else {}
+    rows = [got[i] for i in page_]
     ids = sorted({r["account_id"] for r in rows})
     some = f"({', '.join('?' * len(ids))})"
     of = lambda sql: _by_account(db.execute(sql.format(some), ids)) if ids else {}
     texts = of("select account_id, person, state, route from messages where account_id in {} and state <> 'old'")
     lines = of("select o.account_id, o.person, o.state, coalesce(d.decision, '') as decision from outreach o left join decisions d on d.account_id = o.account_id and d.person = o.person where o.account_id in {}")
     never = of("select account_id, email, linkedin from people where account_id in {} and may_write = 'no'")
+    wrote = {(r[0], r[1]): r[2] for r in db.execute(f"select account_id, lower(person), max(date) from contacts where account_id in {some} and kind = 'written' and person <> '' group by account_id, lower(person)", ids)} if ids else {}
+    signs, slugs = logos(db, ids), sorted({profile(r) for r in rows} - {""})
+    photos = faces(db, slugs)
+    says = {r[0]: r[1] for r in db.execute(f"select slug, headline from profiles where slug in ({', '.join('?' * len(slugs))})", slugs)} if slugs else {}
     blocked = {r[0] for r in db.execute("select value from blocks")}
     for r in rows:
         no = blocked | {x for p in never.get(r["account_id"], []) for x in (p["email"].lower(), slug(p["linkedin"])) if x}
         r["stop"] = r["may_write"] == "no" or (r["email"].lower() or "-") in no or (slug(r["linkedin"]) or "-") in no     # the same rule as in everyone()
         line = next((x for x in lines.get(r["account_id"], []) if x["person"] == r["id"]), None)
         r["at"], r["tone"] = _stands(r, [m for m in texts.get(r["account_id"], []) if m["person"] == r["id"]], line)
+        r["logo"], r["profile"] = signs.get(r["account_id"], ""), profile(r)
+        r["face"], r["headline"] = ("", "") if r["stop"] else (photos.get(r["profile"], ""), says.get(r["profile"], ""))         # no photo and no words of somebody who must be left alone
+        r["wrote"] = max(wrote.get((r["account_id"], x.lower()), "") for x in (r["id"], r["email"]))
         r["name"], r["linkedin"] = f"{r['first']} {r['last']}".strip() or "Name not known", web(r["linkedin"])
-    count = lambda f, more: [(r[0], r[1]) for r in db.execute(f"select {f}, count(*) from people p {more} group by {f} order by 2 desc, 1")]
-    states = dict(count("l.state", "join lines l on l.account_id = p.account_id"))
+    sums = {f: collections.Counter() for f in ("country", "level", "team", "verified")}
+    for r in db.execute(f"select p.country, p.level, p.team, sum(case when {EMAIL['verified']} then 1 else 0 end), count(*) from people p group by p.country, p.level, p.team"):          # one walk through the table for all of them
+        for f, v, many in (("country", r[0], r[4]), ("level", r[1], r[4]), ("team", r[2], r[4]), ("verified", "yes", r[3])):
+            sums[f][v] += int(many)
+    count = lambda f: sorted(sums[f].items(), key=lambda x: (-x[1], x[0]))
+    states = {r[0]: r[1] for r in db.execute("select l.state, count(*) from people p join lines l on l.account_id = p.account_id group by l.state")}
     total = db.execute("select count(*), count(distinct account_id) from people").fetchone()
-    return {"rows": rows, "found": found, "page": n, "pages": pages, "all": total[0], "companies": total[1], "choices": {"country": count("p.country", ""), "state": [(s, states[s]) for s in STATES if s in states]}}
+    return {"rows": rows, "found": found, "page": n, "pages": pages, "size": size(q), "sort": sort, "all": total[0], "companies": total[1], "verified": sums["verified"]["yes"], "ready": states.get("Ready", 0), "choices": {**{f: count(f) for f in ("country", "level", "team")}, "state": [(s, states[s]) for s in STATES if s in states]}}
 
 
 # ---- one company ----
@@ -699,8 +732,12 @@ def the_person(db, account_id: str, i: str, today: dt.date | None = None) -> dic
     team = people.team(p.get("title", ""), p.get("team", ""))
     leads = people.level(p.get("title", ""), p.get("level", "")) in ("C-Level", "VP", "Head", "Director")
     guide_ = GUIDE["roles"].get("Engineering Management" if team == "Engineering Leadership" and not leads else team)
-    best = w["best"]
-    return {**_head(w), "p": {**p, "team": team}, "asked": bool(r), "profile": mine if said else None, "now": now, "signs": signs(mine) if said else [], "guide": guide_, "seat": [{**x, "does": next(s["does"] for s in w["seats"] if s["id"] == x["id"])} for x in p["roles"]],
+    best, near = w["best"], {}
+    for s in w["seats"]:                                                                                             # who else has a say there, so that one can go from person to person
+        for x in s["people"]:
+            if x["id"] != p["id"]:
+                near.setdefault(x["id"], {**_show(x), "roles": []})["roles"].append(s["name"])
+    return {**_head(w), "score": w["line"]["score"] if w["line"] else None, "near": list(near.values())[:6], "p": {**p, "team": team}, "asked": bool(r), "profile": mine if said else None, "now": now, "signs": signs(mine) if said else [], "guide": guide_, "seat": [{**x, "does": next(s["does"] for s in w["seats"] if s["id"] == x["id"])} for x in p["roles"]],
             "reason": best and {"id": best["id"], "short": best["short"], "text": best["text"], "date": best["date"], "ask": best["ask"], "offer": best["offer"]}}
 
 

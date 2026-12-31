@@ -106,6 +106,27 @@ class Example(unittest.TestCase):
             self.texts("E01", "P0001", state, route); self.assertEqual(self.stands("P0001"), say)
             for k in company.STANDS: self.assertEqual("P0001" in {r["id"] for r in self.leads(at=k)["rows"]}, k == at, (state, k))
 
+    def test_from_one_page_to_any_other(self):
+        self.assertEqual(company.numbers(1, 1), [1]); self.assertEqual(company.numbers(2, 4), [1, 2, 3, 4])
+        self.assertEqual(company.numbers(150, 544), [1, None, 50, None, 140, None, 148, 149, 150, 151, 152, None, 160, None, 250, None, 544])
+        for rows, size in (("", 100), ("50", 50), ("200", 200), ("9999", 100), ("x", 100)): self.assertEqual((len(self.leads(rows=rows)["rows"]), company.companies(self.d, {"rows": rows}, DAY)["size"]), (size, size), rows)
+
+    def test_every_order(self):
+        self.assertEqual((set(company.ORDER), set(company.LEAD_ORDER)), (set(company.SORTS), set(company.LEAD_SORTS))); usual = {r["id"] for p in "123" for r in self.leads(page=p)["rows"]}
+        for sort in company.LEAD_SORTS: self.assertEqual({r["id"] for p in "123" for r in self.leads(sort=sort, page=p)["rows"]}, usual, sort)                       # nobody is lost and nobody stands twice
+        for sort in company.SORTS: self.assertEqual(company.companies(self.d, {"sort": sort}, DAY)["found"], 12, sort)
+        names = [r["last"].lower() for r in self.leads(sort="last")["rows"]]; self.assertEqual(names, sorted(names)); large = [r["size"] for r in self.leads(sort="large")["rows"] if r["size"]]; self.assertEqual(large, sorted(large, reverse=True))
+        self.d.execute("update people set level = 'C-Level' where id = 'P0050'"); self.assertEqual(self.leads(sort="level")["rows"][0]["id"], "P0050"); self.assertEqual(self.leads(sort="; drop table people")["sort"], "score")
+        many = [r["people"] for r in company.companies(self.d, {"sort": "small"}, DAY)["rows"] if r["people"]]; self.assertEqual(many, sorted(many))
+
+    def test_leads_brings_the_photo_the_logo_and_what_we_know(self):
+        who = company.profile(dict(self.d.execute("select linkedin from people where id = 'P0001'").fetchone())); row = lambda: next(r for r in self.leads(q="fennimore northmoor")["rows"] if r["id"] == "P0001")
+        self.assertEqual((row()["face"], row()["headline"], row()["logo"], row()["wrote"]), ("",) * 4)
+        self.d.execute("insert into faces(slug, state, kind, data) values (?, 'found', 'image/png', '')", (who,)); self.d.execute("insert into profiles(slug, headline) values (?, 'I run the platform')", (who,)); self.d.execute("insert into logos(account_id, site, state) values ('E01', '', 'found')")
+        self.d.execute("insert into contacts(account_id, person, kind, date) values ('E01', ?, 'written', '2026-06-01')", (row()["email"].upper(),))
+        r = row(); self.assertTrue(r["face"] and r["logo"]); self.assertEqual((r["headline"], r["wrote"], r["seat"], r["best"]), ("I run the platform", "2026-06-01", "United Kingdom", "Replacing an old system"))
+        self.d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (who,)); self.assertEqual((row()["face"], row()["headline"]), ("", ""))                 # who must be left alone has no photo here either
+
     def test_leads_marks_everyone_we_must_not_write_to(self):
         self.assertEqual({r["name"]: r["at"] for r in self.leads(q="hvidsten hojbjerg")["rows"]}, {"Astrid Højbjerg": "Don’t write"})
         mail = self.d.execute("select email from people where id = 'P0001'").fetchone()[0]; self.texts("E01", "P0001", "approved")
@@ -142,12 +163,15 @@ class Example(unittest.TestCase):
         see = lambda **q: company.companies(self.d, q, DAY)
         ids = lambda **q: {r["account_id"] for r in see(**q)["rows"]}
         first = see()
-        self.assertEqual((first["found"], first["ready"]), (11, 3))
-        self.assertEqual([r["score"] for r in first["rows"]], sorted((r["score"] for r in first["rows"]), reverse=True))
+        self.assertEqual((first["found"], first["all"], first["with_signal"], first["ready"]), (12, 12, 11, 3))                    # every company, not only the ones with a signal
+        self.assertEqual([r["score"] for r in first["rows"][:11]], sorted((r["score"] for r in first["rows"][:11]), reverse=True)); self.assertEqual(first["rows"][-1]["signals"], 0)
+        self.assertEqual((see(signal="yes")["found"], ids(signal="no"), see(signal="x")["found"], see(new="1")["found"]), (11, {"E04"}, 12, first["new"]))
+        for name in ("state", "country", "sector", "fits", "kind"):
+            for c in first["choices"][name]: self.assertEqual(see(**{name: c[0] or "-"})["found"], c[-1], (name, c))
         self.assertEqual((ids(q="skovlund"), ids(q="LODZ"), ids(q="strassen"), ids(q="vsh")), ({"E04"}, {"E05"}, {"E12"}, {"E12"}))
         self.assertEqual(ids(q="Edda Fennimore") & {"E01"}, {"E01"})
         self.assertEqual((ids(q="%"), ids(q="_"), ids(q="' or 1=1 --")), (set(), set(), set()))
-        self.assertEqual((ids(committee="nobody"), ids(state="Tender"), ids(kind="join"), ids(committee="complete")), ({"E03"}, {"E05", "E12"}, {"E08"}, {"E01", "E02"}))
+        self.assertEqual((ids(committee="nobody"), ids(state="Tender"), ids(kind="join"), ids(committee="complete")), ({"E03", "E04"}, {"E05", "E12"}, {"E08"}, {"E01", "E02"}))
         self.assertNotIn("E05", ids(new="1")); self.assertIn("E01", ids(new="1"))
         self.assertEqual([see(page=p)["page"] for p in ("0", "-1", "²", "999")], [1] * 4)
         self.assertEqual(see(sort="nonsense; drop table lines")["sort"], "score")
@@ -415,8 +439,17 @@ class Pages(unittest.TestCase):
     def test_the_list_of_leads_opens_and_leads_on(self):
         r = self.web.get("/people?q=fennimore&email=verified"); self.assertEqual(r.status_code, 200); self.assertIn('href="/companies/E01/people/P0001"', r.text); self.assertNotRegex(r.text, r">\s*(None|null)\s*</(small|a|b)>")
         self.assertEqual(self.web.get("/companies/E01/people/P0001").status_code, 200)
+        r = self.web.get("/people?country=Norway&rows=50&page=2").text; self.assertIn('href="/people?country=Norway&amp;page=4&amp;rows=50"', r); self.assertIn('<input type="hidden" name="rows" value="50">', r); self.assertEqual(r.count("<tr>"), 51)
         self.assertIn('href="/people?country=Norway&amp;page=2"', self.web.get("/people?country=Norway").text)
         for q in ("page=x&at=%3Cb%3E&q=%25", "q=nobodyatall"): self.assertEqual(self.web.get("/people?" + q).status_code, 200)
+
+    def test_a_choice_stays_when_somebody_searches(self):
+        r = self.web.get("/companies?signal=yes&new=1").text
+        for f in ('name="signal" value="yes"', 'name="new" value="1"'): self.assertIn(f, r)
+        self.assertIn('href="/companies?new=1" aria-current="true"', r); self.assertIn("12 companies in the database, 11 with a signal", r); self.assertIn("Skovlund", self.web.get("/companies").text)
+
+    def test_the_page_of_a_person_leads_to_the_others(self):
+        r = self.web.get("/companies/E01/people/P0001").text; self.assertIn("Others with a say there", r); self.assertNotIn('href="/companies/E01/people/P0001"', r); self.assertRegex(r, r'href="/companies/E01/people/P000[2-9]"')
 
     def test_the_pages_show_when_a_signal_was_added(self):
         for tab in ("", "/signals"):

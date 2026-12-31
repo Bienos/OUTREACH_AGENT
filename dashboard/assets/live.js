@@ -2,11 +2,17 @@
 (() => {
   // on a phone the filters wait behind one button, and the open tab is moved into sight
   for (const f of document.querySelectorAll('form.filters')) {
-    const on = [...f.elements].filter(x => x.name && x.type !== 'hidden' && (x.type === 'checkbox' ? x.checked : x.value)).length, b = document.createElement('button');
-    b.type = 'button'; b.className = 'fold'; b.textContent = 'Search and filter' + (on ? ` (${on} on)` : ''); b.setAttribute('aria-expanded', 'false');
+    const on = [...f.elements].filter(x => x.name && x.type !== 'hidden' && (x.type === 'checkbox' ? x.checked : x.type !== 'search' && x.value)).length, b = document.createElement('button');
+    b.type = 'button'; b.className = 'fold'; b.textContent = 'Filters' + (on ? ` (${on} on)` : ''); b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', () => b.setAttribute('aria-expanded', String(f.classList.toggle('show'))));
-    f.before(b);
+    const s = f.querySelector('.ask'); if (s) s.after(b); else f.before(b);
   }
+  // the key / goes to the search of the page, as in many tools
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+    const i = document.querySelector('.ask input') || document.querySelector('.find input');
+    if (i) { e.preventDefault(); i.focus(); i.select(); }
+  });
   for (const t of document.querySelectorAll('.tabs')) { const a = t.querySelector('[aria-current], [aria-selected=true]'); if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - 60; }
   const box = document.getElementById('live'), D = window.PAGE || {}, SAY = {searcher: 'Searcher', scout: 'Scout', filler: 'Company look-up', matcher: 'Matcher', reader: 'AI Reader', checker: 'Checker', guard: 'Guard', closer: 'Closer', writer: 'Writer', lemlist: 'lemlist', crm: 'Pipedrive log'};
   if (!box) return;
