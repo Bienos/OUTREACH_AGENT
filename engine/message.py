@@ -115,7 +115,7 @@ def case(w: dict) -> dict | None:
     own = w.get("idea") if (w.get("idea") or {}).get("person") == p["contact_id"] else None          # Pat put this person into a campaign of his own: it decides what we offer, the rules stay
     return {"account_id": a["id"], "person_id": p["contact_id"], "signal_id": best["id"], "kind": w["kind"], "team": team, "route": way, "way": w["way"] if w.get("way") in can else can[0], "language": "Polish" if p["country"] in CFG["polish_in"] else "English",
             "company": a["name"], "sector": a["sector"] or "", "country": a["country"] or "", "person": {"first": first, "last": last, "title": p["title"], "country": p["country"]}, "reader": reader(team), "play": {k: own[k] for k in ("we", "jobs_like")} if own else play(w["kind"], team), **({"idea_id": own["id"], "campaign": {k: own[k] for k in ("name", "why", "avoid")}} if own else {}),
-            "tone": CFG["countries"].get(p["country"], CFG["countries"]["default"]), "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "us": CFG["us"], "gifts": CFG["gifts"], "proof": CFG["proof"], "rules": CFG["rules"]}
+            "tone": CFG["countries"].get(p["country"], CFG["countries"]["default"]), "facts": [_fact(s) for s in [best, *more][:CFG["facts"]]], "offer": line["offer"], "ask": line["ask"], "careful": line["watch"], "us": CFG["us"], "gifts": CFG["gifts"], "proof": CFG["proof"], "rules": CFG["rules"], "checks": CFG["checks"]}
 
 
 def fixed(c: dict) -> dict:
@@ -174,7 +174,7 @@ def check(fields: dict, c: dict) -> dict:
         look += [f"{name}: {say}" for p, say in AVOID if p.search(t)]
         low, high = CFG["words"].get(f, (0, 999))
         n = words(t)
-        if not low <= n <= high:
+        if not low - (over := CFG["words_over"] if f.startswith("sigBody") else 0) <= n <= high + over:
             look.append(f"{name}: {n} words, it should have {low} to {high}")
         if two_asks(t):
             look.append(f"{name}: {TWO_ASKS}")
@@ -200,15 +200,24 @@ def check(fields: dict, c: dict) -> dict:
         for q in re.findall(r"[^.?!\n]+\?", t):
             asked[plain(q).strip()].append(CFG["names"][f])
     look += [f"The same question stands in {' and '.join(names)}" for names in asked.values() if len(names) > 1]
-    look += shapes({f: (fields.get(f) or "").strip() for f in need})
+    same = {f for f, t in fixed(c).items() if (fields.get(f) or "").strip() == t}
+    look += shapes({f: (fields.get(f) or "").strip() for f in need}, same)
     return {"stop": stop, "look": look}
 
 
-def shapes(texts: dict) -> list[str]:
-    """Emails to one person that are all built the same way. That is how a reader sees that a machine wrote them."""
+def only_style(fields: dict, c: dict, problems: list[str]) -> bool:
+    """Everything that a check marked is about how it sounds, and nothing about what is true. Only for sets whose facts were compared with the source: older checks stopped before that."""
+    if not problems or c.get("checks", 1) < CFG["checks"]:
+        return False
+    r = check(fields, c)
+    return not r["stop"] and all(p in r["look"] and "not in our facts" not in p for p in problems)
+
+
+def shapes(texts: dict, same: set = frozenset()) -> list[str]:
+    """Emails to one person that are all built the same way. That is how a reader sees that a machine wrote them. same: the fixed texts. They don't count for how often something is said, because the writer can't change them."""
     mails = {f: t for f, t in texts.items() if f.startswith("sigBody") and t}
     out = [f"{say} stands in {len(hit)} emails ({', '.join(CFG['names'][f] for f in hit)}). At most {most}: say it in another way or leave it out"
-           for p, most, say in REPEATS if len(hit := [f for f, t in mails.items() if p.search(t)]) > most]
+           for p, most, say in REPEATS if len(hit := [f for f, t in mails.items() if f not in same and p.search(t)]) > most]
     starts = collections.defaultdict(list)
     for f, t in mails.items():
         starts[" ".join(plain(t).split()[:3])].append(CFG["names"][f])

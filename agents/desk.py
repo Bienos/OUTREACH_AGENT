@@ -47,6 +47,16 @@ def approve(db, f, today) -> str:
     return save(db, f, today, True)
 
 
+def accept(db, f, today) -> str:
+    """One press for all texts in which the checks found only style. What they say was compared with the source before. until and n: what the page showed, as with Send."""
+    rows = [dict(m) for m in db.execute("select id, made_at, state, fields, given, problems from messages where state = 'needs pat' and sent_at = '' order by id").fetchall()]
+    rows = [m for m in rows if message.only_style(json.loads(m["fields"]), json.loads(m["given"]), json.loads(m["problems"]))]
+    if any(str(m["made_at"]) > f.get("until", "") for m in rows) or f.get("n", "").isdigit() and len(rows) > int(f["n"]):
+        return "New texts came in since you opened this page. Nothing was approved. Look again, then press the button."
+    said = [approve(db, {"id": str(m["id"]), "made_at": str(m["made_at"]), "state": m["state"]}, today) for m in rows]
+    return "" if "" in said else next(iter(said), "No texts are waiting for this here.")
+
+
 def again(db, f, today) -> str:
     m = _message(db, f)
     if not m or m["state"] not in ("draft", "needs pat", "approved", "old") or m["sent_at"]:
@@ -311,7 +321,7 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (accept, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:

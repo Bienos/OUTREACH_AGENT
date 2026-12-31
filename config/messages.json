@@ -3,6 +3,8 @@
   "sender": "Pat from The Codest",
   "about_rules": "The number of these rules. Texts that nobody changed or clicked yet and that were written with a lower number are written again, once. Raise it only after a big change, because each set costs money.",
   "rules": 2,
+  "about_checks": "The number of the checks. Texts that a check held back under a lower number are checked again, once, and not written again. That costs less than a cent for each. Raise it when a check was wrong.",
+  "checks": 2,
   "expires_days": 7,
   "expires_days_linkedin": 21,
   "tries": 2,
@@ -12,6 +14,8 @@
   "email_fields": ["sigSubject", "sigBody1", "sigBody2", "sigBody3", "sigBody4", "sigBody5"],
   "linkedin_fields": ["liMessage", "liMessage2"],
   "names": {"sigSubject": "Subject", "sigBody1": "Email 1", "sigBody2": "Email 2", "sigBody3": "Email 3", "sigBody4": "Email 4", "sigBody5": "Email 5", "liVisit": "Visit the profile", "liFollow": "Follow", "liLike": "Like a post", "liInvite": "Invitation without a note", "liMessage": "LinkedIn message 1", "liMessage2": "LinkedIn message 2", "callLine": "Call, first words"},
+  "about_words_over": "So many words more or fewer than in 'words' are still fine. The writer is told the exact numbers, and nobody has to read a set because of one word.",
+  "words_over": 5,
   "words": {"sigSubject": [3, 7], "sigBody1": [40, 80], "sigBody2": [35, 85], "sigBody3": [35, 75], "sigBody4": [40, 90], "sigBody5": [20, 80], "liMessage": [15, 45], "liMessage2": [20, 50]},
   "about_paragraphs": "Every email is a whole email. lemlist puts the greeting above and Best, with the signature below. In between stand this many short paragraphs of one to three sentences, with an empty line between them, and the last one is the question.",
   "paragraphs": {"sigBody1": [4, 4], "sigBody2": [3, 5], "sigBody3": [3, 5], "sigBody4": [3, 5], "sigBody5": [3, 5]},
@@ -20,7 +24,7 @@
     "sigSubject": "Three to seven plain words that name their topic, the way a colleague would. It sells nothing.",
     "sigBody1": "Four short paragraphs, always in this order. 1. Why I write, in one sentence that starts with I saw or I read, close to the words of the source. 2. What that probably means for the reader's own job, in one sentence. Their own job and not the job of finance, support or another department. 3. I'm Pat from The Codest and what we are, then one job we could take off their team, and what the team can do in the meantime. Two sentences. 4. Ask if they are open to a short call. No scene here and no small details, they come in the later emails.",
     "sigBody2": "Something of use, whether they answer or not. Another detail of the same topic with one concrete thing in it such as a person, a screen, a file or a date. Then one practical thing they could do or ask about it themselves, without us. Then offer to send more details in writing, such as a few lines on how we'd do it or a short list of what to check, so that yes is a whole answer. No call here.",
-    "sigBody3": "Another side of the topic that shows up later, such as the customer, the support desk, the second supplier or the day after the launch. A small scene again. Then one question about it that they can answer in a few words from memory. No call and no offer here.",
+    "sigBody3": "Another side of the topic that shows up later, such as the customer, the support desk, the second supplier or the day after the launch. A small scene again. It is imagined, so its first sentence says so, with may, could, say or picture. Then one question about it that they can answer in a few words from memory. No call and no offer here.",
     "sigBody4": "One small first job that follows from the scene in email 3. What two of our people would do, what the reader's team decides, and what everybody can see at the end. Then ask to show it on a short call.",
     "sigBody5": "The offer of a free prototype. It is a fixed text, see 'fixed'.",
     "liMessage": "The first thing they read from Pat on LinkedIn, after they accepted. Thanks, what he saw, one question that takes five seconds to answer and that clearly belongs to what he saw. Friendly, like a person and no interview. No offer, no call, and no sentence from the emails, because they may get both.",
@@ -109,5 +113,5 @@
   "same": {"most": 3, "look_back": 40, "skip": ["sigBody4", "sigBody5"], "from_words": 6},
   "about_learn": "How many changes that Pat made in earlier texts are shown to the writer, without the names in them. 0: none.",
   "learn": 4,
-  "known_words": "15 The Codest Pat LinkedIn AI IT CTO CIO CEO VP EU UK English Polish Pan Pani Pana Panem Panie Panią Państwo Państwa Państwem Państwu Dzień Monday Tuesday Wednesday Thursday Friday January February March April May June July August September October November December"
+  "known_words": "15 The Codest Pat LinkedIn AI IT CTO CIO CEO VP EU UK English Polish Pan Pani Pana Panem Panie Panią Państwo Państwa Państwem Państwu Dzień Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December"
 }
