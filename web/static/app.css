@@ -110,7 +110,7 @@ main{padding-block:18px 40px}.filters .tick,.filters .plain{grid-column:1/-1}
 .does{padding:20px 18px 20px 16px;background:var(--blue-tint);border-left:6px solid var(--role)}.does h3{font:900 18px/1.2 var(--display);color:var(--navy)}.does p{margin-top:4px;font-size:14px;line-height:1.4}
 .sits{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding:16px 22px;color:var(--text);line-height:1.4;text-decoration:none}.sits+.sits{border-top:1px solid var(--edge)}
 a.sits:hover{background:var(--blue-tint)}a.sits:hover b{text-decoration:underline;text-underline-offset:3px}.sits.open{background:var(--sky)}a.sits:focus-visible{outline-offset:-2px}
-.face{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--role,var(--navy));color:var(--white);font:900 19px/1 var(--display);overflow:hidden}
+.face{display:grid;place-items:center;width:56px;height:56px;background:var(--role,var(--navy));color:var(--white);font:900 19px/1 var(--display);overflow:hidden}
 .about{overflow-wrap:break-word}.about>b{display:block;font-size:19px;line-height:1.25}.about>span{display:block}.about .meta{margin-top:1px}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .ways{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px}.ways i{display:flex;align-items:center;gap:6px;font-style:normal;font-size:14px;white-space:nowrap}.ways i::before{content:"";width:9px;height:9px;border:2px solid var(--grey);border-radius:50%}.ways .on{color:var(--navy);font-weight:700}.ways .on::before{background:var(--p4);border-color:var(--p4)}.ways .maybe::before{border-color:var(--p4)}
@@ -188,7 +188,7 @@ blockquote{margin:0;padding:4px 0 4px 14px;border-left:4px solid var(--line);col
 /* the page of one person: who they are on top, then why to write now, then everything else */
 .hello{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 34px;align-items:center}
 .portrait{position:relative;isolation:isolate;width:148px;height:148px}.portrait::after{content:"";position:absolute;z-index:-1;inset:10px -10px -10px 10px;border:2px solid var(--pink)}
-.hello .face{width:148px;height:148px;border-radius:0;font-size:48px;background:var(--p4)}
+.hello .face{width:148px;height:148px;font-size:48px;background:var(--p4)}
 .hello h1{font-size:40px!important}.hello .job{margin-top:6px!important;font-size:20px!important;color:var(--navy)}.hello .at{display:flex;align-items:center;gap:12px;margin-top:12px!important}.hello .at .sign{width:36px;height:36px}.hello .at .sign img{width:28px;height:28px}.hello .at a{font-weight:700}
 .hello .doors{display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}.hello .btn{margin:0;color:var(--white)!important}.hello .doors .wrap::after{inset:4px -4px -4px 4px}
 .traits{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge)}.traits div{padding:14px 18px 16px;background:var(--white);overflow-wrap:anywhere}.traits dt{font-size:14px}.traits dd{font-size:17px;line-height:1.35;font-weight:700;color:var(--navy)}.traits small{display:block;font-weight:400;font-size:14px;color:var(--text)}.traits .mail{font-size:16px}.traits .yes{color:var(--p4);font-weight:700}
