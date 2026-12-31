@@ -3,7 +3,7 @@ import datetime as dt
 
 from . import people, score
 from .enrich import CFG as TARGET
-from .enrich import REGION, missing, target
+from .enrich import COUNTRIES, missing, target
 from .text import brand, domain, slug
 
 DEAD = {"Closed": "The offer or tender is closed.", "Too old": "The news is too old.", "Not our market or size": "Not our market or size."}
@@ -97,7 +97,7 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
         steps.append("Find the person")
     elif first.get("from_signal") == "Weak match, check first":
         steps.append("Check that this person still works there")
-    elif first.get("country") and first["country"] not in REGION and first.get("level") != "C-Level" and not first["named"] and not first.get("by_pat"):
+    elif first.get("country") and first["country"] not in COUNTRIES and first.get("level") != "C-Level" and not first["named"] and not first.get("by_pat"):
         steps.append(f"Find someone in {s.get('country') or 'the right country'}")
     elif not start:
         steps.append("Find an email address or LinkedIn profile")

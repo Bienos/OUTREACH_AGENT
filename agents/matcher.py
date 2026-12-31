@@ -95,7 +95,7 @@ class Matcher:
                 continue
             if m["account"] and f["signal"] == "AI project" and m["account"].get("sector") in SOFTWARE:            # their own product news, not a need
                 continue
-            if m["account"] and m["account"].get("country") and m["account"]["country"] not in enrich.REGION:      # outside our markets
+            if m["account"] and m["account"].get("country") and m["account"]["country"] not in enrich.COUNTRIES:   # outside Europe
                 continue
             if m["account"] and m["account"]["id"] not in [a["id"] for a, _, _ in hits]:
                 here = not country or not m["account"].get("country") or m["account"]["country"] == country

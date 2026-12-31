@@ -180,7 +180,7 @@ def pick(db, today: dt.date) -> list[dict]:
     out = []
     for r in map(dict, rows):
         new, fits = str(r["origin"]).startswith("found"), enrich.target(r)[0]
-        if fits in ("yes", "check") and r["country"] in enrich.REGION or new and fits == "unknown" and r["points"] is not None:
+        if fits in ("yes", "check") or fits in ("low", "unknown") and new and r["points"] is not None or fits == "low" and r["score"] is not None:
             out.append({**r, "new": new})
     return sorted(out, key=lambda r: (not r["new"], -(r["score"] or 0), r["id"]))
 

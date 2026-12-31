@@ -19,7 +19,7 @@ def sectors(lines: list[dict]) -> list[str]:
 
 def choices(lines: list[dict]) -> dict:
     """What can be chosen for 'who'. Everything else would find nobody."""
-    return {"boxes": {k: v["name"] for k, v in BOXES.items()}, "teams": list(message.CFG["readers"]), "countries": sorted(enrich.REGION), "sectors": sectors(lines)}
+    return {"boxes": {k: v["name"] for k, v in BOXES.items()}, "teams": list(message.CFG["readers"]), "countries": sorted(enrich.COUNTRIES), "sectors": sectors(lines)}
 
 
 def _number(x) -> int | None:

@@ -59,7 +59,14 @@ class Enrich(unittest.TestCase):
         self.assertEqual(a["facts"]["conflicts"][0]["value"], 90)
 
     def test_unknown_stays_unknown(self):
-        self.assertEqual(enrich.target({"country": "Poland", "sector": "Banking"})[0], "unknown")
+        self.assertEqual(enrich.target({"country": "Poland", "people": 5000})[0], "unknown")
+
+    def test_a_company_in_europe_outside_the_main_group_is_a_lead_with_fewer_points(self):
+        t = lambda **k: enrich.target({"country": "Germany", "sector": "Banking", "people": 9000, **k})
+        self.assertEqual([t()[0], t(country="France")[0], t(people=700)[0], t(sector="Retail", people=200)[0], t(people=None)[0]], ["yes", "low", "low", "low", "low"])
+        self.assertEqual([t(country="Japan")[0], t(country="France", people=20)[0], t(people=20)[0], t(country="France", sector="Consulting & IT Services")[0], t(country="", sector="Banking")[0]], ["no", "no", "no", "no", "unknown"])
+        self.assertIn("France", t(country="France")[1]); points = lambda v, n: score.fit(v, "", n)["points"]
+        self.assertGreater(points("check", 900), points("low", 9000)); self.assertGreater(points("yes", 9000), points("check", 9000))
 
     def test_foreign_company_with_work_in_our_market(self):
         self.assertEqual(enrich.target({"country": "United States", "sector": "Software", "people": 4000}, market="Poland")[0] == "no", False)

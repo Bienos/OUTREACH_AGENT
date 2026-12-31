@@ -63,7 +63,7 @@ def reason(signals: list[dict], today) -> dict:
 
 
 def fit(verdict: str, why: str, people) -> dict:
-    p = {"yes": 14, "check": 7, "unknown": 4, "no": 0}[verdict]
+    p = {"yes": 14, "check": 7, "low": 4, "unknown": 4, "no": 0}[verdict]
     if verdict in ("yes", "check") and people:
         p += 6 if 500 <= people <= 20000 else 3
     return {"points": min(p, CFG["max"]["fit"]), "say": why}

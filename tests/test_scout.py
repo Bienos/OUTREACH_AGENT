@@ -57,7 +57,7 @@ class Searching(unittest.TestCase):
 
     def test_what_the_page_does_not_prove_is_not_kept(self):
         for change, why in (({"exact_words": "We will buy a completely new platform from outside."}, "words not on the page"), ({"company": "Eastmoor Bank"}, "company not on the page"), ({"company": "moor"}, "company not on the page"), ({"attack": True}, "about an attack"),
-                            ({"sells_software": True}, "sells the same as we do"), ({"country": "Other"}, "outside our markets"), ({"useful": False}, "nothing for us on the page"), ({"signal": "None"}, "nothing for us on the page")):
+                            ({"sells_software": True}, "sells the same as we do"), ({"country": "Other"}, "outside Europe"), ({"useful": False}, "nothing for us on the page"), ({"signal": "None"}, "nothing for us on the page")):
             d = db(); n = go(d, claude(page={**GOOD, **change}), Web({U: DATED}))
             self.assertEqual((n["saved"], n.get(why)), (0, 1), change); self.assertEqual(d.execute("select count(*) from finds").fetchone()[0], 0)
 
@@ -181,6 +181,10 @@ class LookingUp(unittest.TestCase):
         self.assertEqual(self.firm(d)[1], 1200); d = self.new(); self.fill(d, Web({})); ask = claude(where={"website": self.HOME, "pages": [self.ABOUT]}, firm=self.FIRM)
         self.assertEqual(scout.fill(d, 30, NOW, ask, Web(self.PAGES), "k"), {"filler": "nothing to look up"}); self.assertEqual(scout.fill(d, 30, NOW + dt.timedelta(days=31), ask, Web(self.PAGES), "k")["people"], 1)
 
+    def test_a_change_of_the_rules_counts_for_old_signals_too(self):
+        d = self.new(); d.execute("update accounts set country = 'France', sector = 'Payments', people = 900"); d.execute("update signals set fits = 'no', fits_why = 'x'"); d.commit()
+        self.assertEqual((facts.refit(d), facts.refit(d)), (1, 0)); self.assertEqual(d.execute("select fits from signals").fetchone()[0], "low")
+
     def test_the_size_is_read_by_rule_and_two_numbers_say_nothing(self):
         for text, want in {"The company employs 1,200 people in five countries.": 1200, "Employees: 3.500": 3500, "rund 2.400 Mitarbeitende": 2400, "It employs around 4,000": 4000, "a workforce of 6,500": 6500, "zatrudnia ponad 5 000 osób": 5000, "Med 1 200 medarbetare": 1200, "a 250 people strong company": 250,
                            "employs 1,200 people, up from 900 people": None, "founded in 1998": None, "The IT team has 300 people": None, "employs 12 people": None, "": None, "employees grew by 20%": None, "employs 1.2 million": None,
@@ -195,7 +199,7 @@ class LookingUp(unittest.TestCase):
 
     def test_a_country_that_we_do_not_know_comes_from_the_pages_too(self):
         said = "Eastfield Pay has 1,200 employees in five countries"
-        for country, words, want in (("Sweden", said, ("Sweden", "yes")), ("Other", said, ("Another country", "no")), ("Sweden", "The head office is in Stockholm.", ("", "unknown"))):
+        for country, words, want in (("Sweden", said, ("Sweden", "yes")), ("France", said, ("France", "low")), ("Other", said, ("Another country", "no")), ("Sweden", "The head office is in Stockholm.", ("", "unknown"))):
             d = self.new(); d.execute("update accounts set country = ''"); d.commit(); self.fill(d, firm={**self.FIRM, "country": country, "country_words": words})
             self.assertEqual((d.execute("select country from accounts where id = 'N1'").fetchone()[0], d.execute("select fits from signals").fetchone()[0]), want)
 

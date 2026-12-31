@@ -25,7 +25,7 @@ import sqlite3
 import sys
 
 from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, watcher, writer
-from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet, limits
+from engine import alarm, clean_up, company, dashboard, example, facts, import_people, lead_sheet, limits
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -64,6 +64,8 @@ if __name__ == "__main__":
             print(n, "sources got the rhythm of config/sources.json")
         if off:
             print(off, "sources are retired")
+    if what == "once" and (n := clean_up.run(db)):
+        print("Clean up", n, flush=True)
     if what in ("leads-in", "once"):                                  # first, so that this run already works with the new people
         print("Leads   ", leads.run(db), flush=True)
     if what in ("search", "once"):
@@ -83,7 +85,7 @@ if __name__ == "__main__":
     if what in ("check", "once"):
         print("Checker ", checker.run(db), flush=True)
     if what in ("match", "check", "once"):
-        print("Facts   ", facts.run(db), flush=True)
+        print("Facts   ", facts.run(db), facts.refit(db), "signals fit in another way now", flush=True)
     if what in ("scout", "once"):
         print("Look-up ", scout.fill(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
         print("Web cost", f"{scout.spent(db, dt.datetime.now(dt.timezone.utc).date()):.2f} of {float(os.environ.get('SCOUT_BUDGET') or 0):.2f} dollars this month", flush=True)

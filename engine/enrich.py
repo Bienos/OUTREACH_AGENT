@@ -7,7 +7,8 @@ from .text import domain, number
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "target.json").read_text())
 FIELDS = ["website", "country", "sector", "people", "what", "group"]
 NEEDED = ["website", "country", "sector", "people"]
-REGION = {c: r for r, cs in CFG["regions"].items() for c in cs}
+REGION = {c: r for r, cs in CFG["regions"].items() for c in cs}                       # the main group
+COUNTRIES = [*REGION, *CFG["also"]]                                                    # everywhere a signal makes a lead
 
 
 def put(account: dict, field: str, value, source: str, sure: str = "likely") -> bool:
@@ -40,24 +41,28 @@ def fill(account: dict, providers: list) -> list[str]:
 
 
 def target(account: dict, best_points: float = 0, market: str = "") -> tuple[str, str]:
-    """-> (yes | check | no | unknown, the reason in one sentence)"""
+    """-> (yes | check | low | no | unknown, the reason in one sentence). low: a lead in Europe that is not in our main group, for its country, size or sector. It gets fewer points."""
     country, sector, people = account.get("country"), account.get("sector"), account.get("people")
     if market in REGION:                                  # a foreign company with work in one of our markets counts there
         country = market
-    if country and country not in REGION:
-        return "no", f"{country} is outside our markets."
+    if country and country not in COUNTRIES:
+        return "no", f"{country} is outside Europe."
     if sector in CFG["sells_the_same"]:
         return "no", "Sells the same as we do."
-    if not country or not sector or not people:
+    if country and sector and not people:
+        return "low", "We don't know the number of people yet."
+    if not country or not sector:
         need = {"country": country, "sector": sector, "number of people": people}
         return "unknown", "We don't know the " + " and ".join(k for k, v in need.items() if not v) + "."
-    floor = CFG["min_people"].get(sector)
+    if country not in REGION:
+        return ("low", f"{country} is not one of our main countries.") if people >= CFG["lead_min_people"] else ("no", f"{people:,} people is too small.")
+    floor, small = CFG["min_people"].get(sector), "no" if people < CFG["lead_min_people"] else "low"
     if floor and people >= floor:
         return "yes", f"{sector} with {people:,} people."
     if floor and people >= CFG["strong_signal_min_people"] and best_points >= 34:
         return "yes", f"Below our usual size with {people:,} people, but the signal is strong."
     if floor:
-        return "no", f"{sector} needs {floor:,} people, this one has {people:,}."
+        return small, f"{sector} needs {floor:,} people, this one has {people:,}."
     if people >= CFG["check_sectors_min_people"]:
         return "check", f"Right size with {people:,} people, but {sector} is not a main sector."
-    return "no", f"{sector} is not a main sector, and {people:,} people is small."
+    return small, f"{sector} is not a main sector, and {people:,} people is small."

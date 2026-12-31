@@ -1,6 +1,9 @@
 {
   "about": "Who fits us. A company below its size can still count from 300 people when the signal is strong. A part of a group counts with the size of its group.",
   "regions": {"UK": ["United Kingdom"], "Nordics": ["Sweden", "Denmark", "Norway", "Finland", "Iceland"], "DACH": ["Germany", "Austria", "Switzerland", "Liechtenstein"], "Poland": ["Poland"]},
+  "also": ["France", "Netherlands", "Belgium", "Luxembourg", "Ireland", "Italy", "Spain", "Portugal", "Czechia", "Slovakia", "Hungary", "Romania", "Bulgaria", "Greece", "Croatia", "Slovenia", "Estonia", "Latvia", "Lithuania", "Cyprus", "Malta", "Ukraine", "Albania", "Kosovo", "Serbia", "Bosnia and Herzegovina", "Montenegro", "North Macedonia", "Moldova", "Monaco", "Andorra", "San Marino", "Jersey", "Guernsey", "Isle of Man", "Gibraltar"],
+  "about_also": "The rest of Europe. With a signal a company there is a lead too, with fewer points than one in 'regions'. The same goes for a company in Europe that is smaller than min_people or in another sector, from lead_min_people on, and for one whose size we don't know. Pat chose this on 31 December 2026: the main group only gets the highest score, it shuts nobody out.",
+  "lead_min_people": 50,
   "min_people": {"Banking": 5000, "Financial Services": 1000, "Asset Management": 1000, "Wealth & Investment Technology": 1000,
     "Enterprise Software": 500, "SaaS": 500, "Fintech": 500, "Payments": 500, "Financial Software": 500, "E-commerce": 500, "Marketplaces": 500, "HealthTech": 500, "HRTech": 500, "AdTech": 500, "IoT": 500, "RegTech": 500, "InsurTech": 500, "Internet": 500, "Financial Data & Analytics": 500},
   "check_sectors_min_people": 1000,
