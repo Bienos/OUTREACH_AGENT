@@ -1,0 +1,7 @@
+{
+  "about": "The page Activity in the engine room: what the engine did each day.",
+  "days": 14,
+  "about_days": "How many days the page can show. The numbers come from what is saved anyway, so a longer time needs only a higher number here.",
+  "web": ["scout", "filler"],
+  "about_web": "The agents whose 'searches' are questions to the open web. The people search is counted from the table lookups, because the Finder writes down the total of the day after each run and not what one run did."
+}

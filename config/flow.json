@@ -29,7 +29,7 @@
   "tabs": {
     "/signals": "Every reason to talk", "/patterns": "What companies want now", "/outreach": "Who gets a message next", "/companies": "Everything about each one", "/messages": "The texts, before they go",
     "/sequences": "Ready to go, by reason", "/ideas": "Say your idea, get a campaign", "/campaigns": "What happened to everyone", "/conversations": "Who wrote back", "/results": "From message to meeting",
-    "/how-to": "The whole path in one picture", "/people": "Every person we know", "/leads": "Totals, and bring in a file", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
+    "/how-to": "The whole path in one picture", "/people": "Every person we know", "/leads": "Totals, and bring in a file", "/searches": "Where the engine looks", "/activity": "What it did each day", "/checks": "Can we trust a signal", "/ai": "What it costs"
   },
   "stages": [
     {"id": "talk", "name": "Answered", "say": "Somebody there wrote back.", "to": "/conversations"},
@@ -42,5 +42,5 @@
     {"id": "tender", "name": "Tender", "say": "A purchase with its own rules. Answer the notice, no cold message.", "next": "You decide if we answer the notice.", "to": "/outreach?state=Tender"},
     {"id": "no", "name": "Not now", "say": "Too small, another market, already a client, or no fresh reason.", "next": "They come back by themselves with a new reason.", "to": "/outreach?state=Not+now"}
   ],
-  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"], ["/ai", "AI use"]]}
+  "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/activity", "Activity"], ["/checks", "Checks"], ["/ai", "AI use"]]}
 }
