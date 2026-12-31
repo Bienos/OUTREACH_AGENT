@@ -166,6 +166,15 @@ const looks = (page, attrs = {}, of = '') => { const box = el('div', attrs), t =
 // the place where Pat pastes a signature with its look
 const signer = (what, page, say, extra = {}) => { const pad = el('div', {class: 'sigbox', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': say}), out = el('input', {type: 'hidden', name: 'html'}); pad.append(drawn(page, what, true));
   const f = el('form', {method: 'post', action: '/do'}, ...Object.entries({do: what, ...extra}).map(([name, value]) => el('input', {type: 'hidden', name, value})), pad, out, el('button', {class: 'mini yes', style: 'margin-top:12px;padding:12px 18px'}, `Save the ${what}`)); f.addEventListener('submit', () => { const c = el('template'); c.innerHTML = pad.innerHTML; c.content.querySelectorAll('img[data-src]').forEach(i => { i.setAttribute('src', i.dataset.src); }); out.value = c.innerHTML; }); return f; };
+// the place where a file is dropped. put: the label, pick: the field in it, tell: shows words. The server sees by itself if it is found addresses or the lead database
+const bring = (put, pick, tell) => {
+  const send = async file => {
+    if (!file) return; if (!/\.(csv|xlsx)$/i.test(file.name)) return tell('Only a CSV or an Excel file.');
+    pick.disabled = true; tell(`Sending ${file.name}. Keep this page open.`); let a;
+    try { const small = /csv$/i.test(file.name) && self.CompressionStream ? await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob() : file; a = await (await fetch('/leads', {method: 'POST', body: small})).json(); } catch { a = {wrong: 'It did not arrive. Try again.'}; }
+    pick.disabled = false; pick.value = ''; tell(a.ok ? 'The file is here. The page shows in a moment what came of it.' : a.wrong); if (a.ok) setTimeout(() => location.reload(), 2500); };
+  pick.addEventListener('change', () => send(pick.files[0]));
+  for (const k of ['dragover', 'dragleave', 'drop']) put.addEventListener(k, e => { e.preventDefault(); put.classList.toggle('over', k === 'dragover'); if (k === 'drop' && !pick.disabled) send(e.dataTransfer.files[0]); }); };
 const chip = (tone, say) => el('span', {class: 'chip ' + tone}, say);
 const link = (url, words) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, words) : words;
 const FITS = {yes: 'Fits', check: 'Check first', unknown: 'Not known yet', no: 'Does not fit'}, tone = {yes: 'good', check: 'look', unknown: 'off', no: 'off'};

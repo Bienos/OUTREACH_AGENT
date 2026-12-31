@@ -134,7 +134,8 @@ class Page(unittest.TestCase):
         for want, *has in (("ready", "Ready"), ("texts", "Ready", ["draft"]), ("sent", "In lemlist", ["in lemlist"]), ("no", "Not now", ["draft"]), ("rest", "Wait"), ("missing", "One step missing"), ("sent", "In lemlist", ["in lemlist"], ["away"]), ("talk", "Wait", ["in lemlist"], ["no"])):
             put(*has); self.assertEqual(dashboard.stages(d)["A1"], want, has)
         put("One step missing"); v = dashboard.view("signals", d, {"stage": "missing"})
-        self.assertEqual({r["account_id"] for r in v["list"]["rows"]}, {"A1"}); self.assertEqual(v["lack"], [("Find someone in the right country", 1)])
+        self.assertNotIn("Where these companies stand", dashboard.page("/signals", d))                       # that count stands on Start only
+        self.assertEqual({r["account_id"] for r in v["list"]["rows"]}, {"A1"}); self.assertEqual(dashboard.view("overview", d, {})["lack"], [("Find someone in the right country", 1)])
         self.assertEqual(sum(s["n"] for s in v["stages"]), len({r["account_id"] for r in d["rows"]}))
 
     def test_signals_and_campaign_boxes_have_the_same_categories(self):
