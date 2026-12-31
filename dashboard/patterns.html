@@ -1,54 +1,119 @@
 <style>
-.firms{display:grid;gap:18px;margin:20px 0 0;padding:0;list-style:none}.firms>li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p2)}
-.firms .left{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px 22px;background:var(--pink-tint)}.firms h3{font-size:20px;overflow-wrap:anywhere}.firms h3 a{text-decoration-color:var(--line)}.firms .left p{font-size:15px;line-height:1.4}.firms .left .mini{margin-top:auto}
-.reasons{margin:0;padding:6px 24px;list-style:none}.reasons li{display:grid;grid-template-columns:38px 104px minmax(0,1fr);gap:2px 18px;align-items:center;padding:14px 0}.reasons li+li{border-top:1px solid var(--line)}.reasons time{font-weight:700;color:var(--navy);font-size:15px}.reasons time small{display:block;font-weight:400;font-size:14px;color:var(--text)}
-.reasons b{display:block;font-size:17px;color:var(--navy)}.reasons div span{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
-@media(max-width:800px){.firms>li{grid-template-columns:minmax(0,1fr)}.reasons{padding-inline:20px}}@media(max-width:460px){.reasons li{grid-template-columns:38px minmax(0,1fr)}.reasons li>:nth-child(3){grid-column:2}}
+/* what a company does about a need. The darker, the nearer to us */
+:root{--outside:var(--p5);--hires:var(--p3);--plans:var(--p1);--does:#cfd3f2}
+.brief{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.brief li{display:flex;flex-direction:column;padding:18px 20px 20px;background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p4)}.brief small{font-size:14px;font-weight:700;color:var(--p4)}.brief b{margin:8px 0 6px;font:900 21px/1.2 var(--display);color:var(--navy);text-wrap:balance}.brief p{font-size:15px;line-height:1.45}
+#filters{grid-template-columns:repeat(3,minmax(0,260px));margin-top:16px}
+/* the needs on the left, one of them on the right */
+.legend{gap:6px 24px;margin-top:20px}.legend span{cursor:help}
+.needs{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start;margin-top:14px;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
+.pick{margin:0;padding:0;list-style:none;border-right:1px solid var(--line);align-self:stretch}.pick li+li{border-top:1px solid var(--line)}
+.pick a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px 20px 14px;text-decoration:none;color:var(--navy)}.pick a:hover{background:var(--blue-tint)}.pick a[aria-current]{background:var(--pink-tint);box-shadow:inset 5px 0 var(--navy)}.pick b{font-size:16px;line-height:1.3}.pick em{font:900 18px/1 var(--display)}
+.pick .stack{display:flex;margin:0;gap:2px;height:10px;width:var(--w,100%);min-width:6px}.pick .stack{grid-column:1/-1}.stack i{flex:var(--n) 0 0;background:var(--c)}
+.need{scroll-margin-top:84px;padding:24px 28px 28px}.need h3{font-size:26px}.need h4{margin:26px 0 10px;font:700 16px/1.3 var(--body);color:var(--navy)}.need>p{margin-top:6px;max-width:none}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin:18px 0 0;padding:0;list-style:none}.four li{padding:12px 14px;background:var(--blue-tint);border-top:5px solid var(--c);font-size:14px;line-height:1.35}.four b{display:block;font:900 24px/1.1 var(--display);color:var(--navy);margin-bottom:4px}
+.topics{margin:0;padding:0;list-style:none}.topics a{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr) 44px;gap:14px;align-items:center;min-height:34px;color:var(--navy);text-decoration:none;font-size:15px;line-height:1.3}.topics a:hover span{text-decoration:underline}.topics i{height:12px;width:var(--w);min-width:3px;background:var(--p3)}.topics b{text-align:right}.topics .rest3 i{background:var(--does)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}.words{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}.words li,.words a{font-size:14px;line-height:1.3;color:var(--navy)}.words li>*{display:block;padding:5px 10px;background:var(--sky);text-decoration:none}.words a:hover{background:var(--p1)}
+.proof{margin:0;padding:0;list-style:none}.proof li{padding:12px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}.proof small{display:block;margin-top:3px;font-size:14px}
+.ours{margin-top:26px;padding:18px 20px 20px;background:var(--pink-tint)}.ours p{max-width:none;font-size:15px}.ours p b{color:var(--navy)}.ours div{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}.ours .btn{margin:0;padding:12px 22px;font-size:16px}.ours .more{margin:0;padding:12px 18px}
+/* the technologies: one column for each kind */
+.tech{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px 30px;margin-top:22px}.tech h3{font-size:17px;padding-bottom:10px;border-bottom:2px solid var(--navy)}.tech ul{margin:6px 0 0;padding:0;list-style:none}.tech a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:8px 0;color:var(--navy);text-decoration:none;font-size:15px;line-height:1.25}.tech a:hover span{text-decoration:underline}.tech i{grid-column:1/-1;height:6px;width:var(--w);min-width:3px;background:var(--p3)}
+#jobs td:nth-child(2),#jobs td:nth-child(3){width:21%}#jobs td{vertical-align:middle}#jobs a{color:var(--navy);font-weight:700}.zero{color:#77799a}
+.heat{margin-top:16px}.heat th{min-width:92px}.heat a{display:grid;place-items:center;height:42px;color:inherit;text-decoration:none}.heat a:hover,.heat a:focus-visible{outline:3px solid var(--pink);outline-offset:-3px}.heat td:first-child a{display:block;height:auto;color:var(--navy);font-weight:700}.heat td:first-child a:hover{text-decoration:underline;outline:0}
+@media(max-width:1100px){.brief{grid-template-columns:repeat(2,minmax(0,1fr))}.tech{grid-template-columns:repeat(3,minmax(0,1fr))}.needs{grid-template-columns:minmax(0,1fr)}.pick{border-right:0;border-bottom:2px solid var(--navy)}}
+@media(max-width:700px){.brief,.facts{grid-template-columns:minmax(0,1fr)}.brief{gap:12px}.tech{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.need{padding:20px 16px 22px}.pick a{padding-inline:16px}#filters{grid-template-columns:repeat(2,minmax(0,1fr))}.topics a{grid-template-columns:minmax(0,7fr) minmax(0,3fr) 40px}.ours .btn,.ours .more{flex:1 1 100%;text-align:center}}
 </style>
-<section id="companies"><div class="in">
-  <h2>Start with these companies</h2>
-  <p id="top-lead" style="max-width:82ch"></p>
-  <ol class="firms" id="top"></ol>
-  <div class="pages" id="pages"></div>
+<section><div class="in"><ol class="brief" id="brief"></ol></div></section>
+<section id="needs"><div class="in">
+  <h2>What they need</h2>
+  <p style="max-width:82ch" id="needs-lead"></p>
+  <form class="filters" id="filters" action="/patterns#needs"></form>
+  <div class="legend" id="legend"></div>
+  <div class="needs"><ol class="pick" id="pick"></ol><article class="need" id="need"></article></div>
+  <p class="note" id="fair" hidden></p>
 </div></section>
-<section><div class="in">
-  <h2>What grows and what slows down</h2>
-  <p id="moves-lead"></p>
-  <div class="scroll"><table><thead><tr><th>Reason</th><th class="r" id="h-now"></th><th class="r" id="h-before"></th><th>Change</th><th id="h-weeks"></th></tr></thead><tbody id="moves"></tbody></table></div>
-  <p class="note">Read a change with care. The hourly search only started on 29 December 2026, so part of a change comes from when signals were collected. After a month the comparison is fair.</p>
+<section id="jobs-at"><div class="in">
+  <h2>Jobs they want to fill</h2>
+  <p style="max-width:82ch">Companies with an open job of this kind. A job that has been open for 45 days or more is a gap that a developer from outside can close now.</p>
+  <div class="scroll"><table id="jobs"><thead><tr><th>Job</th><th>Companies</th><th>Open for a long time</th><th>Named most often with it</th></tr></thead><tbody></tbody></table></div>
 </div></section>
-<section><div class="in two" style="margin-top:0">
-  <div class="card"><h2 style="font-size:26px">Reasons that come together</h2><p style="margin-top:8px">How many companies that fit show both. Choose a pair to see the ones with several reasons in the list above.</p><ul class="bars" id="pairs"></ul></div>
-  <div class="card"><h2 style="font-size:26px">What usually comes first</h2><p style="margin-top:8px" id="order-lead"></p><table><thead><tr><th>First, then</th><th class="r">In this order</th><th class="r">Days between</th></tr></thead><tbody id="order"></tbody></table></div>
+<section id="tech-at"><div class="in">
+  <h2>Technologies they name</h2>
+  <p style="max-width:82ch">In headlines, adverts and tenders. The number is companies. Choose one to see its signals.</p>
+  <div class="tech" id="tech"></div>
 </div></section>
-<section><div class="in">
-  <h2>Who shows what</h2>
-  <p>Out of 100 companies with a signal, how many show this reason. The darker, the more.</p>
-  <h3 style="margin-top:30px">By sector</h3><div class="scroll"><table class="heat" id="sectors"><thead></thead><tbody></tbody></table></div>
-  <h3 style="margin-top:36px">By country</h3><div class="scroll"><table class="heat" id="countries"><thead></thead><tbody></tbody></table></div>
+<section id="who"><div class="in">
+  <h2>Who needs what</h2>
+  <p style="max-width:82ch">Out of 100 companies with a signal, how many have this need. The darker, the more. Choose a number to see that group above.</p>
+  <nav class="tabs" id="by" style="margin-top:16px" aria-label="Group by"></nav>
+  <div class="scroll"><table class="heat" id="heat"><thead></thead><tbody></tbody></table></div>
+</div></section>
+<section id="order-at" hidden><div class="in">
+  <h2>What usually comes first</h2>
+  <p id="order-lead" style="max-width:82ch"></p>
+  <div class="scroll"><table><thead><tr><th>First, then</th><th class="r">In this order</th><th class="r">Days between</th></tr></thead><tbody id="order"></tbody></table></div>
 </div></section>
 <script>
 {
-const N = D.names, L = D.list, two = (a, b) => `${N[a]} + ${N[b].toLowerCase().replace('ai ', 'AI ')}`;
-head(`${fmt(D.all)} companies that fit show ${D.several} or more reasons at once`, `From the last ${D.days} days: ${fmt(D.used.signals)} signals, put into ${Object.keys(N).length} reasons. Weak ones, such as a single open job, don’t count (${fmt(D.used.weak)}).`);
-$('moves-lead').textContent = `How many companies show each reason. Ten headlines about one company count once.`;
-$('h-now').textContent = `Last ${D.compare} days`; $('h-before').textContent = `The ${D.compare} days before`; $('h-weeks').textContent = `Last ${D.moves[0]?.weeks.length || 0} weeks`;
-$('moves').append(...D.moves.map(m => { const top = Math.max(1, ...m.weeks), d = m.now - m.before; return el('tr', {}, el('td', {}, el('a', {href: '/signals?reason=' + m.kind}, el('b', {}, N[m.kind]))), el('td', {class: 'r'}, el('b', {}, fmt(m.now))), el('td', {class: 'r'}, fmt(m.before)), el('td', {}, m.before < 10 ? 'Too few to compare' : d === 0 ? 'Same' : `${d > 0 ? '▲ +' : '▼ −'}${Math.round(100 * Math.abs(d) / m.before)}%`), el('td', {}, el('div', {class: 'spark', role: 'img', 'aria-label': m.weeks.join(', ')}, ...m.weeks.map((n, i) => el('i', {style: `--h:${100 * n / top}%`, title: `${i === m.weeks.length - 1 ? 'This week' : m.weeks.length - 1 - i + ' weeks ago'}: ${fmt(n)} companies`}))))); }));
-$('top-lead').append(D.pair.length === 2 ? `${fmt(L.found)} of the ${fmt(D.all)} show both “${N[D.pair[0]]}” and “${N[D.pair[1]]}”. ` : `One signal can be chance. ${D.several} different reasons at the same company within ${D.days} days mean that something is moving there. The companies with the most reasons stand first, and in each one the strongest reason stands on top. Big companies are in the news more, so they lead the list. `, D.pair.length ? el('a', {href: '/patterns#companies'}, 'Show all') : '');
-const S = Object.fromEntries(D.stages.map(s => [s.id, s]));
-$('top').append(...L.rows.map(f => el('li', {}, el('div', {class: 'left'}, el('h3', {}, firm(f.account_id, f.company)), el('p', {}, [f.country, f.sector, f.people ? `${fmt(f.people)} people` : 'size not known'].filter(Boolean).join(', ')), el('p', {}, el('b', {style: 'color:var(--navy)'}, `${f.why.length} reasons`), `, the newest ${ago(f.why.map(w => w.date).sort().pop()).toLowerCase()}`), chip(STAGE[f.stage], S[f.stage].name), f.fits === 'yes' ? '' : chip(tone[f.fits], FITS[f.fits]), el('a', {class: 'mini', href: '/companies/' + encodeURIComponent(f.account_id)}, 'Open the company')),
-  el('ol', {class: 'reasons'}, ...f.why.slice(0, 4).map(w => el('li', {}, icon(D.box_of[w.kind]), el('time', {}, ago(w.date), el('small', {}, short(w.date))), el('div', {}, el('b', {}, N[w.kind]), el('span', {}, link(w.link, cut(w.title, 170)))))), f.why.length > 4 ? el('li', {}, el('span'), el('time'), el('a', {href: `/companies/${encodeURIComponent(f.account_id)}/signals`}, `${f.why.length - 4} more ${f.why.length === 5 ? 'reason' : 'reasons'}: ${f.why.slice(4).map(w => N[w.kind].toLowerCase().replace('ai ', 'AI ')).join(', ')}`)) : ''))));
-if (!L.found) $('top').append(el('li', {style: 'display:block;padding:18px'}, 'No company shows that many reasons yet.'));
-pager('pages', L, 'companies', '#companies');
-const most = Math.max(1, ...D.pairs.map(p => p.n));
-$('pairs').append(...D.pairs.map(p => { const on = D.pair.join() === [p.a, p.b].join(); return el('li', {}, el('a', {class: 'bar1', href: to({pair: on ? '' : `${p.a}+${p.b}`}) + '#companies', ...(on ? {'aria-current': 'true'} : {})}, el('span', {}, two(p.a, p.b)), el('i', {style: `--w:${100 * p.n / most}%`}), el('b', {}, fmt(p.n)))); }));
-$('order-lead').textContent = `At companies that fit and show both on different days. Only pairs with ${D.order_companies} or more such companies. A help to choose the moment, not a rule.`;
-$('order').append(...(D.order.length ? D.order.map(o => el('tr', {}, el('td', {}, el('b', {}, N[o.first]), `, then ${N[o.then].toLowerCase().replace('ai ', 'AI ')}`), el('td', {class: 'r'}, `${o.share}%`, el('small', {}, `of ${fmt(o.n)}`)), el('td', {class: 'r'}, fmt(o.days)))) : [el('tr', {}, el('td', {colspan: 3}, 'Not enough companies yet.'))]));
-for (const id of ['sectors', 'countries']) {
-  const G = D[id], kinds = Object.keys(N).filter(k => G.some(s => s.share[k] >= 5)), dark = Math.max(1, ...G.flatMap(s => kinds.map(k => s.share[k])));
-  if (!G.length) { $(id).tBodies[0].append(el('tr', {}, el('td', {}, 'Not enough companies yet.'))); continue; }
-  $(id).tHead.append(el('tr', {}, el('th', {}, id === 'sectors' ? 'Sector' : 'Country'), ...kinds.map(k => el('th', {}, N[k]))));
-  $(id).tBodies[0].append(...G.map(s => el('tr', {}, el('td', {}, el('b', {}, s.name), el('small', {}, `${fmt(s.n)} companies`)), ...kinds.map(k => el('td', {class: s.share[k] / dark > .5 ? 'dark' : '', style: `background:rgba(38,47,149,${(0.05 + 0.87 * s.share[k] / dark).toFixed(2)})`, title: `${s.name}: ${s.share[k]} of 100 show “${N[k]}”`}, String(s.share[k]))))));
+const W = D.demand, N = D.names, one = W.one, HOW = Object.fromEntries(W.how.map(h => [h.id, h])), S = Object.fromEntries(D.stages.map(s => [s.id, s])), low = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+const firms = n => `${fmt(n)} ${n === 1 ? 'company' : 'companies'}`, best = (list, by) => list.reduce((a, x) => !a || by(x) > by(a) ? x : a, null), see = (o) => '/signals?' + new URLSearchParams({...o, ...(D.q.country ? {country: D.q.country} : {})});
+const stack = (how, w) => el('span', {class: 'stack', style: w ? `--w:${w}%` : '', role: 'img', 'aria-label': W.how.map(h => `${h.name}: ${how[h.id]}`).join(', ')}, ...W.how.filter(h => how[h.id]).map(h => el('i', {style: `--n:${how[h.id]};--c:var(--${h.id})`, title: `${h.name}: ${firms(how[h.id])}`})));
+head('What companies want now', `The engine read ${fmt(W.signals)} signals of the last ${W.days} days about ${firms(W.firms)}${D.q.who === 'all' ? '' : ' that fit us'}, and counted the needs, jobs and technologies that come up again and again. Each company counts once.`);
+
+// 1. the answer in four lines
+const big = W.needs.filter(n => n.n >= 30), all = W.tech.flatMap(g => g.items).sort((a, b) => b.n - a.n), out = best(big, n => n.how.outside / n.n), gap = best(W.roles, r => r.long);
+const brief = (what, title, say, href) => el('li', {}, el('small', {}, what), el('b', {}, title), el('p', {}, ...say), el('p', {style: 'margin-top:auto;padding-top:10px'}, el('a', {href}, 'Show')));
+$('brief').append(...[
+  W.needs[0] && brief('Comes up most', W.needs[0].name, [`${firms(W.needs[0].n)}, ${W.needs[0].share} of 100. ${W.needs[0].topics.length ? `Mostly: ${low(W.needs[0].topics[0])}.` : ''}`], to({need: W.needs[0].id}) + '#needs'),
+  out && brief('Goes to outside teams most often', out.name, [`${pc(out.how.outside, out.n)} of 100 companies with this need already ask for help or work with a team from outside.`], to({need: out.id}) + '#needs'),
+  gap && gap.long > 2 && brief('Hardest job to fill', gap.name, [`At ${firms(gap.long)} this job has been open for a long time.`], '#jobs-at'),
+  all[0] && brief('Named most often', all.slice(0, 3).map(t => t.name).join(', '), [`${all[0].name} at ${firms(all[0].n)}, ${all.slice(1, 3).map(t => `${t.name} at ${fmt(t.n)}`).join(' and ')}.`], '#tech-at')].filter(Boolean));
+
+// 2. the needs
+$('needs-lead').textContent = `${firms(W.with)} say what they are working on. Choose a need to see what exactly they ask for, who they are, and what we could offer. A company can have several needs.`;
+if (D.q.need) $('filters').append(el('input', {type: 'hidden', name: 'need', value: D.q.need}));
+choose('filters', 'country', 'Country', 'All countries', W.choices.country); choose('filters', 'sector', 'Sector', 'All sectors', W.choices.sector); choose('filters', 'who', 'Companies', 'That fit us', [['all', null]], () => 'All, also those that don’t fit');
+$('legend').append(...W.how.map(h => el('span', {style: `--c:var(--${h.id})`, title: h.say}, h.name)));
+const small = matchMedia('(max-width:1100px)').matches, top = Math.max(1, ...W.needs.map(n => n.n)), CHANGE = {up: '▲', down: '▼', same: 'steady', few: ''};
+$('pick').append(...W.needs.map(n => el('li', {}, el('a', {href: to({need: n.id}) + (small ? '#need' : '#needs'), ...(one && n.id === one.id ? {'aria-current': 'true'} : {})}, el('b', {}, n.name), el('em', {title: `${n.share} of 100 companies`}, fmt(n.n)), stack(n.how, 100 * n.n / top)))));
+if (!one) $('need').append(el('p', {}, 'No company here says what it needs. Choose another country or sector.'));
+else {
+  const most = Math.max(1, ...one.topics.map(t => t.n)), words = (list, href) => el('ul', {class: 'words'}, ...list.map(([w, n]) => el('li', {}, href ? el('a', {href: href(w)}, `${w} `, el('b', {}, fmt(n))) : el('span', {}, `${w} `, el('b', {}, fmt(n))))));
+  // an idea for Your own campaign, ready in its box. Nothing is made and nothing is paid before somebody presses the button there
+  const go = el('button', {class: 'btn', type: 'button'}, 'Make a campaign of it');
+  go.addEventListener('click', () => { try { sessionStorage.setItem('idea words', `A campaign for companies that have this topic now: ${low(one.name)}. ${one.topics.filter(t => !t.rest).length ? `Most of them talk about ${one.topics.filter(t => !t.rest).slice(0, 3).map(t => low(t.name)).join(', ')}.` : ''} What we offer: ${low(one.offer)}${D.q.country ? ` Only in ${D.q.country}.` : ''}${D.q.sector ? ` Only in the sector ${D.q.sector}.` : ''}`); } catch {} location.href = '/ideas'; });
+  $('need').append(el('h3', {}, one.name),
+    el('p', {}, `${firms(one.n)}, ${one.share} of 100. ${fmt(one.n_now)} of them in the last ${W.compare} days.`, ['up', 'down', 'same'].includes(one.way) ? ` ${one.way === 'same' ? 'Steady' : `${CHANGE[one.way]} ${one.way === 'up' ? 'Up' : 'Down'}`} from ${one.before} to ${one.now} of 100 against the ${W.compare} days before.` : ''),
+    el('ul', {class: 'four'}, ...W.how.map(h => el('li', {style: `--c:var(--${h.id})`, title: h.say}, el('b', {}, fmt(one.how[h.id])), h.name))),
+    el('h4', {}, 'What exactly they talk about'), el('ul', {class: 'topics'}, ...one.topics.map(t => el('li', {}, el('a', {href: see({topic: `${one.id}.${t.id}`}), class: t.rest ? 'rest3' : ''}, el('span', {}, t.name), el('i', {style: `--w:${100 * t.n / most}%`}), el('b', {}, fmt(t.n)))))),
+    el('div', {class: 'facts'}, el('div', {}, el('h4', {}, 'Sectors'), words(one.sectors, w => to({sector: w}) + '#needs')), el('div', {}, el('h4', {}, 'Countries'), words(one.countries, w => to({country: w}) + '#needs')),
+      one.tech.length ? el('div', {}, el('h4', {}, 'Technologies in these signals'), words(one.tech)) : '', one.beside.length ? el('div', {}, el('h4', {}, 'They often need this too'), el('ul', {class: 'words'}, ...one.beside.map(b => el('li', {}, el('a', {href: to({need: b.id}) + '#needs'}, `${b.name} `, el('b', {}, `${b.share} of 100`)))))) : ''),
+    el('h4', {}, 'In their words'), el('ul', {class: 'proof'}, ...one.examples.map(x => el('li', {}, firm(x.account_id, x.company), ': ', link(x.link, cut(x.title, 230)), el('small', {}, [x.signal, short(x.date), x.country, S[x.stage] && `now at: ${low(S[x.stage].name)}`].filter(Boolean).join(' · '))))),
+    el('div', {class: 'ours'}, el('p', {}, el('b', {}, 'What we could offer: '), one.offer), el('p', {style: 'margin-top:6px'}, el('b', {}, 'Where we stand: '), `${firms(one.open)} can get a message now, ${fmt(one.sent)} already did${one.talk ? `, ${fmt(one.talk)} of them answered` : ''}.`), el('div', {}, go, el('a', {class: 'more', href: see({need: one.id})}, 'See all signals'))));
+}
+if (W.fair_on) { $('fair').hidden = false; $('fair').textContent = `What grows and what slows down stands here from ${day(W.fair_on)}. The engine collects by itself since 29 December 2026. The older headlines came with your sheet and use other words, so a comparison now would show the style and not the market.`; }
+
+// 3. the jobs and the technologies
+const many = Math.max(1, ...W.roles.map(r => r.n));
+$('jobs').tBodies[0].append(...W.roles.map(r => el('tr', {}, el('td', {}, el('a', {href: see({role: r.name})}, r.name)), el('td', {}, nb(r.n, many)), el('td', {}, r.long ? nb(r.long, many, 'p5') : el('span', {class: 'zero'}, 'None')), el('td', {}, r.tech.join(', ') || el('span', {class: 'zero'}, 'Nothing named')))));
+if (!W.roles.length) $('jobs').tBodies[0].append(el('tr', {}, el('td', {colspan: '4'}, 'No open jobs in this group.')));
+const SHOWN = 8, tall = Math.max(1, ...all.map(t => t.n));
+$('tech').append(...W.tech.filter(g => g.items.length).map(g => el('div', {}, el('h3', {}, g.name), el('ul', {}, ...g.items.slice(0, SHOWN).map(t => el('li', {}, el('a', {href: see({tech: t.name})}, el('span', {}, t.name), el('b', {}, fmt(t.n)), el('i', {style: `--w:${100 * t.n / tall}%`}))))), g.items.length > SHOWN ? el('small', {style: 'display:block;margin-top:6px;font-size:14px;line-height:1.4'}, `Also ${g.items.slice(SHOWN).map(t => `${t.name} (${t.n})`).join(', ')}`) : '')));
+if (!all.length) $('tech').append(el('p', {}, 'No technology is named in this group.'));
+
+// 4. who needs what: the needs go down, the groups go across
+const by = D.q.by === 'country' ? 'country' : 'sector', G = W['by_' + by].slice(0, 9), dark = Math.max(1, ...G.flatMap(g => W.needs.map(n => g.share[n.id] || 0)));
+$('by').append(...[['', 'By sector', 'sector'], ['country', 'By country', 'country']].map(([v, say, is]) => el('a', {href: to({by: v}) + '#who', ...(is === by ? {'aria-current': 'true'} : {})}, say)));
+if (!G.length) $('heat').tBodies[0].append(el('tr', {}, el('td', {}, 'Too few companies in this group to compare.')));
+else {
+  $('heat').tHead.append(el('tr', {}, el('th', {}, 'Need'), ...G.map(g => el('th', {}, g.name, el('small', {style: 'display:block;font-weight:400'}, fmt(g.n))))));
+  $('heat').tBodies[0].append(...W.needs.map(n => el('tr', {}, el('td', {}, el('a', {href: to({need: n.id}) + '#needs'}, n.name)), ...G.map(g => { const v = g.share[n.id] || 0; return el('td', {class: v / dark > .5 ? 'dark' : '', style: `background:rgba(38,47,149,${(0.04 + 0.88 * v / dark).toFixed(2)})`}, el('a', {href: to({need: n.id, [by]: g.name}) + '#needs', title: `${g.name}: ${v} of 100 companies, ${n.name}`}, String(v))); }))));
+}
+
+// 5. which reason tends to come first. It needs months that were collected in the same way
+if (!W.fair_on) {
+  $('order-at').hidden = false; $('order-lead').textContent = `At companies that fit and showed both within ${D.order_days} days, on different days. Only pairs with ${D.order_companies} or more such companies. A help to choose the moment, not a rule.`;
+  $('order').append(...(D.order.length ? D.order.map(o => el('tr', {}, el('td', {}, el('b', {}, N[o.first]), `, then ${low(N[o.then])}`), el('td', {class: 'r'}, `${o.share}%`, el('small', {}, `of ${fmt(o.n)}`)), el('td', {class: 'r'}, fmt(o.days)))) : [el('tr', {}, el('td', {colspan: '3'}, 'Not enough companies yet.'))]));
 }
 }
 </script>

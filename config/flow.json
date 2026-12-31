@@ -1,5 +1,5 @@
 {
-  "about": "The path through the website: three steps, in the order of the work. Choosing people and writing texts are no steps, because the engine does both by itself. Every page belongs to one step, to 'book' (the companies and the people: the first two pages have their own link in the menu), or to the engine room. 'engine' is what the tool does by itself, 'you' is what the person does. 'agents' are the parts of the engine that work in this step. 'story' is the picture on How to: six stages from a signal to a meeting, with what each one says while it works and when it is done, what is yours, and an invented example. [[ ]] marks the reason, which is purple there. 'example' in the steps is the same story. 'tabs' is the small line under each page's name at the top. 'stages' says how far a company is, from the signal to the answer: the first one that is true counts.",
+  "about": "The path through the website: three steps, in the order of the work. Choosing people and writing texts are no steps, because the engine does both by itself. Every page belongs to one step, to 'book' (the companies and the people: the first two pages have their own link in the menu), or to the engine room. 'engine' is what the tool does by itself, 'you' is what the person does. 'agents' are the parts of the engine that work in this step. 'story' is the picture on How to: six stages from a signal to a meeting, with what each one says while it works and when it is done, what is yours, and an invented example. [[ ]] marks the reason, which is purple there. 'example' in the steps is the same story. 'tabs' is the small line under each page's name at the top. 'stages' says how far a company is, from the signal to the answer: the first one that is true counts. 'next' is what happens with a company that gets no message now.",
   "steps": [
     {"id": "find", "name": "Find", "agents": [["searcher", "Searcher"], ["scout", "Scout"], ["matcher", "Matcher"], ["reader", "AI Reader"], ["checker", "Checker"], ["guard", "Guard"], ["closer", "Closer"], ["writer", "Writer"]], "question": "Who is about to buy, and why?",
      "engine": "Finds the companies, picks the right person at each one, writes the texts and puts them into the campaign box of their reason. The best 35 people a week, every hour, by itself.",
@@ -27,7 +27,7 @@
     {"id": "meeting", "name": "The meeting", "busy": "Edda answers…", "done": "The goal", "does": "It fetches the answer, stops all other messages to that company here, and drafts your reply.", "yours": "Send the reply and set the date.", "page": ["/conversations", "Conversations"], "answer": "“Good timing. Can we talk on Thursday?”", "who": "Edda Fennimore", "title": "Meeting booked", "with": "Northmoor Bank, Thursday", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"]}
   ],
   "tabs": {
-    "/signals": "Every reason to talk", "/patterns": "Companies that move most", "/outreach": "Who gets a message next", "/companies": "Everything about each one", "/messages": "The texts, before they go",
+    "/signals": "Every reason to talk", "/patterns": "What companies want now", "/outreach": "Who gets a message next", "/companies": "Everything about each one", "/messages": "The texts, before they go",
     "/sequences": "Ready to go, by reason", "/ideas": "Say your idea, get a campaign", "/campaigns": "What happened to everyone", "/conversations": "Who wrote back", "/results": "From message to meeting",
     "/how-to": "The whole path in one picture", "/people": "Every person we know", "/leads": "Totals, and bring in a file", "/searches": "Where the engine looks", "/checks": "Can we trust a signal", "/ai": "What it costs"
   },
@@ -36,11 +36,11 @@
     {"id": "sent", "name": "In a campaign", "say": "They are in a campaign, or got a message by hand.", "to": "/campaigns"},
     {"id": "texts", "name": "Texts written", "say": "Approved. The texts are written or wait for your click.", "to": "/messages"},
     {"id": "ready", "name": "Ready", "say": "A fresh reason, the right person and a way to reach them. The texts come next.", "to": "/outreach?state=Ready"},
-    {"id": "missing", "name": "One step missing", "say": "A good company, but one thing is still open. The engine keeps looking.", "to": "/outreach?state=One+step+missing"},
-    {"id": "ask", "name": "Ask first", "say": "An open deal or a colleague who knows them.", "to": "/outreach?state=Ask+first"},
-    {"id": "rest", "name": "Resting", "say": "We wrote to them in the last 90 days.", "to": "/outreach?state=Wait"},
-    {"id": "tender", "name": "Tender", "say": "A purchase with its own rules. Answer the notice, no cold message.", "to": "/outreach?state=Tender"},
-    {"id": "no", "name": "Not now", "say": "Too small, another market, already a client, or no fresh reason.", "to": "/outreach?state=Not+now"}
+    {"id": "missing", "name": "One step missing", "say": "A good company, but one thing is still open. The engine keeps looking.", "next": "The engine looks for it again in every run.", "to": "/outreach?state=One+step+missing"},
+    {"id": "ask", "name": "Ask first", "say": "An open deal or a colleague who knows them.", "next": "You ask that person first.", "to": "/outreach?state=Ask+first"},
+    {"id": "rest", "name": "Resting", "say": "We wrote to them in the last 90 days.", "next": "They come back by themselves after 90 days.", "to": "/outreach?state=Wait"},
+    {"id": "tender", "name": "Tender", "say": "A purchase with its own rules. Answer the notice, no cold message.", "next": "You decide if we answer the notice.", "to": "/outreach?state=Tender"},
+    {"id": "no", "name": "Not now", "say": "Too small, another market, already a client, or no fresh reason.", "next": "They come back by themselves with a new reason.", "to": "/outreach?state=Not+now"}
   ],
   "room": {"id": "room", "name": "Engine room", "pages": [["/how-to", "How to"], ["/searches", "Searches"], ["/checks", "Checks"], ["/ai", "AI use"]]}
 }

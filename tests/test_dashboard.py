@@ -56,7 +56,7 @@ class Page(unittest.TestCase):
         self.sheet()
         for d in (dashboard.collect(self.d, DAY, {}), dashboard.collect(db(), DAY, {})):
             for path in dashboard.PAGES:
-                html = dashboard.page(path, d, "q=%3C/script%3E&page=2&pair=system%2Bleader")
+                html = dashboard.page(path, d, "q=%3C/script%3E&page=2&need=data&by=country&who=all")
                 json.loads(re.search(r'id="data">(.*?)</script>', html, re.S)[1])
                 self.assertNotRegex(html, "<!--[A-Z]+-->")
 
@@ -146,24 +146,20 @@ class Page(unittest.TestCase):
         self.assertEqual(html.count("</script>"), dashboard.page("/signals", dashboard.collect(db(), DAY, {})).count("</script>"))
         self.assertIn("alert(1)", json.loads(re.search(r'id="data">(.*?)</script>', html, re.S)[1])["list"]["rows"][0]["title"])
 
-    def test_which_reason_grows_and_which_comes_first(self):
+    def test_which_reason_comes_first(self):
         self.d.execute("delete from signals")
         for n in range(20):
             self.d.execute("insert into accounts(id, name, country, sector, people) values (?,?,'Norway','Banking',9000)", (f"B{n}", f"Bank {n}"))
-            self.sheet(f"B{n}", "New technology chief", "2026-11-10"); self.sheet(f"B{n}", "Replacing an old system", "2026-12-10"); self.sheet(f"B{n}", "Replacing an old system", "2026-12-12")
-        p = dashboard.patterns(self.d, DAY)
-        self.assertEqual({m["kind"]: (m["now"], m["before"]) for m in p["moves"]}, {"system": (20, 0), "leader": (0, 20)})
-        self.assertEqual(p["order"], [{"first": "leader", "then": "system", "share": 100, "n": 20, "days": 30}])
+            self.sheet(f"B{n}", "New technology chief", "2026-11-10"); self.sheet(f"B{n}", "Replacing an old system", "2026-12-10"); self.sheet(f"B{n}", "Replacing an old system", "2026-12-12"); self.sheet(f"B{n}", "One open job", "2026-10-20")
+        self.assertEqual(dashboard.order(self.d, DAY)["order"], [{"first": "leader", "then": "system", "share": 100, "n": 20, "days": 30}])          # one open job is too weak to count
 
-    def test_patterns_count_reasons_and_not_weak_or_old_signals(self):
-        add = lambda a, s, day: self.d.execute("insert into signals(account_id, signal, title, published) values (?, ?, 'x', ?)", (a, s, day))
-        self.d.execute("delete from signals")
-        for s in ("Replacing an old system", "New technology chief", "Several open jobs", "One open job"):
-            add("A1", s, "2026-12-01")
-        add("A2", "Open tender", "2026-01-01"); add("A2", "New technology chief", "2027-02-01")
-        p = dashboard.patterns(self.d, DAY)
-        self.assertEqual([(f["company"], sorted(w["kind"] for w in f["why"])) for f in p["top"]], [("Northmoor Bank plc", ["hands", "leader", "system"])])
-        self.assertEqual(p["used"], {"signals": 3, "weak": 1})
+    def test_patterns_and_signals_lead_to_each_other(self):
+        self.sheet("A1", "Several open jobs", "2026-12-20", title="Looks for two Java developers and a data engineer"); self.sheet("A2", "Open tender", "2026-12-20", title="Fjordkraft buys a new data platform"); self.sheet("A2", "Open tender", "2026-01-20", title="A data platform, long ago")
+        d = dashboard.collect(self.d, DAY, {}); see = lambda **q: {r["title"] for r in dashboard.view("signals", d, q)["list"]["rows"]}
+        self.assertEqual((see(need="data"), see(topic="data.platform"), see(tech="Java"), see(role="Data engineer")), ({"Looks for two Java developers and a data engineer", "Fjordkraft buys a new data platform"}, {"Fjordkraft buys a new data platform"}, *[{"Looks for two Java developers and a data engineer"}] * 2))
+        self.assertIn(("data", 2), dashboard.view("signals", d, {"group": "all"})["choices"]["need"]); self.assertEqual(see(need="nonsense"), set())
+        one = dashboard.view("patterns", d, {"need": "data"})["demand"]["one"]
+        self.assertEqual((one["n"], one["how"], {x["title"] for x in one["examples"]}), (2, {"outside": 1, "hires": 1, "plans": 0, "does": 0}, see(need="data")))
 
     def test_why_a_source_was_not_read(self):
         for state, want in {"read": "read", "said no: robots.txt says no": "no", "said no: news.example asked us to slow down": "no", "failed: HTTPError 404 Client Error": "failed"}.items():
