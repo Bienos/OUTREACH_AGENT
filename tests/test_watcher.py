@@ -46,6 +46,12 @@ class Looking(unittest.TestCase):
                                                      "News feed": ("https://www.eastfield.example/feed.xml", "rss"), "Job page": ("https://www.eastfield.example/en/careers", None), "Job list": ("eastfield", "greenhouse")}))
         self.assertFalse([u for u in self.web.asked if "linkedin" in u or "twitter" in u])                  # profiles are never opened
 
+    def test_a_news_feed_has_to_be_the_companys_own(self):
+        at = lambda *feeds: self.kinds({**SITE, HOME: "".join(f'<link rel="alternate" type="application/rss+xml" href="{f}">' for f in feeds), **{f: FEED for f in feeds}})[1].get("News feed", ("",))[0]
+        counter, rented = "https://trk.counter.example/2894/act/77", "https://news.cision.com/eastfield/rss"
+        self.assertEqual((at(counter), at(rented), at("https://blog.eastfield.example/rss"), at("https://noteastfield.example/rss")), ("", rented, "https://blog.eastfield.example/rss", ""))
+        self.assertEqual(at(counter, "https://www.eastfield.example/feed.xml"), "https://www.eastfield.example/feed.xml")      # the right one can stand behind it
+
     def test_without_a_link_the_open_job_systems_are_asked_for_the_name(self):
         plain = {**SITE, "https://www.eastfield.example/en/careers": "<p>Write to us.</p>"}
         self.assertEqual(self.kinds(plain)[1]["Job list"], ("eastfield", "greenhouse"))

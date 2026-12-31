@@ -69,11 +69,11 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Campaign boxes has the three steps Get the emails, Look at the texts and Send since 31 December 2026. **Done when** one file from Pat's email tool went through it and those people stood under Send.
 - To decide with Pat: emails go only to people in the UK and Sweden (`email_first` in `config/target.json`). More than half of the Ready people are in other countries and get LinkedIn only, also when we have their checked address.
 
-## 8. Email addresses and the global sheet: built, the sheet waits for its key
+## 8. Email addresses and the global sheet: built and on
 - Done: emails are written before there is an address, for the UK and Sweden (31 December 2026). Sets that had LinkedIn texts only are written again once.
 - The file for Pat's email tool is built. **Done when** one file went out, came back, and the addresses are right in lemlist.
-- Adding to the global Google Sheet is built and tested with a pretend sheet, never yet with the real one. To do: the key and the number of the sheet in Render (see README), then look at the first 10 companies in the sheet.
-- Before that the formulas in the sheet have to be longer. In LEADS they end a few rows below the last person, and in BUYING SIGNALS the company is looked up only in the first rows of ACCOUNTS. Ask Pat first, it is his sheet.
+- Adding to the global Google Sheet is on since 31 December 2026. To do: look at the first 10 new companies in the sheet.
+- The totals on START & COVERAGE count every row, so a new person shows there by itself (seen on 31 December 2026). The formulas behind some columns end at a row and have to be open at the end. LEADS C, J, K, L, AB and AC end at row 52145, 18 rows below the last person, and nobody goes in below that. LEADS AD (Readiness) ends at row 52126. BUYING SIGNALS C, D and E look the company up only to row 11000 of ACCOUNTS, so a new company shows as “Review account ID”. MARKET COVERAGE K and L count only to that row. Ask Pat first, it is his sheet.
 
 ## Traffic jams, found and changed on 30 December 2026
 - A weak signal that nobody opened waits for its link now, so the Checker opens it. Before, it waited for a better reason and nobody ever opened it.

@@ -5,7 +5,9 @@
   "about_per_run": "So many companies with something new go in with each hourly run, the best score first. Small, so that a mistake is seen before it is big.",
   "people_per_company": 6,
   "signals_per_company": 5,
-  "about_who": "Only companies that fit (country, sector and size) and have a reason that counts today. Of their people only the buying committee, and only those the engine found itself. The others came from the sheet.",
+  "lower": {"fits": ["check", "low"], "not_states": ["Not now", "Tender"]},
+  "about_lower": "Leads outside the main group go in too, after those with a better score: elsewhere in Europe, smaller, in another sector or of unknown size. Not those whose state is one of not_states, or every town that buys by tender would be in the sheet. Their note says why they are not in the main group. Pat asked for it on 31 December 2026.",
+  "about_who": "Companies of the main group (country, sector and size) that have a reason that counts today, and the leads under 'lower'. Of their people only the buying committee, and only those the engine found itself. The others came from the sheet.",
   "tabs": {
     "accounts": {"tab": "ACCOUNTS", "id": "Account ID", "letter": "A", "read": ["Account ID", "Company", "Website / domain", "Country"], "reach": "Eligibility (auto)"},
     "leads": {"tab": "LEADS", "id": "Contact ID", "letter": "C", "read": ["Contact ID", "Account ID", "First name", "Last name", "LinkedIn URL"], "reach": "Company (auto)"},

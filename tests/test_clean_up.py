@@ -19,9 +19,15 @@ class CleanUp(unittest.TestCase):
         self.assertEqual({r[0]: r[1] for r in d.execute("select signal_id, answer from signal_reviews")}, {1: "wrong company", 2: "right"})          # 3 came later, so it is another one
         self.assertEqual(tuple(d.execute("select country, people from accounts where id = 'N1'").fetchone()), ("", None)); self.assertEqual(d.execute("select count(*) from facts").fetchone()[0], 0)
 
+    def test_a_source_that_was_none_is_not_read_any_more(self):
+        d = db(); d.execute("insert into sources(id, name, reader, address, active) values ('news:N1', 'x', 'rss', 'https://trk.counter.example/1', 1)"); d.commit()
+        with mock.patch.dict(clean_up.CFG, {"steps": [{"name": "y", "before": "2026-12-31 14:00", "sources off": ["news:N1", "news:N2"]}]}):
+            self.assertEqual(clean_up.run(d), {"sources off": 1})
+        self.assertEqual(d.execute("select active from sources where id = 'news:N1'").fetchone()[0], 0)
+
     def test_the_real_list_holds_only_numbers_and_known_answers(self):
         for s in clean_up.CFG["steps"]:
-            self.assertEqual(set(s) - {"name", "before", "country unknown", "size"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
+            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
 
 
 if __name__ == "__main__":
