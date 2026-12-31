@@ -41,7 +41,7 @@
   "short_links": ["bit.ly", "lnkd.in", "linktr.ee", "tinyurl.com", "instagram.com", "goo.gl", "hubs.ly", "hubs.la", "ow.ly", "t.co"],
   "about_short_links": "Some companies have such a link in place of their website. It says nothing about who they are.",
   "ai": {
-    "about": "The second button, for roles that are still empty. Claude searches the open web and says where to look. The engine opens the page itself, and a person counts only when the page names the company, the person and the job title. Never LinkedIn. It costs money, so it works only when somebody presses the button. month_usd: the most US dollars in a calendar month, 0 is off, null is no limit. Pat chose no limit on 31 December 2026.",
+    "about": "The second button, for roles that are still empty. Claude searches the open web and says where to look. The engine opens the page itself, and a person counts only when the page names the company, the person and the job title. Never LinkedIn. For a company that the free search does not know by name it also brings the website, and the free search tries again with that. It costs money, so it works only when somebody presses the button. month_usd: the most US dollars in a calendar month, 0 is off, null is no limit. Pat chose no limit on 31 December 2026.",
     "month_usd": null,
     "keep_back": 0.25,
     "about_keep_back": "A search starts only when this much is still free this month.",

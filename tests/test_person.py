@@ -70,7 +70,7 @@ class Page(unittest.TestCase):
         for i, a in self.d.execute("select id, account_id from people").fetchall()[:40]: self.assertEqual(self.web.get(f"/companies/{a}/people/{i}").status_code, 200, i)
         self.assertEqual([self.web.get(f"/companies/{x}").status_code for x in ("E01/people/nobody", "nobody/people/P0001")], [404, 404])
         self.assertIn("Get their profile", self.see("E01/people/P0002")); who = company.profile(dict(self.d.execute("select linkedin from people where id = 'P0002'").fetchone()))
-        self.api.team = [{**TEAM[0], "linkedin_short": who}]; self.assertIn("I build things.", self.web.post("/companies/E01/people/P0002").text); self.api.team = []; self.assertIn("lemlist has nothing more", self.web.post("/companies/E01/people/P0003").text)
+        self.api.team = [{**TEAM[0], "linkedin_short": who}]; self.assertIn("I build things.", self.web.post("/companies/E01/people/P0002").text); self.api.team = []; self.assertIn("We found nothing more", self.web.post("/companies/E01/people/P0003").text)
         self.api.error = RuntimeError("500"); self.assertIn("Get their profile", self.web.post("/companies/E01/people/P0004").text)
         self.assertEqual(self.web.post("/companies/E01/people/P0002", headers={"origin": "https://other.example"}).status_code, 403)
 

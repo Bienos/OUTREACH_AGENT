@@ -139,7 +139,7 @@ def _person(p, kind=""):
     if not p:
         return None
     return {"name": f"{p.get('first', '')} {p.get('last', '')}".strip(), "title": p.get("title", ""), "team": p.get("team", ""), "country": p.get("country", ""), "linkedin": p.get("linkedin", ""),
-            "email": p.get("email", ""), "email_state": p.get("email_state", ""), "why": people.why(p, kind), "from": p.get("from_signal") or p.get("found") or "Your lead database", "contact_id": p.get("id", "")}
+            "email": p.get("email", ""), "email_state": p.get("email_state", ""), "why": people.why(p, kind), "from": p.get("from_signal") or people.source(p.get("found") or "") or "Your lead database", "contact_id": p.get("id", "")}
 
 
 def _person_say(p):
