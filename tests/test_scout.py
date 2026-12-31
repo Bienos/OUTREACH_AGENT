@@ -31,7 +31,7 @@ class Web:
 
 def claude(links=(U,), cost=0.0, **answers):
     """An invented Claude: each kind of question has its answer. A list is used up one by one."""
-    answers = {"page": GOOD, "where": {"website": "", "pages": []}, "firm": {"people_words": "", "sector": "Other", "sector_words": ""}, **answers}
+    answers = {"page": GOOD, "where": {"website": "", "pages": []}, "firm": {"people_words": "", "sector": "Other", "sector_words": "", "country": "", "country_words": ""}, **answers}
     def ask(system, content, want, key, bill, tools=None):
         ask.asked.append((system, content, tools)); bill.usd += cost; bill.n.update(input_tokens=100, output_tokens=10)
         if want is scout.PLACES: return {"pages": [{"company": "x", "link": x, "why": ""} for x in links]}
@@ -155,7 +155,7 @@ class Asking(unittest.TestCase):
 class LookingUp(unittest.TestCase):
     HOME, ABOUT = "https://eastfield.example/", "https://eastfield.example/about"
     PAGES = {HOME: "<title>Eastfield Pay</title><p>Eastfield Pay runs card payments for shops in the whole of northern Europe.</p>", ABOUT: "<p>Eastfield Pay has 1,200 employees in five countries and runs payments for shops.</p>"}
-    FIRM = {"people_words": "Eastfield Pay has 1,200 employees in five countries", "sector": "Payments", "sector_words": "Eastfield Pay runs card payments for shops"}
+    FIRM = {"people_words": "Eastfield Pay has 1,200 employees in five countries", "sector": "Payments", "sector_words": "Eastfield Pay runs card payments for shops", "country": "", "country_words": ""}
 
     def new(self):
         d = db(); d.execute("insert into accounts(id, name, country, origin) values ('N1', 'Eastfield Pay', 'Sweden', 'found by the Searcher')"); inbox.take(d, [], DAY)
@@ -183,8 +183,28 @@ class LookingUp(unittest.TestCase):
 
     def test_the_size_is_read_by_rule_and_two_numbers_say_nothing(self):
         for text, want in {"The company employs 1,200 people in five countries.": 1200, "Employees: 3.500": 3500, "rund 2.400 Mitarbeitende": 2400, "It employs around 4,000": 4000, "a workforce of 6,500": 6500, "zatrudnia ponad 5 000 osób": 5000, "Med 1 200 medarbetare": 1200, "a 250 people strong company": 250,
-                           "employs 1,200 people, up from 900 people": None, "founded in 1998": None, "The IT team has 300 people": None, "employs 12 people": None, "": None, "employees grew by 20%": None, "employs 1.2 million": None}.items():
+                           "employs 1,200 people, up from 900 people": None, "founded in 1998": None, "The IT team has 300 people": None, "employs 12 people": None, "": None, "employees grew by 20%": None, "employs 1.2 million": None,
+                           "AB Eastby är verksam inom uthyrning och hade totalt 16 anställda 2025.": None, "Med 1 200 anställda 2025": 1200, "Employees 2,025": 2025, "a workforce of 2000": 2000, "It employs 2000 people": 2000}.items():
             self.assertEqual(facts.size(text), want, text)
+
+    def test_a_company_that_only_buys_by_tender_is_not_looked_up(self):
+        d = self.new(); d.execute("update signals set signal = 'Open tender', points = 40"); d.commit()
+        self.assertEqual(self.fill(d), {"filler": "nothing to look up"})
+        d.execute("insert into signals(account_id, signal, title, source_id, sure, fits, points) values ('N1', 'New technology chief', 'y', 'ai-search', 'certain', 'unknown', 20)"); d.commit()
+        self.assertEqual(self.fill(d)["looked up"], 1)                                                        # with another reason somebody may write to it
+
+    def test_a_country_that_we_do_not_know_comes_from_the_pages_too(self):
+        said = "Eastfield Pay has 1,200 employees in five countries"
+        for country, words, want in (("Sweden", said, ("Sweden", "yes")), ("Other", said, ("Another country", "no")), ("Sweden", "The head office is in Stockholm.", ("", "unknown"))):
+            d = self.new(); d.execute("update accounts set country = ''"); d.commit(); self.fill(d, firm={**self.FIRM, "country": country, "country_words": words})
+            self.assertEqual((d.execute("select country from accounts where id = 'N1'").fetchone()[0], d.execute("select fits from signals").fetchone()[0]), want)
+
+    def test_a_company_without_a_country_waits_behind_the_others(self):
+        d = self.new(); d.execute("update accounts set country = ''"); d.execute("update signals set points = 90")
+        d.execute("insert into accounts(id, name, country, origin) values ('N2', 'Westfield Pay', 'Sweden', 'found by the Searcher')")
+        d.execute("insert into signals(account_id, signal, title, source_id, sure, fits, points) values ('N2', 'New technology chief', 'y', 'ai-search', 'certain', 'unknown', 20)"); d.commit()
+        for name in ("Westfield Pay", "Eastfield Pay"):
+            ask = claude(); scout.fill(d, 30, NOW, ask, Web({}), "k"); self.assertIn(name, ask.asked[0][1])
 
     def test_no_answer_keeps_its_turn(self):
         d = self.new(); self.assertEqual(self.fill(d, where=requests.ConnectionError("down"))["no answer"], 1); self.assertEqual(self.fill(d)["looked up"], 1)
