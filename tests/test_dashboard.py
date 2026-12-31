@@ -158,6 +158,14 @@ class Page(unittest.TestCase):
         reader_ai.run(self.d, ask=lambda t, k: dict(useful=False, company="", country="", signal="None", exact_words=""), key="test")
         self.assertEqual(say(), "Finished its last run")
 
+    def test_what_compact_hides_stands_in_the_open_row(self):
+        """The compact list leaves things out, on a phone also the date and the trust. Nothing may be lost: Read it here shows all of it."""
+        html = dashboard.page("/signals", dashboard.collect(self.d, DAY, {}))
+        self.assertIn("dense('bar2', 'signals', 'signals')", html); self.assertIn('id="bar2"', html); self.assertIn('id="signals"', html)
+        facts = re.search(r"const facts = s => (.*)", html)[1]
+        for name in ("Date of the signal", "Added", "Size", "Sector", "Is it the right company", "Does it fit us"):
+            self.assertIn(f"['{name}'", facts)
+
     def test_a_headline_cannot_break_the_page(self):
         self.d.execute("update signals set title = '</script><script>alert(1)</script>'")
         d = dashboard.collect(self.d, DAY, {})
