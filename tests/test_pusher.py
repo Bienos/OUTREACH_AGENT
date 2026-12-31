@@ -147,6 +147,10 @@ class Push(Base):
         api = There("running"); self.press(api); self.write(); self.act("approve"); self.send(); r = self.run_(api); self.assertEqual((r["added"], r["launched"]), (1, 1)); p = api.added[0]
         self.assertEqual((p["signalWay"], p["liMessage"], tuple(self.d.execute("select campaign_id, linkedin from placed").fetchone())), (message.way_of(json.loads(self.m()["given"])), json.loads(self.m()["fields"])["liMessage"], ("cam_new1", 1))); self.assertEqual(linkedin.queue(self.d, DAY), [])
 
+    def test_how_far_linkedin_is_stays_right_after_the_website_slept(self):
+        api = There("running"); self.press(api); self.write(); self.act("approve"); self.send(); self.run_(api); d = dashboard.collect(self.d, DAY, {}); d["campaign_people"], d["campaigns"] = [{"lead_id": "lea_1", "campaign_id": "cam_new1", "events": [{"what": "invited", "way": "LinkedIn", "step": 0}], **dict.fromkeys(("sent", "opened", "clicked", "bounced", "stopped"), 0), "last_at": ""}], [{"id": "cam_new1", "name": "New", "status": "running"}]
+        see = lambda d: next(p for c in dashboard.sequences(d) for p in c["people"])["linkedin"]; self.assertEqual(see(d), "invited"); dashboard.keep(self.d, d); self.assertEqual(see(dashboard.kept(self.d)), "invited")
+
     def test_in_the_campaign_from_before_linkedin_stays_by_hand(self):
         self.write(); self.act("approve"); self.send(); self.run_(There("running")); self.assertEqual(tuple(self.d.execute("select campaign_id, linkedin from placed").fetchone()), ("cam_1", 0)); self.assertEqual(len(linkedin.queue(self.d, DAY)), 1)
 
