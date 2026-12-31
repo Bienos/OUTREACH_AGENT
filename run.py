@@ -24,7 +24,7 @@ import sqlite3
 import sys
 
 from agents import approver, checker, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, writer
-from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet
+from engine import alarm, company, dashboard, example, facts, import_people, lead_sheet, limits
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -73,7 +73,7 @@ if __name__ == "__main__":
         print("Scout   ", scout.run(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
     if what in ("match", "scout", "once"):
         print("Matcher ", matcher.Matcher(db).run())
-        r = reader_ai.run(db, limit=int(os.environ.get("READER_LIMIT", 200)))
+        r = reader_ai.run(db, limit=limits.said(os.environ.get("READER_LIMIT"), 200))
         print("Reader  ", r)
         if r.get("sent back to the Matcher"):
             print("Matcher ", matcher.Matcher(db).run())

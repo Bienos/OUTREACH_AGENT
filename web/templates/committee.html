@@ -68,7 +68,7 @@
   {% endif %}
   {% if not l or l.state != "busy" %}<div class="do">
     {% if seek.people and not (l and l.state in ("choose", "no company")) and not n.get("choices") %}{{ press("people", "Look again" if l and l.state == "done" else "Find people", "Looking in lemlist", "btn" if not l or l.state in ("wrong", "failed") else "plain") }}{% endif %}
-    {% if seek.web and open and (l or not seek.people) %}{{ press("web", "Search the web with AI", "Searching the web, up to a minute") }}<p class="meta">Costs about {{ seek.cents }} cents. This month: ${{ "%.2f"|format(seek.used) }} of ${{ seek.most }}.</p>{% endif %}
+    {% if seek.web and open and (l or not seek.people) %}{{ press("web", "Search the web with AI", "Searching the web, up to a minute") }}<p class="meta">Costs about {{ seek.cents }} cents. This month: ${{ "%.2f"|format(seek.used) }}{% if seek.most is not none %} of ${{ seek.most }}{% endif %}.</p>{% endif %}
   </div>{% endif %}
 </section>
 {% endmacro %}

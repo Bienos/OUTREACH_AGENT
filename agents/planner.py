@@ -6,7 +6,7 @@ import os
 
 import requests
 
-from engine import ideas, message
+from engine import ideas, limits, message
 from engine.enrich import CFG as TARGET
 
 from . import replier
@@ -64,7 +64,7 @@ def make(db, f: dict, today: dt.date | None = None, ask=ask, key: str | None = N
         return {"wrong": "Say a little more: who you want to write to, and what we could do for them."}
     if len(words) > CFG["max_chars"]:
         return {"wrong": f"This is too long. {CFG['max_chars']:,} characters fit, this has {len(words):,}. Keep the part about the campaign."}
-    if db.execute("select count(*) from ideas where at >= ?", (today.isoformat(),)).fetchone()[0] >= CFG["plans_per_day"]:
+    if db.execute("select count(*) from ideas where at >= ?", (today.isoformat(),)).fetchone()[0] >= limits.most(CFG["plans_per_day"]):
         return {"wrong": f"{CFG['plans_per_day']} plans today, that is the limit. It can be changed in config/ideas.json."}
     can = ideas.choices([json.loads(r[0]) for r in db.execute("select line from outreach")])
     known = {"reasons": {k: f"{v['name']}. {v['say']}" for k, v in ideas.BOXES.items()}, "regions": TARGET["regions"], "allowed": [*message.CFG["us"], *message.CFG["proof"]]}

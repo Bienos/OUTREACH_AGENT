@@ -7,7 +7,7 @@ from unittest import mock
 import requests
 
 from agents import approver, closer, guard, desk, lemlist, store, writer
-from engine import company, dashboard, letter, message, talks
+from engine import company, dashboard, letter, limits, message, talks
 
 from .test_agents import DAY, db, feed, go
 
@@ -187,7 +187,7 @@ class Writing(Base):
         self.assertEqual(self.act("again"), ""); self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["tries"], self.m()["problems"]), ("draft", 0, "[]"))
 
     def test_all_is_no_limit(self):
-        self.assertEqual([writer.most({"WRITER_LIMIT": x}) for x in ("all", " ALL ", "5", "0", "", "many")], [writer.ALL, writer.ALL, 5, 0, 0, 0])
+        self.assertEqual([writer.most({"WRITER_LIMIT": x}) for x in ("all", " ALL ", "5", "0", "", "many")], [limits.NONE, limits.NONE, 5, 0, 0, 0])
 
     def test_several_at_the_same_time_and_a_wrong_key_starts_no_new_group(self):
         c, seen = message.case(company._open(self.d, "A1", DAY)), []
@@ -292,10 +292,10 @@ class ByItself(Base):
             self.d.execute("insert into messages(account_id, person, route, state, note) values ('A3', 'X', 'linkedin', 'old', ?)", (writer.TOO_LONG,))
             self.d.execute("insert or ignore into accounts(id, name) values ('A4', 'A4')"); self.d.execute("insert into outreach(account_id, state, score, person, line) values ('A4', 'Ready', 99, 'X', ?)", (line,)); self.assertEqual(ask()["people"], 1)
 
-    def test_linkedin_has_no_limit_and_email_keeps_its_own(self):
+    def test_linkedin_has_no_limit_when_email_has_one(self):
         line = json.dumps({"person": {"name": "Bo", "country": "Norway", "linkedin": "https://www.linkedin.com/in/bo"}, "country": "Norway"})
         for n in range(50): self.d.execute("insert into outreach(account_id, state, score, person, line) values (?, 'Ready', 99, 'X', ?)", (f"L{n}", line))
-        self.assertEqual(approver.CFG["linkedin_per_week"], 0)
+        self.assertIsNone(approver.CFG["linkedin_per_week"])
         with mock.patch.dict(approver.CFG, people_per_week=0): r = approver.people(self.d, DAY); self.assertEqual((r["people"], r["by email"], r["wait for next week"]), (50, 0, 1))
 
     def test_linkedin_people_do_not_use_up_the_places_for_email(self):
@@ -425,10 +425,23 @@ class Adding(Base):
             api.get = lambda path, **k: ([{"_id": i, "name": n, "status": s, "createdAt": "2026-12-01"} for i, n, s in [("cam_1", "One", "paused"), ("w", wave, status), *others]] if k["offset"] == 0 else []) if path == "campaigns" else real(path, **k)
             self.d.execute("delete from sending"); self.assertEqual(self.go(api)["added"], 1); self.assertEqual(api.waits, waits, (status, others))
 
+    def test_nothing_is_limited(self):
+        for f, keys in (("approve", ("people_per_week", "linkedin_per_week")), ("lemlist", ("per_run", "per_week")), ("ideas", ("plans_per_day", "most")), ("replies", ("sends_per_day", "drafts_per_day")), ("find_people", ("searches_per_day",))):
+            cfg = json.loads((store.ROOT / "config" / f"{f}.json").read_text())
+            for k in keys: self.assertIsNone(cfg[k], k)
+        self.assertEqual((limits.most(None) > 10 ** 6, limits.most(0), limits.said("all") == limits.NONE, limits.said("", 200), limits.said("0", 200)), (True, 0, True, 200, 0))
+
+    def test_the_stop_line_only_warns(self):
+        sent = [{"_id": f"s{n}", "campaignId": "cam_1", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "pat@mail.example"} for n in range(60)]
+        self.assertEqual(self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]]))["added"], 1)
+        self.assertTrue(dashboard.view("results", dashboard.collect(self.d, DAY, {}), {})["sending"][0]["over"])
+
+    @mock.patch.dict(lemlist.CFG, stop_blocks=True)
     def test_the_stop_line(self):
         sent = [{"_id": f"s{n}", "campaignId": "cam_1", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "pat@mail.example"} for n in range(60)]
         r = self.go(Fake(emailsSent=sent, emailsBounced=[{**s, "_id": "b" + s["_id"]} for s in sent[:2]])); self.assertIn("stop line", r["not adding"][0]); self.assertEqual(self.api.added, [])
 
+    @mock.patch.dict(lemlist.CFG, stop_blocks=True)
     def test_a_mailbox_over_the_stop_line_stops_its_campaigns(self):
         """The mailbox got its bad numbers in another campaign."""
         sent = [{"_id": f"s{n}", "campaignId": "other", "createdAt": "2026-12-20T09:00:00.000Z", "sendUserEmail": "Bad@mail.example"} for n in range(60)]

@@ -76,7 +76,7 @@ class Ideas(Base):
     def test_nobody_on_the_way_or_not_ready_or_made_up(self):
         i = self.saved(); self.write(); self.act("approve"); self.send(); self.assertEqual(self.page(i)["fit"][0]["held"], "On the way to lemlist"); self.assertIn("Nobody", self.do("idea_take", i, who="A1|C1")[0])
         self.d.execute("update messages set state = 'in lemlist'"); self.assertIn("Nobody", self.do("idea_take", i, who="A1|C1,A2|C9,x|y,||")[0]); self.assertEqual(self.d.execute("select count(*) from idea_people").fetchone()[0], 0)
-        self.assertIn("at most", self.do("idea_take", i, who=",".join(f"A{n}|C" for n in range(99)))[0])
+        with mock.patch.dict(ideas.CFG, most=35): self.assertIn("at most", self.do("idea_take", i, who=",".join(f"A{n}|C" for n in range(99)))[0])
 
     def test_his_yes_counts_as_the_approval_of_the_person(self):
         self.d.execute("delete from decisions"); i = self.saved(); self.do("idea_take", i, who="A1|C1"); self.assertEqual(self.d.execute("select decision from decisions").fetchone()[0], "approve"); self.assertEqual(self.write()["written"], 1)

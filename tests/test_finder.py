@@ -159,6 +159,7 @@ class OnTheWeb(unittest.TestCase):
             self.web(claude(p), api=Lemlist([firm()], [])); self.assertEqual((self.names(), self.last()["note"]["new"]), (set(), 0), p)
         self.assertNotIn("https://www.linkedin.com/in/vera", self.pages.asked)
 
+    @mock.patch.dict(finder.AI, month_usd=5)
     def test_only_the_empty_roles_and_only_within_the_budget(self):
         self.go(api=Lemlist([firm()], TEAM[:1])); ask = claude(usd=4.9); self.web(ask, now=NOW + dt.timedelta(hours=1)); self.assertNotIn("Holds the budget", ask.asked[0]); self.assertIn("Chooses suppliers", ask.asked[0])
         self.assertFalse(finder.can(self.d, KEYS, DAY)["web"]); self.assertFalse(self.web(ask, now=NOW + dt.timedelta(hours=2))); self.assertTrue(finder.can(self.d, KEYS, dt.date(2027, 1, 1))["web"])

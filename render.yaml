@@ -25,8 +25,8 @@ services:
         fromDatabase:
           name: signal-engine-db
           property: connectionString
-      - key: READER_LIMIT     # the most finds the Reader takes in one run, 0 turns it off
-        value: "300"
+      - key: READER_LIMIT     # the most finds the Reader takes in one run. all is no limit, 0 turns it off
+        value: "all"
       - key: WRITER_LIMIT     # the most people the Writer writes for in one run. all is no limit, 0 is off. Each person costs money
         value: "all"
       - key: SCOUT_BUDGET     # the most US dollars a month for the web search and the company look-up. 0 is off. Pat sets it

@@ -741,7 +741,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         return {**out, "one": one, "campaigns": [{**c, **_numbers(by[c["id"]])} for c in d["campaigns"]], "total": _numbers(inside), "steps": _steps(inside) if one else [], "choices": choices, "list": cut}
     if name == "results":
         from agents import lemlist
-        return {**out, **has("results", "sending"), "lines": lemlist.CFG["stop_at"], "days": lemlist.CFG["days"], "min_sent": lemlist.CFG["min_sent"]}
+        return {**out, **has("results", "sending"), "lines": lemlist.CFG["stop_at"], "blocks": lemlist.CFG["stop_blocks"], "days": lemlist.CFG["days"], "min_sent": lemlist.CFG["min_sent"]}
     if name == "leads":
         return {**out, **has("leads")}
     if name == "ai":

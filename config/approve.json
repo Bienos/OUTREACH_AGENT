@@ -2,7 +2,7 @@
   "about": "What the engine approves by itself. Pat chose this on 30 December 2026. It approves the person when the company is Ready, best score first, and the texts only when no check found anything. A Later, a Skip or a choice that was taken back always wins. No email goes out before Pat presses Send. false: every one waits for a person again.",
   "people": true,
   "texts": true,
-  "about_week": "Email: so many may wait for their first message or have got it in the last seven days. Nobody new is approved while the places are taken. linkedin_per_week: the same for people who can only be reached on LinkedIn. 0 is no limit, Pat chose that on 30 December 2026.",
-  "people_per_week": 35,
-  "linkedin_per_week": 0
+  "about_week": "Email: so many may wait for their first message or have got it in the last seven days. Nobody new is approved while the places are taken. linkedin_per_week: the same for people who can only be reached on LinkedIn. null is no limit, Pat chose that for both on 31 December 2026.",
+  "people_per_week": null,
+  "linkedin_per_week": null
 }

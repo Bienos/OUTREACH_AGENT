@@ -12,7 +12,7 @@ import urllib.parse as up
 
 import requests
 
-from engine import score
+from engine import limits, score
 from engine.text import LEGAL, domain, first_link
 from engine.text import plain as bare
 
@@ -203,11 +203,11 @@ def todo(db, today: dt.date, limit: int) -> list[dict]:
 
 
 def run(db, limit=None, web=None, today=None, workers=12) -> dict:
-    limit = C["per_run"] if limit is None else limit
+    limit = limits.most(C["per_run"]) if limit is None else limit
     if limit < 1:
         return {"checker": "off"}
     web, n, rows = web or Web(), collections.Counter(), todo(db, today or dt.date.today(), limit)
-    short = thin(db, today or dt.date.today(), C["stories"])
+    short = thin(db, today or dt.date.today(), limits.most(C["stories"]))
     if not rows and not short:
         return {"checker": "nothing left to check"}
     run_id = store.start(db, "checker")

@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 
-from engine import company, ideas, letter, linkedin as waiting, message, plans, talks
+from engine import company, limits, ideas, letter, linkedin as waiting, message, plans, talks
 from engine.text import day, slug
 
 from . import closer, lemlist, store
@@ -115,7 +115,7 @@ def idea_take(db, f, today) -> str:
     if not r or r["state"] != "on":
         return "Save the plan first."
     who = [x.split("|", 1) for x in dict.fromkeys(f.get("who", "").split(",")) if "|" in x]
-    if len(who) > ideas.CFG["most"]:
+    if len(who) > limits.most(ideas.CFG["most"]):
         return f"{ideas.CFG['most']} people at most with one press."
     for a, p in who:
         line = db.execute("select line from outreach where account_id = ? and person = ?", (a, p)).fetchone()

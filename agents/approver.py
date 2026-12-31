@@ -4,7 +4,7 @@ import collections
 import datetime as dt
 import json
 
-from engine import message
+from engine import limits, message
 
 from . import closer, desk, finder, lemlist, store, writer
 
@@ -28,8 +28,7 @@ def people(db, today: dt.date | None = None) -> dict:
     for r in db.execute(f"""select o.account_id, o.person, o.line from outreach o left join decisions d on d.account_id = o.account_id
       where o.state = 'Ready' and o.person <> ''{wait} and (d.account_id is null or (d.note = ? and d.decision = 'approve' and d.person <> o.person)) order by o.score desc, o.account_id""", (MARK,)).fetchall():
         w = way(r)
-        most = CFG["linkedin_per_week"] if w == "linkedin" else CFG["people_per_week"]
-        if done[w] + n[w] >= most and (w == "email" or most):                              # 0 is no limit, only for LinkedIn
+        if done[w] + n[w] >= limits.most(CFG["linkedin_per_week" if w == "linkedin" else "people_per_week"]):
             later += 1
         else:
             n[w] += closer.decide(db, r["account_id"], r["person"], "approve", MARK)

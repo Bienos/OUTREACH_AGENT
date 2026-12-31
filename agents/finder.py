@@ -10,7 +10,7 @@ import re
 
 import requests
 
-from engine import committee, company, lookup, people
+from engine import committee, company, limits, lookup, people
 from engine.text import domain, key, names, slug
 
 from . import checker, guard, profiles, scout, store
@@ -237,7 +237,7 @@ def month(db, today: dt.date) -> float:
 def can(db, env=os.environ, today: dt.date | None = None) -> dict:
     """What the page may offer."""
     used = month(db, today or dt.datetime.now(dt.timezone.utc).date())
-    return {"people": bool(CFG["on"] and env.get("LEMLIST_API_KEY", "").strip()), "web": bool(CFG["on"] and env.get("ANTHROPIC_API_KEY", "").strip() and AI["month_usd"] - used >= AI["keep_back"]), "cents": AI["cents"], "used": round(used, 2), "most": AI["month_usd"]}
+    return {"people": bool(CFG["on"] and env.get("LEMLIST_API_KEY", "").strip()), "web": bool(CFG["on"] and env.get("ANTHROPIC_API_KEY", "").strip() and limits.most(AI["month_usd"]) - used >= AI["keep_back"]), "cents": AI["cents"], "used": round(used, 2), "most": AI["month_usd"]}
 
 
 def last(db, account_id: str) -> dict | None:
@@ -299,7 +299,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
     looked, free = False, 0
     bill, state, note, firm = scout.Bill(), "failed", {}, _firm(db, account_id, chosen)
     try:
-        if api and asked >= CFG["searches_per_day"]:
+        if api and asked >= limits.most(CFG["searches_per_day"]):
             note = {"why": f"{CFG['searches_per_day']} searches today, that is the limit. It can be changed in config/find_people.json."}
         elif chosen and not firm:
             note = {"why": "That company is not on the list any more. Press Find people again."}
@@ -364,7 +364,7 @@ def alone(db, now: dt.datetime) -> list[str]:
 
 def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: int | None = None) -> dict:
     """Only the free search. It leaves searches of the day for the button, and stops when lemlist does not answer."""
-    now, most = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), CFG["auto"]["per_run"] if limit is None else limit
+    now, most = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), limits.most(CFG["auto"]["per_run"]) if limit is None else limit
     if most < 1 or not CFG["on"]:
         return {"finder": "off"}
     if not api and not can(db, env, now.date())["people"]:
@@ -375,7 +375,7 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
     today = lambda: sum(json.loads(r[0]).get("searches", 0) for r in db.execute("select numbers from lookups where at >= ? and numbers like '%\"auto\": 1%'", (now.date().isoformat(),)))
     run_id = store.start(db, "finder")
     for i in ones[:most]:
-        if today() >= CFG["auto"]["searches_per_day"]:
+        if today() >= limits.most(CFG["auto"]["searches_per_day"]):
             n["the searches for today are used"] = 1
             break
         run(db, i, "people", api=api, env=env, now=now, by_itself=True)

@@ -6,7 +6,7 @@ import os
 
 import requests
 
-from engine import letter, message, talks
+from engine import letter, limits, message, talks
 from engine.text import slug
 
 from . import guard, lemlist, store
@@ -75,7 +75,7 @@ def draft(db, f: dict, today: dt.date | None = None, ask=ask, key: str | None = 
         return {"wrong": "The AI is not connected. Add ANTHROPIC_API_KEY in Render, signal-engine-site, Environment."}
     if not r:
         return {"wrong": "This answer is not here any more. Load the page again."}
-    if _today(db, "drafts", today) >= CFG["drafts_per_day"]:
+    if _today(db, "drafts", today) >= limits.most(CFG["drafts_per_day"]):
         return {"wrong": f"{CFG['drafts_per_day']} drafts today, that is the limit. It can be changed in config/replies.json."}
     c = _case(db, dict(r), f, today)
     try:
@@ -106,7 +106,7 @@ def send(db, f: dict, api=None, now: dt.datetime | None = None, env=os.environ) 
         return {"wrong": "This person asked us to stop, so nothing goes out to them. When that is wrong, choose another kind of answer first."}
     if len(text) > 8000 or letter.stops(text):
         return {"wrong": ". ".join(letter.stops(text) or ["The reply is too long"]) + "."}
-    if _today(db, "outbox", now.date()) >= CFG["sends_per_day"]:
+    if _today(db, "outbox", now.date()) >= limits.most(CFG["sends_per_day"]):
         return {"wrong": f"{CFG['sends_per_day']} replies today, that is the limit. It can be changed in config/replies.json."}
     contact = db.execute("select contact_id from mails where id = ?", (r["id"],)).fetchone()
     if not contact:

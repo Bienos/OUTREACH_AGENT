@@ -10,7 +10,7 @@ import re
 
 import requests
 
-from engine import company, letter, message, plans, talks
+from engine import company, letter, limits, message, plans, talks
 from engine.text import slug
 
 from . import guard, store
@@ -284,6 +284,8 @@ def _why_not(db, api, campaign: str, today: dt.date, mails: int) -> str:
         return f"The campaign still sends Email {' and '.join(map(str, sorted(set(more))))}, and the plan has {mails}. Take {'it' if len(set(more)) == 1 else 'them'} out in lemlist"
     if "unsubscribeUrl" not in steps:
         return "The campaign has no unsubscribe link"
+    if not CFG["stop_blocks"]:                                                         # then the stop lines are only shown
+        return ""
     rows = db.execute("select * from sending").fetchall()
     if not rows or (today - dt.date.fromisoformat(str(rows[0]["at"])[:10])).days > 1:
         return "Nobody counted lately what bounced"
@@ -336,7 +338,7 @@ def add(db, api, campaigns: dict, today: dt.date) -> dict:
     planned = lambda g: _mails(have, campaigns, g)
     week = db.execute("select count(*) from messages where state in ('in lemlist', 'sending') and sent_at >= ?", ((today - dt.timedelta(days=6)).isoformat(),)).fetchone()[0]
     todo = db.execute("select * from messages where state = 'approved' and route = 'email' and approved_at <> '' and note <> ? order by approved_at, id", (WAITS,)).fetchall()
-    room = max(0, min(CFG["per_run"], CFG["per_week"] - week))
+    room = max(0, min(limits.most(CFG["per_run"]), limits.most(CFG["per_week"]) - week))
     if not todo or not room:
         return dict(n)
     waits = only_waits(db, api)
@@ -442,7 +444,7 @@ def launch(db, api, campaigns: dict, today: dt.date) -> dict:
         return {}
     n, stopped = collections.Counter({"launched": 0}), {x["value"].strip().lower() for x in api.get("v2/unsubscribes/exports/variables", format="json")}
     for m in todo:
-        if n["launched"] >= CFG["per_run"]:
+        if n["launched"] >= limits.most(CFG["per_run"]):
             break
         try:
             state, say = _launch(db, api, m, campaigns, stopped, today)
