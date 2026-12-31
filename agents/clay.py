@@ -73,13 +73,15 @@ def _tell(db, now: dt.datetime) -> None:
     late = db.execute("select count(*) from clay where state in ('ticking', 'sent') and at < ?", ((now - dt.timedelta(hours=CFG["late_hours"])).strftime("%Y-%m-%d %H:%M:%S"),)).fetchone()[0]
     waiting, done = sum(n[s] for s in OPEN), {s: k for s, k in n.items() if s not in OPEN}
     say = f"{sum(n.values()):,} people went to Clay so far. " + (", ".join(f"{k:,} {s}" for s, k in sorted(done.items(), key=lambda x: -x[1])) + ". " if done else "") + (f"{waiting:,} wait for an answer." if waiting else "Nobody waits for an answer.")
-    if waiting >= CFG["most_waiting"]:
+    if not CFG["send"]:
+        say += " Sending is paused until Clay finds addresses again. What it finds still comes back."
+    elif waiting >= CFG["most_waiting"]:
         say += " Nobody new goes until Clay answers. Look in Clay if there are credits left and if its table still runs."
     elif dry(db):
         say += f" The last {CFG['empty']} brought no verified address, so only one person goes each day until it works again. Look in Clay if there are credits left."
     elif late:
         say += f" {late:,} of them wait for more than {CFG['late_hours']} hours. Look at them in the sheet."
-    _say(db, "look" if late or dry(db) or waiting >= CFG["most_waiting"] else "good", say)
+    _say(db, "look" if not CFG["send"] or late or dry(db) or waiting >= CFG["most_waiting"] else "good", say)
 
 
 def _guarded(db, what, api, env) -> dict:
@@ -124,7 +126,7 @@ def back(db, api=None, env=os.environ, now: dt.datetime | None = None) -> dict:
                     db.execute("delete from clay where person_id = ?", (c["person_id"],))
                 elif c["state"] == "ticking":
                     db.execute("update clay set state = 'sent' where person_id = ?", (c["person_id"],))
-        if db.execute("select 1 from clay limit 1").fetchone():
+        if not CFG["send"] or db.execute("select 1 from clay limit 1").fetchone():
             _tell(db, now)
         return dict(n) or {"clay": "nothing new"}
     return _guarded(db, work, api, env)
@@ -145,6 +147,9 @@ def who(db) -> list[dict]:
 def send(db, api=None, env=os.environ, now: dt.datetime | None = None) -> dict:
     """At the end of a run, when new people stand in the sheet. It writes down who goes before it ticks, so a run that breaks never sends somebody twice."""
     now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+
+    if CFG["on"] and not CFG["send"]:
+        return {"clay": "sending is paused"}
 
     def work(api) -> dict:
         today = db.execute("select count(*) from clay where at >= ?", (now.strftime("%Y-%m-%d"),)).fetchone()[0]
@@ -194,4 +199,4 @@ def send(db, api=None, env=os.environ, now: dt.datetime | None = None) -> dict:
 def about(db) -> dict | None:
     """For the page Lead database"""
     r = db.execute("select value, at from settings where name = 'clay'").fetchone()
-    return {**json.loads(r["value"]), "at": str(r["at"]), "per_day": CFG["per_day"], "on": CFG["on"]} if r else None
+    return {**json.loads(r["value"]), "at": str(r["at"]), "per_day": CFG["per_day"], "send": CFG["send"]} if r else None

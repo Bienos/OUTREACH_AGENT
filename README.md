@@ -56,6 +56,7 @@ Campaign boxes (step 1, Get the emails), Messages (No address) and Lead database
 Clay works on the tab LEADS of the global Google Sheet. A tick in Send to Clay starts it, and it writes the address into the row and what it thinks of it into Clay status. `agents/clay.py` closes the circle, with the limits in `config/clay.json`. Pat asked for it on 31 December 2026.
 - At the end of a run it ticks people who are Ready and have no checked address, the best score first and `per_day` people at most. Only people whose own country allows emails (`countries`), because each one costs credits. It costs nothing else.
 - At the start of the next run it brings back the addresses that Clay calls verified, also of people whom somebody ticked by hand. Everything else, such as “unknown, hold”, brings no address. The Writer has the texts ready already, and Pat presses Send as before.
+- `"send": false` in `config/clay.json` pauses the ticks. Addresses still come back.
 - Nobody goes twice. The table `clay` remembers who went, and a row with anything in Clay status stays out. The tick is the only cell it changes, and only after it looked again that the row is still this person.
 - When 50 people wait for an answer, nobody new goes, and when the last 10 answers brought no verified address, only one person goes each day (`empty`). The page Lead database says so. Then look in Clay for credits.
 

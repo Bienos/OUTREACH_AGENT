@@ -36,6 +36,7 @@ def row(i="C1", first="Anna", last="Reed", link="https://linkedin.com/in/c1/", *
 
 class Clay(test_messages.Base):
     def setUp(self):
+        on = mock.patch.dict(clay.CFG, send=True); on.start(); self.addCleanup(on.stop)
         test_messages.Base.setUp(self); self.d.execute("update people set email = '', email_state = 'Missing'"); closer.run(self.d, DAY); self.b = Book(row(link="x", i="C9", first="Bo"), row())
 
     def send(self, now=NOW): return clay.send(self.d, self.b, {}, now)
@@ -105,6 +106,11 @@ class Clay(test_messages.Base):
         self.assertIn("missing", clay.send(self.d, None, {})["clay"]); self.assertIn("missing", clay.back(self.d, None, {})["clay"])
         with mock.patch.dict(clay.CFG, on=False): self.assertEqual((self.send(), self.back()), ({"clay": "off"},) * 2)
         self.b.rows[0][10] = "Something else"; self.assertIn("Clay status", self.send()["stopped"]); self.assertEqual(clay.about(self.d)["state"], "look")
+
+    def test_paused_nobody_goes_and_answers_still_come(self):
+        with mock.patch.dict(clay.CFG, send=False):
+            self.assertEqual((self.send(), self.b.ticks, self.state()), ({"clay": "sending is paused"}, [], []))
+            self.b.says("C1", "Done: verified", "a@b.example"); self.assertEqual(self.back(), {"addresses": 1}); a = clay.about(self.d); self.assertEqual(a["state"], "look"); self.assertIn("paused", a["say"])
 
     def test_only_the_tick_is_pressed(self):
         g = sheet.Google.__new__(sheet.Google); g._ask = mock.Mock(); g.tick(["'LEADS'!AF7"]); self.assertEqual(g._ask.call_args.kwargs["json"], {"valueInputOption": "RAW", "data": [{"range": "'LEADS'!AF7", "values": [[True]]}]})

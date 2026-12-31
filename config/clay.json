@@ -1,6 +1,9 @@
 {
   "about": "Clay finds the email addresses of people who are Ready (agents/clay.py). The engine ticks Send to Clay in the tab LEADS of the global Google Sheet, Clay writes the address into the sheet, and the engine reads it back. Pat asked for it on 31 December 2026.",
   "on": true,
+  "about_on": "false: the whole step rests, and nothing is read back.",
+  "send": false,
+  "about_send": "false: nobody new goes to Clay, and what Clay finds still comes back. Paused on 31 December 2026, because Clay found no address for 10 of 10 people in a test, and nobody goes twice. Pat looks at it. Then true.",
   "per_day": 25,
   "about_per_day": "So many people go to Clay on one day (UTC) at most, the best score first. Clay costs credits for each. 0: nobody goes, and answers still come back.",
   "countries": "email_first",
