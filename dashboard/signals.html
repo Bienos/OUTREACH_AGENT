@@ -1,32 +1,41 @@
 <style>
 .gtabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--line);border:1px solid var(--line)}.gtabs a{padding:12px 14px;background:var(--white);color:var(--navy);text-decoration:none;font-size:14px;line-height:1.3}.gtabs a{display:grid;grid-template-columns:38px minmax(0,1fr);gap:0 12px;align-items:center}.gtabs .ico{grid-row:span 2}.gtabs b{align-self:end;font:900 22px/1.1 var(--display)}.gtabs span:last-child{align-self:start}.gtabs a[aria-current] .ico{background:var(--p3);color:var(--white)}.gtabs a:hover{background:var(--pink-tint)}.gtabs a[aria-current]{background:var(--navy);color:var(--white)}
-#rows .row{grid-template-columns:48px minmax(0,3fr) minmax(0,3fr) minmax(0,5fr) 160px 170px}
-.way{margin-top:18px}.way h3{font:700 15px/1.3 var(--body);margin:18px 0 8px}.way ol{display:grid;gap:2px;margin:0;padding:0;list-style:none}.way .on4{grid-template-columns:repeat(4,minmax(0,1fr))}.way .on5{grid-template-columns:repeat(5,minmax(0,1fr))}
-.way a{position:relative;display:block;height:100%;padding:14px 18px 16px;background:var(--white);border:1px solid var(--line);color:var(--text);font-size:14px;line-height:1.4;text-decoration:none}.way a:hover{border-color:var(--navy)}.way .num{display:block;font-size:30px;line-height:1.1}.way b{display:block;margin:2px 0 4px;font-size:16px;color:var(--navy)}
-.way .on4 a{background:var(--c);border-color:var(--c);color:var(--white);padding-left:26px}.way .on4 li:nth-child(1){--c:var(--p3)}.way .on4 li:nth-child(2){--c:#343dae}.way .on4 li:nth-child(3){--c:#1d2680}.way .on4 li:nth-child(4){--c:var(--p5)}.way .on4 .num,.way .on4 b{color:var(--white)}.way .on4 li:not(:last-child) a::after{content:"";position:absolute;z-index:1;top:50%;right:-9px;width:16px;height:16px;margin-top:-8px;background:var(--c);border:solid var(--white);border-width:2px 2px 0 0;transform:rotate(45deg)}.way .on4 a:hover{border-color:var(--navy)}
-.way a[aria-current]{outline:4px solid var(--pink);outline-offset:-4px}.lack{margin-top:12px;font-size:15px;max-width:none}.pt2{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--p3) var(--p),var(--sky) 0);font:900 15px/1 var(--display);color:var(--navy)}.pt2 span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--white)}
+.list .row{grid-template-columns:52px minmax(0,4fr) minmax(0,8fr) 156px 178px;align-items:start}.list .firm,.list .what b{font-size:17px}.list .what a{overflow-wrap:anywhere}
+/* where the companies stand: on the left who gets a message, on the right who does not, and why */
+.stand{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:20px;margin-top:18px;align-items:start}.stand>div{background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p4)}.stand>.off3{border-top-color:#9a9cb8}
+.stand header{padding:18px 22px 16px}.stand h3{font-size:20px}.stand header p{margin-top:4px;font-size:15px;line-height:1.45}
+.stand ol{margin:0;padding:0;list-style:none}.stand li{border-top:1px solid var(--line)}.stand li>a{display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 18px;align-items:center;min-height:78px;padding:12px 22px;color:var(--text);text-decoration:none;font-size:15px;line-height:1.4}.stand .off3 li>a,.stand .top5{grid-template-columns:72px minmax(0,1fr) minmax(0,220px)}
+.stand li>a:hover{background:var(--blue-tint)}.stand li>a[aria-current]{background:var(--pink-tint);box-shadow:inset 5px 0 var(--pink)}.stand .num{font-size:26px;line-height:1.1;text-align:right}.stand .off3 .num{font-size:22px}.stand b{display:block;color:var(--navy);font-size:16px}.stand .nil .num{color:#77799a}
+.stand .top5{display:grid;gap:0 18px;padding:9px 22px;background:var(--pink-tint);font-size:14px;font-weight:700;color:var(--navy)}.stand .top5 :first-child{text-align:right}
+.lack{margin:-4px 22px 14px 112px;padding:10px 14px;background:var(--peach);font-size:14px;line-height:1.5;color:var(--navy);max-width:none}.lack b{display:inline;font-size:14px}
+.pt2{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--p3) var(--p),var(--sky) 0);font:900 15px/1 var(--display);color:var(--navy)}.pt2 span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--white)}
+.only2{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.only2 a{display:inline-flex;gap:10px;padding:8px 12px;background:var(--navy);color:var(--white);font-size:15px;font-weight:700;text-decoration:none}.only2 a:hover{background:var(--pink-hover)}
 .full{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:10px 40px;padding-top:10px}.full p{max-width:none}.full .txt{max-height:300px;overflow:auto;background:var(--blue-tint);padding:14px 18px;color:var(--navy);overflow-wrap:anywhere}.full dl{margin:0}.full dt{font-size:14px;font-weight:700;color:var(--navy);margin-top:10px}.full dd{margin:0}
-@media(max-width:1180px){#rows .row{grid-template-columns:48px minmax(0,3fr) minmax(0,3fr) minmax(0,4fr);gap:8px 18px}#rows .row>.pt2{grid-row:span 2}}
-@media(max-width:800px){.gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}.way .on4,.way .on5{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.way .on4 a::after{display:none}}
+@media(max-width:1180px){.list .row{grid-template-columns:52px minmax(0,1fr) auto auto}.list .row.names{display:none}.list .rows{border-top:2px solid var(--navy);margin-top:14px}.list .row>.pt2{grid-row:span 3}.list .row>.what,.list .row>:nth-child(2){grid-column:2/-1}}
+@media(max-width:1000px){.stand{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px){.gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.gtabs{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px;background:none;border:0}.gtabs a{flex:none;width:176px;border:1px solid var(--line)}
-.way a{padding:12px 14px;font-size:0}.way .on4 a{padding-left:14px}.way .num{font-size:26px}.way b{font-size:15px;margin:0}
-#rows .row .added{display:none}#rows .row{gap:3px 12px;padding-block:12px}#rows .row>:nth-child(3)>:not(.added){display:inline}#rows .row>:nth-child(3) small::before{content:" "}#rows .row>.chip:last-child:not(.look){display:none}#rows .firm~.open{margin:0 0 0 0}}
+.stand header{padding:14px 16px}.stand li>a,.stand .off3 li>a{grid-template-columns:62px minmax(0,1fr);gap:2px 14px;padding:12px 16px;min-height:0}.stand .off3 li>a>:nth-child(3){grid-column:2;font-size:14px}.stand .top5{display:none}.lack{margin:0 16px 14px}#rows .row>.pt2{grid-row:1/span 4}}
 @media(max-width:1000px){.full{grid-template-columns:minmax(0,1fr)}}
 #list>.in>#filters:not([method]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#filters label[for=q]{grid-column:span 2}
 @media(max-width:700px){#list>.in>#filters:not([method]){grid-template-columns:repeat(2,minmax(0,1fr))}#filters label:last-of-type,#filters label[for=q]{grid-column:1/-1}}
 </style>
 <section><div class="in">
-  <h2>How far these companies are</h2>
-  <p id="path-lead" style="max-width:none"></p>
-  <div class="way"><h3>On the way to a meeting</h3><ol class="on4" id="on"></ol><h3>Not written to, and why</h3><ol class="on5" id="off"></ol></div>
-  <p class="lack" id="lack"></p>
+  <h2>Where these companies stand</h2>
+  <p style="max-width:82ch">Every company with a signal is in exactly one line here. Choose a line to see its signals below, choose it again to see all.</p>
+  <div class="stand">
+    <div><header><h3 id="on-n"></h3><p>From the first look to an answer. A company moves down one line at a time.</p></header><ol id="on"></ol></div>
+    <div class="off3"><header><h3 id="off-n"></h3><p>They have a signal, but something speaks against a message today.</p></header><div class="top5"><span>Companies</span><span>Why not</span><span>What happens next</span></div><ol id="off"></ol></div>
+  </div>
 </div></section>
-<section id="list"><div class="in"><h2 style="margin-bottom:16px">The signals, by reason</h2>
+<section id="list"><div class="in"><h2>The signals</h2>
+  <p style="margin-bottom:16px;max-width:82ch">First choose a reason to write. Then search or filter inside it.</p>
   <nav class="gtabs" id="groups" aria-label="Kind of reason"></nav>
   <p style="margin-top:12px;font-size:15px;max-width:none" id="say"></p>
   <form class="filters" id="filters"></form>
   <p class="count" id="count"></p>
-  <ul class="rows" id="rows"></ul>
+  <div class="only2" id="only"></div>
+  <div class="list airy"><div class="row names"><span>Points<br><small>of 50</small></span><span>Company</span><span>What happened<br><small>The signal, its date, and the headline with its link</small></span><span>Company stands at</span><span>Is it the right company?</span></div><ul class="rows" id="rows"></ul></div>
   <div class="pages" id="pages"></div>
 </div></section>
 <section><div class="in">
@@ -41,10 +50,11 @@
 {
 const T = D.total, L = D.list, C = D.choices, G = D.tabs.find(g => g.id === D.tab);
 head(`${fmt(T.all)} signals about ${fmt(T.companies)} companies`, 'A signal is one fact that says a company may soon buy software work, such as a new CTO or an old system that goes. We don’t write to a signal, we write to a company. So each company is checked first: does it fit, is the reason fresh, who is the right person, and may we write to them?');
-const at = Object.fromEntries(D.stages.map(s => [s.id, s])), cell = i => { const s = at[i], on = D.q.stage === i; return el('li', {}, el('a', {href: (on ? '/signals' : '/signals?stage=' + i) + '#list', ...(on ? {'aria-current': 'true'} : {})}, el('span', {class: 'num'}, fmt(s.n)), el('b', {}, s.name), s.say)); };
-$('path-lead').textContent = 'Every company with a signal stands at one of these stages. Choose one to see its signals below, choose it again to see all.';
-$('on').append(...['ready', 'texts', 'sent', 'talk'].map(cell)); $('off').append(...['missing', 'ask', 'rest', 'tender', 'no'].map(cell));
-if (D.lack.length) $('lack').append(el('b', {style: 'color:var(--navy)'}, 'What “one step missing” means now: '), D.lack.map(([s, n]) => `${s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '')} (${fmt(n)})`).join(', ') + '. The engine works on it in every run.');
+const at = Object.fromEntries(D.stages.map(s => [s.id, s])), ON = ['ready', 'texts', 'sent', 'talk'], OFF = ['missing', 'ask', 'rest', 'tender', 'no'], sum = ids => ids.reduce((a, i) => a + at[i].n, 0), firms = n => `${fmt(n)} ${n === 1 ? 'company' : 'companies'}`;
+const cell = i => { const s = at[i], on = D.q.stage === i; return el('li', {class: s.n ? '' : 'nil'}, el('a', {href: (on ? '/signals' : '/signals?stage=' + i) + '#list', ...(on ? {'aria-current': 'true'} : {})}, el('span', {class: 'num'}, fmt(s.n)), el('span', {}, el('b', {}, s.name), s.say), s.next ? el('span', {}, s.next) : '')); };
+$('on-n').textContent = `We write to ${firms(sum(ON))}`; $('off-n').textContent = `No message now for ${firms(sum(OFF))}`;
+$('on').append(...ON.map(cell)); $('off').append(...OFF.map(cell));
+if (D.lack.length) $('off').firstElementChild.append(el('p', {class: 'lack'}, el('b', {}, 'Still to do: '), D.lack.map(([s, n]) => `${s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '')} (${fmt(n)})`).join(', ') + '.'));
 $('groups').append(...D.tabs.map(g => el('a', {href: '/signals?group=' + g.id, title: g.say, ...(g.id === D.tab ? {'aria-current': 'page'} : {})}, icon(g.id), el('b', {}, fmt(g.n)), el('span', {}, g.name))));
 $('say').textContent = (G ? G.say : 'Every signal, tenders too.') + ' Points go up to 50: the kind of signal, its age and its proof.';
 const BY = {search: 'AI web search', sources: 'Our sources', sheet: 'Your sheet'};
@@ -52,12 +62,14 @@ $('filters').append(el('input', {type: 'hidden', name: 'group', value: D.tab}));
 search('filters', 'Company or words');
 choose('filters', 'stage', 'How far', 'All', C.stage, v => at[v]?.name || v);
 choose('filters', 'fits', 'Fits us', 'All', C.fits, v => FITS[v]);
-choose('filters', 'reason', 'Reason', 'All', C.reason, v => D.names[v] || v);
+choose('filters', 'need', 'What they need', 'All', C.need, v => D.needs[v] || v);
 choose('filters', 'signal', 'Signal', 'All', C.signal);
 choose('filters', 'country', 'Country', 'All', C.country);
 choose('filters', 'trust', 'Can we trust it', 'All', C.trust, v => TRUST[v]);
 choose('filters', 'by', 'Found by', 'All', C.by, v => BY[v]);
 choose('filters', 'sort', 'Order', 'Strongest first', [['new', null]], () => 'Newest first');
+// what a link from another page asked for has no box of its own here. It stands above the list, and one press takes it away
+for (const [k, what, say] of [['reason', 'Reason', v => D.names[v]], ['topic', 'Topic', v => D.topics[v]], ['role', 'Job', v => v], ['tech', 'Technology', v => v]]) if (D.q[k]) { $('filters').append(el('input', {type: 'hidden', name: k, value: D.q[k]})); $('only').append(el('a', {href: to({group: D.tab, [k]: ''}) + '#list', title: 'Take this away'}, `${what}: ${say(D.q[k]) || D.q[k]}`, el('span', {'aria-hidden': 'true'}, '×'))); }
 $('count').append(L.found ? `${fmt(L.found)} of ${fmt(G ? G.n : T.all)} signals ` : 'Nothing matches. ', ...(Object.keys(D.q).some(k => !['page', 'sort', 'group'].includes(k)) ? [el('a', {href: '/signals?group=' + D.tab}, 'Clear all filters')] : []));
 const site = w => link(/^https?:/.test(w) ? w : 'https://' + w, w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
 const facts = s => [['Added', stamp(s.saved) + (s.from === 'sheet' ? ', with your sheet' : ', by the engine')], ['Size', s.people ? `${fmt(s.people)} people` : 'Not known yet'], ['Sector', s.sector || 'Not known yet'], ['Website', s.website ? site(s.website) : 'Not known yet'], ['How we know the company', s.how || 'It came with your sheet'], ['Does it fit us', s.why || FITS[s.fits]], ['More', el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, 'Open the company page')]].flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, v)]);
@@ -66,9 +78,8 @@ const full = s => el('div', {class: 'full'}, el('div', {}, text(s) ? el('p', {cl
 $('rows').append(...L.rows.map(s => {
   const li = el('li', {}, el('div', {class: 'row'},
     el('span', {class: 'pt2', style: `--p:${2 * s.points}%`, title: `${s.points} of 50 points`}, el('span', {}, String(s.points))),
-    el('div', {}, firm(s.account_id, s.company), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : '', s.fits === 'yes' ? '' : FITS[s.fits].toLowerCase()].filter(Boolean).join(', ')), opener('Read it here', () => full(s), () => li)),
-    el('div', {}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', two sources' : ''}`), el('small', {class: 'added'}, `Added ${stamp(s.saved)}`)),
-    el('div', {}, el('span', {class: 'clip', title: s.title}, link(s.link, s.title))),
+    el('div', {}, firm(s.account_id, s.company), el('small', {}, s.country), el('small', {}, [s.people ? `${fmt(s.people)} people` : '', s.sector].filter(Boolean).join(', ')), s.fits === 'yes' ? '' : el('small', {}, {check: 'May not fit us, check first', unknown: 'Not known if it fits us', no: 'Does not fit us'}[s.fits])),
+    el('div', {class: 'what'}, el('b', {}, s.signal), el('small', {}, `${short(s.date)}${s.future ? ', in the future' : ''}${s.second ? ', from two sources' : ''}. Added ${short(when(s.saved)[0])}`), el('span', {class: 'clip', style: 'margin-top:6px', title: s.title}, link(s.link, s.title)), opener('Read it here', () => full(s), () => li)),
     chip(STAGE[s.stage], at[s.stage].name), chip(sure[s.trust], TRUST[s.trust])));
   return li;
 }));

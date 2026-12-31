@@ -34,6 +34,7 @@ Postgres on Render, not Supabase: the free Supabase plan was already full, and h
 - Done: the list of companies and one page per company, on the website behind the same password. Still to do: the campaign step.
 - Done: three steps instead of five (Find, Send, Talk), and Companies and Leads always in the menu. Pat asked for it on 30 December 2026: he wants to choose nobody and write nothing, only press one button at the end.
 - Done: one button, Send. It adds the people to lemlist and launches them there (`send_launches`). Pat asked for it on 30 December 2026. Tested with a pretend lemlist, never yet with the real one. **Done when** a test with Pat's own address in a running test campaign arrives after one press on Send, and a second person who was not sent gets nothing.
+- Done: Patterns shows what companies want (needs, jobs, technologies) in place of a list of companies. Pat asked for it on 31 December 2026. **To do:** look at the signals behind each need once and add missing words to `config/demand.json`. On 31 December 2026 about 7 of 10 companies that fit had a known need. From 27 February 2027 the page shows what grows: check then that the changes make sense.
 - Design together with Pat, in The Codest's brand. Easy to use first.
 
 ## 7. From the text to the meeting: built, texts and lemlist are on

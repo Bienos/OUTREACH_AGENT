@@ -1,0 +1,154 @@
+{
+  "about": "What companies want, for the page Patterns. engine/demand.py looks for these words in the headline of every signal and counts companies, not headlines. No AI. A need has topics, and a company counts for the need when one of its topics is found. Capital letters do not matter in 'needs' and 'roles'. They do matter in 'tech' and 'laws', because Go and Swift are also words. To add a word, put it into the list of its topic. A topic needs no other change.",
+  "days": 90,
+  "compare_days": 30,
+  "about_compare": "The change compares shares: of 100 companies with news in the last 30 days, how many had this need, and how many in the 30 days before. A share does not move when the engine simply finds more news. Below 'compare_least' companies in either month it says nothing. Below 'compare_points' the change is called steady.",
+  "fair_from": "2026-12-29",
+  "about_fair_from": "Since this day the engine collects by itself every hour. Before, the headlines came with the sheet and were written in another style, for example 'API' in November and 'links to other systems' in December, so a comparison would show the style and not the market. The change is shown when both months lie after this day.",
+  "compare_least": 8,
+  "compare_points": 1,
+  "group_companies": 25,
+  "examples": 4,
+  "about_how": "What the company does about the need, from the kind of signal. 'signals' are names of signals, 'kinds' the reasons in config/scoring.json. The first one that fits counts, and a company stands at the first of the four that any of its signals shows.",
+  "how": [
+    {"id": "outside", "name": "Asks for help outside", "say": "A tender, a call for contractors, or teams from outside at work", "kinds": ["outside"], "signals": []},
+    {"id": "hires", "name": "Hires for it", "say": "Open jobs with this topic", "kinds": ["hands"], "signals": ["One open job"]},
+    {"id": "plans", "name": "Plans it", "say": "Planned, tested, or money is set aside", "kinds": [], "signals": ["New platform planned", "AI plan or budget", "AI in test", "New product planned", "Purchase in planning", "Takeover planned", "New owner planned", "New money from investors", "New credit"]},
+    {"id": "does", "name": "Works on it now", "say": "The project runs, the first version is live, or it is news about this topic", "kinds": ["system", "ai", "product", "join", "trouble", "rule", "leader", "money"], "signals": ["Supplier already chosen", "System with a chosen supplier", "Won a contract", "New partnership"]}
+  ],
+  "needs": [
+    {"id": "ai", "name": "AI in products and daily work", "offer": "Take one AI test that works and make it part of the normal day.", "topics": [
+      {"id": "agents", "name": "Agents and assistants", "words": "\\bAI[- ](?:\\w+[- ])?(?:agents?|assistants?|assistent\\w*|helpers?|bots?|advis[eo]rs?|coach|colleagues?|voice)\\b|agentic|chat ?bots?|voice ?bots?|KI-(?:Agent|Assistent)\\w*|digital assistants?|virtual assistants?|\\bagents? (?:with|for|that|who)\\b.{0,40}\\bAI\\b|\\bMCP\\b"},
+      {"id": "language", "name": "Language models", "words": "\\bLLMs?\\b|generative AI|\\bGen ?AI\\b|language models?|generativ\\w* (?:KI|AI)|\\bRAG\\b|OpenAI|ChatGPT|Anthropic|\\bClaude\\b|\\bGemini\\b|Mistral|prompt"},
+      {"id": "models", "name": "Machine learning and predictions", "words": "machine learning|\\bML\\b|MLOps|data scien\\w+|computer vision|forecast\\w* (?:with|model)|predict(?:s|ion|ive)\\b|deep learning|maschinelle\\w* Lernen|maskininlärning|maskinlæring"},
+      {"id": "platform", "name": "AI platform, rules and strategy", "words": "\\bAI[- ](?:platform|strategy|governance|programme|program|cent(?:re|er)|hub|lab|team|unit|office|enablement|transformation|infrastructure|architect\\w*)\\b|\\b(?:head|director|chief|lead) of (?:applied )?AI\\b|chief AI|KI-(?:Strategie|Plattform)"},
+      {"id": "coding", "name": "AI for writing software", "words": "GitHub Copilot|\\bCodex\\b|Claude Code|\\bCursor\\b|AI[- ](?:assisted|supported|driven) (?:software |code|coding|develop|engineer|test)\\w*|(?:write|writes|writing|develop|code|coding) .{0,25}with AI|coding (?:agents?|assistants?|tools?)"},
+      {"id": "documents", "name": "AI for documents, mail and calls", "words": "\\bAI\\b.{0,60}(?:documents?|invoices?|e-?mails?|calls?|claims|contracts|letters|reads|search|summar|translat|transcri)|(?:documents?|invoices?|e-?mails?|calls?|claims) .{0,40}\\b(?:with|by) AI\\b"},
+      {"id": "other", "name": "Other work with AI", "words": "\\bAI\\b|\\bKI\\b|artificial intelligence|künstliche\\w* Intelligenz|kunstig intelligens|tekoäly|sztuczn\\w+ inteligencj", "rest": true}
+    ]},
+    {"id": "old", "name": "Old systems and rebuilds", "offer": "Move one part out of the old system, with a daily check that both show the same.", "topics": [
+      {"id": "replace", "name": "An old system goes", "words": "\\blegacy\\b|\\bold(?:er)? (?:\\w+ ){0,2}(?:systems?|software|platforms?|applications?|programs?|tools?|code|technology|IT)\\b|outdated|end of life|switch(?:es|ed|ing)? off|Altsystem|Ablösung|äldre system|decommission|retir(?:e|es|ing) (?:its|the|old)|replac(?:e|es|ed|ing) (?:its|the|their|an?|old|several|many)\\b.{0,60}(?:system|platform|software|tool|application)"},
+      {"id": "split", "name": "One big system becomes small services", "words": "monolith|micro-?services|modular architecture|event[- ]driven|break(?:s|ing)? (?:up|down) .{0,30}(?:system|platform)|decoupl"},
+      {"id": "mainframe", "name": "Mainframe and COBOL", "words": "mainframe|COBOL|Großrechner|stordator|AS/?400|\\bIBM i\\b"},
+      {"id": "rebuild", "name": "A new platform from the ground up", "words": "rebuil(?:d|ds|t|ding)|from the ground up|from scratch|re-?platform\\w*|re-?architect\\w*|next[- ]generation (?:platform|core|system)|new (?:\\w+ ){0,2}platform\\b|neue\\w* Plattform|ny plattform|now\\w+ platform\\w+|moderni[sz](?:e|es|ed|ing|ation|ierung|ering)"},
+      {"id": "one", "name": "Many systems become one", "words": "(?:one|single|shared|common|same) (?:\\w+ ){0,2}(?:system|platform|solution|software|stack)\\b|consolidat\\w+|harmoni[sz]\\w+|bring(?:s|ing)? .{0,40}(?:systems|IT) together|(?:three|four|five|six|several|many|different) (?:\\w+ )?systems (?:in|become)"}
+    ]},
+    {"id": "data", "name": "Data and reporting", "offer": "One report or one flow of data, from the source to the screen.", "topics": [
+      {"id": "platform", "name": "Data platform or warehouse", "words": "data[- ](?:platforms?|warehouses?|lakes?|lakehouse|mesh|hub|marketplace|foundation|architect\\w*|systems?|cent(?:re|er) of excellence)\\b|\\blakehouse\\b|Databricks|Snowflake|BigQuery|Microsoft Fabric|Datenplattform|dataplattform|dataplatform"},
+      {"id": "flows", "name": "Data engineers and data flows", "words": "data engineer\\w*|data pipelines?|data jobs?|\\bETL\\b|\\bdbt\\b|real[- ]time data|data stream\\w*|Dateningenieur|dataingenjör"},
+      {"id": "reports", "name": "Reports and dashboards", "words": "\\bBI\\b|business intelligence|dashboards?|Power BI|Tableau|Looker|\\bQlik|data analy(?:st|tics|sis)|analytics|reporting (?:tool|system|platform|solution)"},
+      {"id": "quality", "name": "Data quality and one source of truth", "words": "data (?:governance|quality|model|catalogu?e|management|strategy|products?)|master data|\\bMDM\\b|single source of truth|reference data|chief data|head of data"},
+      {"id": "moves", "name": "Data moves to a new system", "words": "data (?:migration|move|transfer|conversion)|(?:migrat|mov)\\w* (?:\\w+ ){0,3}data\\b|old data\\b"}
+    ]},
+    {"id": "cloud", "name": "Cloud and operations", "offer": "Move one application, with its releases and its alarms.", "topics": [
+      {"id": "move", "name": "Move to the cloud", "words": "(?:mov|migrat|switch|shift|transfer)\\w* .{0,60}\\bcloud\\b|cloud (?:migration|move|transformation|first|programme|journey|strategy)|to (?:the )?cloud|in die Cloud|till molnet|til skyen|do chmury|from own servers"},
+      {"id": "releases", "name": "Releases and platform engineering", "words": "dev(?:sec)?ops|platform engineer\\w*|\\bCI/CD\\b|Kubernetes|OpenShift|Terraform|infrastructure as code|developer (?:experience|platform|portal)|cloud engineer\\w*|containers? platform"},
+      {"id": "reliable", "name": "Reliability and monitoring", "words": "site reliability|\\bSRE\\b|observability|(?:IT|system|application|cloud) monitoring|monitoring (?:tool|system|platform|software)|uptime|downtime|outages?|IT resilience|performance problems?|24/7"},
+      {"id": "servers", "name": "Servers, hosting and data centres", "words": "data cent(?:re|er)s?\\b|\\bhosting\\b|private cloud|own servers|sovereign cloud|\\bVMware\\b|backup|storage (?:system|platform)|computing platform|Rechenzentrum|infrastructure (?:engineer|manager|lead|services)"},
+      {"id": "other", "name": "Other work in the cloud", "words": "\\bcloud\\b|\\bAzure\\b|\\bAWS\\b", "rest": true}
+    ]},
+    {"id": "erp", "name": "ERP, finance and HR systems", "offer": "The links and the data around the new ERP, next to the main partner.", "topics": [
+      {"id": "sap", "name": "SAP", "words": "\\bSAP\\b|S/4 ?HANA"},
+      {"id": "erp", "name": "Other ERP systems", "words": "\\bERP\\b|Dynamics (?:365|NAV|AX)|Business Central|\\bNetSuite\\b|Oracle (?:Fusion|ERP|Cloud)|\\bIFS\\b|\\bInfor\\b|business systems?\\b|affärssystem|toiminnanohjaus|Warenwirtschaft"},
+      {"id": "finance", "name": "Accounting, bills and money", "words": "(?:finance|financial|accounting|billing|invoic\\w+|treasury|budget\\w*|bills?) (?:and \\w+ )?(?:systems?|software|platform|solution|tools?|management|processes)|accounting|\\bbilling\\b|Buchhaltung|Abrechnung"},
+      {"id": "hr", "name": "Staff, pay and time", "words": "(?:HR|personnel|staff|payroll|time|recruit\\w+|learning)[- ](?:systems?|software|platform|solution|tool|management system|files?)|\\bpayroll\\b|\\bWorkday\\b|SuccessFactors|\\bHRIS\\b"},
+      {"id": "buying", "name": "Purchasing and suppliers", "words": "(?:purchas\\w+|procurement|sourcing) (?:systems?|software|platform|solution|tool)|\\bAriba\\b|\\bCoupa\\b|e-?procurement"}
+    ]},
+    {"id": "bank", "name": "Banking and insurance systems", "offer": "One step of the move, or the test that every account still shows the right number.", "topics": [
+      {"id": "core", "name": "Core banking", "words": "core[- ]banking|core (?:bank|system|platform)|banking (?:platform|system|core)|Kernbank\\w*|kärnbank|kernebank|kjernebank|Temenos|\\bMambu\\b|Thought Machine|Avaloq|Finastra"},
+      {"id": "loans", "name": "Loans and mortgages", "words": "\\bloans?\\b|mortgages?|\\blending\\b|credit (?:platform|process|decision|scor\\w+|risk|card system)|\\bleasing\\b|Kredit\\w*(?:system|prozess|plattform)"},
+      {"id": "policies", "name": "Insurance policies and claims", "words": "\\bclaims?\\b (?:process|system|platform|handl|manage|team|with|in|and)\\w*|policy (?:admin\\w*|system|management)|underwrit\\w+|insurance (?:platform|software|system|core)|Bestandsführung|Schadenmanagement|Guidewire"},
+      {"id": "trading", "name": "Trading, funds and wealth", "words": "trading (?:platform|system|app|technology|desk)|portfolio (?:management|system)|wealth (?:platform|tech|software)\\w*|investment (?:platform|app|system)|fund (?:data|admin\\w*|platform)|order management|settlement|custody|tokeni[sz]\\w+|digital assets"},
+      {"id": "checks", "name": "Checks on customers and fraud", "words": "\\bKYC\\b|\\bAML\\b|money laundering|fraud|financial crime|customer checks|sanctions? (?:screen|check)\\w*|identity (?:check|verification)\\w*|(?:customer|client|merchant|digital) onboarding"}
+    ]},
+    {"id": "pay", "name": "Payments", "offer": "One more way to pay, tested with small amounts and handed over.", "topics": [
+      {"id": "platform", "name": "Payment platform", "words": "payments? (?:platforms?|systems?|hub|infrastructure|technology|services?|gateway|processing|engine|product|solution)|\\bPSP\\b|real[- ]time payments|Zahlungs(?:verkehr|plattform|system)\\w*|betalnings\\w+|betalings\\w+|system\\w* płatno"},
+      {"id": "cards", "name": "Cards and terminals", "words": "card (?:platform|system|payments?|issuing|processing|programme)|(?:debit|credit) cards?|payment terminals?|\\bPOS\\b|till systems?|\\bacquiring\\b|Kassensystem|kassasystem"},
+      {"id": "instant", "name": "Instant payments, Wero and SEPA", "words": "instant payments?|\\bWero\\b|\\bSEPA\\b|ISO ?20022|digital euro|\\bVipps\\b|\\bSwish\\b|\\bBLIK\\b|account[- ]to[- ]account|open banking|\\bPSD[23]\\b|\\bPSR\\b"},
+      {"id": "checkout", "name": "Checkout and ways to pay", "words": "checkout|ways? to pay|payment methods?|pay later|\\bBNPL\\b|instal?ments|\\bwallets?\\b|Apple Pay|Google Pay"},
+      {"id": "other", "name": "Other work on payments", "words": "\\bpayments?\\b", "rest": true}
+    ]},
+    {"id": "shop", "name": "Online shops, orders and stock", "offer": "One part of the shop or one link to the warehouse.", "topics": [
+      {"id": "shop", "name": "Online shop", "words": "online ?(?:shops?|stores?|retail)|web ?shops?|e-?commerce|Shopify|commercetools|Commerce Cloud|\\bMagento\\b|Shopware|Spryker|nätbutik|netbutik|nettbutikk|verkkokauppa|sklep\\w* internetow"},
+      {"id": "market", "name": "Marketplace", "words": "market ?places?\\b(?! for data)|sellers? (?:platform|portal|tools)"},
+      {"id": "orders", "name": "Orders, warehouse and delivery", "words": "warehouses?|order (?:system|platform|management|process)\\w*|logistics (?:platform|system|software)|supply chain|stock (?:system|control|management)|\\bWMS\\b|\\bTMS\\b|fulfil\\w*|delivery (?:platform|system|app)|route planning|inventory"},
+      {"id": "products", "name": "Product data and prices", "words": "product (?:data|information|catalogu?e)|\\bPIM\\b|pric(?:e|ing) (?:system|engine|tool|platform|software)|search and recommend\\w*|personali[sz]\\w+|recommendations?"},
+      {"id": "loyal", "name": "Loyalty and members", "words": "loyalty|membership (?:app|system|platform|programme)|bonus programme|customer club|Kundenkarte"}
+    ]},
+    {"id": "customers", "name": "Customer service and sales tools", "offer": "One link between the CRM and the system behind it.", "topics": [
+      {"id": "crm", "name": "CRM and Salesforce", "words": "\\bCRM\\b|Salesforce|HubSpot|customer (?:system|relationship|data platform|database)|\\bCDP\\b"},
+      {"id": "service", "name": "Customer service", "words": "customer (?:service|support|care|contact|experience)|contact cent(?:re|er)|call cent(?:re|er)|service desk|help ?desk|phone (?:portal|system)|Kundenservice|kundtjänst|kundeservice|asiakaspalvelu|obsług\\w+ klient"},
+      {"id": "marketing", "name": "Marketing and adverts", "words": "marketing (?:platform|automation|tools?|technology|system)|ad(?:vertising)? (?:platform|server|tech\\w*|manager)|campaign (?:tool|system|manager)|retail media"}
+    ]},
+    {"id": "apps", "name": "Apps, websites and portals", "offer": "One screen or one form, built, tested with a few users and handed over.", "topics": [
+      {"id": "mobile", "name": "Mobile apps", "words": "(?:mobile|iOS|Android|banking|customer|new|own|smartphone|phone) apps?\\b|\\bapps? (?:for|with|that)\\b|\\biOS\\b|\\bAndroid\\b|React Native|Flutter|\\bmobile (?:develop|engineer|platform|bank)\\w*|\\bApp\\b.{0,20}(?:neu|entwickl)"},
+      {"id": "portal", "name": "Portals for customers and partners", "words": "\\bportals?\\b|self[- ]service (?:portal|app|area|site)|(?:customer|supplier|partner|member|patient|citizen) (?:portal|area|account)|online (?:service|bank\\w*|account)s?|web bank|Kundenportal|Mein Konto|e-?services?"},
+      {"id": "sites", "name": "Websites and content", "words": "web ?sites?|\\bCMS\\b|content (?:management|system)|intranet|Webseite|Internetauftritt|webbplats|hjemmeside|nettsted|stron\\w+ internetow"},
+      {"id": "front", "name": "Front end and design", "words": "front[- ]?end|\\bUX\\b|\\bUI\\b|design system|user (?:interface|experience)|accessib\\w+|barrierefrei\\w*"}
+    ]},
+    {"id": "links", "name": "Links between systems", "offer": "One link between two systems, with a list of what did not match.", "topics": [
+      {"id": "api", "name": "APIs", "words": "\\bAPIs?\\b|open interfaces?|Schnittstelle\\w*|gränssnitt"},
+      {"id": "integration", "name": "Integration projects", "words": "integrat(?:ion|ions|or|ors)\\b|integrat(?:e|es|ing) .{0,40}(?:systems?|platforms?|software|applications?|APIs?)\\b|links? (?:to|between|with) (?:\\w+ ){0,3}(?:systems?|software|platforms?|tools?)|connect(?:s|ing|ed|ions?)? .{0,40}(?:systems|applications|platforms)|middleware|MuleSoft|\\bBoomi\\b|Integrationsplattform|\\biPaaS\\b"},
+      {"id": "events", "name": "Live streams of events", "words": "\\bKafka\\b|event stream\\w*|message (?:queue|broker)|RabbitMQ"},
+      {"id": "partners", "name": "Data with partners", "words": "\\bEDI\\b|embedded (?:finance|insurance|payments?)|partner (?:platform|integration|api)|white[- ]label"}
+    ]},
+    {"id": "security", "name": "Security and access", "offer": "One finding from the security test, repaired and tested again.", "topics": [
+      {"id": "cyber", "name": "Protection against attacks", "words": "cyber ?-?(?:security|risk|defen[cs]e|threat|resilience)\\w*|information security|IT[- ]?(?:security|Sicherheit)|\\bSOC\\b|\\bSIEM\\b|zero trust|\\bCISO\\b|security (?:engineer|architect|operations|platform|officer|manager|lead|programme|software|solution)\\w*|cybersäkerhet|cybersikkerhed|cyberbezpiecz\\w+|kyberturva\\w*"},
+      {"id": "attack", "name": "After an attack or a leak", "words": "cyber ?-?(?:attack|incident|angriff)\\w*|ransomware|\\bhack(?:ed|ers?|ing)\\b|data (?:breach|leak|theft)|stolen data|Datenpanne|Cyberangriff"},
+      {"id": "access", "name": "Logins and rights", "words": "\\bIAM\\b|identity (?:and access|management|platform|services?)|access (?:management|rights)|single sign|\\bSSO\\b|log ?ins?\\b|authenticat\\w+|\\beIDAS?\\b|digital (?:identity|ID|wallet)|passkeys?"},
+      {"id": "tests", "name": "Security tests of software", "words": "penetration test\\w*|pen ?tests?|application security|\\bAppSec\\b|product security|vulnerabilit\\w+|security test\\w*|Sicherheitslücke\\w*"}
+    ]},
+    {"id": "rules", "name": "Laws and reporting", "offer": "One change, built and tested before the date, with the proof.", "topics": [
+      {"id": "dora", "name": "DORA and IT risk", "words": "\\bDORA\\b|IT risk|digital operational resilience|third[- ]party risk|BaFin.{0,60}\\bIT\\b"},
+      {"id": "nis", "name": "NIS2 and the Cyber Resilience Act", "words": "\\bNIS ?-?2\\b|Cyber Resilience Act|\\bCRA\\b|\\bKRITIS\\b"},
+      {"id": "invoice", "name": "E-invoices", "words": "e-?invoic\\w+|electronic invoic\\w+|E-Rechnung\\w*|\\bKSeF\\b|\\bPeppol\\b|EN ?16931|ViDA"},
+      {"id": "aiact", "name": "AI Act", "words": "\\bAI Act\\b|KI-(?:Verordnung|Gesetz)|EU rules (?:on|for) AI"},
+      {"id": "privacy", "name": "Personal data", "words": "\\bGDPR\\b|\\bDSGVO\\b|data protection|personal data|\\bprivacy\\b"},
+      {"id": "reports", "name": "Reports to the authorities", "words": "regulator\\w* report\\w*|regulatory|compliance|\\bESG\\b|\\bCSRD\\b|sustainability report\\w*|\\bFiDA\\b|new (?:\\w+ )?rules (?:on|for|about)|Meldewesen|\\bMiCA\\b"}
+    ]},
+    {"id": "tests", "name": "Testing and quality", "offer": "The tests around one part that nobody wants to touch.", "topics": [
+      {"id": "auto", "name": "Automated tests", "words": "test (?:automation|automat\\w+|framework|tools?|platform|environment)|automat\\w+ (?:\\w+ )?tests?|Testautomatisierung|testautomat\\w+|Playwright|Selenium|Cypress"},
+      {"id": "people", "name": "Testers and test managers", "words": "\\bQA\\b|quality (?:assurance|engineer\\w*)|test(?:er|ers| engineers?| managers?| leads?| analysts?| jobs?| consultants?)\\b|\\bSDET\\b|Testmanager\\w*|testledare|testleder|testaaj\\w*"},
+      {"id": "trouble", "name": "Faults after a release", "words": "(?:faults?|errors?|bugs?|problems?) (?:in|with|after) .{0,40}(?:system|app|software|update|release|platform)|(?:system|app|platform|software) (?:failed|crash\\w*|was down|is down|problems?)|Systemausfall|driftstörning|driftsforstyrrelse|awari\\w+"}
+    ]},
+    {"id": "process", "name": "Documents and office work", "offer": "One step that somebody does by hand every day, built once so that it runs.", "topics": [
+      {"id": "documents", "name": "Documents and archives", "words": "document (?:management|system|archive|platform)\\w*|(?:digital|electronic) (?:archive|files?|records?|signature)|archive (?:solution|system)|\\bDMS\\b|\\bECM\\b|E-Akte|SharePoint|e-sign\\w*|dokumenthantering|dokumenthåndtering"},
+      {"id": "cases", "name": "Cases and forms", "words": "case (?:management|handling|system|processing)|\\bworkflows?\\b|application forms?|digital forms?|Fachverfahren|ärendehantering|sagsbehandling|sakssystem|asianhallinta|low[- ]code|ServiceNow"},
+      {"id": "robots", "name": "Automation of single steps", "words": "\\bRPA\\b|software robots?|process automation|automat(?:es|ed|ing|e|ion) .{0,40}(?:process\\w*|tasks?|work|steps?|operations|office)|(?:paper|by hand|manual|Excel)\\b.{0,40}(?:replac|digital|automat)|Prozessautomatisierung"},
+      {"id": "records", "name": "Patient records", "words": "patient (?:records?|data|administration|journal)|electronic health|\\bEHR\\b|\\bEPR\\b|hospital (?:information )?system|journalsystem|potilastieto\\w*|Krankenhausinformation\\w*|\\bKIS\\b"}
+    ]},
+    {"id": "things", "name": "Devices, factories and vehicles", "offer": "The software between the device and the screen.", "topics": [
+      {"id": "iot", "name": "Connected devices", "words": "\\bIoT\\b|connected (?:devices?|cars?|products?|vehicles?|machines?)|sensors?|telemat\\w+|smart (?:meter|home|building|grid)\\w*|charging (?:stations?|network|software)"},
+      {"id": "embedded", "name": "Software inside devices", "words": "embedded (?:software|systems?|develop\\w*|engineer\\w*|linux)|firmware|\\bC\\+\\+|automotive software|software-defined vehicle|\\bAUTOSAR\\b|robotics"},
+      {"id": "factory", "name": "Factory systems", "words": "\\bMES\\b|manufacturing (?:execution|system|software)|(?:digital|smart) factory|production (?:system|planning|control)|\\bSCADA\\b|digital twins?|\\bPLM\\b|\\bCAD\\b"}
+    ]}
+  ],
+  "about_roles": "The jobs they look for. Counted only in signals about jobs and contractors. 'long' on the page: the job is in a signal that says it has been open for a long time.",
+  "role_signals": ["One open job", "Hiring", "Several open jobs", "Jobs open for a long time", "Looks for a leader", "Looks for contractors", "New site or team", "Works with outside teams"],
+  "long_signal": "Jobs open for a long time",
+  "roles": [
+    {"name": "Data engineer", "words": "data (?:platform )?engineer\\w*|analytics engineer\\w*|data warehouse (?:engineer|develop)\\w*|Dateningenieur\\w*|dataingenjör\\w*"},
+    {"name": "AI or machine learning engineer", "words": "(?:AI|ML|machine learning|LLM|MLOps|KI)[- /](?:\\w+[- ])?(?:engineer|developer|architect|specialist|entwickler)\\w*|data scientist\\w*"},
+    {"name": "Backend developer", "words": "back[- ]?end|(?:Java|\\.NET|C#|Python|PHP|Ruby|Golang|Kotlin|Scala|Node\\.js)[- ](?:\\w+[- ])?(?:developer|engineer|entwickler|utvecklare|udvikler|utvikler)\\w*"},
+    {"name": "Front-end developer", "words": "front[- ]?end|(?:React|Angular|Vue|JavaScript|TypeScript)[- ](?:\\w+[- ])?(?:developer|engineer|entwickler|utvecklare|udvikler|utvikler)\\w*"},
+    {"name": "Full-stack developer", "words": "full[- ]?stack"},
+    {"name": "Mobile developer", "words": "(?:iOS|Android|mobile|Flutter|React Native|Swift)[- ,](?:\\w+[- ])?(?:and \\w+ )?(?:app )?(?:developer|engineer|entwickler|utvecklare|udvikler|utvikler)\\w*"},
+    {"name": "DevOps, cloud or platform engineer", "words": "dev(?:sec)?ops|(?:cloud|platform|site reliability|infrastructure|systems?) engineer\\w*|\\bSRE\\b"},
+    {"name": "Tester or test manager", "words": "\\b(?:QA|test|quality)[- ](?:automation )?(?:engineer|manager|lead|analyst|developer|jobs?)\\w*|\\btesters?\\b|\\bSDET\\b|Testmanager\\w*|test automation"},
+    {"name": "Security engineer", "words": "(?:security|AppSec|IAM)[- ](?:\\w+ )?(?:engineer|architect|analyst|specialist|manager|lead)\\w*"},
+    {"name": "Architect", "words": "(?:solutions?|software|enterprise|IT|technical|system|integration|application|domain)[- ]?(?:architect|architekt|arkitekt)\\w*"},
+    {"name": "Product owner or manager", "words": "product (?:owner|manager)\\w*|head of product"},
+    {"name": "Project or delivery manager", "words": "(?:project|programme|program|delivery|scrum)[- ](?:manager|lead|leader|master)\\w*|Projektleiter\\w*|projektledare|projektleder|prosjektleder"},
+    {"name": "Engineering manager or tech lead", "words": "(?:engineering|development) (?:manager|lead|director)\\w*|tech(?:nical)? leads?\\b|head of (?:software )?(?:engineering|development)|lead (?:software |backend |back-end |front-end |frontend )?(?:engineer|developer)\\w*"},
+    {"name": "ERP or CRM specialist", "words": "(?:SAP|ERP|Salesforce|Dynamics(?: 365)?|CRM)[- ](?:\\w+[- /]){0,2}(?:developer|consultant|architect|engineer|specialist|manager|lead|berater|entwickler)\\w*"},
+    {"name": "Analyst", "words": "(?:business|data|BI|system)[- ](?:intelligence )?(?:analyst|developer)\\w*"}
+  ],
+  "about_tech": "Technologies by name, in the headline and in the text of adverts and tenders that the engine read itself. Capital letters matter.",
+  "tech": [
+    {"name": "Languages", "items": {"Java": "\\bJava\\b(?!Script)", ".NET and C#": "\\.NET\\b|\\bC#|\\bdotnet\\b", "Python": "\\bPython\\b", "TypeScript, JavaScript": "\\bTypeScript\\b|\\bJavaScript\\b", "PHP": "\\bPHP\\b|\\bLaravel\\b|\\bSymfony\\b", "Ruby": "\\bRuby\\b|\\bRails\\b", "Go": "\\bGolang\\b|\\bGo (?:developer|engineer|backend|services)|(?:in|and|or|,) Go\\b(?=[,. )])", "Kotlin": "\\bKotlin\\b", "C++": "\\bC\\+\\+", "Rust": "\\bRust\\b", "Scala": "\\bScala\\b", "Swift": "\\bSwift\\b(?= (?:developer|engineer)|,| and)|\\bSwiftUI\\b", "SQL": "\\bSQL\\b|\\bPostgreSQL\\b|\\bPostgres\\b", "COBOL": "\\bCOBOL\\b|\\bCobol\\b"}},
+    {"name": "Web and mobile", "items": {"React": "\\bReact(?:\\.js|JS)?\\b(?! Native)", "Angular": "\\bAngular\\b", "Vue": "\\bVue(?:\\.js)?\\b", "Node.js": "\\bNode(?:\\.js|JS)\\b", "Spring": "\\bSpring(?: Boot)\\b", "iOS": "\\biOS\\b", "Android": "\\bAndroid\\b", "React Native": "\\bReact Native\\b", "Flutter": "\\bFlutter\\b"}},
+    {"name": "Cloud and data", "items": {"Azure": "\\bAzure\\b|Microsoft(?:[’']s)? [Cc]loud", "AWS": "\\bAWS\\b|Amazon(?:[’']s)? (?:[Cc]loud|Web Services)", "Google Cloud": "Google(?:[’']s)? [Cc]loud|\\bGCP\\b", "Kubernetes": "\\bKubernetes\\b|\\bOpenShift\\b|\\bAKS\\b|\\bEKS\\b", "Terraform": "\\bTerraform\\b", "Kafka": "\\bKafka\\b", "Databricks": "\\bDatabricks\\b", "Snowflake": "\\bSnowflake\\b", "Microsoft Fabric": "Microsoft Fabric", "Power BI": "\\bPower ?BI\\b", "dbt": "\\bdbt\\b"}},
+    {"name": "Business systems", "items": {"SAP": "\\bSAP\\b", "Salesforce": "\\bSalesforce\\b", "Dynamics 365": "\\bDynamics\\b|Business Central", "Oracle": "\\bOracle\\b", "ServiceNow": "\\bServiceNow\\b", "Workday": "\\bWorkday\\b", "Temenos": "\\bTemenos\\b", "Avaloq": "\\bAvaloq\\b", "Mambu": "\\bMambu\\b", "Guidewire": "\\bGuidewire\\b", "Shopify": "\\bShopify\\b", "commercetools": "\\b[Cc]ommercetools\\b", "Adyen": "\\bAdyen\\b"}},
+    {"name": "AI tools", "items": {"OpenAI, ChatGPT": "\\bOpenAI\\b|\\bChatGPT\\b|\\bGPT-?\\d", "Copilot": "\\bCopilot\\b", "Claude": "\\bClaude\\b|\\bAnthropic\\b", "Gemini": "\\bGemini\\b", "Mistral": "\\bMistral\\b", "MCP": "\\bMCP\\b", "LangChain, LangGraph": "\\bLangChain\\b|\\bLangGraph\\b"}}
+  ]
+}
