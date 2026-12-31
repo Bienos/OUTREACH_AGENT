@@ -96,6 +96,7 @@ class Finding(unittest.TestCase):
                                    (no, [a("1"), a("2", many=90)], "1"), (no, [a("1"), a("2", many=3000)], ""), (no, [a("1", country="Austria")], ""), (no, [a("1", name="Brunnwald Stiftung")], ""), ({**no, "people": None}, [a("1")], ""), (w, [a("1", "else.example")], "")):
             self.assertEqual(finder.settle(who, choices), want, choices)
 
+    @mock.patch.dict(finder.CFG["auto"], per_run=None)
     def test_what_our_data_settles_is_searched_by_itself_but_not_after_a_no(self):
         two = [firm(), firm("80", many="400", page="second")]
         with self.d: self.d.execute("update outreach set state = 'One step missing', person = '', line = ? where account_id = 'E03'", (json.dumps({"steps": ["Find the person"], "state_why": "Find the person."}),))
