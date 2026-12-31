@@ -367,7 +367,7 @@ def _stands(p: dict, texts: list[dict], line: dict | None) -> tuple[str, str]:
     if "by hand" in have:
         return "Written to on LinkedIn", "good"
     if "approved" in have:
-        return ("Ready to send", "good") if have["approved"]["route"] == "email" else ("LinkedIn step is open", "good")
+        return ("LinkedIn step is open", "good") if have["approved"]["route"] != "email" else ("Ready to send", "good") if p["email"] and p["email_state"] == "Verified" else ("Waits for an email address", "look")
     if any(s in have for s in STANDS["held"]):
         return "Texts held back", "look"
     if "again" in have or line and line["state"] == "Ready" and line["decision"] == "approve":

@@ -72,7 +72,7 @@ def held(line: dict, decision: dict | None, texts: list[dict], inside: dict | No
         if m["person"] == who and m["state"] != "old":
             if m["changed"]:
                 return "You changed the texts yourself"
-            if m["state"] == "approved" and m["route"] == "email" and not m["waits"]:
+            if m["state"] == "approved" and m["route"] == "email" and not m["waits"] and not m.get("no_mail"):
                 return "On the way to lemlist"
     return ""
 

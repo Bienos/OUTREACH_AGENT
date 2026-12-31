@@ -80,7 +80,8 @@ class Writing(Base):
     def test_no_email_outside_the_uk_and_sweden_or_without_a_country(self):
         for country in ("Germany", ""):
             self.assertEqual(message.route({"country": country, "email": "a@b.example", "email_state": "Verified", "linkedin": "x"}, "United Kingdom"), "linkedin")
-        self.assertEqual(message.route({"country": "Sweden", "email": "a@b.example", "email_state": "Unverified", "linkedin": ""}, "Sweden"), "")
+        self.assertEqual(message.route({"country": "Sweden", "email": "", "email_state": "", "linkedin": "x"}, "Sweden"), "email")                    # written first, the address is found later
+        self.assertEqual([message.has_address(p) for p in ({"email": "a@b.example", "email_state": "Verified"}, {"email": "a@b.example", "email_state": "Unverified"}, {"email": "", "email_state": "Verified"})], [True, False, False])
 
     def test_the_rules(self):
         c = message.case(company._open(self.d, "A1", DAY))
@@ -549,6 +550,7 @@ class Campaigns(Base):
     def test_one_box_goes_and_the_others_stay(self):
         self.d.execute("delete from messages")
         for n, kind in enumerate(("product", "hands", "money")): self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values ('A1', ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"P{n}", kind, lemlist.WAITS))
+        for n in range(3): self.person(f"P{n}")
         self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing", "until": "9"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "growth", "until": "9"}, DAY)[0], "")
         self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["money", "product"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "growth", "until": "9"}, DAY)[0])
 

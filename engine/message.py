@@ -25,11 +25,23 @@ GOODBYE = re.compile(r"(best|best regards|kind regards|regards|thanks|cheers|poz
 
 
 def route(person: dict, country: str) -> str:
-    """-> email | linkedin | '' . The person's own country decides, and without one there is no email."""
-    where = person.get("country") or ""
-    if person.get("email") and person.get("email_state") == "Verified" and where in enrich.CFG["email_first"]:
+    """-> email | linkedin | '' . The person's own country decides, and without one there is no email. The texts are written before the address is there: Pat's own tool finds it later, and nobody goes into lemlist without one (has_address)."""
+    if (person.get("country") or "") in enrich.CFG["email_first"]:
         return "email"
     return "linkedin" if person.get("linkedin") else ""
+
+
+def has_address(person: dict) -> bool:
+    """Only a checked address gets an email."""
+    return bool(person.get("email")) and person.get("email_state") == "Verified"
+
+
+def addresses(db) -> dict[str, str]:
+    """{person: when their address came in, '' when it was always there} for everyone with texts and a checked address. Somebody who is known only from a signal has no row in 'people', so their line counts."""
+    out = {p["contact_id"]: "" for r in db.execute("select line from outreach where person like 'signal:%'") for p in [json.loads(r[0]).get("person") or {}] if has_address(p)}
+    out.update({r["id"]: str(r["at"] or "") for r in db.execute("""select p.id, f.at from people p left join found_emails f on f.person_id = p.id and lower(f.email) = lower(p.email)
+      where p.email <> '' and p.email_state = 'Verified' and p.id in (select person from messages)""")})
+    return out
 
 
 def ways(person: dict, country: str) -> list[str]:
@@ -249,6 +261,16 @@ def lasts(route: str) -> int:
     return CFG["expires_days_linkedin" if route == "linkedin" else "expires_days"]
 
 
-def too_old(made_at: str, today: dt.date, route: str = "") -> bool:
-    d = score.day(str(made_at)[:10])
-    return not d or (today - d).days > lasts(route)
+def last_day(start: str, route: str = "", address: bool = True, found: str = "") -> dt.date | None:
+    """The last day on which texts that wait can still go out. Emails without an address wait as long as LinkedIn texts, and once it is found there are the usual days to press Send."""
+    d = score.day(str(start)[:10])
+    if not d:
+        return None
+    if route != "linkedin" and address:
+        d = max(d, score.day(str(found)[:10]) or d)
+    return d + dt.timedelta(days=lasts(route if address else "linkedin"))
+
+
+def too_old(start: str, today: dt.date, route: str = "", address: bool = True, found: str = "") -> bool:
+    last = last_day(start, route, address, found)
+    return not last or today > last

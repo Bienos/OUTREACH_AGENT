@@ -83,7 +83,7 @@ if (O) {
   }
 
   // 4. who is in
-  const AT = {waits: ['off', 'Texts come next'], read: ['look', 'Texts to read'], ready: ['good', 'Ready to send'], going: ['good', 'Approved'], sent: ['good', 'Written to'], answered: ['good', 'Answered']}, TO = {read: ['/messages?state=To+read', 'Read the texts'], ready: ['/sequences', 'Go to Send'], answered: ['/conversations', 'Open the answer']};
+  const AT = {waits: ['off', 'Texts come next'], read: ['look', 'Texts to read'], ready: ['good', 'Ready to send'], mail: ['look', 'Email address missing'], going: ['good', 'Approved'], sent: ['good', 'Written to'], answered: ['good', 'Answered']}, TO = {read: ['/messages?state=To+read', 'Read the texts'], mail: ['/messages?state=No+address', 'Get the file'], ready: ['/sequences', 'Go to Send'], answered: ['/conversations', 'Open the answer']};
   if (O.people.length) { $('in').hidden = false; $('i').append(el('h2', {}, `${many(O.people.length, 'person is', 'people are')} in this campaign`), el('ul', {class: 'rows'}, ...O.people.map(r => el('li', {}, el('div', {class: 'row'}, el('div', {}, el('b', {}, r.who || 'No name'), el('small', {}, r.title)), el('div', {}, firm(r.account_id, r.company)), el('div', {}, chip(...AT[r.step]), TO[r.step] ? el('small', {}, el('a', {href: TO[r.step][0]}, TO[r.step][1])) : '')))))); }
 }
 
