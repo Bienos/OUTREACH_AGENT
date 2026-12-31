@@ -1,7 +1,7 @@
 {
   "about": "What the daily check of Pipedrive and lemlist counts. live: a company in a campaign with one of these states is left alone. draft_days: a draft counts only when it was made in the last days, older drafts are leftovers. client_*: numbers of the field 'Client status', the labels and the pipelines in Pipedrive.",
-  "about_pipedrive": "false: Pat left Pipedrive out on 29 December 2026. The clients and open deals of the first check stay as they are, and nobody looks for new ones. true needs PIPEDRIVE_API_TOKEN.",
-  "pipedrive": false,
+  "about_pipedrive": "true: the check also reads clients and open deals in Pipedrive, once a day. Pat switched it on on 31 December 2026. It needs PIPEDRIVE_API_TOKEN in Render: without it the whole check is off, for lemlist too. false: the clients and open deals of the last check stay as they are, and nobody looks for new ones.",
+  "pipedrive": true,
   "every_hours": 20,
   "live": ["running", "paused"],
   "draft_days": 14,
