@@ -5,7 +5,7 @@ python3 run.py logos     gets the logos of companies from their own websites, a 
 python3 run.py faces     gets the photos of the people in the buying committees and deletes the ones that are not needed (config/faces.json)
 python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
-python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off. It costs money
+python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off, all is no limit. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
@@ -106,7 +106,7 @@ if __name__ == "__main__":
         print("Finder  ", finder.auto(db), flush=True)
     if what == "once":
         print("Approver", approver.people(db), flush=True)
-        if int(os.environ.get("WRITER_LIMIT") or 0) and os.environ.get("ANTHROPIC_API_KEY"):
+        if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):
             with db:                                                  # before anyone is added to lemlist
                 print("Renewed ", writer.renew(db), "sets that asked for two things", flush=True)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
@@ -118,7 +118,7 @@ if __name__ == "__main__":
     if what in ("letters", "once"):                                   # what our emails said, for Contact so far
         print("Letters ", letters.run(db), flush=True)
     if what in ("write", "once"):
-        print("Writer  ", writer.run(db, int(os.environ.get("WRITER_LIMIT") or 0)), dict(writer.USED), flush=True)
+        print("Writer  ", writer.run(db, writer.most()), dict(writer.USED), flush=True)
         print("Approver", approver.texts(db), flush=True)
     if what in ("log", "once"):
         print("Log     ", crm.run(db), flush=True)

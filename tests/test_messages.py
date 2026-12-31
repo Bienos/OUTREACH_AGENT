@@ -186,6 +186,18 @@ class Writing(Base):
         self.write(); self.assertEqual(self.asked, []); self.assertEqual(writer.renew(self.d), 0)                      # nobody pays for it again by itself
         self.assertEqual(self.act("again"), ""); self.assertEqual(self.write()["written"], 1); self.assertEqual((self.m()["state"], self.m()["tries"], self.m()["problems"]), ("draft", 0, "[]"))
 
+    def test_all_is_no_limit(self):
+        self.assertEqual([writer.most({"WRITER_LIMIT": x}) for x in ("all", " ALL ", "5", "0", "", "many")], [writer.ALL, writer.ALL, 5, 0, 0, 0])
+
+    def test_several_at_the_same_time_and_a_wrong_key_starts_no_new_group(self):
+        c, seen = message.case(company._open(self.d, "A1", DAY)), []
+        def no(*a): seen.append(1); raise writer.Refused("answered 401")
+        size = message.CFG["answer"]["at_once"]; got = []
+        for _, _, answer in writer.at_once(self.d, [(c, None)] * (size + 5), "k", no):
+            with self.assertRaises(writer.Refused): answer()
+            got.append(1)
+        self.assertEqual((len(seen), len(got)), (size, size))
+
     def test_people_who_did_not_fail_come_first(self):
         case = message.case(company._open(self.d, "A1", DAY)); self.write(limit=0)
         writer.failed(self.d, case, None, writer.Cut("cut off, too long"))
