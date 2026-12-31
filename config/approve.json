@@ -1,7 +1,9 @@
 {
-  "about": "What the engine approves by itself. Pat chose this on 30 December 2026. It approves the person when the company is Ready, best score first, and the texts only when no check found anything. A Later, a Skip or a choice that was taken back always wins. No email goes out before Pat presses Send. false: every one waits for a person again.",
+  "about": "What the engine approves by itself. Pat chose this on 30 December 2026. It approves the person when the company is Ready, best score first, and the texts when no check found something serious, see hold. A Later, a Skip or a choice that was taken back always wins. No email goes out before Pat presses Send. false: every one waits for a person again.",
   "people": true,
   "texts": true,
+  "hold": "not proven, (?:about us|a fact)|not in our facts|not in the source|the writer got no finished|lemlist said no|is empty",
+  "about_hold": "Texts are approved also when a check marked something, such as a phrase, the length, a thin reason or a small scene without the word may. Pat chose that on 31 December 2026. Held back are only sets with a claim about us or a fact about them that nothing proves, a name or number that is not in our facts, one of these words, or something under 'never' in config/messages.json, such as an invented certificate. Nothing goes out before Pat presses Send.",
   "about_week": "Email: so many may wait for their first message or have got it in the last seven days. Nobody new is approved while the places are taken. linkedin_per_week: the same for people who can only be reached on LinkedIn. null is no limit, Pat chose that for both on 31 December 2026.",
   "people_per_week": null,
   "linkedin_per_week": null

@@ -16,6 +16,7 @@ FIELDS = CFG["email_fields"] + CFG["linkedin_fields"]
 NEVER, AVOID = ([(re.compile(p, re.I), say) for p, say in CFG[k]] for k in ("never", "avoid"))
 DOUBLE, SECOND = (re.compile(CFG["one_ask"][k], re.I) for k in ("double", "second"))
 REPEATS = [(re.compile(p, re.I), most, say) for p, most, say in CFG["repeats"]]
+HOLD = re.compile(json.loads((pathlib.Path(__file__).parent.parent / "config" / "approve.json").read_text())["hold"], re.I)          # what a check may say that keeps a set back
 THIN = "Thin reason:"
 KEPT = ("Not ", THIN)                                                                   # what only the Writer can find. It stays on the list while the texts are the same
 LATER = ("liMessage2",)
@@ -211,6 +212,11 @@ def only_style(fields: dict, c: dict, problems: list[str]) -> bool:
         return False
     r = check(fields, c)
     return not r["stop"] and all(p in r["look"] and "not in our facts" not in p for p in problems)
+
+
+def serious(fields: dict, c: dict, problems: list[str]) -> bool:
+    """Something in it may not go out as it is: a claim that nobody cleared, a name or number that is not in the facts, an empty text, or a no of lemlist. Everything else is a matter of taste and holds nothing back."""
+    return bool(check(fields, c)["stop"]) or any(HOLD.search(p) for p in problems)
 
 
 def shapes(texts: dict, same: set = frozenset()) -> list[str]:

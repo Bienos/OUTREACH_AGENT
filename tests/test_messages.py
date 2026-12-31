@@ -146,11 +146,11 @@ class Writing(Base):
         self.d.execute("update messages set state = 'again' where account_id = 'A1'"); r = self.write()
         self.assertEqual((r["written"], len(self.asked)), (1, 3)); self.assertIn("other sets already", self.asked[1][1])
 
-    def test_a_thin_reason_waits_for_pat_and_is_not_paid_for_twice(self):
+    def test_a_thin_reason_is_marked_but_holds_nothing_back_and_is_not_paid_for_twice(self):
         plan = {"reason_holds": False, "why": "The advert is for a buyer.", "question": "", "picture": "", "new": []}
         r = self.write({**GOOD, "plan": plan}); self.assertEqual((r["for Pat to read"], len(self.asked)), (1, 2)); self.assertEqual(json.loads(self.m()["problems"]), ["Thin reason: The advert is for a buyer."])
-        self.act("save"); self.assertEqual(self.m()["state"], "needs pat"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)          # pressing Save on the same texts does not hide it
-        self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["state"], "approved")
+        self.act("save"); self.assertEqual(self.m()["state"], "needs pat")                                          # pressing Save on the same texts does not hide it
+        approver.people(self.d, DAY); self.assertEqual(approver.texts(self.d, DAY)["texts"], 1); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", lemlist.WAITS))      # and it still waits for Send
 
     def test_the_writer_learns_from_what_pat_changed_and_sees_no_names(self):
         self.write(); given = json.dumps({**json.loads(self.m()["given"]), "company": "Aldgate Insurance", "person": {"first": "Bo", "last": "Lind"}})
@@ -293,9 +293,14 @@ class FalseAlarms(Base):
 
     def test_style_notes_go_with_one_press_and_their_facts_were_checked(self):
         self.write(self.STYLE); self.assertEqual((self.m()["state"], len(self.asked)), ("needs pat", 3)); self.assertIs(self.asked[2][0], writer.CHECK)      # written twice, then the second look
-        self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)                                                           # the engine itself never takes a marked set
         self.assertEqual(self.page()["small"]["n"], 1); self.assertIn("Nothing was approved", self.accept(until="2000")[0]); self.assertIn("Nothing was approved", self.accept(n="0")[0])
         self.assertEqual(self.accept(), ("", "/sequences")); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", lemlist.WAITS)); self.assertTrue(self.accept()[0])
+
+    def test_only_what_may_be_false_holds_a_set_back(self):
+        for change in ({"sigBody2": GOOD["sigBody2"] + " We did it for MUFG."}, {"sigBody2": GOOD["sigBody2"].replace("the old ones", "what Klarna holds")}, {"sigBody2": ""}):
+            self.assertTrue(message.serious({**GOOD, **change}, self.case(), message.check({**GOOD, **change}, self.case())["look"]), change)
+        self.assertFalse(message.serious(self.STYLE, self.case(), ["LinkedIn message 1: Standard phrase", "Thin reason: x", "Not proven: “A customer calls.” Not marked as imagined"]))
+        self.assertTrue(message.serious(GOOD, self.case(), ["lemlist said no (409): Lead already in other campaign"]))
 
     def test_one_press_never_takes_what_may_be_untrue(self):
         self.write(self.STYLE, wrong=[{"sentence": "It ends in May.", "why": "No date"}]); self.assertEqual(self.page()["small"]["n"], 0); self.assertTrue(self.accept()[0]); self.assertEqual(self.m()["state"], "needs pat")
@@ -346,8 +351,10 @@ class ByItself(Base):
     def test_nobody_who_is_not_ready(self):
         self.d.execute("update outreach set state = 'Ask first'"); self.assertEqual(approver.people(self.d, DAY)["people"], 0)
 
-    def test_marked_changed_or_taken_back_texts_wait_for_pat(self):
-        approver.people(self.d, DAY); self.write(wrong=[{"sentence": "x", "why": "y"}]); r = approver.texts(self.d, DAY); self.assertEqual((r["texts"], r["for Pat to read"]), (0, 1))
+    def test_changed_or_taken_back_texts_and_those_that_may_be_false_wait_for_pat(self):
+        approver.people(self.d, DAY)
+        for kind, held in (("a scene", 0), ("a fact", 1), ("about us", 1)):
+            self.d.execute("delete from messages"); self.write(wrong=[{"sentence": "It ends in May.", "why": "No date", "kind": kind}]); r = approver.texts(self.d, DAY); self.assertEqual((r["texts"], r["for Pat to read"]), (1 - held, held), kind)
         self.d.execute("delete from messages"); self.write(); approver.texts(self.d, DAY); self.assertEqual(self.act("back"), ""); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0); self.assertEqual(self.m()["state"], "draft")
         self.assertEqual(self.act("approve"), ""); self.assertEqual(self.m()["note"], lemlist.WAITS); self.act("save", sigSubject="My new core system"); self.assertEqual(approver.texts(self.d, DAY)["texts"], 0)
 
