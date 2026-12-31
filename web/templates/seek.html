@@ -1,0 +1,20 @@
+{# The search bar and the filters, the same on every list. The look is in /assets/brand.css, the dashboard makes the same bar in dashboard/base.html #}
+{% macro ask(value, words) %}
+<div class="ask"><span aria-hidden="true">&gt;</span><input type="search" name="q" value="{{ value }}" placeholder="{{ words }}" aria-label="Search: {{ words }}" autocomplete="off"><kbd aria-hidden="true" title="Press / to search">/</kbd><button>Search</button></div>
+{% endmacro %}
+{% macro choose(now, name, label, list) %}
+<label>{{ label }}<select name="{{ name }}"><option value="">All</option>
+{% for value, words, n in list %}
+<option value="{{ value }}"{% if now == value %} selected{% endif %}>{{ words }}{% if n is not none %} ({{ n|number }}){% endif %}</option>
+{% endfor %}
+</select></label>
+{% endmacro %}
+{# one press for the choices that are used most. Pressing the one that is on takes it off #}
+{% macro quick(q, to, list) %}
+<nav class="quick" aria-label="Quick choices">
+{% for name, value, words, n in list %}
+{% set on = q.get(name) == value %}
+<a href="{{ to(**{name: '' if on else value}) }}"{% if on %} aria-current="true"{% endif %}>{{ words }}{% if n is not none %} <b>{{ n|number }}</b>{% endif %}</a>
+{% endfor %}
+</nav>
+{% endmacro %}

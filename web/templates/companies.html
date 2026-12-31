@@ -1,39 +1,33 @@
 {% extends "base.html" %}
 {% from "marks.html" import state, sign %}
+{% from "seek.html" import ask, choose, quick %}
 {% block title %}Companies{% endblock %}
-{% macro choose(name, label, all, list) %}
-<label>{{ label }}<select name="{{ name }}"><option value="">{{ all }}</option>
-{% for value, words, n in list %}
-<option value="{{ value }}"{% if q.get(name) == value %} selected{% endif %}>{{ words }}{% if n is not none %} ({{ n|number }}){% endif %}</option>
-{% endfor %}
-</select></label>
-{% endmacro %}
 {% macro column(sort, words, cls="") %}
 <th scope="col"{% if cls %} class="{{ cls }}"{% endif %}{% if d.sort == sort %} aria-sort="{{ 'ascending' if sort == 'name' else 'descending' }}"{% endif %}><a href="{{ to(sort='' if sort == 'score' else sort) }}">{{ words }}</a></th>
 {% endmacro %}
 {% block head %}
 <h1>{% if d.ready == 1 %}1 company is ready to write to{% elif d.ready %}{{ d.ready|number }} companies are ready to write to{% else %}No company is ready to write to yet{% endif %}</h1>
-<p class="lead">{{ d.with_signal|number }} {{ "company has" if d.with_signal == 1 else "companies have" }} a signal. {% if d.at %}Last worked out {{ d.at|moment }}.{% else %}The list was not worked out yet.{% endif %}</p>
+<p class="lead">{{ d.all|number }} {{ "company" if d.all == 1 else "companies" }} in the database, {{ d.with_signal|number }} with a signal. Those stand first. {% if d.at %}Last worked out {{ d.at|moment }}.{% else %}The list was not worked out yet.{% endif %}</p>
 {% endblock %}
 {% block main %}
 
+{{ quick(q, to, [("signal", "yes", "With a signal", d.with_signal), ("signal", "no", "Without a signal", d.all - d.with_signal), ("state", "Ready", "Ready", d.ready), ("new", "1", "New in the last 7 days", d.new)]) }}
 <form class="filters" id="filters" action="/companies">
-  <label class="wide">Search<input type="search" name="q" value="{{ q.get('q', '') }}" placeholder="Company, website or person" autocomplete="off"></label>
+  {{ ask(q.get("q", ""), "Company, website or person") }}
   {% set ns = namespace(state=[], country=[], sector=[], fits=[], committee=[]) %}
   {% for v, n in d.choices.state %}{% set _ = ns.state.append((v, v, n)) %}{% endfor %}
   {% for v, n in d.choices.country %}{% set _ = ns.country.append((v or "-", v or "Not known yet", n)) %}{% endfor %}
   {% for v, n in d.choices.sector %}{% set _ = ns.sector.append((v or "-", v or "Not known yet", n)) %}{% endfor %}
   {% for v, n in d.choices.fits %}{% set _ = ns.fits.append((v, fits_words[v], n)) %}{% endfor %}
   {% for v, words in committee.items() %}{% set _ = ns.committee.append((v, words, none)) %}{% endfor %}
-  {{ choose("state", "State", "All", ns.state) }}
-  {{ choose("country", "Country", "All", ns.country) }}
-  {{ choose("sector", "Sector", "All", ns.sector) }}
-  {{ choose("fits", "Fits us", "All", ns.fits) }}
-  {{ choose("kind", "Kind of signal", "All", d.choices.kind) }}
-  {{ choose("committee", "Buying committee", "All", ns.committee) }}
-  <label class="tick"><input type="checkbox" name="new" value="1"{% if q.get("new") %} checked{% endif %}> New in the last 7 days</label>
-  {% if q.get("sort") %}<input type="hidden" name="sort" value="{{ q.sort }}">{% endif %}
-  <button class="plain">Show</button>
+  {{ choose(q.get("state"), "state", "State", ns.state) }}
+  {{ choose(q.get("country"), "country", "Country", ns.country) }}
+  {{ choose(q.get("sector"), "sector", "Sector", ns.sector) }}
+  {{ choose(q.get("fits"), "fits", "Fits us", ns.fits) }}
+  {{ choose(q.get("kind"), "kind", "Kind of signal", d.choices.kind) }}
+  {{ choose(q.get("committee"), "committee", "Buying committee", ns.committee) }}
+  {% for f in ("signal", "new", "sort") if q.get(f) %}<input type="hidden" name="{{ f }}" value="{{ q[f] }}">{% endfor %}
+
 </form>
 
 <p class="count" role="status">{% if d.found %}{{ d.found|number }} {{ "company" if d.found == 1 else "companies" }}{% else %}No company matches.{% endif %}{% if filtered %} <a href="/companies">Clear all filters</a>{% endif %}</p>
@@ -47,8 +41,8 @@
 <tbody>
 {% for r in d.rows %}
 <tr>
-  <td class="who">{{ sign(r.account_id, r.name, r.logo) }}<div><a class="row" href="/companies/{{ r.account_id|urlencode }}">{{ r.name }}</a><small>{{ [r.country or "Country not known yet", r.people|number ~ " people" if r.people else "size not known yet"]|join(", ") }}</small>{% for w in r.who|default([]) %}<small class="hit">{{ w }}</small>{% endfor %}</div></td>
-  <td>{% if r.best %}<b>{{ r.best }}</b> <span class="when">{{ r.best_date|date(true) }}</span><small class="cut">{{ r.best_text }}</small>{% else %}{{ r.state_why }}{% endif %}</td>
+  <td class="who">{{ sign(r.account_id, r.name, r.logo) }}<div><a class="row" href="/companies/{{ r.account_id|urlencode }}">{{ r.name }}</a><small>{{ [r.country or "Country not known yet", r.people|number ~ " people" if r.people else "size not known yet"]|join(", ") }}</small>{% if r.sector %}<small>{{ r.sector }}</small>{% endif %}{% for w in r.who|default([]) %}<small class="hit">{{ w }}</small>{% endfor %}</div></td>
+  <td>{% if r.best %}<b>{{ r.best }}</b> <span class="when">{{ r.best_date|date(true) }}</span><small class="cut two">{{ r.best_text }}</small>{% if r.signals > 1 %}<small>{{ r.signals }} signals in all</small>{% endif %}{% else %}{{ r.state_why }}{% endif %}</td>
   <td class="r" data-l="Score">{% if r.score is not none %}<span class="num">{{ r.score }}</span>{% else %}No score yet{% endif %}</td>
   <td data-l="Buying committee"><span class="marks" aria-hidden="true">{% for x in r.seats %}<i class="{{ 'on' if x == '1' }}" title="{{ roles[loop.index0].name }}: {{ 'found' if x == '1' else 'nobody found yet' }}"></i>{% endfor %}</span> {{ r.seats.count("1") }} of 5<span class="hide">.{% for x in r.seats if x == "0" %}{% if loop.first %} Missing:{% endif %}{% endfor %}{% for x in r.seats %}{% if x == "0" %} {{ roles[loop.index0].name }}.{% endif %}{% endfor %}</span></td>
   <td data-l="Last contact">{{ r.last_contact|date(true) if r.last_contact else "None saved" }}</td>
