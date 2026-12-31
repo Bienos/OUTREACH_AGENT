@@ -31,7 +31,7 @@ def places(p: dict, sector: str = "") -> dict[str, int]:
 
 
 def sure(p: dict) -> str:
-    return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else ("Found on a web page" if p["found"].startswith("a web") else "Found in lemlist") if p.get("found") else "Chosen by job title"
+    return "Set by Pat" if p.get("by_pat") else "Named in a signal" if p.get("from_signal") == "In the signal" else ("Found on a web page" if p["found"].startswith("a web") else "Found by the people search") if p.get("found") else "Chosen by job title"
 
 
 def seats(candidates: list[dict], first: dict | None, picks: list[dict], country: str = "", sector: str = "", kind: str = "", others: list[str] = ()) -> list[dict]:

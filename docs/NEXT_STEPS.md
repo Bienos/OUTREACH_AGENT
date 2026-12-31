@@ -60,6 +60,8 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Chats on LinkedIn and Sales Navigator that Pat started by hand do not come yet.
 - Find people on the company pages is built and tested with invented companies. **Done when** Pat tried it on 10 companies and at least 9 have the right company and people who work there. The same search by itself for companies that wait for “Find the person” is built too, but Pat switched it off on 31 December 2026. Whom it brought before stays, and is approved by the engine since 30 December 2026. To decide with Pat: where people for companies without anybody come from. Then decide with him: email addresses, which cost 5 lemlist credits each.
 
+- Find people with AI also looks for the website of a company that the free search does not know by name (31 December 2026: 76 of 78 such companies had no website). Tested with invented companies, never yet with the real AI. **Done when** Pat pressed it on 5 of them and at least 4 show the right people or the right company to choose.
+
 - Campaigns from Pat's own words are built (Your own campaign). Tested with invented companies and a pretend AI, never yet with the real one. **Done when** Pat spoke 3 ideas, the plans needed only light changes, and 7 of the first 10 sets of texts go out with light changes.
 - Not built: a campaign for companies without a signal, and a lemlist campaign of its own for each idea. Ask Pat first.
 

@@ -48,7 +48,7 @@
   {% if not p.profile %}<p>We have no LinkedIn profile for this person{% if not me %}, so there is nothing more to read{% endif %}.</p>
   {% elif can %}<form method="post" action="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}" class="fetch" data-wait="Reading the profile"><button class="btn">Get their profile</button><small>Free. It brings their job history and what they write about their work.</small></form>
   {% else %}<p>Their profile was not read yet.</p>{% endif %}
-  {% elif c.asked and not me %}<p>lemlist has nothing more about this person.</p>{% endif %}
+  {% elif c.asked and not me %}<p>We found nothing more about this person.</p>{% endif %}
   {% if p.found_words %}<h3>Where we found them</h3><blockquote class="own">{{ p.found_words }}</blockquote>{% if p.found_at and "linkedin.com" not in p.found_at %}<p>{{ out(p.found_at, "Open the page") }}</p>{% endif %}{% endif %}
 </section>
 
@@ -71,7 +71,7 @@
   <ul class="tags">{% for s in me.skills %}<li>{{ s }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
-{% if me %}<p class="under">Copied from their LinkedIn profile by lemlist{% if me.at %}, read here on {{ me.at|date }}{% endif %}. It is for you to prepare. Don’t quote it to them or say that you read it, ask about the topic instead.</p>{% endif %}
+{% if me %}<p class="under">Copied from their LinkedIn profile{% if me.at %}, read here on {{ me.at|date }}{% endif %}. It is for you to prepare. Don’t quote it to them or say that you read it, ask about the topic instead.</p>{% endif %}
 <section>
   <h2>Contact so far</h2>
   <div class="talked">{{ touched(p.touches.people, c.id, false) }}{{ others(p.touches.other, []) }}</div>
