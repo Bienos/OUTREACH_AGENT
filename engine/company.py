@@ -817,51 +817,105 @@ def _how(s: dict) -> str:
 
 
 def weeks(signals: list[dict], today: dt.date) -> dict | None:
-    """How strong the reason to talk was, week by week for 12 months, with the same score.reason as today's score. None when there is too little to draw."""
+    """How strong the reason to talk was in the last 12 months, with the same score.reason as today's score. None when there is too little to draw.
+    line: once a week. path: the same, and also the day of each signal and the day before, so that the line goes up on the day of the signal and not in the week before."""
     dated = [s for s in signals if s["date"] and s["date"] <= today.isoformat()]
-    counts = lambda s: s["answer"] not in WRONG and s["use"] not in ("Closed", "Not our market or size")             # 'Too old' was new once
+    good = [s for s in dated if s["answer"] not in WRONG and s["use"] not in ("Closed", "Not our market or size")]   # 'Too old' was new once
     first = today - dt.timedelta(days=7 * 52)
-    dots = [s for s in dated if s["date"] > first.isoformat()]
+    dots = [s for s in good if s["date"] > first.isoformat()]
     if len(dated) < 3 or not dots:
         return None
+
+    def at(d):
+        t = d.isoformat()
+        return score.reason([s for s in good if s["date"] <= t and (d < today or s["use"] != "Too old")], d)
+
     line = []
     for n in range(53):
         end = first + dt.timedelta(days=7 * n)
-        out = [s for s in dated if counts(s) and s["date"] <= end.isoformat() and (n < 52 or s["use"] != "Too old")]
-        r = score.reason(out, end)
-        line.append({"date": end.isoformat(), "points": r["points"]})
+        r = at(end)
+        line.append({"date": end.isoformat(), "points": r["points"], "from": r["best"]["signal"]["short"] if r["best"] else ""})
     begin = next((n for n, p in enumerate(line) if p["points"] or p["date"] >= min(s["date"] for s in dots)), 0)
     begin = max(0, min(begin - 2, 52 - CFG["chart_weeks"]))                                                          # empty months before the first signal say nothing and press the rest together
     line, first = line[begin:], first + dt.timedelta(days=7 * begin)
-    best = r["best"] and r["best"]["signal"]
-    return {"line": line, "max": score.CFG["max"]["reason"], "cut": begin > 0, "from": first.isoformat(), "before": line[-5]["points"], "best": best and {"id": best["id"], "short": best["short"], "date": best["date"]},
-            "dots": [{"id": s["id"], "short": s["short"], "date": s["date"], "counts": counts(s), "day": (day(s["date"]) - first).days, "points": round(score.points(s, day(s["date"]))["points"])} for s in sorted(dots, key=lambda s: (s["date"], int(s["id"])))]}
+    path = {p["date"]: p["points"] for p in line}
+    for d in {day(s["date"]) - dt.timedelta(days=n) for s in dots for n in (0, 1)}:
+        if first < d < today and d.isoformat() not in path:
+            path[d.isoformat()] = at(d)["points"]
+    small = lambda s, p: {"id": s["id"], "short": s["short"], "date": s["date"], "points": p}
+    parts = [small(a["signal"], a["points"]) for a in r["added"]]
+    if r["best"]:
+        parts.insert(0, small(r["best"]["signal"], r["points"] - sum(p["points"] for p in parts)))                   # so that the parts always add up to the number on the page
+    since = lambda s: (day(s["date"]) - first).days
+    return {"line": line, "path": [{"day": (day(d) - first).days, "points": p} for d, p in sorted(path.items())], "max": score.CFG["max"]["reason"], "cut": begin > 0, "before": line[-5]["points"], "parts": parts,
+            "dots": [{**small(s, round(score.points(s, day(s["date"]))["points"])), "day": since(s), "at": path[s["date"]], "rise": path[s["date"]] - path.get((day(s["date"]) - dt.timedelta(days=1)).isoformat(), 0)} for s in sorted(dots, key=lambda s: (s["date"], int(s["id"])))]}
+
+
+def _wide(name: str) -> float:
+    """About how wide a name is in the chart, never less than it really is. Checked in a browser with all names in config/scoring.json."""
+    return 4 + sum(12.4 if c in "mwMW" else 4.8 if c in "ijlI.,' " else 6 if c in "frt" else 10 if c.isupper() else 8 for c in name)
+
+
+def _flags(c: dict, x, left: int, width: int) -> tuple[dict, int]:
+    """Places for names in rows over the chart, each with a pole down to its day. First come the signals that count today, then the ones that moved the line most.
+    No name covers another name or a pole. Several ways to place them are tried, and the one with the most names wins. -> id: place, and the number of rows"""
+    today, few = [p["id"] for p in c["parts"]], len(c["dots"]) <= CFG["chart_names"]
+    order, seen = [], set()
+    for d in sorted(c["dots"], key=lambda d: (today.index(d["id"]) if d["id"] in today else 9, -d["rise"], -d["points"], -d["day"])):
+        if d["short"] and (few or d["id"] in today or (d["rise"] > 0 and d["short"] not in seen)):                   # among many signals each name stands once, and only when the line went up with it
+            order.append(d)
+            seen.add(d["short"])
+
+    def place(order: list, first: str, down: bool) -> dict:
+        names, poles, flags = [[] for _ in range(CFG["chart_rows"])], [], {}
+        for d in order:
+            if len(flags) == CFG["chart_names"]:
+                break
+            at, wide = x(d["day"]), _wide(d["short"]) + (48 if width > 600 else 0)                           # the day is in the name on a wide screen
+            sides = sorted(((at + 7, "right"), (at - 7 - wide, "left"), (min(max(at - wide / 2, left), width - wide), "over")), key=lambda s: (s[1] == "over", s[1] != first))
+            for n, (a, side) in ((n, s) for n in (range(len(names) - 1, -1, -1) if down else range(len(names))) for s in sides):
+                b = a + wide
+                if a >= left and b <= width and all(b + 14 <= p or a >= q + 14 for p, q in names[n]) and not any(m > n and a - 5 < p < b + 5 for m, p in poles) and not any(p - 5 < at < q + 5 for row in names[:n] for p, q in row):
+                    names[n].append((a, b))
+                    poles.append((n, at))
+                    flags[d["id"]] = {"row": n, "x": round(b if side == "left" else a, 1), "anchor": "end" if side == "left" else "start", "over": side == "over", "from": round(a, 1), "to": round(b, 1)}
+                    break
+        used = sorted({f["row"] for f in flags.values()})                                                            # empty rows go away
+        return {i: {**f, "row": used.index(f["row"])} for i, f in flags.items()}
+
+    by_day = sorted(order[:CFG["chart_names"]], key=lambda d: d["day"])
+    flags = max((place(o, first, down) for o in (order, by_day, by_day[::-1]) for down in (False, True) for first in ("right", "left")), key=lambda f: ([i in f for i in today], len(f), -max((p["row"] for p in f.values()), default=0)))
+    return flags, 1 + max((f["row"] for f in flags.values()), default=-1)
 
 
 def drawing(c: dict, width: int, plot: int = 190) -> dict:
     """The chart as places on the screen: made twice, for a wide and for a narrow screen, so that letters keep their size.
-    The line has the scale of points for itself. The signals stand in rows under it, each below its day, because their own points are another number."""
-    left, right, top, row, days = 34, 44, 16, 16, 7 * (len(c["line"]) - 1)
+    Each signal stands on the line, on its day. The most important ones have their name over the chart. A dot that would lie on another one is left out: the week and the list still name it."""
+    left, right, row, days = 72, 52, 24, 7 * (len(c["line"]) - 1)
     x = lambda n: round(left + n / days * (width - left - right), 1)
+    flags, rows = _flags(c, x, left, width)
+    top = 34 + row * rows
     y = lambda p: round(top + (1 - p / c["max"]) * plot, 1)
-    dots, rows = [], []
-    for d in c["dots"]:
-        at = x(d["day"])
-        n = next((n for n, last in enumerate(rows) if at - last >= 14), len(rows))                                   # two on the same day: the next one goes below
-        if n == len(rows) and n < CFG["chart_rows"]:
-            rows.append(at)
-        n = min(n, CFG["chart_rows"] - 1)
-        rows[n] = at
-        dots.append({**d, "x": at, "y": round(y(0) + 20 + row * n, 1)})
-    first, months, bottom = dt.date.fromisoformat(c["line"][0]["date"]), [], y(0) + 20 + row * len(rows)
+    dots = []
+    for d in sorted(c["dots"], key=lambda d: d["id"] not in flags):
+        f, at = flags.get(d["id"]), x(d["day"])
+        if f or all(abs(at - o["x"]) >= 11 for o in dots):
+            say = top - 20 - row * f["row"] if f else 0
+            dots.append({**d, "x": at, "y": y(d["at"]), "name": f and {**f, "y": say, "pole": say + 5 if f["over"] else say - 11}})
+    dots.sort(key=lambda d: d["x"])
+    first, months = dt.date.fromisoformat(c["line"][0]["date"]), []
     for n in range(days + 1):
         t = first + dt.timedelta(days=n)
-        if t.day == 1 and x(n) < width - right - 20 and (not months or x(n) - months[-1]["x"] >= (56 if width < 600 else 72)):
+        if t.day == 1 and x(n) < width - right - 44 and (not months or x(n) - months[-1]["x"] >= (56 if width < 600 else 72)):
             months.append({"x": x(n), "say": f"{t:%b}" + (f" {t.year}" if t.month == 1 or not (months or width < 600) else "")})
-    points = [(x(7 * n), y(p["points"])) for n, p in enumerate(c["line"])]
-    half = (x(7) - x(0)) / 2
-    return {"width": width, "height": round(bottom + 22, 1), "left": left, "right": width - right, "top": top, "base": y(0), "bottom": round(bottom - 4, 1), "line": " ".join(f"{a},{b}" for a, b in points), "area": f"{left},{y(0)} " + " ".join(f"{a},{b}" for a, b in points) + f" {points[-1][0]},{y(0)}",
-            "weeks": [{"x": round(a - half, 1), "wide": round(2 * half, 1), "at": a, "y": b, "date": p["date"], "points": p["points"]} for (a, b), p in zip(points, c["line"])], "end": {"x": points[-1][0], "y": points[-1][1], "say": c["line"][-1]["points"]}, "dots": dots, "months": months, "lines": [{"y": y(p), "say": p} for p in range(0, c["max"] + 1, 25)]}
+    line = " ".join(f"{x(p['day'])},{y(p['points'])}" for p in c["path"])
+    weeks_ = []
+    for n, p in enumerate(c["line"][1:], 1):
+        new = list(dict.fromkeys(d["short"] for d in c["dots"] if 7 * (n - 1) < d["day"] <= 7 * n and d["short"]))
+        weeks_.append({"x": x(7 * n - 7), "wide": round(x(7 * n) - x(7 * n - 7), 1), "at": x(7 * n), "y": y(p["points"]), "date": p["date"], "points": p["points"], "from": p["from"], "new": new[:3], "more": len(new[3:])})
+    now = c["line"][-1]["points"]
+    return {"width": width, "height": y(0) + 52, "left": left, "right": width - right, "top": top, "base": y(0), "line": line, "area": f"{left},{y(0)} {line} {width - right},{y(0)}", "weeks": weeks_, "end": {"x": width - right, "y": y(now), "say": now},
+            "dots": dots, "months": months, "lines": [{"y": y(p), "say": p, "word": {0: "no reason", c["max"]: "strongest"}.get(p, "")} for p in range(0, c["max"] + 1, 25)]}
 
 
 def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | None:
@@ -892,7 +946,7 @@ def history(db, account_id: str, q: dict, today: dt.date | None = None) -> dict 
     if chart:
         chart["dots"] = [{**x, "here": x["id"] in here} for x in chart["dots"]]
     kinds = collections.Counter(score.kind(s)[0] for s in w["signals"])
-    return {**_head(w), "groups": groups, "found": len(out), "answers": ANSWERS, "kinds": [(k, score.CFG["kinds"][k]["name"], n) for k, n in kinds.most_common()], "now": chart and chart["line"][-1]["points"], "chart": chart, "charts": [drawing(chart, 1080), drawing(chart, 350)] if chart else [], "left_out": sum(1 for s in w["signals"] if not s["date"] or s["date"] > t)}
+    return {**_head(w), "groups": groups, "found": len(out), "answers": ANSWERS, "kinds": [(k, score.CFG["kinds"][k]["name"], n) for k, n in kinds.most_common()], "now": chart and chart["line"][-1]["points"], "chart": chart, "charts": [drawing(chart, 1080), drawing(chart, 350)] if chart else [], "left_out": sum(1 for s in w["signals"] if not s["date"] or s["date"] > t or s["answer"] in WRONG or s["use"] in ("Closed", "Not our market or size"))}
 
 
 def review(db, account_id: str, signal_id: str, answer: str, today: dt.date | None = None) -> bool:

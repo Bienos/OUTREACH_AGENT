@@ -4,8 +4,9 @@
   "no_line": {"No good reason now": "The signals we have are closed, too old, only an extra reason, could not be proven by any page, or have a date in the future.", "No signal yet": "We found no signal for this company yet."},
   "new_days": 7,
   "chart_weeks": 12,
-  "about_chart": "The chart of the signal history starts two weeks before the first signal, and shows chart_weeks at least and 52 at most. Signals of the same days stand under each other, in chart_rows rows at most.",
-  "chart_rows": 6,
+  "about_chart": "The chart of the signal history starts two weeks before the first signal, and shows chart_weeks at least and 52 at most. At most chart_names signals have their name over the line: first the ones that count today, then the ones that moved it most. They stand in chart_rows rows at most, as far as there is room.",
+  "chart_rows": 5,
+  "chart_names": 6,
   "questions": [
     {"id": "changing", "ask": "What are they changing?", "kinds": ["system", "join", "ai", "product"]},
     {"id": "runs", "ask": "Who runs it?", "person": true},
