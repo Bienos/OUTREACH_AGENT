@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "marks.html" import out, sign, face, state, mail %}
-{% from "seek.html" import ask, choose, quick %}
+{% from "seek.html" import ask, choose, quick, pager, order, column %}
 {% block title %}Leads{% endblock %}
 {% block head %}
 <h1>{% if d.all %}{{ d.all|number }} {{ "person" if d.all == 1 else "people" }} at {{ d.companies|number }} {{ "company" if d.companies == 1 else "companies" }}{% else %}No people yet{% endif %}</h1>
-<p class="lead">{% if d.all %}Everyone the engine can choose from, those at the best companies first. Press a name to see more.{% else %}Bring in a file on <a href="/leads">Lead database</a>.{% endif %}</p>
+<p class="lead">{% if d.all %}Everyone the engine can choose from. Press a name to see more.{% else %}Bring in a file on <a href="/leads">Lead database</a>.{% endif %}</p>
 {% endblock %}
 {% block main %}
 
@@ -22,13 +22,15 @@
   {{ choose(q.get("email"), "email", "Email", [("verified", "Verified", none), ("other", "Not verified", none), ("none", "No email", none)]) }}
   {{ choose(q.get("at"), "at", "Where they stand", [("send", "Texts are ready", none), ("held", "Texts held back", none), ("out", "In lemlist or written to", none)]) }}
   {{ choose(q.get("state"), "state", "State of the company", ns.state) }}
+  {{ order(d.sort, lead_orders) }}
+  {% if q.get("rows") %}<input type="hidden" name="rows" value="{{ q.rows }}">{% endif %}
 </form>
 
 <p class="count" role="status">{% if d.found %}{{ d.found|number }} {{ "person" if d.found == 1 else "people" }}{% else %}Nobody matches.{% endif %}{% if filtered %} <a href="/people">Clear all filters</a>{% endif %}</p>
 
 {% if d.rows %}
 <table class="list leads">
-<thead><tr><th scope="col">Person</th><th scope="col">Company</th><th scope="col">Reason to write</th><th scope="col">How to reach them</th><th scope="col">Where they stand</th></tr></thead>
+<thead><tr>{{ column(d, to, "name", "Person") }}{{ column(d, to, "company", "Company") }}{{ column(d, to, "newest", "Reason to write") }}<th scope="col">How to reach them</th><th scope="col">Where they stand</th></tr></thead>
 <tbody>
 {% for r in d.rows %}
 <tr>
@@ -42,13 +44,7 @@
 {% endfor %}
 </tbody>
 </table>
-{% if d.pages > 1 %}
-<nav class="pages" aria-label="Pages of the list">
-  {% if d.page > 1 %}<a class="plain" href="{{ to(page=d.page - 1) }}" rel="prev">Back</a>{% endif %}
-  <span>Page {{ d.page|number }} of {{ d.pages|number }}</span>
-  {% if d.page < d.pages %}<a class="plain" href="{{ to(page=d.page + 1) }}" rel="next">Next</a>{% endif %}
-</nav>
-{% endif %}
+{{ pager(d, q, to, "/people", sizes) }}
 {% endif %}
 <script src="/static/list.js?{{ look }}" defer></script>
 {% endblock %}

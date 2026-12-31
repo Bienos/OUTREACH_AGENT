@@ -1,13 +1,10 @@
 {% extends "base.html" %}
 {% from "marks.html" import state, sign %}
-{% from "seek.html" import ask, choose, quick %}
+{% from "seek.html" import ask, choose, quick, pager, order, column %}
 {% block title %}Companies{% endblock %}
-{% macro column(sort, words, cls="") %}
-<th scope="col"{% if cls %} class="{{ cls }}"{% endif %}{% if d.sort == sort %} aria-sort="{{ 'ascending' if sort == 'name' else 'descending' }}"{% endif %}><a href="{{ to(sort='' if sort == 'score' else sort) }}">{{ words }}</a></th>
-{% endmacro %}
 {% block head %}
 <h1>{% if d.ready == 1 %}1 company is ready to write to{% elif d.ready %}{{ d.ready|number }} companies are ready to write to{% else %}No company is ready to write to yet{% endif %}</h1>
-<p class="lead">{{ d.all|number }} {{ "company" if d.all == 1 else "companies" }} in the database, {{ d.with_signal|number }} with a signal. Those stand first. {% if d.at %}Last worked out {{ d.at|moment }}.{% else %}The list was not worked out yet.{% endif %}</p>
+<p class="lead">{{ d.all|number }} {{ "company" if d.all == 1 else "companies" }} in the database, {{ d.with_signal|number }} with a signal.{% if d.sort == "score" %} Those stand first.{% endif %} {% if d.at %}Last worked out {{ d.at|moment }}.{% else %}The list was not worked out yet.{% endif %}</p>
 {% endblock %}
 {% block main %}
 
@@ -26,7 +23,8 @@
   {{ choose(q.get("fits"), "fits", "Fits us", ns.fits) }}
   {{ choose(q.get("kind"), "kind", "Kind of signal", d.choices.kind) }}
   {{ choose(q.get("committee"), "committee", "Buying committee", ns.committee) }}
-  {% for f in ("signal", "new", "sort") if q.get(f) %}<input type="hidden" name="{{ f }}" value="{{ q[f] }}">{% endfor %}
+  {{ order(d.sort, orders) }}
+  {% for f in ("signal", "new", "rows") if q.get(f) %}<input type="hidden" name="{{ f }}" value="{{ q[f] }}">{% endfor %}
 
 </form>
 
@@ -35,8 +33,8 @@
 {% if d.rows %}
 <table class="list">
 <thead><tr>
-{{ column("name", "Company", "c1") }}{{ column("newest", "Best reason", "c2") }}{{ column("score", "Score", "r") }}
-<th scope="col">Buying committee</th>{{ column("contact", "Last contact") }}<th scope="col">State</th>
+{{ column(d, to, "name", "Company", "c1") }}{{ column(d, to, "newest", "Best reason", "c2") }}{{ column(d, to, "score", "Score", "r") }}
+<th scope="col">Buying committee</th>{{ column(d, to, "contact", "Last contact") }}<th scope="col">State</th>
 </tr></thead>
 <tbody>
 {% for r in d.rows %}
@@ -51,13 +49,7 @@
 {% endfor %}
 </tbody>
 </table>
-{% if d.pages > 1 %}
-<nav class="pages" aria-label="Pages of the list">
-  {% if d.page > 1 %}<a class="plain" href="{{ to(page=d.page - 1) }}" rel="prev">Back</a>{% endif %}
-  <span>Page {{ d.page|number }} of {{ d.pages|number }}</span>
-  {% if d.page < d.pages %}<a class="plain" href="{{ to(page=d.page + 1) }}" rel="next">Next</a>{% endif %}
-</nav>
-{% endif %}
+{{ pager(d, q, to, "/companies", sizes) }}
 {% endif %}
 <script src="/static/list.js?{{ look }}" defer></script>
 {% endblock %}
