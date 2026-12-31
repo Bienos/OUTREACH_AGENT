@@ -2,6 +2,14 @@
 {% macro ask(value, words) %}
 <div class="ask"><span aria-hidden="true">&gt;</span><input type="search" name="q" value="{{ value }}" placeholder="{{ words }}" aria-label="Search: {{ words }}" autocomplete="off"><kbd aria-hidden="true" title="Press / to search">/</kbd><button>Search</button></div>
 {% endmacro %}
+{# the order of a list. The usual one stays out of the address #}
+{% macro order(now, list) %}
+<label class="order">Sort by<select name="sort">{% for value, words in list.items() %}<option value="{{ "" if loop.first else value }}"{% if now == value %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{# a heading that sorts #}
+{% macro column(d, to, sort, words, cls="", up=("name", "company", "country")) %}
+<th scope="col"{% if cls %} class="{{ cls }}"{% endif %}{% if d.sort == sort %} aria-sort="{{ 'ascending' if sort in up else 'descending' }}"{% endif %}><a href="{{ to(sort='' if sort == 'score' else sort) }}">{{ words }}</a></th>
+{% endmacro %}
 {% macro choose(now, name, label, list) %}
 <label>{{ label }}<select name="{{ name }}"><option value="">All</option>
 {% for value, words, n in list %}
@@ -17,4 +25,20 @@
 <a href="{{ to(**{name: '' if on else value}) }}"{% if on %} aria-current="true"{% endif %}>{{ words }}{% if n is not none %} <b>{{ n|number }}</b>{% endif %}</a>
 {% endfor %}
 </nav>
+{% endmacro %}
+{# every way to another page: the numbers, 10 and 100 further, and a field for any page. sizes: how many rows, only where that can be chosen #}
+{% macro pager(d, q, to, path, sizes=[], hash="") %}
+{% if d.pages > 1 or sizes and d.found > sizes[0] %}
+<nav class="pager" aria-label="Pages of the list">
+  {% if d.pages > 1 %}
+  <div class="nums-of">
+  {% if d.page > 1 %}<a href="{{ to(page=d.page - 1) }}{{ hash }}" rel="prev">Back</a>{% endif %}
+  {% for n in numbers(d.page, d.pages) %}{% if n is none %}<i aria-hidden="true">…</i>{% elif n == d.page %}<b aria-current="page"><span class="hide">Page </span>{{ n|number }}</b>{% else %}<a href="{{ to(page=n) }}{{ hash }}"><span class="hide">Page </span>{{ n|number }}</a>{% endif %}{% endfor %}
+  {% if d.page < d.pages %}<a href="{{ to(page=d.page + 1) }}{{ hash }}" rel="next">Next</a>{% endif %}
+  </div>
+  <form action="{{ path }}{{ hash }}">{% for k, v in q.items() if k != "page" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<label>Go to page <input type="number" name="page" min="1" max="{{ d.pages }}" placeholder="{{ d.page }}" required></label> of {{ d.pages|number }} <button>Go</button></form>
+  {% endif %}
+  {% if sizes %}<div class="nums-of rows-of"><span>Rows on a page</span>{% for n in sizes %}{% if n == d.size %}<b aria-current="true">{{ n }}</b>{% else %}<a href="{{ to(rows=n) }}">{{ n }}</a>{% endif %}{% endfor %}</div>{% endif %}
+</nav>
+{% endif %}
 {% endmacro %}

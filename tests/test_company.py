@@ -106,6 +106,19 @@ class Example(unittest.TestCase):
             self.texts("E01", "P0001", state, route); self.assertEqual(self.stands("P0001"), say)
             for k in company.STANDS: self.assertEqual("P0001" in {r["id"] for r in self.leads(at=k)["rows"]}, k == at, (state, k))
 
+    def test_from_one_page_to_any_other(self):
+        self.assertEqual(company.numbers(1, 1), [1]); self.assertEqual(company.numbers(2, 4), [1, 2, 3, 4])
+        self.assertEqual(company.numbers(150, 544), [1, None, 50, None, 140, None, 148, 149, 150, 151, 152, None, 160, None, 250, None, 544])
+        for rows, size in (("", 100), ("50", 50), ("200", 200), ("9999", 100), ("x", 100)): self.assertEqual((len(self.leads(rows=rows)["rows"]), company.companies(self.d, {"rows": rows}, DAY)["size"]), (size, size), rows)
+
+    def test_every_order(self):
+        self.assertEqual((set(company.ORDER), set(company.LEAD_ORDER)), (set(company.SORTS), set(company.LEAD_SORTS))); usual = {r["id"] for p in "123" for r in self.leads(page=p)["rows"]}
+        for sort in company.LEAD_SORTS: self.assertEqual({r["id"] for p in "123" for r in self.leads(sort=sort, page=p)["rows"]}, usual, sort)                       # nobody is lost and nobody stands twice
+        for sort in company.SORTS: self.assertEqual(company.companies(self.d, {"sort": sort}, DAY)["found"], 12, sort)
+        names = [r["last"].lower() for r in self.leads(sort="last")["rows"]]; self.assertEqual(names, sorted(names)); large = [r["size"] for r in self.leads(sort="large")["rows"] if r["size"]]; self.assertEqual(large, sorted(large, reverse=True))
+        self.d.execute("update people set level = 'C-Level' where id = 'P0050'"); self.assertEqual(self.leads(sort="level")["rows"][0]["id"], "P0050"); self.assertEqual(self.leads(sort="; drop table people")["sort"], "score")
+        many = [r["people"] for r in company.companies(self.d, {"sort": "small"}, DAY)["rows"] if r["people"]]; self.assertEqual(many, sorted(many))
+
     def test_leads_brings_the_photo_the_logo_and_what_we_know(self):
         who = company.profile(dict(self.d.execute("select linkedin from people where id = 'P0001'").fetchone())); row = lambda: next(r for r in self.leads(q="fennimore northmoor")["rows"] if r["id"] == "P0001")
         self.assertEqual((row()["face"], row()["headline"], row()["logo"], row()["wrote"]), ("",) * 4)
@@ -426,6 +439,7 @@ class Pages(unittest.TestCase):
     def test_the_list_of_leads_opens_and_leads_on(self):
         r = self.web.get("/people?q=fennimore&email=verified"); self.assertEqual(r.status_code, 200); self.assertIn('href="/companies/E01/people/P0001"', r.text); self.assertNotRegex(r.text, r">\s*(None|null)\s*</(small|a|b)>")
         self.assertEqual(self.web.get("/companies/E01/people/P0001").status_code, 200)
+        r = self.web.get("/people?country=Norway&rows=50&page=2").text; self.assertIn('href="/people?country=Norway&amp;page=4&amp;rows=50"', r); self.assertIn('<input type="hidden" name="rows" value="50">', r); self.assertEqual(r.count("<tr>"), 51)
         self.assertIn('href="/people?country=Norway&amp;page=2"', self.web.get("/people?country=Norway").text)
         for q in ("page=x&at=%3Cb%3E&q=%25", "q=nobodyatall"): self.assertEqual(self.web.get("/people?" + q).status_code, 200)
 

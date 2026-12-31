@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "marks.html" import state, out %}
 {% from "touches.html" import touched, others %}
-{% from "seek.html" import ask %}
+{% from "seek.html" import ask, pager %}
 {% block title %}Buying committee, {{ c.name }}{% endblock %}
 {% macro reach(p) %}{{ p.reach|join(", ") }}{% endmacro %}
 {% macro ways(p) %}<span class="ways"><i class="{{ 'on' if p.linkedin }}">{{ "LinkedIn" if p.linkedin else "No LinkedIn" }}</i><i class="{{ 'on' if p.email and p.email_state == 'Verified' else 'maybe' if p.email }}">{{ "Email checked" if p.email and p.email_state == "Verified" else "Email not checked" if p.email else "No email" }}</i></span>{% endmacro %}
@@ -152,7 +152,7 @@
   <tr><td class="who">{{ face(p) }}<div><a class="row" href="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}">{{ p.name }}</a><small>{{ p.title or "Job title not known yet" }}</small>{% if p.stop %}<span class="chip look">Don’t write to this person</span>{% endif %}{% if p.left %}<span class="chip off">Left the company</span>{% endif %}</div></td><td data-l="Team">{{ p.team or "Not known yet" }}</td><td data-l="Country">{{ p.country or "Not known yet" }}</td><td data-l="Reach">{{ reach(p) }}</td></tr>
   {% endfor %}
   </tbody></table>
-  {% if c.rest.pages > 1 %}<nav class="pages" aria-label="Pages of people">{% if c.rest.page > 1 %}<a class="plain" href="{{ to(page=c.rest.page - 1) }}#rest" rel="prev">Back</a>{% endif %}<span>Page {{ c.rest.page }} of {{ c.rest.pages }}</span>{% if c.rest.page < c.rest.pages %}<a class="plain" href="{{ to(page=c.rest.page + 1) }}#rest" rel="next">Next</a>{% endif %}</nav>{% endif %}
+  {{ pager(c.rest, q, to, here, [], "#rest") }}
   {% endif %}
   {% else %}<p>Nobody else is known yet.</p>{% endif %}
 </section>

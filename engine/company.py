@@ -238,9 +238,26 @@ def refresh(db, account_id: str | None = None, today: dt.date | None = None) -> 
     return len(rows)
 
 
-SORTS = {"score": "score is null, score desc, signals = 0, name, account_id", "newest": "new_at desc, score is null, score desc, account_id", "name": "lower(name), account_id", "contact": "last_contact desc, name, account_id"}
+SORTS = {"score": "score is null, score desc, signals = 0, name, account_id", "newest": "new_at desc, score is null, score desc, account_id", "name": "lower(name), account_id", "contact": "last_contact desc, name, account_id",
+         "large": "people is null, people desc, name, account_id", "small": "people is null, people, name, account_id", "signals": "signals desc, score is null, score desc, account_id", "country": "country = '', country, score is null, score desc, account_id"}
+ORDER = {"score": "Best score", "newest": "Newest signal", "signals": "Most signals", "contact": "Last contact", "name": "Name, A to Z", "country": "Country, A to Z", "large": "Largest company", "small": "Smallest company"}      # the words for them, in this order
+BEST = "l.score is null, l.score desc, a.name, p.account_id, o.person is null, p.last, p.first, p.id"                 # the best company first, and there the one the engine picked
+LEVELS = ["C-Level", "VP", "Head", "Director", "Lead", "Manager", "Individual Contributor"]
+LEAD_SORTS = {"score": BEST, "newest": f"coalesce(l.best_date, '') desc, {BEST}", "level": "case p.level " + " ".join(f"when '{x}' then {i}" for i, x in enumerate(LEVELS)) + f" else 9 end, {BEST}", "name": "lower(p.first), lower(p.last), p.id", "last": "lower(p.last), lower(p.first), p.id",
+              "company": "lower(a.name), p.account_id, lower(p.last), p.id", "large": f"a.people is null, a.people desc, {BEST}", "small": f"a.people is null, a.people, {BEST}", "added": "p.added_at desc, p.id"}
+LEAD_ORDER = {"score": "Best score", "newest": "Newest reason", "level": "Highest level", "added": "Added last", "name": "First name, A to Z", "last": "Last name, A to Z", "company": "Company, A to Z", "large": "Largest company", "small": "Smallest company"}
 COMMITTEE = {"complete": "Complete", "missing": "Someone is missing", "nobody": "Nobody found"}
-PER_PAGE = 50
+PER_PAGE = (100, 50, 200)                                                                                            # rows on one page of Companies and Leads: the first is the usual one, the others can be chosen
+
+
+def size(q: dict) -> int:
+    return next((n for n in PER_PAGE if str(n) == q.get("rows")), PER_PAGE[0])
+
+
+def numbers(n: int, pages: int) -> list[int | None]:
+    """The pages one can go to from page n: the first, the last, the ones next to it, and 10 and 100 further. None is a gap. dashboard/base.html does the same."""
+    near = sorted(x for x in {1, pages, *range(n - 2, n + 3), n - 10, n + 10, n - 100, n + 100} if 1 <= x <= pages)
+    return [y for i, x in enumerate(near) for y in ([None, x] if i and x - near[i - 1] > 1 else [x])]
 
 
 def logos(db, ids: list[str]) -> dict[str, str]:
@@ -289,7 +306,7 @@ def _like(word: str) -> str:
 
 
 def companies(db, q: dict, today: dt.date | None = None) -> dict:
-    """One page of the list. q: q, signal, state, country, sector, fits, kind, committee, new, sort, page. Anything we don't know is left out.
+    """One page of the list. q: q, signal, state, country, sector, fits, kind, committee, new, sort, page, rows. Anything we don't know is left out.
     Every company counts, also the ones without a signal: they stand last."""
     today, where, args = today or dt.date.today(), ["1 = 1"], []
     words = [_like(w) for w in plain(q.get("q", "")).split()[:6]]
@@ -313,11 +330,11 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
         args.append((today - dt.timedelta(days=CFG["new_days"])).isoformat())
     cond = " from lines l where " + " and ".join(where)
     found = db.execute("select count(*)" + cond, args).fetchone()[0]
-    pages = max(1, -(-found // PER_PAGE))
+    pages = max(1, -(-found // size(q)))
     page = q.get("page", "")
     n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
     sort = q.get("sort") if q.get("sort") in SORTS else "score"
-    rows = [dict(r) for r in db.execute(f"select l.*{cond} order by {SORTS[sort]} limit {PER_PAGE} offset {(n - 1) * PER_PAGE}", args)]
+    rows = [dict(r) for r in db.execute(f"select l.*{cond} order by {SORTS[sort]} limit {size(q)} offset {(n - 1) * size(q)}", args)]
     have = logos(db, [r["account_id"] for r in rows])
     for r in rows:
         r["logo"] = have.get(r["account_id"], "")
@@ -330,7 +347,7 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
     states = dict(count("state"))
     total = db.execute("select count(*), sum(case when signals > 0 then 1 else 0 end), sum(case when new_at >= ? then 1 else 0 end) from lines", ((today - dt.timedelta(days=CFG["new_days"])).isoformat(),)).fetchone()
     kinds = db.execute("select " + ", ".join(f"sum(case when kinds like '%|{k}|%' then 1 else 0 end)" for k in score.CFG["kinds"]) + " from lines").fetchone()
-    return {"rows": rows, "found": found, "page": n, "pages": pages, "sort": sort, "ready": states.get("Ready", 0), "all": total[0], "with_signal": int(total[1] or 0), "new": int(total[2] or 0), "at": db.execute("select min(at) from lines").fetchone()[0] or "",
+    return {"rows": rows, "found": found, "page": n, "pages": pages, "size": size(q), "sort": sort, "ready": states.get("Ready", 0), "all": total[0], "with_signal": int(total[1] or 0), "new": int(total[2] or 0), "at": db.execute("select min(at) from lines").fetchone()[0] or "",
             "choices": {"state": [(s, states[s]) for s in STATES if s in states], "country": count("country"), "sector": count("sector"), "fits": count("fits"), "kind": [(k, v["name"], int(c or 0)) for (k, v), c in zip(score.CFG["kinds"].items(), kinds)]}}
 
 
@@ -359,7 +376,7 @@ def _stands(p: dict, texts: list[dict], line: dict | None) -> tuple[str, str]:
 
 
 def leads(db, q: dict) -> dict:
-    """One page of the people we know, those at the best companies first, and there the one whom the engine picked. q: q, at, email, level, team, country, state, page. Anything we don't know is left out."""
+    """One page of the people we know, those at the best companies first when no other order is chosen. q: q, at, email, level, team, country, state, sort, page, rows. Anything we don't know is left out."""
     where, args = ["1 = 1"], []
     for w in plain(q.get("q", "")).split()[:6]:                                                                      # each word in the name, the job title or the company
         where.append("(p.search like ? escape '!' or lower(p.title) like ? escape '!' or l.search like ? escape '!')")
@@ -377,10 +394,13 @@ def leads(db, q: dict) -> dict:
             args.append("" if q[f] == "-" else q[f])
     cond = " from people p join accounts a on a.id = p.account_id left join lines l on l.account_id = p.account_id left join outreach o on o.account_id = p.account_id and o.person = p.id where " + " and ".join(where)
     found = db.execute("select count(*)" + cond, args).fetchone()[0]
-    pages, page = max(1, -(-found // PER_PAGE)), q.get("page", "")
+    pages, page = max(1, -(-found // size(q))), q.get("page", "")
     n = min(max(1, int(page) if page.isascii() and page.isdigit() and len(page) < 7 else 1), pages)
-    rows = [dict(r) for r in db.execute(f"""select p.id, p.account_id, p.first, p.last, p.title, p.country, p.linkedin, p.email, p.email_state, p.may_write, p.team, p.level, p.since, a.name as company, a.sector, a.people as size, a.country as seat, coalesce(l.state, '') as state, l.score, l.best, l.best_date, l.best_text, case when {IN_LEMLIST} then 1 else 0 end as in_lemlist
-      {cond} order by l.score is null, l.score desc, a.name, p.account_id, o.person is null, p.last, p.first, p.id limit {PER_PAGE} offset {(n - 1) * PER_PAGE}""", args)]
+    sort = q.get("sort") if q.get("sort") in LEAD_SORTS else "score"
+    page_ = [r[0] for r in db.execute(f"select p.id {cond} order by {LEAD_SORTS[sort]} limit {size(q)} offset {(n - 1) * size(q)}", args)]      # first only who, then the long texts for these few: sorting everything with its texts is slow on a page far back
+    got = {r["id"]: dict(r) for r in db.execute(f"""select p.id, p.account_id, p.first, p.last, p.title, p.country, p.linkedin, p.email, p.email_state, p.may_write, p.team, p.level, p.since, a.name as company, a.sector, a.people as size, a.country as seat, coalesce(l.state, '') as state, l.score, l.best, l.best_date, l.best_text, case when {IN_LEMLIST} then 1 else 0 end as in_lemlist
+      from people p join accounts a on a.id = p.account_id left join lines l on l.account_id = p.account_id where p.id in ({', '.join('?' * len(page_))})""", page_)} if page_ else {}
+    rows = [got[i] for i in page_]
     ids = sorted({r["account_id"] for r in rows})
     some = f"({', '.join('?' * len(ids))})"
     of = lambda sql: _by_account(db.execute(sql.format(some), ids)) if ids else {}
@@ -408,7 +428,7 @@ def leads(db, q: dict) -> dict:
     count = lambda f: sorted(sums[f].items(), key=lambda x: (-x[1], x[0]))
     states = {r[0]: r[1] for r in db.execute("select l.state, count(*) from people p join lines l on l.account_id = p.account_id group by l.state")}
     total = db.execute("select count(*), count(distinct account_id) from people").fetchone()
-    return {"rows": rows, "found": found, "page": n, "pages": pages, "all": total[0], "companies": total[1], "verified": sums["verified"]["yes"], "ready": states.get("Ready", 0), "choices": {**{f: count(f) for f in ("country", "level", "team")}, "state": [(s, states[s]) for s in STATES if s in states]}}
+    return {"rows": rows, "found": found, "page": n, "pages": pages, "size": size(q), "sort": sort, "all": total[0], "companies": total[1], "verified": sums["verified"]["yes"], "ready": states.get("Ready", 0), "choices": {**{f: count(f) for f in ("country", "level", "team")}, "state": [(s, states[s]) for s in STATES if s in states]}}
 
 
 # ---- one company ----

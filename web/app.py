@@ -20,8 +20,8 @@ from agents.readers import Web
 from engine import company, dashboard
 
 HERE = pathlib.Path(__file__).parent
-FILTERS = ["q", "signal", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page"]
-LEADS = ["q", "at", "email", "level", "team", "country", "state", "page"]
+FILTERS = ["q", "signal", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page", "rows"]
+LEADS = ["q", "at", "email", "level", "team", "country", "state", "sort", "page", "rows"]
 FITS = {"yes": "Fits", "check": "Check first", "unknown": "Not known yet", "no": "Does not fit"}
 LOGOS = 300                                                                        # how many logos stay in memory
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
@@ -57,7 +57,7 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
     pages = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True, trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined)
     pages.filters.update(date=date, month=month, moment=moment, number=lambda n: f"{n:,}", points=lambda p: f"{p:g}", initials=lambda n: "".join(w[0] for w in (n.split()[:1] + n.split()[1:][-1:])).upper(),
                          letters=lambda n: "".join(w[0] for w in re.findall(r"\w+", n)[:2]).upper())
-    pages.globals.update(other="Other / Review", site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f(*a)) for f in (dashboard.bar, dashboard.crumbs, dashboard.guide, dashboard.onward)})
+    pages.globals.update(numbers=company.numbers, sizes=sorted(company.PER_PAGE), orders=company.ORDER, lead_orders=company.LEAD_ORDER, other="Other / Review", site=online, look=dashboard.LOOK, **{f.__name__: lambda *a, f=f: markupsafe.Markup(f(*a)) for f in (dashboard.bar, dashboard.crumbs, dashboard.guide, dashboard.onward)})
     if online:
         pages.filters["moment"] = lambda text: moment(text, dt.timezone.utc)
     busy, drawing, drawn = threading.Lock(), threading.Lock(), {}                                                    # drawn: logos that were shown lately, so that a list with 50 of them asks the database once or never
@@ -183,7 +183,7 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
 
         def to(**change) -> str:
             return address("/people", q, **{"page": "", **change})
-        return show("people.html", d=d, q=q, to=to, filtered=any(f in q for f in LEADS[:-1]), here="/people")
+        return show("people.html", d=d, q=q, to=to, filtered=any(f in q for f in LEADS[:-3]), here="/people")
 
     @app.get("/companies/{account_id}")
     def one(account_id: str):

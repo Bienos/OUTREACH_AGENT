@@ -170,7 +170,14 @@ const head = (title, lead) => $('head').append(el('div', {class: 'small'}, el('h
 const cut = (s, n = 150) => s.length > n ? s.slice(0, n - 3) + '…' : s;
 // the same page with other choices. A new choice starts at the first page again
 const to = (change, path = location.pathname, from = D.q) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries({...from, page: '', ...change})) if (v) p.set(k, v); return path + (p.size ? '?' + p : ''); };
-const pager = (box, L, what, hash) => $(box).append(...[L.page > 1 && el('a', {class: 'more', href: to({page: L.page - 1}) + hash}, 'Back'), el('span', {}, `${fmt(L.found)} ${what}. Page ${fmt(L.page)} of ${fmt(L.pages)}`), L.page < L.pages && el('a', {class: 'more', href: to({page: L.page + 1}) + hash}, 'Next')].filter(Boolean));
+// every way to another page: the numbers, 10 and 100 further, and a field for any page. The same as numbers in engine/company.py and pager in web/templates/seek.html
+const pager = (box, L, what, hash) => {
+  const go = n => to({page: n}) + hash, n = L.page, near = [...new Set([1, L.pages, n - 2, n - 1, n, n + 1, n + 2, n - 10, n + 10, n - 100, n + 100])].filter(x => x >= 1 && x <= L.pages).sort((a, b) => a - b);
+  const field = el('input', {type: 'number', name: 'page', min: '1', max: String(L.pages), placeholder: String(n), required: ''}), form = el('form', {}, el('label', {}, 'Go to page ', field), ` of ${fmt(L.pages)} `, el('button', {}, 'Go'));
+  form.addEventListener('submit', e => { e.preventDefault(); location.href = go(+field.value); });
+  $(box).classList.replace('pages', 'pager');
+  $(box).append(el('span', {}, `${fmt(L.found)} ${what}`), ...(L.pages > 1 ? [el('div', {class: 'nums-of'}, ...[n > 1 && el('a', {href: go(n - 1), rel: 'prev'}, 'Back'), ...near.flatMap((x, i) => [i && x - near[i - 1] > 1 && el('i', {'aria-hidden': 'true'}, '…'), x === n ? el('b', {'aria-current': 'page'}, fmt(x)) : el('a', {href: go(x), 'aria-label': `Page ${fmt(x)}`}, fmt(x))]), n < L.pages && el('a', {href: go(n + 1), rel: 'next'}, 'Next')].filter(Boolean)), form] : []));
+};
 const choose = (id, name, label, first, list, say = v => v) => { const s = el('select', {name, id: 'f-' + name}, el('option', {value: ''}, first), ...list.map(([v, n]) => el('option', {value: v}, n == null ? say(v) : `${say(v)} (${fmt(n)})`))); s.value = D.q[name] || ''; s.addEventListener('change', () => s.form.requestSubmit()); $(id).append(el('label', {for: 'f-' + name}, label, s)); };
 const search = (id, words) => $(id).append(el('div', {class: 'ask'}, el('span', {'aria-hidden': 'true'}, '>'), el('input', {id: 'q', name: 'q', type: 'search', placeholder: words, 'aria-label': 'Search: ' + words, autocomplete: 'off', value: D.q.q || ''}), el('kbd', {'aria-hidden': 'true', title: 'Press / to search'}, '/'), el('button', {}, 'Search')));
 const stacked = (bar, key, total, parts) => {
