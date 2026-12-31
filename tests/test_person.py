@@ -14,8 +14,17 @@ from .test_company import DAY, empty
 from .test_finder import KEYS, NOW, TEAM, Lemlist, firm, man
 
 
+class Off(unittest.TestCase):
+    def test_lemlist_is_not_searched_by_itself(self):
+        """Pat switched it off on 31 December 2026. The button on the page of a company still works."""
+        d, api = empty(), Lemlist([firm()]); self.addCleanup(d.close); example.fill(d, DAY)
+        self.assertEqual(finder.auto(d, api, KEYS, NOW), {"finder": "off"}); self.assertEqual(api.asked, []); self.assertIsNone(d.execute("select 1 from lookups").fetchone())
+        finder.run(d, "E03", "people", api=api, env=KEYS, now=NOW); self.assertTrue(api.asked); self.assertIsNotNone(d.execute("select 1 from found_people").fetchone())
+
+
+@mock.patch.dict(finder.CFG["auto"], per_run=None)
 class ByItself(unittest.TestCase):
-    """The hourly search. E03 has a signal and nobody."""
+    """The hourly search, when it is switched on. E03 has a signal and nobody."""
     def setUp(self): self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY); self.ask(0)
     def ask(self, limit=None, api=None, now=NOW): self.api = api or Lemlist([firm()]); return finder.auto(self.d, self.api, KEYS, now, limit)
 
