@@ -151,9 +151,16 @@ class Postgres:
     def __exit__(self, kind, *_):
         self.pg.execute("rollback" if kind else "commit")
 
-    def only_run(self) -> bool:
-        """False when another run is still busy. The lock goes away by itself when that run ends or dies."""
-        return self.pg.execute("select pg_try_advisory_lock(%s)", (ONE_RUN,)).fetchone()[0]
+    def only_run(self, wait: float = 0, every: float = 5) -> bool:
+        """False when another run is still busy. The lock goes away by itself when that run ends or dies. wait: so many seconds it may take, because a run that was stopped by hand is not gone at once."""
+        until, said = time.monotonic() + wait, False
+        while not self.pg.execute("select pg_try_advisory_lock(%s)", (ONE_RUN,)).fetchone()[0]:
+            if time.monotonic() >= until:
+                return False
+            if not said:
+                said = not print(f"Another run is still busy. This one waits up to {wait:g} seconds.", flush=True)
+            time.sleep(min(every, max(0.1, until - time.monotonic())))
+        return True
 
     def close(self): self.pg.close()
 

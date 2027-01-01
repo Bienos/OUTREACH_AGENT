@@ -104,15 +104,6 @@ class Forgotten(unittest.TestCase):
         with unittest.mock.patch.dict(clean_up.CFG, old_tables="drop"): self.assertEqual((clean_up.old_tables(self.d), clean_up.old_tables(self.d)), (1, 0))
 
 
-class Helper(unittest.TestCase):
-    def test_a_helper_that_fails_or_takes_too_long_does_not_stop_the_run(self):
-        import run
-        d = empty(); self.addCleanup(d.close); self.addCleanup(run.BROKE.clear); limits = []
-        ask = lambda: limits.append(d.execute("select current_setting('statement_timeout')").fetchone()[0]) if SERVER else None
-        with unittest.mock.patch.object(run, "db", d, create=True), unittest.mock.patch("builtins.print"): run.helper("Good", ask); run.helper("Bad", lambda: 1 / 0)
-        ask(); self.assertEqual((run.BROKE, limits), (["Bad"], ["3min", "0"] if SERVER else []))
-
-
 class Page(unittest.TestCase):
     def setUp(self):
         where = SERVER

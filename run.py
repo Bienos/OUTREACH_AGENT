@@ -28,25 +28,10 @@ import sqlite3
 import sys
 import time
 
-from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, treg, watcher, writer
+from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
-BROKE = []                                                            # helpers of the database that did not finish
-
-
-def helper(name: str, work) -> None:
-    """Keeps the database in order: who is who, the history, the search. The run goes on without it, and ends as failed so that somebody looks."""
-    try:
-        if hasattr(db, "pg"):                                         # one question may take so long at most. Once one of them held up the whole engine
-            db.pg.execute("set statement_timeout = '180s'")
-        print(f"{name:<8}", work(), flush=True)
-    except Exception as e:
-        BROKE.append(name)
-        print(f"{name:<8}", "failed:", type(e).__name__, str(e)[:300], flush=True)
-    finally:
-        if hasattr(db, "pg"):
-            db.pg.execute("set statement_timeout = 0")
 
 
 if __name__ == "__main__":
@@ -66,63 +51,65 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run(steps.CFG["wait_seconds"], steps.CFG["ask_seconds"]):
         raise SystemExit("Another run is still busy. This one stops here.")
+    step, order = steps.Steps(db, go_on=what == "once"), steps.CFG["helper_seconds"]
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
         old = sqlite3.connect(f"file:{file}?mode=ro", uri=True)
         print("Copied  ", store.move(old, db))
     if what in ("seed", "once"):                                      # a source that is new in the file is read from the next run on
-        file_ = json.loads((store.ROOT / "config" / "sources.json").read_text())
-        rows, gone = file_["sources"], file_.get("retired", [])
-        rows = rows if what == "seed" or db.execute("select 1 from sources where id = ?", (rows[-1][0],)).fetchone() else []      # a database that was never filled stays as it is
-        with db:
-            n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
-        if n > 0 or what == "seed":
-            print(n, "sources added")
-        with db:
-            n, off = searcher.rhythm(db, rows), searcher.retire(db, gone)
-        if n:
-            print(n, "sources got the rhythm of config/sources.json")
-        if off:
-            print(off, "sources are retired")
-    if what == "once" and (n := clean_up.run(db)):
-        print("Clean up", n, flush=True)
+        def general_sources():
+            file_ = json.loads((store.ROOT / "config" / "sources.json").read_text())
+            rows, gone = file_["sources"], file_.get("retired", [])
+            rows = rows if what == "seed" or db.execute("select 1 from sources where id = ?", (rows[-1][0],)).fetchone() else []      # a database that was never filled stays as it is
+            with db:
+                n = db.executemany("insert or ignore into sources(id, name, reader, address, country, kind, every_hours) values (?,?,?,?,?,?,?)", rows).rowcount
+            if n > 0 or what == "seed":
+                print(n, "sources added")
+            with db:
+                n, off = searcher.rhythm(db, rows), searcher.retire(db, gone)
+            if n:
+                print(n, "sources got the rhythm of config/sources.json")
+            if off:
+                print(off, "sources are retired")
+        step("Sources in", general_sources)
+    if what == "once":
+        step("Clean up", lambda: clean_up.run(db) or None)
     if what in ("leads-in", "once"):                                  # first, so that this run already works with the new people
-        print("Leads   ", leads.run(db), flush=True)
+        step("Leads", lambda: leads.run(db))
     if what in ("clay", "once"):                                      # what Clay found since the last run, before the companies are sorted and the texts are written
-        print("Clay    ", "back", clay.back(db), flush=True)
+        step("Clay back", lambda: ("back", clay.back(db)), "Clay")
     if what in ("search", "once"):
         print("Searcher starts", flush=True)
-        print("Searcher", searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
-        print("Sources ", searcher.line(db), flush=True)
+        step("Searcher", lambda: searcher.run(db, limit=int(os.environ.get("LIMIT") or 0), readers=os.environ["READERS"].split(",") if os.environ.get("READERS") else None, workers=int(os.environ.get("WORKERS", 40))))
+        step("Sources", lambda: searcher.line(db))
     if what in ("scout", "once"):
-        print("Scout   ", scout.run(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
+        step("Scout", lambda: scout.run(db, float(os.environ.get("SCOUT_BUDGET") or 0)))
     if what in ("match", "scout", "once"):
-        print("Matcher ", matcher.Matcher(db).run())
-        r = reader_ai.run(db, limit=limits.said(os.environ.get("READER_LIMIT"), 200))
-        print("Reader  ", r)
-        if r.get("sent back to the Matcher"):
-            print("Matcher ", matcher.Matcher(db).run())
+        step("Matcher", lambda: matcher.Matcher(db).run())
+        r = step("Reader", lambda: reader_ai.run(db, limit=limits.said(os.environ.get("READER_LIMIT"), 200)))
+        if r and r.get("sent back to the Matcher"):
+            step("Matcher", lambda: matcher.Matcher(db).run())
     if what in ("check", "scout", "once"):
-        print("Proof   ", inbox.confirm(db), flush=True)
+        step("Proof", lambda: inbox.confirm(db))
     if what in ("check", "once"):
-        print("Checker ", checker.run(db), flush=True)
+        step("Checker", lambda: checker.run(db))
     if what in ("match", "check", "once"):
-        print("Facts   ", facts.run(db), facts.refit(db), "signals fit in another way now", flush=True)
+        step("Facts", lambda: (facts.run(db), facts.refit(db), "signals fit in another way now"))
     if what in ("match", "once"):                                     # the websites are there now, so two entries of one company can be seen
-        helper("Joined", lambda: join.auto(db))
+        step("Joined", lambda: join.auto(db), most=order)
     if what in ("scout", "once"):
-        print("Look-up ", scout.fill(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
-        print("Web cost", f"{scout.spent(db, dt.datetime.now(dt.timezone.utc).date()):.2f} of {float(os.environ.get('SCOUT_BUDGET') or 0):.2f} dollars this month", flush=True)
+        step("Look-up", lambda: scout.fill(db, float(os.environ.get("SCOUT_BUDGET") or 0)))
+        step("Web cost", lambda: f"{scout.spent(db, dt.datetime.now(dt.timezone.utc).date()):.2f} of {float(os.environ.get('SCOUT_BUDGET') or 0):.2f} dollars this month")
     if what in ("watch", "once"):                                     # after the look-up, which brings the websites of new companies
-        print("Watcher ", watcher.run(db), flush=True)
+        step("Watcher", lambda: watcher.run(db))
     if what in ("guard", "once"):
-        print("Guard   ", guard.run(db, force=what == "guard"), flush=True)
+        step("Guard", lambda: guard.run(db, force=what == "guard"))
     if what == "people":
         import_people.run(db, sys.argv[2] if len(sys.argv) > 2 else "data/", sys.argv[3] if len(sys.argv) > 3 else "")
     if what in ("match", "check", "people"):
-        print("Lines   ", company.refresh(db), "companies changed", flush=True)
+        step("Lines", lambda: (company.refresh(db), "companies changed"))
     if what == "example":
         print(example.fill(db), f"invented companies in {file}. See them with: SIGNAL_DB={file} python3 run.py web")
     if what == "web":
@@ -131,60 +118,61 @@ if __name__ == "__main__":
         web.app.serve(server or str(file), int(os.environ.get("WEB_PORT", 8000)))
         raise SystemExit
     if what in ("close", "once"):
-        print("Closer  ", closer.run(db), flush=True)
-        print("Missing ", closer.missing(db), flush=True)
-        print("Links   ", checker.stuck(db), "companies wait for their link", flush=True)
+        step("Closer", lambda: closer.run(db))
+        step("Missing", lambda: closer.missing(db))
+        step("Links", lambda: (checker.stuck(db), "companies wait for their link"))
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
-        print("Finder  ", finder.auto(db), flush=True)
-        print("Nobody  ", finder.nobody(db), flush=True)
-        helper("Sites", lambda: finder.sites(db))                     # the Watcher of the next run looks there for jobs and news
+        step("Finder", lambda: finder.auto(db))
+        step("Nobody", lambda: finder.nobody(db))
+        step("Sites", lambda: finder.sites(db), most=order)  # the Watcher of the next run looks there for jobs and news
     if what in ("faces", "once"):                                     # before the Writer: with many new people it takes hours, and Pat does not want to wait so long for the photos
-        helper("Faces", lambda: faces.run(db, first=bool(server)))        # the committees and Leads follow beside the other steps
+        step("Faces", lambda: faces.run(db, first=bool(server)), most=order)  # the committees and Leads follow beside the other steps
     if what in ("order", "once"):                                     # after everybody who brings people
-        helper("Persons", lambda: persons.refresh(db))
-        helper("Sent", lambda: history.keep_sent(db))
-        helper("Topics", lambda: topics.refresh(db))
-        helper("Search", lambda: search.refresh(db))
+        step("Persons", lambda: persons.refresh(db), most=order)
+        step("Sent", lambda: history.keep_sent(db), most=order)
+        step("Topics", lambda: topics.refresh(db), most=order)
+        step("Search", lambda: search.refresh(db), most=order)
     if what in ("treg", "once"):                                      # before lemlist and the Writer, so that an address counts in this run already
-        helper("Treg", lambda: treg.run(db))
+        step("Treg", lambda: treg.run(db), most=order)
     if what in ("sheet", "once"):                                     # what Pat wrote in the tab COMPANIES NOW, before the Approver looks
-        helper("Choices", lambda: sheet_now.safely(sheet_now.take, db))
+        step("Choices", lambda: sheet_now.safely(sheet_now.take, db), most=order)
     if what == "once":
-        print("Approver", approver.people(db), flush=True)
+        step("Approver people", lambda: approver.people(db), "Approver")
         if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):
-            with db:                                                  # before anyone is added to lemlist
-                print("Renewed ", writer.renew(db), "sets go back to the Writer", flush=True)
+            def renew():
+                with db:                                              # before anyone is added to lemlist
+                    return writer.renew(db), "sets go back to the Writer"
+            step("Renewed", renew)
     if what in ("lemlist", "once"):                                   # answers first: a company that wrote back gets no new text
-        print("Lemlist ", lemlist.run(db), flush=True)
-        if no := lemlist.said_no(db):
-            print("Refused ", no, flush=True)
-        for name, n in dashboard.totals(db):                          # only counts, to compare with the numbers in lemlist
+        step("Lemlist", lambda: lemlist.run(db))
+        step("Refused", lambda: lemlist.said_no(db) or None)
+        for name, n in step("Campaigns", lambda: dashboard.totals(db), quiet=True) or ():      # only counts, to compare with the numbers in lemlist
             print("Campaign", name, n, flush=True)
     if what in ("letters", "once"):                                   # what our emails said, for Contact so far
-        print("Letters ", letters.run(db), flush=True)
+        step("Letters", lambda: letters.run(db))
     long = []                                                         # what takes hours goes on beside the other steps: everyone else on Leads, and the logos of all companies
     if server and what in ("faces", "once"):
         long.append(beside.Beside("Faces", server, lambda db, more: faces.run(db, more=more)))
     if server and what in ("logos", "once"):
         long.append(beside.Beside("Logos", server, lambda db, more: logos.run(db, more=more)))
     if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company, and before the Writer, which takes long
-        print("Sheet   ", sheet.run(db), flush=True)
-        print("Sheet   ", "tab SOURCES", sheet.sources(db), flush=True)
+        step("Sheet", lambda: sheet.run(db))
+        step("Sheet sources", lambda: ("tab SOURCES", sheet.sources(db)), "Sheet")
     if what == "once":                                                # what an earlier run wrote and did not get to approve
-        print("Approver", approver.texts(db), flush=True)
+        step("Approver texts", lambda: approver.texts(db), "Approver")
     if what in ("write", "once"):
-        print("Writer  ", writer.run(db, writer.most()), dict(writer.USED), flush=True)
-        print("Approver", approver.texts(db), flush=True)
+        step("Writer", lambda: (writer.run(db, writer.most()), dict(writer.USED)))
+        step("Approver texts", lambda: approver.texts(db), "Approver")
     if what in ("log", "once"):
-        print("Log     ", crm.run(db), flush=True)
+        step("Log", lambda: crm.run(db))
     if what in ("sheet", "once"):
-        helper("Now", lambda: sheet_now.safely(sheet_now.write, db))
+        step("Now", lambda: sheet_now.safely(sheet_now.write, db), most=order)
     if what in ("clay", "once"):                                      # after the sheet, so that new people have their row
-        print("Clay    ", "sent", clay.send(db), flush=True)
+        step("Clay sent", lambda: ("sent", clay.send(db)), "Clay")
     if what in ("logos", "once") and not server:                      # last, because nothing waits for it
-        print("Logos   ", logos.run(db), flush=True)
+        step("Logos", lambda: logos.run(db))
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
-        for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
+        for a in step("Trial", lambda: list(reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50))), quiet=True) or ():
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)
     if what in ("match", "once", "try") and reader_ai.USED:
         print("Tokens  ", dict(reader_ai.USED))
@@ -194,11 +182,10 @@ if __name__ == "__main__":
     for x in long:
         x.finish(BEGAN + faces.CFG["busy_minutes"] * 60)
     if what == "once":                                                # the very last step: everything is saved, now say what is broken
+        step.save()
         problems, new = alarm.after_run(db, began)
         for p in problems:
             print("Problem ", p, flush=True)
-        if BROKE:
-            raise SystemExit(f"These helpers of the database failed: {', '.join(BROKE)}. Everything else is saved.")
         if new:
             raise SystemExit("Something new is broken, see the lines above. The run ends as failed so that Render sends a mail. What was found is saved.")
     if what == "status":
