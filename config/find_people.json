@@ -9,8 +9,8 @@
   "about_summary": "How many letters of what people say about themselves are kept.",
   "auto": {
     "about": "The same free search by itself, in the hourly run, for companies that wait for a person and for nobody else. Pat asked for it on 30 December 2026: when we have nobody, find somebody who fits the signal. Never the search with AI. When two companies could be meant, it waits for Pat.",
-    "per_run": 0,
-    "about_per_run": "The most companies in one run, the best score first. 0 is off, null is no limit. Pat switched it off on 31 December 2026: lemlist is for sending. The button Find people still works, and the people it brought before stay.",
+    "per_run": 30,
+    "about_per_run": "The most companies in one run, the best score first. 0 is off, null is no limit. Pat switched it off on 31 December 2026 and on again on 1 January 2027, for companies that are held up only by a missing person. 30 takes a few minutes, so a run does not get too long.",
     "searches_per_day": null,
     "about_searches_per_day": "null is no limit. Pat chose no limit on 31 December 2026. What lemlist itself allows in a day still counts. One company takes 6 to 12 searches.",
     "leave_free": 0,

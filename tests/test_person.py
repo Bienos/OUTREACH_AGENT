@@ -14,12 +14,17 @@ from .test_company import DAY, empty
 from .test_finder import KEYS, NOW, TEAM, Lemlist, firm, man
 
 
-class Off(unittest.TestCase):
-    def test_lemlist_is_not_searched_by_itself(self):
-        """Pat switched it off on 31 December 2026. The button on the page of a company still works."""
-        d, api = empty(), Lemlist([firm()]); self.addCleanup(d.close); example.fill(d, DAY)
-        self.assertEqual(finder.auto(d, api, KEYS, NOW), {"finder": "off"}); self.assertEqual(api.asked, []); self.assertIsNone(d.execute("select 1 from lookups").fetchone())
-        finder.run(d, "E03", "people", api=api, env=KEYS, now=NOW); self.assertTrue(api.asked); self.assertIsNotNone(d.execute("select 1 from found_people").fetchone())
+class Switch(unittest.TestCase):
+    """Pat switched the search by itself off on 31 December 2026, and on again on 1 January 2027, for companies that only a missing person holds up."""
+    def setUp(self): self.d, self.api = empty(), Lemlist([firm()]); self.addCleanup(self.d.close); example.fill(self.d, DAY)
+
+    def test_it_is_on_and_takes_only_who_waits_for_a_person(self):
+        waits = finder.waiting(self.d); self.assertIn("E03", waits); finder.auto(self.d, self.api, KEYS, NOW); self.assertTrue(self.api.asked)
+        self.assertLessEqual({r[0] for r in self.d.execute("select account_id from lookups")}, set(waits)); self.assertTrue(0 < finder.CFG["auto"]["per_run"] <= 50)          # so many that a run does not get too long
+
+    def test_it_can_be_switched_off_and_the_button_still_works(self):
+        with mock.patch.dict(finder.CFG["auto"], per_run=0): self.assertEqual(finder.auto(self.d, self.api, KEYS, NOW), {"finder": "off"}); self.assertEqual(self.api.asked, [])
+        finder.run(self.d, "E03", "people", api=self.api, env=KEYS, now=NOW); self.assertTrue(self.api.asked); self.assertIsNotNone(self.d.execute("select 1 from found_people").fetchone())
 
 
 @mock.patch.dict(finder.CFG["auto"], per_run=None)

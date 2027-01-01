@@ -91,7 +91,7 @@
   "From the name or from the tender.": "Z nazwy albo z przetargu.",
   "Only when a text says it, such as “rund 1.900 Mitarbeitende”.": "Tylko gdy mówi o tym tekst, np. „rund 1.900 Mitarbeitende”.",
   "From the tender notice.": "Z ogłoszenia o przetargu.",
-  "People come only from your lead database. Finding new ones costs money, so it is not switched on.": "Osoby pochodzą tylko z Twojej bazy leadów. Szukanie nowych kosztuje, więc jest wyłączone.",
+  "People come from your lead database. When nobody fits, the engine looks in lemlist’s people database by itself, which is free.": "Osoby pochodzą z Twojej bazy leadów. Gdy nikt nie pasuje, silnik sam szuka w bazie osób lemlista, co jest darmowe.",
   "Link": "Link",
   "Date": "Data",
   "Text": "Tekst",

@@ -1,7 +1,7 @@
 """Which companies have to be worked out again. The database notes it by itself when something changes that a line depends on, so the hourly run looks at some companies and not at all of them. Once a day, with new rules and with a new company all of them are worked out (engine/company.py, update)."""
 
 OF = {"signal_details": "{r}.account_id", "people": "{r}.account_id", "contacts": "{r}.account_id", "committee": "{r}.account_id", "company_checks": "{r}.account_id", "talks": "{r}.account_id", "ways": "{r}.account_id", "messages": "{r}.account_id", "signals": "{r}.account_id", "accounts": "{r}.id",
-      "checks": "(select account_id from signals where id = {r}.signal_id)", "signal_reviews": "(select account_id from signals where id = {r}.signal_id)", "blocks": "'*'"}          # table: its company. '*' is all of them
+      "checks": "(select account_id from signals where id = {r}.signal_id)", "signal_reviews": "(select account_id from signals where id = {r}.signal_id)", "still_open": "(select account_id from signals where id = {r}.signal_id)", "blocks": "'*'"}          # table: its company. '*' is all of them
 ONLY = {"messages": " of sent_at, person"}                                        # an update of these columns only
 NEW = {"accounts": "'*'"}                                                         # a new company may be the other entry of one that we know
 

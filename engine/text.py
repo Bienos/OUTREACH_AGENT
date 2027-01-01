@@ -106,6 +106,13 @@ def employer_site(url: str) -> str:
     return "" if JOB_SYSTEM.search(d + ".") or "." not in d else d
 
 
+def like(name: str, site: str) -> bool:
+    """Does this address carry the name of the company? 'Calk AB' and calkrobotics.com, 'Trelleborg Group' and trelleborg.com. It never decides alone, it only says which of the links on a page can be theirs."""
+    d, k = domain(site).split("."), key(name)
+    one = re.sub(r"[^a-z0-9]", "", plain(d[-3] if len(d) > 2 and d[-2] in ("co", "com", "org", "gov", "ac") else d[-2] if len(d) > 1 else ""))
+    return min(len(one), len(k)) >= 4 and (one.startswith(k) or k.startswith(one) and len(one) >= 0.4 * len(k))
+
+
 def tender_name(title: str) -> str:
     """'Sweden – IT services: consulting, software development, Internet and support – New customer system' -> 'New customer system'. The start is the same for hundreds of notices."""
     parts = re.split(r" – ", title or "")

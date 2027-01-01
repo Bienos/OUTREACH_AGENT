@@ -9,7 +9,8 @@ import re
 import zlib
 
 from engine import facts
-from engine.text import employer_site, tender_name
+from engine.enrich import COUNTRIES
+from engine.text import employer_site, like, tender_name
 
 from . import store
 from .readers import JOB_READERS, OWN_WORDS, READERS, Refused, Web, near
@@ -55,7 +56,15 @@ def age(day: str, today) -> int | None:
 
 
 def is_tech(title: str) -> bool:
-    return bool(J["tech_title"].search(title)) and not J["not_title"].search(title)
+    return bool(J["tech_title"].search(title)) and not J["not_title"].search(title) and (not J["not_soft"].search(title) or bool(J["clear"].search(title)))
+
+
+def in_reach(place: str, home: str = "") -> bool:
+    """Is this job in Europe? 'Cambridge, MA' and 'London, Ontario' are not. Only 'Remote' means the country of the company, and without one nobody knows."""
+    if not place or J["remote"].fullmatch(place.strip()):
+        return not place or home in COUNTRIES
+    parts = [(len(J["place"].findall(x)), J["place_not"].search(x)) for x in re.split(r"[;|•]| / | or ", place)]
+    return any(n and (n > 1 or not away) for n, away in parts)
 
 
 def in_body(rx, body: str):
@@ -68,9 +77,9 @@ def in_body(rx, body: str):
     return next(filter(good, rx.finditer(body)), None)
 
 
-def jobs(items: list[dict], today) -> list[dict]:
+def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     """One company's job list -> a few signals about the company, not one per advert."""
-    tech = [i for i in items if is_tech(i["title"]) and (not i.get("place") or J["place"].search(i["place"]))]         # only jobs in our markets
+    tech = [i for i in items if is_tech(i["title"]) and in_reach(i.get("place") or "", home)]         # only jobs in our markets
     out = []
 
     def add(signal, group, say, proof=""):
@@ -104,7 +113,7 @@ def employers(items: list[dict], today) -> list[dict]:
     for name, own in by.items():
         if EMPLOYERS["not"].search(name) or EMPLOYERS["public"].search(name) or sum(bool(EMPLOYERS["client"].search(i["body"])) for i in own) >= len(own) * EMPLOYERS["client_share"]:
             continue
-        site = next((x for x in (employer_site(i.get("site", "")) for i in own) if x), "")
+        site = next((x for x in (employer_site(i.get("site", "")) for i in own) if x), "") or next((x for i in own for x in map(employer_site, i.get("sites", [])) if x and like(name, x)), "")
         size = max(filter(None, (facts.people(i["body"]) for i in own)), default=None)
         about = (f"Employer website: {site} . " if site else "") + (f"{size[1]} . " if size else "")
         out += [{**s, "body": about + s["body"]} for s in jobs(own, today)]
@@ -116,7 +125,7 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
     fresh = [i for i in items if i["item"] not in known and i["title"]]
     first_visit = not known
     if source["reader"] in JOB_READERS:
-        return jobs(items, today), [i["item"] for i in fresh]
+        return jobs(items, today, near(source)), [i["item"] for i in fresh]
     if source["reader"] == "jobtech" and source["address"].startswith("field:"):
         return employers(items, today), [i["item"] for i in fresh]
     no_date = [i for i in items if not i["published"]]
@@ -161,6 +170,15 @@ def left_out(source: dict, items: list[dict], finds: list[dict], new: list[str],
         return []
     took, first = {f["title"] for f in finds}, set(new)
     return [i for i in items if i["item"] in first and i["title"] not in took and NEAR.search(i["title"]) and not NEVER.search(i["title"]) and (a := age(i["published"], today)) is not None and -2 <= a <= OLD_NEWS_DAYS]
+
+
+STILL = """insert into still_open(signal_id, at) select s.id, ? from signals s join finds f on f.id = s.find_id where s.source_id = ? and s.signal = ? and f.source_id = ? and coalesce(f.company, '') = ?
+  on conflict (signal_id) do update set at = excluded.at where still_open.at <> ?"""
+
+
+def lists(source) -> bool:
+    """A source that shows every open advert each time, so an advert that is gone is filled."""
+    return source["reader"] in JOB_READERS or source["reader"] == "jobtech" and source["address"].startswith("field:")
 
 
 def pick(rows, limit: int) -> list[dict]:
@@ -285,6 +303,9 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                     db.executemany("update signals set body = ? where source_id = ? and link = ? and length(coalesce(body, '')) < 60", [(i["body"][:3000], s["id"], i["link"]) for i in items if len(i["body"]) >= 60])
                 for x in finds:
                     saved += db.execute("insert or ignore into finds(source_id, item, title, body, link, published, company, company_country, signal, proof) values (?,?,?,?,?,?,?,?,?,?)", (s["id"], x["item"], x["title"], x["body"][:3000], x["link"], x["published"], x["company"], x["country"] or home(s), x["signal"], x["proof"][:600])).rowcount
+                if ok and lists(s):                                                                    # these adverts stand there today, so what they say is as fresh as today
+                    for x in finds:
+                        n["still open"] += db.execute(STILL, (today.isoformat(), s["id"], x["signal"], s["id"], x["company"] or "", today.isoformat())).rowcount
                 db.execute("update sources set last_at = ?, last_state = ?, next_at = ?, fails = case when ? then 0 else fails + 1 end, active = case when ? or fails < 5 then active else 0 end, read_count = read_count + ?, find_count = find_count + ? where id = ?",
                            (now, state, turn(s["id"], dt.datetime.now(), wait), ok, ok, len(items), saved, s["id"]))
             n["sources read" if ok else "sources that said no" if state.startswith("said") else "sources that failed"] += 1
