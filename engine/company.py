@@ -359,6 +359,13 @@ def written(db) -> list[str]:
     return list(dict.fromkeys(s for s, mail in who if s and s not in no and mail not in no))
 
 
+def reachable(db) -> list[str]:
+    """The profiles of everyone on Leads who may be written to, in the order of that page."""
+    no = {r[0] for r in db.execute("select value from blocks")} | {slug(r[0]) for r in db.execute("select linkedin from people where may_write = 'no' and linkedin <> ''")}
+    rows = db.execute(f"select p.linkedin, lower(p.email) from people p join accounts a on a.id = p.account_id left join lines l on l.account_id = p.account_id left join outreach o on o.account_id = p.account_id and o.person = p.id where p.may_write = 'yes' and p.linkedin <> '' order by {BEST}")
+    return list(dict.fromkeys(s for r in rows if (s := profile({"linkedin": r[0]})) and s not in no and (r[1] or "-") not in no))
+
+
 def faces(db, slugs: list[str]) -> dict[str, str]:
     """{profile: a mark that changes with the photo} for the ones that have a photo"""
     if not slugs:
