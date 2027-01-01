@@ -14,6 +14,7 @@ from .test_company import DAY, empty
 from .test_finder import KEYS, NOW, TEAM, Lemlist, firm, man
 
 
+@mock.patch.dict(finder.CFG["auto"]["thin"], on=False)
 class Switch(unittest.TestCase):
     """Pat switched the search by itself off on 31 December 2026, and on again on 1 January 2027, for companies that only a missing person holds up."""
     def setUp(self): self.d, self.api = empty(), Lemlist([firm()]); self.addCleanup(self.d.close); example.fill(self.d, DAY)
@@ -27,6 +28,7 @@ class Switch(unittest.TestCase):
         finder.run(self.d, "E03", "people", api=self.api, env=KEYS, now=NOW); self.assertTrue(self.api.asked); self.assertIsNotNone(self.d.execute("select 1 from found_people").fetchone())
 
 
+@mock.patch.dict(finder.CFG["auto"]["thin"], on=False)
 @mock.patch.dict(finder.CFG["auto"], per_run=None)
 class ByItself(unittest.TestCase):
     """The hourly search, when it is switched on. E03 has a signal and nobody."""

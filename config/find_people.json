@@ -15,6 +15,8 @@
     "about_searches_per_day": "null is no limit. Pat chose no limit on 31 December 2026. What lemlist itself allows in a day still counts. One company takes 6 to 12 searches.",
     "leave_free": 0,
     "about_leave_free": "lemlist says with each answer how many searches are left today. When there are fewer than this, the search by itself stops, so that the button and the photos still work. 0: it may use them all. Pat chose no limits on 31 December 2026.",
+    "thin": {"on": true, "states": ["Ready", "One step missing", "Wait", "Ask first", "In lemlist", "Not now", "No good reason now", "Tender"], "empty": 1, "keep": 4, "leave_free": 300},
+    "about_thin": "When nobody waits any more, the same free search fills the buying committee of every company that has a signal and can be one for us, in the order of states, when at least so many of the five roles are empty (empty). Pat asked for all of them on 1 January 2027, because it is free. keep: the most people for one role here. Each company is searched once. A company without a signal has its turn when it gets one. leave_free: it stops when lemlist has fewer searches left today, they are for the button and the photos.",
     "again_days": 60,
     "about_again_days": "After this many days a company that still has nobody is searched again.",
     "approve_by_itself": true,

@@ -1,10 +1,11 @@
 """What held up companies on the evening of 1 January 2027: questions that our own data answers, names with a legal form, tiny wrong pages, short names on a page, and a Writer that held up the whole run. All companies are invented."""
+import json
 import time
 import unittest
 from unittest import mock
 
 from agents import checker, finder, writer
-from engine import example, message
+from engine import company, example, message, people
 from engine.text import spellings
 
 from .test_company import DAY, empty
@@ -59,6 +60,50 @@ class Search(unittest.TestCase):
 
     def test_an_old_wrong_page_is_looked_up_again_but_the_button_keeps_it(self):
         self.go(Lemlist([firm("9")], [])); self.d.execute("update lookups set numbers = '{}'"); self.assertIsNone(finder._firm(self.d, "E03", "", True)); self.assertEqual(finder._firm(self.d, "E03", "")["id"], "9")
+
+
+class ThinLists(unittest.TestCase):
+    """A company with somebody to write to, but with a poor list of people, gets more of them for free, and the texts that are there stay."""
+    def setUp(self):
+        self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY); self.d.execute("update outreach set person = 'x' where state = 'One step missing' and person = ''")
+        self.i = self.d.execute("select o.account_id from outreach o where o.state = 'Ready' order by o.account_id").fetchone()[0]; self.d.execute("update lines set seats = '11111'"); self.d.execute("update lines set seats = '10000' where account_id = ?", (self.i,)); self.d.commit()
+    def auto(self, free=None):
+        class Api(Lemlist):
+            def search(self, *a): return {**super().search(*a), **({"limitation": free} if free is not None else {})}
+        api = Api([]); return finder.auto(self.d, api, KEYS, NOW), api
+
+    def test_it_is_searched_once(self):
+        self.assertEqual(finder.thin(self.d), [self.i]); n, api = self.auto(); self.assertEqual((n["companies"], n["of them only to fill the committee"], n["committees to fill"]), (1, 1, 0)); self.assertTrue(api.asked); self.assertEqual(finder.thin(self.d), [])
+
+    def test_who_has_nobody_comes_first_and_the_last_searches_of_the_day_stay(self):
+        self.d.execute("update outreach set person = '', state = 'One step missing', line = '{\"steps\": [\"Find the person\"]}' where account_id = 'E03'"); self.d.commit(); n, _ = self.auto(free=10); self.assertEqual(n["companies"], 1); self.assertEqual([r[0] for r in self.d.execute("select account_id from lookups")], ["E03"]); self.assertEqual(finder.thin(self.d), [self.i])
+
+    def test_a_full_committee_or_a_company_that_does_not_fit_is_left_alone(self): self.d.execute("update lines set seats = '11111'"); self.assertEqual(finder.thin(self.d), []); self.d.execute("update lines set seats = '00000', fits = 'no' where account_id = ?", (self.i,)); self.assertEqual(finder.thin(self.d), [])
+
+    def test_only_the_best_few_for_each_role(self):
+        w = {"country": "Germany", "sector": "Banking", "kind": "system", "people": 5000, "best": {}}; many = [{"first": f"Ida{i}", "last": "Quist", "title": "Chief Information Officer", "country": "Germany", "linkedin": f"https://x/in/{i}"} for i in range(9)]; self.assertEqual((len(finder.best(many, w, 4)), len(finder.best(many, w))), (4, 9))
+
+    def test_who_we_can_write_to_comes_before_the_rest(self):
+        other = self.d.execute("select account_id from lines where account_id <> ? and state <> 'No signal yet' order by account_id", (self.i,)).fetchone()[0]; self.d.execute("update lines set seats = '00000', state = 'Not now', fits = 'yes', score = 99 where account_id = ?", (other,)); self.assertEqual(finder.thin(self.d), [self.i, other])
+        self.d.execute("update lines set state = 'No signal yet' where account_id = ?", (other,)); self.assertEqual(finder.thin(self.d), [self.i])
+
+
+class TheOneWithTexts(unittest.TestCase):
+    def test_somebody_better_does_not_take_the_place_of_who_has_texts(self):
+        a = lambda i, title, **k: {"id": i, "first": i, "last": "Quist", "title": title, "team": "", "level": "", "country": "Germany", "linkedin": "x", "email": "", "email_state": "", "found": "", "from_signal": "", **k}
+        head, chief = a("Ida", "Head of IT", country="Austria"), a("Vera", "Chief Information Officer"); ask = ("system", "Germany", 5000, "7"); best = lambda *who: people.ranked(list(who), *ask)[0]["first"]; self.assertEqual(best(head, chief), "Vera")
+        self.assertEqual(best({**head, "kept": {"7"}}, chief), "Ida"); self.assertEqual(best({**head, "kept": {"8"}}, chief), "Vera"); self.assertEqual(best({**head, "kept": {"7"}}, {**chief, "by_pat": True}), "Vera")          # another reason: new texts anyway. What Pat chose comes before all
+
+
+class TextsStay(unittest.TestCase):
+    def test_in_the_database_too(self):
+        d = empty(); self.addCleanup(d.close); example.fill(d, DAY); who = lambda: (lambda l: (l["person"]["contact_id"], l["state"]))(company._open(d, i, DAY)["line"])
+        for r in d.execute("select o.account_id, o.person, o.line from outreach o where o.state = 'Ready' and o.person <> '' order by o.account_id").fetchall():
+            i, land = r["account_id"], json.loads(r["line"])["person"]["country"]; d.execute("insert into people(id, account_id, first, last, title, team, level, country, linkedin, email, email_state) values (?, ?, 'Vera', 'Quistgaard', 'Chief Technology Officer', 'C-Level Technology', 'C-Level', ?, 'https://www.linkedin.com/in/vera-q', 'v@quist.example', 'Verified')", (f"new{i}", i, land)); d.execute("update people set country = 'Austria', email = '', email_state = '' where account_id = ? and id <> ?", (i, f"new{i}")); d.commit()
+            if who()[0] == f"new{i}":
+                d.execute("insert into messages(account_id, person, signal_id, route, state) values (?, ?, ?, 'email', 'approved')", (i, r["person"], str(json.loads(r["line"])["signal_id"]))); d.commit(); self.assertEqual(who()[0], r["person"])
+                d.execute("update messages set state = 'old'"); d.commit(); self.assertEqual(who()[0], f"new{i}"); return
+        self.fail("no company in the example where somebody better can come in")
 
 
 class Sites(unittest.TestCase):
