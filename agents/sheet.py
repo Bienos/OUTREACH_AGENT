@@ -136,27 +136,25 @@ class Tab:
 # ---- what is new ----
 
 def wanted(db, today: dt.date) -> list[dict]:
-    """Companies that fit and have a reason that counts today, and leads outside the main group (lower in config/sheet.json), with what the sheet does not have from us yet. The best score first."""
+    """Every company with a signal that the sheet does not have from us yet, or with somebody new, the best score first. What was marked as wrong is not in it."""
     have = {(r["tab"], r["ours"]) for r in db.execute("select tab, ours from sheet_rows")}
-    low = CFG["lower"]
-    fits = {r[0] for r in db.execute(f"select account_id from lines where fits in ('yes'{', ?' * len(low['fits'])}) and signals > 0", low["fits"])}
-    if not fits:
-        return []
-    d, out = company.load(db), []
-    for i in sorted(fits & d["accounts"].keys()):
+    d, out, who_goes = company.load(db), [], CFG["people"]
+    for i in sorted(d["signals"].keys() & d["accounts"].keys()):
+        new = lambda s: ("signals", s["id"]) not in have and s["link"] and s["answer"] not in company.WRONG
+        if not any(map(new, d["signals"][i])) and not any(p["id"].startswith("found:") and ("leads", p["id"]) not in have for p in d["people"].get(i, [])):
+            continue                                                                              # most companies, so nothing is worked out for them
         w = company.work_out(d["accounts"][i], d, today)
-        if not w["line"] or w["fits"] != "yes" and (w["fits"] not in low["fits"] or w["line"]["state"] in low["not_states"]):
-            continue
-        main = [s for s in outreach.usable(w["now"])[0] if s["own"] and s["fits"] != "No" and s["link"]]
-        main = sorted(main, key=lambda s: -score.points(s, today)["points"])[:CFG["signals_per_company"]]
-        if not main and not str(w["account"]["origin"]).startswith("found"):
-            continue
-        sit = {p["id"]: p for s in w["seats"] for p in s["people"] if p["id"].startswith("found:") and not p["stop"] and p["first"] and p["last"]}
-        lead = (w["line"]["person"] or {}).get("contact_id", "")
-        who = sorted(sit.values(), key=lambda p: p["id"] != lead)[:CFG["people_per_company"]]
-        x = {"account": w["account"], "same": w["same"][0] if w["same"] else "", "score": w["line"]["score"], "signals": [s for s in main if ("signals", s["id"]) not in have], "people": [p for p in who if ("leads", p["id"]) not in have],
-             "persona": (w["line"]["person"] or {}).get("team", ""), "ask": w["line"]["ask"], "best": w["best"], "outside": "" if w["fits"] == "yes" else w["fits_why"]}
-        if x["signals"] or x["people"] or ("accounts", i) not in have:
+        signals = sorted((s for s in w["good"] if new(s)), key=lambda s: -score.points(s, today)["points"])
+        line = w["line"] or {}
+        own = str(w["account"]["origin"]).startswith("found") or any(s["own"] and s["fits"] != "No" for s in outreach.usable(w["now"])[0])
+        sit = {}
+        if line.get("state") in who_goes["ready"] or line and own and w["fits"] in who_goes["fits"] and line["state"] not in who_goes["not_states"]:
+            sit = {p["id"]: p for s in w["seats"] for p in s["people"] if p["id"].startswith("found:") and not p["stop"] and p["first"] and p["last"]}
+        first = line.get("person") or {}
+        who = sorted(sit.values(), key=lambda p: p["id"] != first.get("contact_id", ""))[:CFG["people_per_company"]]
+        x = {"account": w["account"], "same": w["same"][0] if w["same"] else "", "score": line.get("score") or 0, "signals": signals, "people": [p for p in who if ("leads", p["id"]) not in have],
+             "persona": first.get("team", ""), "ask": line.get("ask", ""), "best": w["best"] or next(iter(signals), None), "outside": "" if w["fits"] == "yes" else CFG["outside"][w["fits"]] + w["fits_why"]}
+        if x["signals"] or x["people"]:
             out.append(x)
     return sorted(out, key=lambda x: (-x["score"], x["account"]["id"]))
 
@@ -171,7 +169,7 @@ def allowed(row: dict, lists: dict) -> dict:
 def account_row(x: dict, sizes_from: str, today: dt.date) -> dict:
     a, s = x["account"], x["best"]
     return {"Company": a["name"], "Website / domain": a["website"] or "", "Country": a["country"] or "", "Sector": a["sector"] or "", "Employees": a["people"], "Buying autonomy": "Unknown", "Headcount source": sizes_from if a["people"] else "",
-            "Account source URL": s["link"], "Last researched": number(today), "Next action": x["ask"], "Research notes": f"Added {today} by the signal engine ({a['id']}). Found through: {s['headline'][:300]}. {f"A lead outside the main group: {x['outside']} " if x["outside"] else ""}No outreach approval implied."}
+            "Account source URL": s["link"] if s else "", "Last researched": number(today), "Next action": x["ask"], "Research notes": f"Added {today} by the signal engine ({a['id']}). {f"Found through: {s['headline'][:300]}. " if s else ""}{f"{x['outside']} " if x["outside"] else ""}No outreach approval implied."}
 
 
 def lead_row(p: dict, theirs: str, today: dt.date) -> dict:
@@ -183,7 +181,7 @@ def lead_row(p: dict, theirs: str, today: dt.date) -> dict:
 def signal_row(s: dict, x: dict, theirs: str, today: dt.date) -> dict:
     words = f"\n“{s['words'][:600]}”" if s["words"] and s["words"].strip() != s["headline"].strip() else ""
     return {"Account ID": theirs, "Signal type": CFG["signal_types_by_name"].get(s["short"]) or CFG["signal_types"].get(score.kind(s)[0], "Other"), "Observed fact": f"{s['headline'][:500]}{words}\nOur name for it: {s['short']}", "Publication date": number(company.day(s["date"])),
-            "Source URL": s["link"], "Confidence": {"certain": "High", "likely": "Medium"}.get(s["matched"], "Unverified"), "Relevant persona": x["persona"], "Next action": s["ask"] or score.CFG["kinds"][score.kind(s)[0]]["ask"], "Last researched": number(today), "Status": "New"}
+            "Source URL": s["link"], "Confidence": {"certain": "High", "likely": "Medium"}.get(s["matched"], "Unverified"), "Relevant persona": x["persona"], "Next action": s["ask"] or score.CFG["kinds"][score.kind(s)[0]]["ask"], "Last researched": number(today), "Status": CFG["status"]["own" if s["own"] else "listed"]}
 
 
 # ---- the work ----
@@ -212,12 +210,12 @@ def _find(x: dict, idx: Accounts) -> tuple[str, bool]:
     m = match({"company": a["name"], "country": a["country"] or "", "link": a["website"] or "", "account_id": x["same"] or a["id"]}, idx)
     if m["account"] and m["sure"] in ("certain", "likely"):
         return m["account"]["id"], False
-    return "", bool(m["account"]) or bool(idx.by_domain.get(domain(a["website"] or ""))) or not str(a["origin"]).startswith("found")
+    return "", bool(m["account"]) or bool(idx.by_domain.get(domain(a["website"] or ""))) or a["origin"] not in CFG["origins"]
 
 
 def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> tuple[collections.Counter, list[str]]:
     """Decides for each company what goes in, and keeps the rows in the tabs. Nothing is written to the sheet here."""
-    n, unsure = collections.Counter(), []
+    n, unsure, fresh = collections.Counter(), [], set()
     acc, led, sig = tabs["accounts"], tabs["leads"], tabs["signals"]
     idx = Accounts([{"id": r["Account ID"], "name": r["Company"], "country": r["Country"], "website": r["Website / domain"]} for r in acc.there if r["Account ID"] and r["Company"]])
     profiles = {slug(r["LinkedIn URL"]): r["Contact ID"] for r in led.there if "/in/" in r["LinkedIn URL"] and r["Contact ID"]}
@@ -251,6 +249,7 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
                     row["Research notes"] += " " + " ".join(lost)
                 theirs = acc.add(row)
                 acc.ids.add(theirs)
+                fresh.add(theirs)
                 _remember(db, "accounts", a["id"], theirs, "writing")
                 n["companies added"] += 1
         before = n["people added"] + n["signals added"]
@@ -272,7 +271,7 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
                 links[(theirs, s["link"])] = i
                 _remember(db, "signals", s["id"], i, "writing")
                 n["signals added"] += 1
-        n["companies"] += bool(n["people added"] + n["signals added"] > before or theirs in {r["Account ID"] for r in acc.new})
+        n["companies"] += bool(n["people added"] + n["signals added"] > before or theirs in fresh)
     return n, unsure
 
 
