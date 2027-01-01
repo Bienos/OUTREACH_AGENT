@@ -69,6 +69,22 @@ class Sheet(unittest.TestCase):
         self.assertEqual([s[k] for k in ("Signal ID", "Account ID", "Signal type", "Publication date", "Source URL", "Confidence", "Status")], ["S00002", "A00002", "Platform modernisation", 46384, "https://paper.example/1", "High", "New"]); self.assertIn("“We will retire the old system.”", s["Observed fact"])
         self.assertEqual(self.run_it(), {"sheet": "nothing new"}); self.assertEqual(len(self.b.puts), 3); a = leads.about(self.d)["sheet"]; self.assertEqual((a["state"], a["accounts"], a["leads"], a["signals"]), ("good", 1, 1, 1))
 
+    def test_a_number_is_never_given_twice(self):
+        self.run_it(); self.b.t["ACCOUNTS"] = self.b.t["ACCOUNTS"][:2]; self.b.t["BUYING SIGNALS"] = self.b.t["BUYING SIGNALS"][:2]          # somebody deleted the last rows
+        self.d.execute("insert into accounts(id, name, country, sector, people, website, origin) values ('N00002', 'Quillfeather Bank', 'United Kingdom', 'Banking', 7000, 'https://quillfeather.example', 'found by the Searcher')"); self.signal("N00002", "Quillfeather replaces its core system", "https://paper.example/2")
+        self.run_it(); self.assertEqual([(r["Account ID"], r["Company"]) for r in self.b.found("ACCOUNTS", 2)], [("A00003", "Quillfeather Bank")]); self.assertEqual(self.b.found("BUYING SIGNALS", 2)[0]["Signal ID"], "S00003")
+
+    def test_nothing_goes_under_the_name_of_another_company(self):
+        self.run_it(); self.b.t["ACCOUNTS"][2][1:3] = ["Quillfeather Bank", "https://quillfeather.example"]; self.signal("N00001", "Tarnhelm Pay buys a new platform", "https://paper.example/3")
+        self.assertEqual(self.run_it(), {"companies whose number belongs to another one now": 1}); self.assertEqual(len(self.b.found("BUYING SIGNALS", 2)), 1)
+
+    def test_two_facts_from_one_page_are_two_rows(self):
+        self.signal("N00001", "Tarnhelm Pay has a new CTO", "https://paper.example/1", "New technology leader"); self.run_it(); self.assertEqual(len(self.b.found("BUYING SIGNALS", 2)), 2)
+
+    def test_two_entries_of_one_company_give_one_row(self):
+        self.d.execute("insert into accounts(id, name, country, sector, people, website, origin) values ('N00002', 'Tarnhelm Pay', 'United Kingdom', 'Banking', 6000, 'https://tarnhelm.example', 'found by the Searcher')"); self.signal("N00002", "Tarnhelm buys a bank", "https://paper.example/4")
+        self.run_it(); self.assertEqual(len(self.b.found("ACCOUNTS", 2)), 1); self.assertEqual({r["Account ID"] for r in self.b.found("BUYING SIGNALS", 2)}, {"A00002"})
+
     def test_what_is_there_is_not_added_twice(self):
         self.b.t["ACCOUNTS"].append(["A00005", "Tarnhelm Pay", "", "United Kingdom"]); self.b.t["LEADS"][2] = ["C00009", "A00005", None, "Edda", "Fenn", None, None, None, None, "https://uk.linkedin.com/in/edda/"]
         self.assertEqual(self.run_it(), {"signals added": 1}); self.assertEqual(self.b.puts, ["BUYING SIGNALS"]); self.assertEqual(self.b.found("BUYING SIGNALS", 2)[0]["Account ID"], "A00005")

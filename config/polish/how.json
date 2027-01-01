@@ -161,6 +161,7 @@
   "{n} companies, {n2} people and {n3} signals went into the sheet.": "Do arkusza trafiły firmy: {n}, osoby: {n2}, sygnały: {n3}.",
   "{n} could be a company that is there under another name, so they were left out: {x}.": "Pominięto {n}, bo mogą już tam być pod inną nazwą: {x}.",
   "{n} were taken out of the sheet and don’t go in again.": "Usunięte z arkusza i już tam nie wrócą: {n}.",
+  "{n} wait, because another company stands at their number in the sheet now. Nothing was added to it.": "Czeka {n}, bo pod ich numerem w arkuszu stoi teraz inna firma. Nic do niej nie dopisano.",
   "{n} more wait, because the formulas in {x} end at row {n2}. Make them longer, or open at the end, and they go in.": "Czeka jeszcze {n}, bo formuły w {x} kończą się na wierszu {n2}. Wydłuż je albo zostaw otwarty koniec, a wejdą.",
   "The last try did not work. The engine tries again with its next run.": "Ostatnia próba się nie udała. Silnik spróbuje ponownie w następnym przebiegu.",
   "The Google Sheets API is not switched on in the Google project of the key.": "Google Sheets API nie jest włączone w projekcie Google tego klucza.",
