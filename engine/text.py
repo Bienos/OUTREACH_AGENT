@@ -59,6 +59,18 @@ def names(name: str) -> list[str]:
     return out
 
 
+def spellings(name: str) -> list[str]:
+    """The ways to ask somebody else for a company, as it is written: 'Tarnhelm Aktiebolag' and 'Tarnhelm', 'Quill Group (AMBER QUILL)' and 'Quill' and 'AMBER QUILL', 'Tarnhelm Deutschland' and 'Tarnhelm'. A search that wants every word finds nobody with the legal form in it."""
+    bare = re.sub(r"\([^)]*\)", " ", name or "")
+    out = [name or ""]
+    for part in [bare, *re.split(r"\s+[/|]\s+", bare), *(p for p in re.findall(r"\(([^)]+)\)", name or "") if len(key(p)) > 5)]:
+        w = part.split()
+        same = {key(part), at_home(part)[0]} - {""}
+        good = [" ".join(w[i:j]) for i in range(min(3, len(w))) for j in range(i + 1, len(w) + 1) if key(" ".join(w[i:j])) in same]
+        out += [" ".join(w), min(good, key=len).strip(" ,-") if good else ""]
+    return list(dict.fromkeys(x for x in out if x))
+
+
 def words(name: str) -> set[str]:
     s = "".join(c for c in unicodedata.normalize("NFKD", name or "") if not unicodedata.combining(c)).lower()
     s = re.sub(LEGAL, " ", re.sub(r"[^a-z0-9]+", " ", s))

@@ -13,7 +13,7 @@ import urllib.parse as up
 import requests
 
 from engine import committee, company, limits, lookup, people
-from engine.text import domain, key, names, slug
+from engine.text import at_home, domain, key, names, slug, spellings
 
 from . import checker, guard, logos, profiles, scout, store
 from .readers import Web
@@ -87,6 +87,34 @@ def show(c: dict) -> dict:
             "page": slug(c.get("company_linkedin_url")), "link": company.web(c.get("company_linkedin_url") or ""), "many": int(n) if n.isdigit() else 0}
 
 
+def own(site: str, w: dict) -> bool:
+    """Our website, or a part of it such as careers.ours.com"""
+    return bool(site and w["website"]) and (site == w["website"] or site.endswith("." + w["website"]))
+
+
+def small(c: dict, w: dict) -> bool:
+    """Far too few people for the company that we know: a branch, a shop or a page that somebody made by mistake"""
+    return bool(w["people"]) and c["many"] * CFG["small"] < w["people"]
+
+
+def head(w: dict, rows: list[dict]) -> dict | None:
+    """Several pages of one company: the same name, one website, and our country. The biggest stands for all of them, and everybody who works at one of them counts (pages). Without a website of ours they must all lead to one, and when they name no country the website must end like those of our country."""
+    ours, home = {k for n in w["names"] for k in names(n)}, w["seat"]
+    called = [c for c in rows if c["many"] and ours & set(names(c["name"]))]
+    near = [c for c in called if home and c["country"] == home and (own(c["site"], w) or not w["website"] and c["site"])]
+    if not near and not w["website"] and home in CFG["endings"]:
+        near = [c for c in called if not c["country"] and c["site"].endswith("." + CFG["endings"][home])]
+    if not near or not w["website"] and len({c["site"] for c in near}) > 1:
+        return None
+    big = max(near, key=lambda c: c["many"])
+    return None if small(big, w) else big
+
+
+def pages(firm: dict, rows: list[dict], wrong=()) -> list[dict]:
+    """The other pages of this company in lemlist: the same name and website, and no other country. People stand on either of them."""
+    return [{k: c[k] for k in ("id", "page")} for c in rows if c["id"] != firm["id"] and c["id"] not in wrong and firm["site"] and c["site"] == firm["site"] and set(names(c["name"])) & set(names(firm["name"])) and (c["country"] == firm["country"] or not c["country"])]
+
+
 def which(w: dict, api, wrong=()) -> tuple[dict | None, list[dict]]:
     """-> (the company when we are sure, the ones that could be meant). Sure: the only one with our website (empty copies do not count), or the only one with exactly our name in our country and no other website.
     wrong: what Pat said it is not. After that nothing is sure any more, and he chooses."""
@@ -95,24 +123,35 @@ def which(w: dict, api, wrong=()) -> tuple[dict | None, list[dict]]:
         return None, [sure] if sure else more
     ours = {k for n in w["names"] for k in names(n)}
     called = lambda c: bool(ours & set(names(c["name"])))
+    here = ours | {k for n in w["names"] for k, land in [at_home(n)] if k and land in ("", w["seat"])}          # 'Tarnhelm Deutschland' is the Tarnhelm in Germany
+    full, alone = lambda c, rows: {**c, "also": more} if (more := pages(c, rows)) else c, None
     if w["website"]:
         there = [c for c in map(show, api.search("companies", {"currentCompanyWebsiteUrl": [w["website"]]}, FIRM)[0]) if c["site"] == w["website"]]
-        if len(there) == 1:
+        if len(there) == 1 and not small(there[0], w):
             return there[0], []
+        alone = there[0] if len(there) == 1 else None                                      # a tiny page with our website: perhaps the real one stands under our name
         exact = [c for c in there if called(c)]
         real = [c for c in exact if c["many"] and c["country"]]                            # people make empty copies of a company page: our name and our website, but no country and nobody who works there
         real.sort(key=lambda c: -c["many"])
         big = len(real) > 1 and real[0]["many"] >= CFG["big"] and all(c["many"] * 20 <= real[0]["many"] for c in real[1:])      # a tiny second page of a big company
-        if big or len(exact) == 1 or (len(real) == 1 and not any(c["many"] or c["country"] for c in exact if c is not real[0])):
-            return (real or exact)[0], []
-        if there:                                                                          # several entries with one website, such as the branches of a group
+        if not alone and (big or len(exact) == 1 or (len(real) == 1 and not any(c["many"] or c["country"] for c in exact if c is not real[0]))):
+            return full((real or exact)[0], exact), []
+        if there and (one := head(w, there)):
+            return full(one, there), []
+        if there and not alone:                                                                          # several entries with one website, such as the branches of a group
             return None, sorted(there, key=lambda c: -c["many"])[:CFG["choices"]]
-    asked = {"currentCompany": list(dict.fromkeys(w["names"]))[:5]}
-    near = [c for c in map(show, api.search("companies", {**asked, "currentCompanyCountry": [w["seat"]]}, FIRM)[0]) if called(c)] if w["seat"] else []
-    good = [c for c in near if not c["site"] or not w["website"] or c["site"] == w["website"]]
-    if len(near) == 1 and good:
+    asked = {"currentCompany": list(dict.fromkeys(s for n in w["names"] for s in spellings(n)))[:CFG["spellings"]]}
+    near = [c for c in map(show, api.search("companies", {**asked, "currentCompanyCountry": [w["seat"]]}, FIRM)[0]) if here & set(names(c["name"]))] if w["seat"] else []
+    good = [c for c in near if not c["site"] or not w["website"] or own(c["site"], w)]
+    if len(near) == 1 and good and not (alone and small(good[0], w)):
         return good[0], []
+    if one := head(w, near):
+        return full(one, near), []
+    if alone:
+        return (alone, []) if called(alone) else (None, [alone, *sorted((c for c in near if c["id"] != alone["id"]), key=lambda c: -c["many"])][:CFG["choices"]])
     far = near or [c for c in map(show, api.search("companies", asked, FIRM)[0]) if called(c)]
+    if not near and (one := head(w, far)):
+        return full(one, far), []
     return None, sorted(far, key=lambda c: -c["many"])[:CFG["choices"]]
 
 
@@ -123,6 +162,8 @@ def settle(w: dict, choices: list[dict]) -> str:
     there = sorted((c for c in choices if c["site"] and c["site"] in sites), key=lambda c: -c["many"])
     if len(there) == 1 or (there and there[0]["many"] >= CFG["big"] and there[1]["many"] * CFG["head"] <= there[0]["many"]):
         return there[0]["id"]
+    if one := head(w, choices):
+        return one["id"]
     if there or not w["people"]:
         return ""
     ours, home = {k for n in w["names"] for k in names(n)}, w["seat"]
@@ -164,13 +205,13 @@ def best(found: list[dict], w: dict) -> list[dict]:
 
 def ask_lemlist(w: dict, firm: dict, api) -> list[dict]:
     """Everyone in lemlist who works there now and has one of the job titles. One question for each role, and one more for the country when there are too many."""
-    out = []
+    out, every = [], [firm, *firm.get("also", [])]
     for role, titles in CFG["titles"].items():
-        want = {"currentCompanyByIds": [firm["id"]], "currentTitle": list(dict.fromkeys([w["look_for"][role], *titles]))}
+        want = {"currentCompanyByIds": [c["id"] for c in every], "currentTitle": list(dict.fromkeys([w["look_for"][role], *titles]))}
         rows, total = api.search("people", want, WHO)
         if total > len(rows) and w["country"]:
             rows = [*api.search("people", {**want, "country": [w["country"]]}, WHO)[0], *rows]
-        out += [person(p, e) for p, e in lookup.works_at({"results": rows}, firm["id"], firm["page"])]
+        out += [person(p, e) for c in every for p, e in lookup.works_at({"results": rows}, c["id"], c["page"])]
     return out
 
 
@@ -265,8 +306,9 @@ def confirmed(said: list[dict], w: dict, firm: dict | None, api, web, today: dt.
     for p in said[:AI["pages"]]:
         name, same = " ".join(lookup.split(p["name"])).strip(), []
         if firm and api and " " in name:                                                   # does lemlist know this person at exactly this company, today? Then nothing else has to prove it
-            rows = api.search("people", {"currentCompanyByIds": [firm["id"]], "username": [name]}, WHO)[0]
-            same = [person(*x) for x in lookup.works_at({"results": rows}, firm["id"], firm["page"]) if key(x[0].get("full_name") or "") == key(name)]
+            every = [firm, *firm.get("also", [])]
+            rows = api.search("people", {"currentCompanyByIds": [c["id"] for c in every], "username": [name]}, WHO)[0]
+            same = [person(*x) for c in every for x in lookup.works_at({"results": rows}, c["id"], c["page"]) if key(x[0].get("full_name") or "") == key(name)]
         p = same[0] if len(same) == 1 else proven(p, w, web, today)
         out += [p] if p else []
     return out
@@ -290,15 +332,17 @@ def last(db, account_id: str) -> dict | None:
     return {**dict(r), "at": str(r["at"])[:19], "note": json.loads(r["note"])} if r else None
 
 
-def _firm(db, account_id: str, given: str) -> dict | None:
+def _firm(db, account_id: str, given: str, by_itself: bool = False) -> dict | None:
     """The company that was settled before, or the one that Pat has just chosen from the list."""
-    for r in db.execute("select company_id, note from lookups where account_id = ? order by id desc", (account_id,)).fetchall():
+    for r in db.execute("select company_id, note, numbers from lookups where account_id = ? order by id desc", (account_id,)).fetchall():
         note = json.loads(r["note"])
         if given:
             if c := next((c for c in note.get("choices", []) if c["id"] == given), None):
-                return c
+                no = {x.get("wrong") for o in db.execute("select note from lookups where account_id = ? and state = 'wrong'", (account_id,)) for x in [json.loads(o[0])]}
+                return {**c, "also": more} if (more := pages(c, note["choices"], no)) else c
         elif r["company_id"]:
-            return note["firm"]
+            old = by_itself and json.loads(r["numbers"] or "{}").get("rules", 1) < CFG["rules"] and not note.get("new")          # nobody came from it, so the engine looks again which company it is
+            return None if old else note["firm"]
     return None
 
 
@@ -342,7 +386,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
     api = api or door(env)
     api = Counted(api) if api else None
     looked, free, paid, site = False, 0, False, ""
-    bill, state, note, firm = scout.Bill(), "failed", {}, _firm(db, account_id, chosen)
+    bill, state, note, firm = scout.Bill(), "failed", {}, _firm(db, account_id, chosen, by_itself)
     try:
         if api and asked >= limits.most(CFG["searches_per_day"]):
             note = {"why": f"{CFG['searches_per_day']} searches today, that is the limit. It can be changed in config/find_people.json."}
@@ -409,7 +453,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
         who = "The AI" if what == "web" else "The search"
         state, note = "failed", {"why": f"{who} can’t look for more today. Try again tomorrow." if "429" in code else f"{who} did not answer. Try again in a minute."}
     finally:
-        numbers = {"searches": api.n if api else 0, **({"free": api.free} if api and api.free is not None else {}), **({"auto": 1} if by_itself else {}), **({"model": scout.MODEL, "usd": round(bill.usd, 4), "found": note.get("new", 0), "input_tokens": bill.n["input_tokens"], "output_tokens": bill.n["output_tokens"], "asked": int(bill.usd > 0), "lemlist": int(looked)} if what == "web" else {})}
+        numbers = {"searches": api.n if api else 0, "rules": CFG["rules"], **({"free": api.free} if api and api.free is not None else {}), **({"auto": 1} if by_itself else {}), **({"model": scout.MODEL, "usd": round(bill.usd, 4), "found": note.get("new", 0), "input_tokens": bill.n["input_tokens"], "output_tokens": bill.n["output_tokens"], "asked": int(bill.usd > 0), "lemlist": int(looked)} if what == "web" else {})}
         with db:
             db.execute("update lookups set state = ?, company_id = ?, note = ?, numbers = ? where id = ?", (state, firm["id"] if firm else "", json.dumps({**note, **({"firm": firm} if firm else {})}, ensure_ascii=False), json.dumps(numbers), mine[0]))
     return True
@@ -420,8 +464,8 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
 def alone(db, now: dt.datetime) -> list[str]:
     """Companies that wait for a person, the highest score first. A search that found nobody rests for a while, one that did not work is tried again, and what Pat has to say waits for him."""
     old, seen = (now - dt.timedelta(days=CFG["auto"]["again_days"])).strftime("%Y-%m-%d %H:%M:%S"), {}
-    for r in db.execute("select account_id, state, at from lookups order by id"):
-        seen[r["account_id"]] = r["state"], str(r["at"])[:19]
+    for r in db.execute("select account_id, state, at, numbers, company_id from lookups order by id"):
+        seen[r["account_id"]] = r["state"], str(r["at"])[:19] if json.loads(r["numbers"] or "{}").get("rules", 1) >= CFG["rules"] else ""          # found nobody by older rules: once more
     due = lambda i: i not in seen or seen[i][0] in ("failed", "busy") or (seen[i][0] in ("done", "no company") and seen[i][1] < old)
     return [i for i in waiting(db) if due(i)]
 
