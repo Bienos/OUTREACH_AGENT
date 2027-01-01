@@ -43,14 +43,14 @@ class Counted:
 
 
 def small(data: bytes) -> bytes:
-    """The photo as small as our pages show it. One that can't be read stays as it is, or the smaller of the two."""
+    """The photo with as few bytes as possible. One that can't be read stays as it is."""
     try:
         with Image.open(io.BytesIO(data)) as i:
             out, side = io.BytesIO(), CFG["side"]
             i = i.convert("RGB")
             i.thumbnail((side, side))
-            i.save(out, "JPEG", quality=75, optimize=True)
-        return min(out.getvalue(), data, key=len)
+            i.save(out, "WEBP", quality=CFG["quality"], method=6)
+        return out.getvalue()
     except Exception:
         return data
 
@@ -81,6 +81,17 @@ def fetch(web, link: str) -> tuple[str, bytes]:
 def _save(db, who: str, state: str, data: bytes = b"") -> None:
     with db:
         db.execute("insert into faces(slug, state, kind, data) values (?,?,?,?) on conflict (slug) do update set state = excluded.state, kind = excluded.kind, data = excluded.data, at = current_timestamp", (who, state, picture.kind(data), base64.b64encode(data).decode()))
+
+
+def shrink(db) -> int:
+    """Photos from before they were made small. When they came stays, so that they are asked for again in time."""
+    n = 0
+    for r in db.execute("select slug, data from faces where state = 'found' and kind <> 'image/webp'").fetchall():
+        data = small(base64.b64decode(r[1]))
+        if picture.kind(data) == "image/webp":
+            with db:
+                n += db.execute("update faces set kind = 'image/webp', data = ? where slug = ?", (base64.b64encode(data).decode(), r[0])).rowcount
+    return n
 
 
 def clean(db, needed: list[str]) -> int:
@@ -126,6 +137,8 @@ def run(db, api=None, web=None, today=None, now=None, more=None) -> dict:
     n, needed = collections.Counter(), company.reachable(db) if more else list(dict.fromkeys([*company.written(db), *company.seated(db, today)]))             # who stands on Campaigns comes first
     if not more and (gone := clean(db, needed + (company.reachable(db) if CFG["everyone"] else []))):
         n["taken away"] = gone
+    if not more and CFG["on"] and (made := shrink(db)):
+        n["made small"] = made
     if not CFG["on"]:
         return {"faces": "off", **n}
     api = Counted(api) if api else (d := finder.door()) and Counted(d)
