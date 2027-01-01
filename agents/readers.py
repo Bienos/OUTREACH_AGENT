@@ -2,6 +2,7 @@
 {item, title, body, link, published (YYYY-MM-DD or ''), company, country}. Public feeds and pages only."""
 import datetime as dt
 import html
+import io
 import json
 import pathlib
 import re
@@ -9,6 +10,7 @@ import threading
 import time
 import urllib.parse as up
 import urllib.robotparser as robots
+import zipfile
 from email.utils import parsedate_to_datetime
 import xml.etree.ElementTree as ET
 
@@ -18,6 +20,7 @@ AGENT = "codest-signal-engine/0.1"
 PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2, "myworkdayjobs.com": 0.1}
 SHARED = ("myworkdayjobs.com",)                        # many employers on one server: together they get one slow line
 BIGGEST = 60_000_000
+LOOK = json.loads((pathlib.Path(__file__).parent.parent / "config" / "look_for.json").read_text())
 
 
 def one_line(host: str) -> str:
@@ -27,8 +30,15 @@ def one_line(host: str) -> str:
 class Refused(Exception):
     """The site said no or asked us to slow down. We stop there and never look for a way around it.
     no_file: it was a store of files that says so about a robots.txt it does not have. That is still a no, but agents/logos.py may tell the two apart.
-    code: the number of the answer, 0 when nobody was asked (robots.txt, or too many noes before)."""
-    no_file, code = False, 0
+    code: the number of the answer, 0 when nobody was asked (robots.txt, or too many noes before).
+    asked: False when this address was never asked, because other addresses on the same site got too many noes in this run. That says nothing about this source."""
+    no_file, code, asked = False, 0, True
+
+
+def not_asked(why: str) -> Refused:
+    no = Refused(why)
+    no.asked = False
+    return no
 
 
 NO_FILE = re.compile(rb"\s*(?:<\?xml[^>]*>\s*)?<Error>\s*<Code>(?:AccessDenied|MissingKey|NoSuchKey)</Code>")        # what the stores of Amazon answer, with 403, for a file that is not there
@@ -45,7 +55,7 @@ class Web:
         host = one_line(host)
         with self.lock:
             if self.no.get(host, 0) >= 4:
-                raise Refused(f"{host} asked us to slow down")
+                raise not_asked(f"{host} asked us to slow down")
             t = max(self.next.get(host, 0), time.time())
             self.next[host] = t + 1 / PER_SECOND.get(host, 1)
         time.sleep(max(0, t - time.time()))
@@ -81,6 +91,8 @@ class Web:
                 t = data.decode("utf8", "replace")
                 p.parse([] if "<html" in t[:300].lower() else t.splitlines())
             except Refused as e:
+                if not e.asked:                                                             # nobody saw the rules, so this is no answer to remember
+                    return False
                 p.disallow_all = True
                 if e.no_file:
                     self.unwritten.add(base)
@@ -89,9 +101,19 @@ class Web:
             self.rules[base] = p
         return self.rules[base].can_fetch(AGENT, url)
 
+    def heard(self, url) -> bool:
+        """Did we see the rules of this site, or could we not even ask for them?"""
+        return "/".join(url.split("/")[:3]) in self.rules
+
     def no_rules(self, url) -> bool:
         """True when this is a store of files without a robots.txt, so that nobody wrote a no. Only for the logos, see config/logos.json."""
         return not self.allowed(url) and "/".join(url.split("/")[:3]) in self.unwritten
+
+
+def follow_rules(web, url: str) -> None:
+    """robots.txt first, for every address that is not the open interface of a service."""
+    if not web.allowed(url):
+        raise Refused("robots.txt says no") if getattr(web, "heard", lambda u: True)(url) else not_asked(f"{up.urlparse(url).netloc} asked us to slow down")
 
 
 def plain(s: str) -> str:
@@ -136,6 +158,7 @@ def parse_feed(data: bytes) -> list[dict]:
 
 
 def rss(web, s):
+    follow_rules(web, s["address"])
     data, _ = web.get(s["address"])
     out = parse_feed(data)
     if "news.google.com" in s["address"]:                                                       # the title ends with the paper's name, the summary repeats the title
@@ -146,8 +169,7 @@ def rss(web, s):
 
 def page(web, s):
     """A news page without a feed. We take the links only, so the first visit is the starting point and later visits show what is new."""
-    if not web.allowed(s["address"]):
-        raise Refused("robots.txt says no")
+    follow_rules(web, s["address"])
     data, r = web.get(s["address"])
     t = data.decode(r.encoding or "utf8", "replace")
     host, out, had = up.urlparse(r.url).netloc.replace("www.", ""), [], set()
@@ -176,8 +198,22 @@ def lever(web, s):
 
 
 def smartrecruiters(web, s):
-    data, _ = web.get(f"https://api.smartrecruiters.com/v1/companies/{s['address']}/postings?limit=100")
-    return [item(j["id"], j["name"], "", f"https://jobs.smartrecruiters.com/{s['address']}/{j['id']}", j.get("releasedDate"), place=f"{(j.get('location') or {}).get('city', '')} {str((j.get('location') or {}).get('country', '')).upper()}") for j in json.loads(data)["content"]]
+    """A list without texts, 100 adverts on a page. The texts of the jobs that matter are opened in agents/searcher.py."""
+    out = []
+    for n in range(LOOK["employers"]["list_pages"]):
+        data, _ = web.get(f"https://api.smartrecruiters.com/v1/companies/{s['address']}/postings?limit=100&offset={n * 100}")
+        d = json.loads(data)
+        out += [item(j["id"], j["name"], "", f"https://jobs.smartrecruiters.com/{s['address']}/{j['id']}", j.get("releasedDate"), place=f"{(j.get('location') or {}).get('city', '')} {str((j.get('location') or {}).get('country', '')).upper()}") for j in d["content"]]
+        if len(d["content"]) < 100 or len(out) >= (d.get("totalFound") or 0):
+            break
+    return out
+
+
+def advert_text(web, company: str, advert: str) -> str:
+    """What one advert at SmartRecruiters says about the work. What the company says about itself stands in every advert and is left out."""
+    data, _ = web.get(f"https://api.smartrecruiters.com/v1/companies/{company}/postings/{advert}")
+    parts = (json.loads(data).get("jobAd") or {}).get("sections") or {}
+    return plain(" ".join((parts.get(k) or {}).get("text") or "" for k in ("jobDescription", "qualifications", "additionalInformation")))[:6000]
 
 
 def teamtailor(web, s):
@@ -202,25 +238,31 @@ def workable(web, s):
 
 
 def jobtech(web, s):
-    """All public job adverts in Sweden. The address is the words to search for, or field: and the number of a line of work. That brings every open advert of the last 30 days in it, the newest first."""
+    """All public job adverts in Sweden. The address is the words to search for, or field: and the number of a line of work. That brings every advert in it that is open today, the newest first."""
     if s["address"].startswith("field:"):
-        since, out = (dt.datetime.now() - dt.timedelta(days=30)).strftime("%Y-%m-%dT00:00:00"), []
-        for n in range(OPEN_PAGES):                                                              # the feed answers up to number 2,100
-            data, _ = web.get("https://jobsearch.api.jobtechdev.se/search?" + up.urlencode({"occupation-field": s["address"][6:], "published-after": since, "limit": 100, "offset": n * 100, "sort": "pubdate-desc"}))
-            hits = json.loads(data)["hits"]
-            for j in hits:
-                boss, how = j.get("employer") or {}, j.get("application_details") or {}
-                out.append({**item(j["id"], j["headline"], (j.get("description") or {}).get("text") or "", j.get("webpage_url") or "", j.get("publication_date"), boss.get("name") or "", "Sweden", "Sweden"), "site": boss.get("url") or "",
-                            "sites": [x for x in (how.get("url"), how.get("email"), *((p or {}).get("email") for p in j.get("application_contacts") or [])) if x]})
-            if len(hits) < 100:
+        out, before = {}, ""
+        for _ in range(LOOK["employers"]["parts"]):                                              # the feed answers up to number 2,100, so the older ones are asked for by their day
+            full = len(out)
+            for n in range(LOOK["employers"]["open_pages"]):
+                data, _r = web.get("https://jobsearch.api.jobtechdev.se/search?" + up.urlencode({"occupation-field": s["address"][6:], **({"published-before": before} if before else {}), "limit": 100, "offset": n * 100, "sort": "pubdate-desc"}))
+                hits = json.loads(data)["hits"]
+                for j in hits:
+                    boss, how = j.get("employer") or {}, j.get("application_details") or {}
+                    out[str(j["id"])] = {**item(j["id"], j["headline"], (j.get("description") or {}).get("text") or "", j.get("webpage_url") or "", j.get("publication_date"), boss.get("name") or "", "Sweden", "Sweden"), "site": boss.get("url") or "",
+                                         "sites": [x for x in (how.get("url"), how.get("email"), *((p or {}).get("email") for p in j.get("application_contacts") or [])) if x]}
+                if len(hits) < 100:
+                    return list(out.values())
+            before = str(hits[-1].get("publication_date") or "")[:19]
+            if not before or len(out) == full:
                 break
-        return out
+        return list(out.values())
     since = (dt.datetime.now() - dt.timedelta(days=10)).strftime("%Y-%m-%dT00:00:00")
     data, _ = web.get("https://jobsearch.api.jobtechdev.se/search?" + up.urlencode({"q": s["address"], "published-after": since, "limit": 100}))
     return [item(j["id"], j["headline"], (j.get("description") or {}).get("text", ""), j.get("webpage_url", ""), j.get("publication_date"), (j.get("employer") or {}).get("name", ""), "Sweden") for j in json.loads(data)["hits"]]
 
 
 COUNTRY = {"DEU": "Germany", "AUT": "Austria", "CHE": "Switzerland", "SWE": "Sweden", "DNK": "Denmark", "NOR": "Norway", "FIN": "Finland", "POL": "Poland", "LIE": "Liechtenstein", "ISL": "Iceland"}
+TED = {**COUNTRY, "FRA": "France", "NLD": "Netherlands", "BEL": "Belgium", "LUX": "Luxembourg", "IRL": "Ireland", "ITA": "Italy", "ESP": "Spain", "PRT": "Portugal", "CZE": "Czechia", "SVK": "Slovakia", "HUN": "Hungary", "ROU": "Romania", "BGR": "Bulgaria", "GRC": "Greece", "HRV": "Croatia", "SVN": "Slovenia", "EST": "Estonia", "LVA": "Latvia", "LTU": "Lithuania", "CYP": "Cyprus", "MLT": "Malta"}
 
 
 def _one(v, langs=("eng",)):
@@ -231,50 +273,170 @@ def _one(v, langs=("eng",)):
 
 PUBLIC_BUYER = "Buyer: public body."
 WEBSITE = "Buyer website: "
+PLATFORM = re.compile(LOOK["tenders"]["platforms"], re.I)
+
+
+def _tender_body(end: str = "", value=None, money: str = "", public: bool = False, site: str = "", what=()) -> str:
+    """What a notice says, in one text that is the same for every source: the closing date, the value, who buys and what they want."""
+    value = f"{float(value):,.0f} {money}".strip() if re.fullmatch(r"\d+(\.\d+)?", str(value or "")) and float(value) > 1 else ""
+    site = re.sub(r"^(?:https?://)+", "https://", site.strip()) if re.match(r"https?://", site.strip()) else f"https://{site.strip()}" if re.fullmatch(r"(?:[\w-]+\.)+[a-z]{2,}/?", site.strip(), re.I) else ""
+    return " ".join(x for x in (f"Closing date: {end}." if end else "", f"Value: {value}." if value else "", PUBLIC_BUYER if public else "", f"{WEBSITE}{site} ." if re.fullmatch(r"https?://\S+", site) and not PLATFORM.search(up.urlparse(site).netloc) else "", *dict.fromkeys(x for x in map(plain, what) if x)) if x)
+
+
+def _tender(key, title, body, link, day, buyer, country, plan: bool) -> dict:
+    """plan: they say that they want to buy, or ask what there is. The purchase itself comes later under the same number, and then it is new again."""
+    return {**item(f"{key}|plan" if plan else key, title, body, link, day, buyer, country), "plan": plan}
+
+
+def is_it(*codes) -> bool:
+    """72: IT services, 48: software. The numbers that all of Europe uses for purchases (CPV)."""
+    return any(re.match(r"(?:72|48)\d{6}", str(c or "")) for c in codes)
+
+
+LANGS = ("eng", "deu", "swe", "dan", "nor", "nob", "fin", "pol", "fra")
 
 
 def _tender_text(n: dict, end: str) -> str:
-    """What the notice says, in one text: the closing date, the value, who buys and what they want."""
-    langs = ("eng", "deu", "swe", "dan", "nor", "nob", "fin", "pol", "fra")
-    what = list(dict.fromkeys(t for t in (plain(str(_one(n.get(k), langs))) for k in ("description-proc", "description-lot")) if t))
-    value, money, site = _one(n.get("estimated-value-proc")), _one(n.get("estimated-value-cur-proc")), str(_one(n.get("buyer-internet-address")))
-    value = f"{float(value):,.0f} {money}" if re.fullmatch(r"\d+(\.\d+)?", str(value)) and float(value) > 1 else ""
-    legal = str(_one(n.get("buyer-legal-type")))                                       # pub-undert and its kind are companies that a state or town owns, so they are not called a public body
-    return " ".join(x for x in (f"Closing date: {end}." if end else "", f"Value: {value}." if value else "", PUBLIC_BUYER if legal in ("cga", "ra", "la", "body-pl", "body-pl-cga", "body-pl-la", "body-pl-ra") else "", f"{WEBSITE}{site} ." if re.match(r"https?://[^\s]+$", site) else "", *what) if x)
+    """One notice of the EU -> its text. pub-undert and its kind are companies that a state or town owns, so they are not called a public body."""
+    public = str(_one(n.get("buyer-legal-type"))) in ("cga", "ra", "la", "body-pl", "body-pl-cga", "body-pl-la", "body-pl-ra")
+    return _tender_body(end, _one(n.get("estimated-value-proc")), _one(n.get("estimated-value-cur-proc")), public, str(_one(n.get("buyer-internet-address"))), [str(_one(n.get(k), LANGS)) for k in ("description-proc", "description-lot")])
 
 
 def ted(web, s):
-    """EU tenders. The address is the country code."""
-    since = (dt.date.today() - dt.timedelta(days=10)).strftime("%Y%m%d")
-    q = f"classification-cpv IN (72000000 72200000 72210000 72220000 72230000 72240000 72250000 72260000 72262000 72263000 48000000) AND buyer-country = {s['address']} AND publication-date >= {since} AND notice-type IN (cn-standard cn-social pin-only pin-cfc-standard) SORT BY publication-date DESC"
-    data, _ = web.get("https://api.ted.europa.eu/v3/notices/search", method="POST", json={"query": q, "fields": ["publication-number", "notice-title", "buyer-name", "deadline-receipt-tender-date-lot", "publication-date", "notice-type", "description-proc", "description-lot", "estimated-value-proc", "estimated-value-cur-proc", "buyer-legal-type", "buyer-internet-address"], "limit": 100})
-    out = []
-    for n in json.loads(data)["notices"]:
-        end = date(_one(n.get("deadline-receipt-tender-date-lot")))
-        x = item(n["publication-number"], _one(n.get("notice-title")), _tender_text(n, end), f"https://ted.europa.eu/en/notice/-/detail/{n['publication-number']}", n.get("publication-date"), str(_one(n.get("buyer-name"), ("eng", "deu", "swe", "dan", "nor", "nob", "fin", "pol", "fra"))), COUNTRY[s["address"]])
-        x["plan"] = str(n.get("notice-type", "")).startswith("pin")
-        out.append(x)
+    """EU tenders. The address is the country code, and behind a colon the number of the work when not everything counts: FRA:72 is IT services without software packages."""
+    land, _, code = s["address"].partition(":")
+    since = (dt.date.today() - dt.timedelta(days=LOOK["tenders"]["days"])).strftime("%Y%m%d")
+    q = f"classification-cpv IN ({code.ljust(8, '0') if code else '72000000 48000000'}) AND buyer-country = {land} AND publication-date >= {since} AND notice-type IN (cn-standard cn-social pin-only pin-cfc-standard) SORT BY publication-date DESC"
+    fields, out = ["publication-number", "notice-title", "buyer-name", "deadline-receipt-tender-date-lot", "publication-date", "notice-type", "description-proc", "description-lot", "estimated-value-proc", "estimated-value-cur-proc", "buyer-legal-type", "buyer-internet-address"], []
+    for n in range(1, LOOK["tenders"]["pages"] + 1):
+        data, _r = web.get("https://api.ted.europa.eu/v3/notices/search", method="POST", json={"query": q, "fields": fields, "limit": 100, "page": n})
+        found = json.loads(data)["notices"]
+        for x in found:
+            body = _tender_text(x, date(_one(x.get("deadline-receipt-tender-date-lot"))))
+            out.append({**item(x["publication-number"], _one(x.get("notice-title")), body, f"https://ted.europa.eu/en/notice/-/detail/{x['publication-number']}", x.get("publication-date"), str(_one(x.get("buyer-name"), LANGS)), TED[land]), "plan": str(x.get("notice-type", "")).startswith("pin")})
+        if len(found) < 100:
+            break
     return out
 
 
-def find_a_tender(web, s):
-    """UK tenders, new since the last days."""
-    out, url = [], "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?" + up.urlencode({"updatedFrom": (dt.datetime.now() - dt.timedelta(days=4)).strftime("%Y-%m-%dT00:00:00"), "limit": 100})
+OPEN_NOTICE = {"planning", "planningUpdate", "tender", "tenderUpdate", "tenderAmendment"}
+
+
+def _ocds(r: dict, link: str, country: str) -> dict | None:
+    """One notice in the form that many countries share (Open Contracting). None when it is no open purchase of IT."""
+    tags, t = set(r.get("tag") or []), r.get("tender") or {}
+    if not OPEN_NOTICE & tags:
+        return None
+    codes = [(t.get("classification") or {}).get("id")] + [c.get("id") for i in t.get("items") or [] for c in [*(i.get("additionalClassifications") or []), i.get("classification") or {}]]
+    if not is_it(*codes):
+        return None
+    buyer, worth, end = r.get("buyer") or {}, t.get("value") or {}, date((t.get("tenderPeriod") or {}).get("endDate"))
+    firm = next((p for p in r.get("parties") or [] if "buyer" in (p.get("roles") or [])), buyer)
+    site = (firm.get("details") or {}).get("url") or (firm.get("contactPoint") or {}).get("url") or ""
+    return _tender(r.get("ocid") or r["id"], t.get("title", ""), _tender_body(end, worth.get("amount"), worth.get("currency") or "", site=site, what=[t.get("description") or ""]), link, r.get("date"), buyer.get("name") or firm.get("name") or "", country, bool({"planning", "planningUpdate"} & tags))
+
+
+def _releases(web, url: str, link, country: str) -> list[dict]:
+    """Every page of an Open Contracting list. A notice that was changed stands there more than once: the newest counts."""
+    out = {}
     for _ in range(40):
         data, _r = web.get(url)
         d = json.loads(data)
         for r in d.get("releases", []):
-            if not {"planning", "planningUpdate", "tender", "tenderUpdate"} & set(r.get("tag", [])):
-                continue
-            t = r.get("tender") or {}
-            codes = [(t.get("classification") or {}).get("id", "")] + [c.get("id", "") for i in t.get("items", []) for c in i.get("additionalClassifications", []) + [i.get("classification") or {}]]
-            if any(str(c).startswith(("72", "48")) for c in codes):
-                end = date((t.get("tenderPeriod") or {}).get("endDate"))
-                x = item(r["ocid"], t.get("title", ""), (f"Closing date: {end}. " if end else "") + (t.get("description") or ""), f"https://www.find-tender.service.gov.uk/Notice/{r['id']}", r.get("date"), (r.get("buyer") or {}).get("name", ""), "United Kingdom")
-                x["plan"] = "planning" in r.get("tag", []) or "planningUpdate" in r.get("tag", [])
-                out.append(x)
+            x = _ocds(r, link(r), country)
+            if x and (x["item"] not in out or x["published"] >= out[x["item"]]["published"]):
+                out[x["item"]] = x
         url = (d.get("links") or {}).get("next")
         if not url:
+            break
+    return list(out.values())
+
+
+def find_a_tender(web, s):
+    """UK tenders, new since the last days."""
+    return _releases(web, "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?" + up.urlencode({"updatedFrom": (dt.datetime.now() - dt.timedelta(days=4)).strftime("%Y-%m-%dT00:00:00"), "limit": 100}), lambda r: f"https://www.find-tender.service.gov.uk/Notice/{r['id']}", "United Kingdom")
+
+
+def contracts_finder(web, s):
+    """The smaller purchases in England, below the value from which Find a Tender has to be used."""
+    url = "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?" + up.urlencode({"publishedFrom": (dt.datetime.now() - dt.timedelta(days=LOOK["tenders"]["days"])).strftime("%Y-%m-%dT00:00:00"), "stages": "tender,planning", "limit": 100}, safe=",")
+    follow_rules(web, url)
+    return _releases(web, url, lambda r: f"https://www.contractsfinder.service.gov.uk/Notice/{r['id'][:36]}", "United Kingdom")
+
+
+def _unpack(data: bytes) -> dict[str, bytes]:
+    """A packed file -> {name without its ending: what is in it}"""
+    pack = zipfile.ZipFile(io.BytesIO(data))
+    if sum(x.file_size for x in pack.infolist()) > BIGGEST * 4:
+        raise ValueError("the packed file is too big")
+    return {n.rsplit(".", 1)[0]: pack.read(n) for n in pack.namelist()}
+
+
+LAST_DAY = [re.compile(rb"<cac:" + tag + rb">.*?<cbc:EndDate>(\d{4}-\d\d-\d\d)", re.S) for tag in (b"ParticipationRequestReceptionPeriod", b"TenderSubmissionDeadlinePeriod")]          # who wants to take part has to say so first
+
+
+def vergabe(web, s):
+    """Tenders in Germany, also those below the value for the EU. The federal notice service gives one packed file for each day that is over. The closing dates stand only in its second form, with the same file names."""
+    out = {}
+    for n in range(LOOK["tenders"]["daily_days"], 0, -1):
+        url = f"https://oeffentlichevergabe.de/api/notice-exports?pubDay={dt.date.today() - dt.timedelta(days=n)}&format="
+        follow_rules(web, url)
+        try:
+            notices, dates = _unpack(web.get(url + "ocds.zip")[0]), _unpack(web.get(url + "eforms.zip")[0])
+        except requests.HTTPError as e:
+            if getattr(e.response, "status_code", 0) in (400, 404):                              # a day without a file
+                continue
+            raise
+        for name, text in notices.items():
+            d, end = json.loads(text), next((m[1].decode() for rx in LAST_DAY if (m := rx.search(dates.get(name, b"")))), "")
+            for r in d.get("releases", [d]):
+                if end and r.get("tender"):
+                    r["tender"].setdefault("tenderPeriod", {"endDate": end})
+                if x := _ocds(r, f"https://oeffentlichevergabe.de/ui/de/search/details?noticeId={r.get('id', '')}", "Germany"):
+                    out[x["item"]] = x
+    return list(out.values())
+
+
+def bzp(web, s):
+    """Tenders in Poland below the value for the EU (Biuletyn Zamówień Publicznych). One question for each day, because one answer holds 500 notices at most."""
+    out = {}
+    for n in range(LOOK["tenders"]["daily_days"] - 1, -1, -1):
+        day = dt.date.today() - dt.timedelta(days=n)
+        for code in ("72", "48"):
+            url = "https://ezamowienia.gov.pl/mo-board/api/v1/notice?" + up.urlencode({"NoticeType": "ContractNotice", "PublicationDateFrom": f"{day}T00:00:00", "PublicationDateTo": f"{day + dt.timedelta(days=1)}T00:00:00", "PageSize": 500, "CpvCode": code}, safe=":")
+            follow_rules(web, url)
+            for x in json.loads(web.get(url)[0]):
+                if not is_it((x.get("cpvCode") or "").strip()):                                   # the first number is what it is mainly about
+                    continue
+                text = plain(x.get("htmlBody") or "")
+                what = re.search(r"Krótki opis przedmiotu zamówienia\s*(.*?)(?=\s\d\.\d\.\d+\.?\)|$)", text)
+                site = re.search(r"Adres strony internetowej zamawiającego:\s*(\S+)", text)
+                out[x["bzpNumber"]] = _tender(x["bzpNumber"], x.get("orderObject") or "", _tender_body(date(x.get("submittingOffersDate")), public="jednostka sektora finansów publicznych" in text, site=site[1] if site else "", what=[what[1][:3000] if what else ""]),
+                                              f"https://ezamowienia.gov.pl/mo-client-board/bzp/notice-details/id/{x['objectId']}", x.get("publicationDate"), x.get("organizationName") or "", "Poland", False)
+    return list(out.values())
+
+
+def simap(web, s):
+    """Tenders in Switzerland, from the state, the cantons and the towns. The list has no closing date, so each notice is opened once more."""
+    base, out, last = "https://www.simap.ch/api/publications", [], ""
+    say = lambda v: next((v[k] for k in ("de", "fr", "it", "en") if (v or {}).get(k)), "")
+    for _ in range(LOOK["tenders"]["pages"]):
+        url = f"{base}/v2/project/project-search?" + up.urlencode([("newestPublicationFrom", dt.date.today() - dt.timedelta(days=LOOK["tenders"]["days"])), *(("cpvCodes", c) for c in ("72000000", "48000000")), *(("newestPubTypes", x) for x in ("tender", "advance_notice", "request_for_information")), *([("lastItem", last)] if last else [])])
+        follow_rules(web, url)
+        d = json.loads(web.get(url)[0])
+        for p in d["projects"]:
+            more = {}
+            try:
+                more = json.loads(web.get(f"{base}/v1/project/{p['id']}/publication-details/{p['publicationId']}")[0])
+            except Refused:
+                raise
+            except Exception:                                                                      # without the details the notice still counts
+                pass
+            info, work = more.get("project-info") or {}, more.get("procurement") or {}
+            body = _tender_body(date((more.get("dates") or {}).get("offerDeadline")), site=say((info.get("procOfficeAddress") or {}).get("url")), what=[say(work.get("orderDescription"))])
+            out.append(_tender(p["id"], say(p.get("title")), body, f"https://www.simap.ch/en/project-detail/{p['id']}", p.get("publicationDate"), say(p.get("procOfficeName")), "Switzerland", p.get("pubType") != "tender"))
+        last = (d.get("pagination") or {}).get("lastItem") or ""
+        if not last or len(d["projects"]) < (d["pagination"].get("itemsPerPage") or 20):
             break
     return out
 
@@ -297,8 +459,8 @@ def verama(web, s):
     return out
 
 
-READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender)}
-OPEN_PAGES = json.loads((pathlib.Path(__file__).parent.parent / "config" / "look_for.json").read_text())["employers"]["open_pages"]
+READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
+TENDER_READERS = {"ted", "find_a_tender", "contracts_finder", "vergabe", "bzp", "simap"}      # official lists of purchases
 OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
 JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "teamtailor", "personio", "recruitee", "workable", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
 

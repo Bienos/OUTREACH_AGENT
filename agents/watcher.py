@@ -30,6 +30,9 @@ SHOWN = {"greenhouse": "https://boards.greenhouse.io/{}", "ashby": "https://jobs
 FAILED = (requests.RequestException, ValueError, KeyError, TypeError, AttributeError, SyntaxError)              # SyntaxError: XML that is broken
 
 
+EMPTY = "(s.id like 'jobs:%' and s.active = 1 and s.reader <> 'careers' and s.last_state = 'read' and s.read_count = 0)"       # a list that answers and never held one advert: mostly a test account, or another company with that name
+
+
 class Shut(Exception):
     """The most pages for one website are used up."""
 
@@ -180,10 +183,10 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
 
 
 def pick(db, today: dt.date) -> list[dict]:
-    """Companies that fit, with a website and without a job list that we read. New ones first, then the ones with the best score."""
+    """Companies that fit, with a website and without a job list that we read. A list that never held an advert is none. New ones first, then the ones with the best score."""
     ago, tenders = lambda days: (today - dt.timedelta(days=days)).isoformat(), sorted(outreach.TENDERS)
     rows = db.execute(f"""select a.id, a.name, a.country, a.sector, a.people, a.website, a.origin, max(case when s.signal in ({','.join('?' * len(tenders))}) then null else s.points end) as points, max(o.score) as score
-      from accounts a left join signals s on s.account_id = a.id left join outreach o on o.account_id = a.id where coalesce(a.website, '') <> '' and not exists (select 1 from sources x where x.id = 'jobs:' || a.id and x.active = 1)
+      from accounts a left join signals s on s.account_id = a.id left join outreach o on o.account_id = a.id where coalesce(a.website, '') <> '' and not exists (select 1 from sources s where s.id = 'jobs:' || a.id and s.active = 1 and not {EMPTY})
         and not exists (select 1 from watched w where w.account_id = a.id and (w.at > ? or (w.state = 'read' and w.at > ?))) group by a.id, a.name, a.country, a.sector, a.people, a.website, a.origin""", (*tenders, ago(CFG["failed_days"]), ago(CFG["again_days"]))).fetchall()
     out = []
     for r in map(dict, rows):
@@ -191,6 +194,9 @@ def pick(db, today: dt.date) -> list[dict]:
         if fits in ("yes", "check") or fits in ("low", "unknown") and new and r["points"] is not None or fits == "low" and r["score"] is not None:
             out.append({**r, "new": new})
     return sorted(out, key=lambda r: (not r["new"], -(r["score"] or 0), r["id"]))
+
+
+MOVE = "update sources set reader = ?, address = ?, last_state = '', last_at = null, fails = 0, next_at = '1970-01-01' where id = ?"
 
 
 def save(db, a: dict, state: str, found: list[dict]) -> collections.Counter:
@@ -202,7 +208,7 @@ def save(db, a: dict, state: str, found: list[dict]) -> collections.Counter:
             if reader := p.get("reader"):
                 what = "jobs" if reader in JOB_READERS else "news"
                 source = f"{what}:{a['id']}"
-                old = db.execute("select active from sources where id = ?", (source,)).fetchone()
+                old = db.execute(f"select s.active, s.reader, s.address, case when {EMPTY} then 1 else 0 end as empty from sources s where s.id = ?", (source,)).fetchone()
                 if db.execute("select 1 from sources where reader = ? and address = ? and active = 1 and id <> ?", (reader, p["address"], source)).fetchone():
                     source = ""
                 elif not old:
@@ -211,6 +217,9 @@ def save(db, a: dict, state: str, found: list[dict]) -> collections.Counter:
                 elif not old["active"]:
                     db.execute("update sources set reader = ?, address = ?, active = 1, fails = 0, next_at = '1970-01-01' where id = ?", (reader, p["address"], source))
                     n["sources that work again"] += 1
+                elif old["empty"] and (old["reader"], old["address"]) != (reader, p["address"]):
+                    db.execute(MOVE, (reader, p["address"], source))
+                    n["empty job lists replaced"] += 1
             else:
                 n["links kept"] += 1
             db.execute("insert into places(account_id, kind, address, source_id) values (?,?,?,?) on conflict (account_id, address) do update set kind = excluded.kind, source_id = excluded.source_id", (a["id"], p["kind"], p["address"][:1000], source))
@@ -221,10 +230,11 @@ def save(db, a: dict, state: str, found: list[dict]) -> collections.Counter:
 
 def follow(db) -> collections.Counter:
     """Pages for jobs and news that we know and did not read yet become sources. A career page without a list that we know is read by agents/careers.py, and a blog or news page without a feed by its links. Only on the website of the company or its own job site, never a job board."""
-    n, has = collections.Counter(), {r[0] for r in db.execute("select id from sources where id like 'jobs:%' or id like 'news:%'")}
+    n, has = collections.Counter(), {r[0] for r in db.execute(f"select s.id from sources s where (s.id like 'jobs:%' or s.id like 'news:%') and not {EMPTY}")}
+    empty = {r[0] for r in db.execute(f"select s.id from sources s where {EMPTY}")}                # their own career page is better
     has |= {f"{'jobs' if r[0] == 'Job list' else 'news'}:{r[1]}" for r in db.execute("select kind, account_id from places where kind in ('Job list', 'News feed')")}          # we know the real list, and when it is not read here another company of the group has it
     taken, best = {(r[0], r[1]) for r in db.execute("select reader, address from sources where active = 1")}, {}
-    shared = {(r[0].split(":")[0], r[1]) for r in db.execute("select s.id, p.address from places p join sources s on s.account_id = p.account_id and s.active = 1 where s.id like 'jobs:%' and p.kind in ('Job system', 'Job page') or s.id like 'news:%' and p.kind = 'News page'")}          # one page is never read for two companies
+    shared = {(r[0].split(":")[0], r[1]) for r in db.execute(f"select s.id, p.address from places p join sources s on s.account_id = p.account_id and s.active = 1 and not {EMPTY} where s.id like 'jobs:%' and p.kind in ('Job system', 'Job page') or s.id like 'news:%' and p.kind = 'News page'")}          # one page is never read for two companies
     rank = {"Job system": 0, "Job page": 1, "News page": 2}
     for r in map(dict, db.execute("""select p.account_id, p.kind, p.address, a.name, a.country, a.sector, a.people, (select max(points) from signals g where g.account_id = a.id) as points
       from places p join accounts a on a.id = p.account_id where p.kind in ('Job system', 'Job page', 'News page') and coalesce(p.source_id, '') = ''""").fetchall()):
@@ -240,7 +250,10 @@ def follow(db) -> collections.Counter:
             if (reader, r["address"]) in taken or (what, r["address"]) in shared or enrich.target(r, 34)[0] == "no":
                 continue
             taken.add((reader, r["address"]))
-            db.execute("insert into sources(id, name, reader, address, account_id, country, kind, every_hours) values (?,?,?,?,?,?,?,?)", (f"{what}:{account}", f"{r['name']}, {what}", reader, r["address"], account, r["country"] or "", "Company jobs" if what == "jobs" else "Company news", CFG["hours"][what]))
+            if f"{what}:{account}" in empty:
+                db.execute(MOVE, (reader, r["address"], f"{what}:{account}"))
+            else:
+                db.execute("insert into sources(id, name, reader, address, account_id, country, kind, every_hours) values (?,?,?,?,?,?,?,?)", (f"{what}:{account}", f"{r['name']}, {what}", reader, r["address"], account, r["country"] or "", "Company jobs" if what == "jobs" else "Company news", CFG["hours"][what]))
             db.execute("update places set source_id = ? where account_id = ? and address = ?", (f"{what}:{account}", account, r["address"]))
             n["career pages to follow" if what == "jobs" else "blogs and news pages to follow"] += 1
     return n

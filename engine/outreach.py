@@ -1,5 +1,6 @@
 """From a scored account to a line on the Outreach screen. One line per company: the reason, the person, what to offer, what to ask and what to watch."""
 import datetime as dt
+import re
 
 from . import people, score
 from .enrich import CFG as TARGET
@@ -12,6 +13,13 @@ UNSEEN = "Nobody of us has opened this source, because the site does not let pro
 WEAK, OPEN = "Look for a newer or stronger reason", "Open the link and check the fact"
 WATCHED = "The reason is too old or too weak now. The engine keeps watching and brings the company back with a new one."
 TENDERS = {"Purchase in planning", "Open tender", "Open supplier list", "Tender, closing date not known"}
+CLOSES = re.compile(r"Closing date: (\d{4}-\d{2}-\d{2})")                          # how agents/readers.py writes it
+
+
+def closed(signal: str, body: str, today) -> bool:
+    """A purchase that takes no offers any more. Without a date nobody knows, so it stays."""
+    m = CLOSES.search(body or "") if signal in TENDERS else None
+    return bool(m) and m[1] < today.isoformat()
 
 
 def usable(signals: list[dict]) -> tuple[list[dict], list[dict]]:

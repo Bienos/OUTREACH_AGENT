@@ -14,7 +14,7 @@ from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
 from . import careers, store
-from .readers import JOB_READERS, OWN_WORDS, READERS, Refused, Web, near
+from .readers import JOB_READERS, OWN_WORDS, READERS, TENDER_READERS, Refused, Web, advert_text, near
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
@@ -115,6 +115,31 @@ def own_jobs(web, s: dict) -> list[dict]:
 
 
 READERS["careers"] = own_jobs
+LISTED = READERS["smartrecruiters"]
+
+
+def with_texts(web, s: dict) -> list[dict]:
+    """SmartRecruiters gives a list without texts. The jobs that matter are opened, each one once and some on one visit, so that outside teams and old systems named in them are seen too.
+    Without 'have' somebody only asks if the list works (agents/watcher.py)."""
+    items, have, left = LISTED(web, s), s.get("have"), CFG["career_pages"]
+    if have is None:
+        return items
+    for i in items:
+        if i["item"] in have:
+            i["body"] = have[i["item"]].get("body") or ""
+        elif left and is_tech(i["title"]) and in_reach(i["place"], near(s)):
+            left -= 1
+            try:
+                i["body"] = advert_text(web, s["address"], i["item"])
+            except Refused:                                                                        # the list itself is good
+                left = 0
+            except Exception:                                                                      # one advert that is gone may not cost the others
+                pass
+    return items
+
+
+READERS["smartrecruiters"] = with_texts
+OPENED_ONCE = {"careers", "smartrecruiters"}                                            # what they opened is kept in the table 'adverts'
 
 
 def employers(items: list[dict], today) -> list[dict]:
@@ -145,7 +170,7 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
     moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []
     for i in fresh:
-        if source["reader"] in ("ted", "find_a_tender"):
+        if source["reader"] in TENDER_READERS:
             end = re.search(r"Closing date: (\d{4}-\d{2}-\d{2})", i["body"])
             if NOT_TENDER.search(i["title"]):
                 continue
@@ -259,7 +284,7 @@ def retire(db, gone: list[str]) -> int:
     n = 0
     for i in range(0, len(gone), 200):
         part = gone[i:i + 200]
-        n += db.execute(f"update sources set active = 0, last_state = 'retired' where active = 1 and id in ({','.join('?' * len(part))})", part).rowcount
+        n += db.execute(f"update sources set active = 0, last_state = 'retired', fails = 0 where active = 1 and id in ({','.join('?' * len(part))})", part).rowcount
     return n
 
 
@@ -268,7 +293,7 @@ def line(db, now: dt.datetime | None = None) -> dict:
     now = now or dt.datetime.now()
     at = lambda hours: (now + dt.timedelta(hours=hours)).isoformat(timespec="seconds")
     turns = [r[0] for r in db.execute("select next_at from sources where active = 1 order by next_at")]
-    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns),
+    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns), "switched off after failures": db.execute("select count(*) from sources where active = 0 and fails > 0").fetchone()[0],
             "next": next((t for t in turns if t > at(0)), ""), "last read": db.execute("select max(last_at) from sources").fetchone()[0] or "",
             "rhythm": {f"{r[0]} h": r[1] for r in db.execute("select every_hours, count(*) from sources where active = 1 group by every_hours order by every_hours")}}
 
@@ -281,7 +306,7 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
     long_ago = (today - dt.timedelta(days=CFG["forget_days"])).isoformat()
 
     for s in todo:
-        if s["reader"] == "careers":
+        if s["reader"] in OPENED_ONCE:
             s["have"] = {r[0]: json.loads(r[1]) for r in db.execute("select item, data from adverts where source_id = ?", (s["id"],))}
 
     def one(s):
@@ -295,16 +320,22 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
             if not jobs_:
                 break
             f = next(iter(cf.wait(jobs_, return_when=cf.FIRST_COMPLETED).done))
-            s, state, finds, new, items, k = jobs_.pop(f), "read", [], [], [], k + 1
+            s, state, finds, new, items, k, waits = jobs_.pop(f), "read", [], [], [], k + 1, False
             try:
                 items = f.result()
                 finds, new = look(s, items, known[s["id"]], today)
             except Refused as e:
-                state = f"said no: {e}"
+                state, waits = f"said no: {e}", not e.asked
             except Exception as e:
                 state = f"failed: {type(e).__name__} {str(e)[:80]}"
+            if waits:                                                                                  # others on the same site were refused, this one was never asked: it is not its fault and it comes again soon
+                with db:
+                    db.execute("update sources set next_at = ? where id = ?", (turn(s["id"], dt.datetime.now(), CFG["batch"]["retry_hours"]), s["id"]))
+                n["sources that wait for a busy site"] += 1
+                continue
             ok = state == "read"
-            wait = pause(s, bool(finds), not items) if ok else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
+            again = state.startswith("failed") and not s["fails"] and not str(s["last_state"] or "").startswith("failed")          # the first time it is mostly a hiccup: once more soon, and only then it counts
+            wait = pause(s, bool(finds), not items) if ok else CFG["batch"]["retry_hours"] if again else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
             with db:                                                                                   # one source, one step: seen and finds are saved together
                 db.executemany("insert or ignore into seen(source_id, item) values (?, ?)", [(s["id"], i) for i in new])
                 if items:                                                                              # what has not stood there for so long does not come back, and if it does, 'finds' still knows it
@@ -312,9 +343,9 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                     old = [(s["id"], i) for i, first in known[s["id"]].items() if first < long_ago and i not in here]
                     db.executemany("delete from seen where source_id = ? and item = ?", old)
                     n["old items forgotten"] += len(old)
-                if s["reader"] == "careers" and ok:                                                    # only what stands there today
+                if s["reader"] in OPENED_ONCE and ok:                                                    # only what stands there today
                     db.execute("delete from adverts where source_id = ?", (s["id"],))
-                    db.executemany("insert or ignore into adverts(source_id, item, data) values (?,?,?)", [(s["id"], i["item"], json.dumps(i, ensure_ascii=False)) for i in items])
+                    db.executemany("insert or ignore into adverts(source_id, item, data) values (?,?,?)", [(s["id"], i["item"], json.dumps(i, ensure_ascii=False)) for i in items if i["body"] or s["reader"] == "careers"])
                 saved = 0
                 for x in left_out(s, items, finds, new, today):
                     if n["rejected, kept to look at"] < CFG["near"]["per_run"]:
@@ -326,8 +357,8 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                 if ok and lists(s):                                                                    # these adverts stand there today, so what they say is as fresh as today
                     for x in finds:
                         n["still open"] += db.execute(STILL, (today.isoformat(), s["id"], x["signal"], s["id"], x["company"] or "", today.isoformat())).rowcount
-                db.execute("update sources set last_at = ?, last_state = ?, next_at = ?, fails = case when ? then 0 else fails + 1 end, active = case when ? or fails < 5 then active else 0 end, read_count = read_count + ?, find_count = find_count + ? where id = ?",
-                           (now, state, turn(s["id"], dt.datetime.now(), wait), ok, ok, len(items), saved, s["id"]))
+                db.execute("update sources set last_at = ?, last_state = ?, next_at = ?, fails = case when ? then 0 else fails + ? end, active = case when ? or fails < 5 then active else 0 end, read_count = read_count + ?, find_count = find_count + ? where id = ?",
+                           (now, state, turn(s["id"], dt.datetime.now(), wait), ok, int(not again), ok, len(items), saved, s["id"]))
             n["sources read" if ok else "sources that said no" if state.startswith("said") else "sources that failed"] += 1
             n["items"] += len(items)
             n["new items"] += len(new)

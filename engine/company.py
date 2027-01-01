@@ -46,6 +46,8 @@ def signal(r) -> dict:
         proof, use = "Page opened", "Yes" if use.startswith(("Check the company", "Open the link")) else use
     elif sure == "read":
         proof, use = "Not opened yet", "Check the company first" if use in ("", "Yes") else use
+    if own and use == "Yes" and outreach.closed(r["signal"], t("body"), today):
+        use = "Closed"
     date = day(t("published"))
     if proof == "Not opened yet" and sure != "ok" and t("page") in ("said no", "no answer") and (not own or r["matched"] != "check") and r["signal"] not in outreach.TENDERS and date and 0 <= (today - date).days <= score.CFG["unseen_days"]:
         proof, use = UNSEEN, "Yes" if use == "" or use.startswith(("Check the company", "Open the link")) else use
