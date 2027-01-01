@@ -1,15 +1,17 @@
-"""Agent helper, the photos and profiles of the people in the buying committees and on the page Campaigns. Pat asked for them on 30 December 2026, and for everyone on Campaigns on 1 January 2027. It asks lemlist's people database for the link to the photo, by the LinkedIn profile that we already have, and keeps a small copy in the table 'faces'.
-It never opens LinkedIn pages. A photo counts only when lemlist answers with exactly the profile we asked for. A photo is personal data: only people who sit in a committee now or have texts on Campaigns have one, nobody who may not be written to,
+"""Agent helper, the photos and profiles of everyone on Leads who may be written to. Pat asked for them on 30 December 2026, and for everyone on Leads on 1 January 2027. Who is on Campaigns or in a buying committee comes first. It asks lemlist's people database for the link to the photo, by the LinkedIn profile that we already have, and keeps a small copy in the table 'faces'.
+It never opens LinkedIn pages. A photo counts only when lemlist answers with exactly the profile we asked for. A photo is personal data: nobody who may not be written to has one,
 and what is not needed any more is deleted in each run. The search changes nothing in lemlist and costs no credits. Needs LEMLIST_API_KEY."""
 import base64
 import collections
 import datetime as dt
 import json
+import threading
+import time
 import urllib.parse as up
 
 import requests
 
-from engine import company
+from engine import company, limits
 from engine.text import slug
 
 from . import finder, picture, profiles, store
@@ -25,6 +27,21 @@ class Pictures(Web):
             return super().get(url, **kw)
         finally:
             self.no.clear()
+
+
+class Counted:
+    """The same search. free: how many lemlist itself says are left today, None when it does not say."""
+    def __init__(self, api): self.api, self.free = api, None
+
+    def search(self, *a) -> dict:
+        got = self.api.search(*a)
+        if type(got.get("limitation")) is int:
+            self.free = got["limitation"]
+        return got
+
+
+def small(data: bytes) -> bytes:
+    return picture.small(data, CFG["side"], CFG["quality"])
 
 
 def photo(row: dict) -> str:
@@ -47,7 +64,7 @@ def fetch(web, link: str) -> tuple[str, bytes]:
         raise
     except requests.RequestException:
         return "no answer", b""
-    return ("found", data) if picture.kind(data) and len(data) <= CFG["biggest_kb"] * 1000 else ("none", b"")
+    return ("found", small(data)) if picture.kind(data) and len(data) <= CFG["biggest_kb"] * 1000 else ("none", b"")
 
 
 def _save(db, who: str, state: str, data: bytes = b"") -> None:
@@ -55,8 +72,19 @@ def _save(db, who: str, state: str, data: bytes = b"") -> None:
         db.execute("insert into faces(slug, state, kind, data) values (?,?,?,?) on conflict (slug) do update set state = excluded.state, kind = excluded.kind, data = excluded.data, at = current_timestamp", (who, state, picture.kind(data), base64.b64encode(data).decode()))
 
 
+def shrink(db) -> int:
+    """Photos from before they were made small. When they came stays, so that they are asked for again in time."""
+    n = 0
+    for r in db.execute("select slug, data from faces where state = 'found' and kind <> 'image/webp'").fetchall():
+        data = small(base64.b64decode(r[1]))
+        if picture.kind(data) == "image/webp":
+            with db:
+                n += db.execute("update faces set kind = 'image/webp', data = ? where slug = ?", (base64.b64encode(data).decode(), r[0])).rowcount
+    return n
+
+
 def clean(db, needed: list[str]) -> int:
-    """Photos only for people in a committee or on Campaigns. Profiles also for others whom we may write to, but not for longer than again_days."""
+    """needed: who may have a photo. Profiles also for others whom we may write to, but not for longer than again_days."""
     old = f"datetime('now', '-{int(CFG['again_days']) * 1440} minutes')"
     keep, no = set(needed), {r[0] for r in db.execute("select value from blocks")}
     may = {slug(r[0]) for r in db.execute("select linkedin, lower(email) from people where may_write = 'yes' and linkedin <> ''") if r[1] not in no} - no
@@ -88,13 +116,21 @@ def now(db, slugs: list[str], api=None, web=None) -> int:
     return n
 
 
-def run(db, api=None, web=None, today=None, now=None) -> dict:
-    n, needed = collections.Counter(), list(dict.fromkeys([*company.written(db), *company.seated(db, today)]))             # who stands on Campaigns comes first
-    if gone := clean(db, needed):
+def full(db) -> bool:
+    """The disk of the database has little room left."""
+    return hasattr(db, "pg") and db.execute("select pg_database_size(current_database())").fetchone()[0] > CFG["most_mb"] * 1_000_000
+
+
+def run(db, api=None, web=None, today=None, now=None, more=None) -> dict:
+    """Who is on Campaigns or in a committee. With more: everyone else on Leads, as long as more() says yes."""
+    n, needed = collections.Counter(), company.reachable(db) if more else list(dict.fromkeys([*company.written(db), *company.seated(db, today)]))             # who stands on Campaigns comes first
+    if not more and (gone := clean(db, needed + (company.reachable(db) if CFG["everyone"] else []))):
         n["taken away"] = gone
+    if not more and CFG["on"] and (made := shrink(db)):
+        n["made small"] = made
     if not CFG["on"]:
         return {"faces": "off", **n}
-    api = api or finder.door()
+    api = Counted(api) if api else (d := finder.door()) and Counted(d)
     if not api:
         return {"faces": "no key for lemlist", **n}
     have = {r[0]: (r[1], str(r[2])[:19]) for r in db.execute("select slug, state, at from faces")}
@@ -102,13 +138,16 @@ def run(db, api=None, web=None, today=None, now=None) -> dict:
     ago = lambda days: ((now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
     rest, old = ago(CFG["rest_days"]), ago(CFG["again_days"])
     face = {s for s in needed if s not in have or have[s][1] < (old if have[s][0] in ("found", "none") else rest)}
-    todo = [s for s in needed if s in face or read.get(s, "") < old][:CFG["per_run"]]
+    todo = [s for s in needed if s in face or read.get(s, "") < old][:None if more else limits.most(CFG["per_run"])]
     if not todo:
         return {"faces": "nobody left to look for", **n}
-    web, run_id = web or Pictures(), store.start(db, "faces")
+    web, run_id = web or Pictures(), None if more else store.start(db, "faces")                  # the long one is written down at its end, or the website would say that it broke off
     try:
         for i in range(0, len(todo), CFG["per_search"]):
             some = todo[i:i + CFG["per_search"]]
+            if more and (why := "the time is over" if not more() else "few searches left today" if api.free is not None and api.free < CFG["leave_searches"] else "the disk is nearly full" if full(db) else "the picture server wants a break" if n["photos wait for the next run"] else ""):
+                n["still without"], n[f"waits: {why}"] = len(todo) - i, 1
+                break
             rows = profiles.by_profile(api, some)
             for s in some:
                 n["people looked for"] += 1
@@ -128,5 +167,31 @@ def run(db, api=None, web=None, today=None, now=None) -> dict:
     except (RuntimeError, ValueError, AttributeError, requests.RequestException) as e:
         n["lemlist did not answer"] = 1                                                  # the others keep their turn for the next run
         print("Faces   ", type(e).__name__, str(e)[:120], flush=True)
-    store.finish(db, run_id, dict(n))
+    store.finish(db, run_id or store.start(db, "faces"), dict(n))
     return dict(n)
+
+
+class Beside:
+    """Everyone else on Leads, while the engine does its other steps. It has its own line to the database. When it breaks, the run goes on."""
+    def __init__(self, where: str, api=None, web=None):
+        self.over = threading.Event()
+        self.work = threading.Thread(target=self._go, args=(where, api, web), daemon=True)
+        if CFG["on"] and CFG["everyone"]:
+            self.work.start()
+
+    def _go(self, where, api, web):
+        try:
+            db = store.connect(where)
+            try:
+                print("Faces   ", "Leads", run(db, api, web, more=lambda: not self.over.is_set()), flush=True)
+            finally:
+                db.close()
+        except Exception as e:
+            print("Faces   ", "Leads failed:", type(e).__name__, str(e)[:200], flush=True)
+
+    def finish(self, until: float):
+        """until: a moment of time.monotonic(). Then it ends with the group of people that it has in hand."""
+        if self.work.ident:
+            self.work.join(max(0, until - time.monotonic()))
+            self.over.set()
+            self.work.join()

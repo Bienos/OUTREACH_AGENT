@@ -1,9 +1,15 @@
+import base64
 import datetime as dt
+import io
+import pathlib
+import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
 import requests
+from PIL import Image
 
 from agents import faces, finder, logos, profiles, store
 from agents.readers import Refused
@@ -63,7 +69,8 @@ class Photos(unittest.TestCase):
         one = slug(free[0]["linkedin"]); self.assertEqual(company.written(self.d), [one])
         with mock.patch.dict(faces.CFG, per_run=1): self.go(); self.assertEqual(list(self.rows()), [one])
         self.go(); self.assertNotIn(one, sum(self.api.asked, []))
-        self.assertEqual(set(self.rows()), {one, *self.who}); self.d.execute("update messages set state = 'old'"); self.d.commit(); self.go(); self.assertEqual(set(self.rows()), set(self.who))
+        self.assertEqual(set(self.rows()), {one, *self.who}); self.d.execute("update messages set state = 'old'"); self.d.commit(); self.go(); self.assertIn(one, self.rows())
+        with mock.patch.dict(faces.CFG, everyone=False): self.go(); self.assertEqual(set(self.rows()), set(self.who))
 
     def test_who_may_not_be_written_to_has_no_photo_and_loses_it(self):
         self.go(); gone = self.who[0]; self.d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (gone,)); self.d.commit()
@@ -100,6 +107,31 @@ class Photos(unittest.TestCase):
         self.assertEqual([faces.fetch(web, link("x")) for _ in range(9)], [("said no", b"")] * 9)
         web.s.request.return_value.status_code = 429
         with self.assertRaises(Refused): faces.fetch(web, link("x"))
+
+    def test_everyone_on_leads_follows_as_long_as_there_is_time_searches_and_room(self):
+        all_ = company.reachable(self.d); never = {slug(r[0]) for r in self.d.execute("select linkedin from people where may_write = 'no' and linkedin <> ''")}; self.assertTrue(set(self.who) < set(all_)); self.assertFalse(never & set(all_))
+        self.go(); rest = [s for s in all_ if s not in self.who]
+        with mock.patch.dict(faces.CFG, per_search=2):
+            n = self.go(more=lambda: len(self.rows()) < len(self.who) + 2); self.assertEqual((n["found"], n["still without"], set(self.rows())), (2, len(rest) - 2, {*self.who, *rest[:2]}))
+            self.assertEqual(self.go(more=lambda: False)["waits: the time is over"], 1); self.assertEqual(self.api.asked, [])
+            few = People(); few.search = lambda *a, ask=few.search: {**ask(*a), "limitation": 299}; self.assertEqual(self.go(few, more=lambda: True)["waits: few searches left today"], 1); self.assertEqual(len(few.asked), 1)
+            with mock.patch.object(faces, "full", lambda db: True): self.assertEqual(self.go(more=lambda: True)["waits: the disk is nearly full"], 1)
+            self.assertEqual(self.go(web=Server(no(429)), more=lambda: True)["waits: the picture server wants a break"], 1); self.assertEqual(len(self.web.asked), 1)
+        self.go(more=lambda: True); self.assertEqual(set(self.rows()), set(all_)); self.assertNotIn("taken away", self.go()); self.assertEqual(self.d.execute("select count(*) from runs where ended is null").fetchone()[0], 0)
+
+    def test_the_others_come_beside_the_run_and_end_with_it(self):
+        where = str(pathlib.Path(tempfile.mkdtemp()) / "a.db"); d = store.connect(where); self.addCleanup(d.close); example.fill(d, DAY)
+        b = faces.Beside(where, People(), Server()); b.finish(time.monotonic() + 30); self.assertFalse(b.work.is_alive()); self.assertEqual({r[0] for r in d.execute("select slug from faces where state = 'found'")}, set(company.reachable(d)))
+        b = faces.Beside(where, People(error=RuntimeError("429")), Server()); b.finish(0); self.assertFalse(b.work.is_alive())
+        with mock.patch.dict(faces.CFG, everyone=False): faces.Beside(where).finish(0)
+
+    def test_a_photo_is_kept_small(self):
+        big = io.BytesIO(); Image.effect_noise((400, 300), 90).convert("RGB").save(big, "JPEG", quality=95); got = faces.small(big.getvalue()); self.assertLess(len(got), 4000)
+        with Image.open(io.BytesIO(got)) as i: self.assertEqual((i.size, i.format), ((96, 72), "WEBP"))
+        self.assertEqual(faces.small(JPG), JPG)
+        self.d.execute("insert into faces(slug, state, kind, data, at) values (?, 'found', 'image/jpeg', ?, '2026-12-30 12:00:00')", (self.who[0], base64.b64encode(big.getvalue()).decode())); self.d.commit()
+        with mock.patch.object(faces.company, "written", lambda db: []): self.assertEqual(self.go(now=dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc))["made small"], 1)
+        self.assertEqual(company.face(self.d, self.who[0]), (got, "image/webp")); self.assertEqual(self.d.execute("select at from faces where slug = ?", (self.who[0],)).fetchone()[0], "2026-12-30 12:00:00"); self.assertNotIn("made small", self.go())
 
     def test_lemlist_or_a_picture_that_does_not_answer(self):
         self.assertEqual(self.go(People(error=RuntimeError("429"))), {"lemlist did not answer": 1}); self.assertEqual(self.rows(), {})
