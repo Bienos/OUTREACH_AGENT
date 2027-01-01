@@ -2,6 +2,7 @@
 treg asks several services one after the other and checks what it finds. Only an address that it calls valid, and that belongs to the company, is saved. Each one costs about a cent, so the limits in config/treg.json hold.
 Who is asked for is written down first, with the most it can cost. A run that breaks asks the same question with the same key, and treg does not charge twice for that."""
 import collections
+import concurrent.futures
 import datetime as dt
 import hashlib
 import json
@@ -100,13 +101,20 @@ def _close(db, i: str, state: str, cost: int, at: str) -> None:
         db.execute("update treg set state = ?, cost = ?, at = ? where person_id = ?", (state, cost, at, i))
 
 
-def _one(db, api, p: dict, there: list[str], now: dt.datetime) -> tuple[str, int | None]:
-    """-> (what came out, what it cost in millionths of a dollar, None when nobody knows yet)"""
-    ask = {"full_name": f"{p['first']} {p['last']}", "domain": there[0], **({"linkedin_url": p["linkedin"]} if "/in/" in (p["linkedin"] or "") else {})}
+def _ask(api, p: dict) -> tuple[int, dict, dict] | None:
+    """The question for one person, without the database, because several are asked at the same time. None: no answer came."""
+    ask = {"full_name": f"{p['first']} {p['last']}", "domain": p["there"][0], **({"linkedin_url": p["linkedin"]} if "/in/" in (p["linkedin"] or "") else {})}
     try:
-        status, a, head = api.find(ask, hashlib.sha256(f"{p['id']}|{p['at']}".encode()).hexdigest())      # no name and no number of ours goes along
+        return api.find(ask, hashlib.sha256(f"{p['id']}|{p['at']}".encode()).hexdigest())      # no name and no number of ours goes along
     except requests.RequestException:
+        return None
+
+
+def _read(db, p: dict, answer: tuple[int, dict, dict] | None) -> tuple[str, int | None]:
+    """-> (what came out, what it cost in millionths of a dollar, None when nobody knows yet)"""
+    if not answer:
         return OPEN, None
+    (status, a, head), there = answer, p["there"]
     paid = str(head.get("X-Treg-Original-Cost-Micro") or head.get("X-Treg-Cost-Micro") or "")
     cost = int(paid) if paid.isdecimal() else 0
     if status == 200:
@@ -163,38 +171,50 @@ def run(db, api=None, env=os.environ, now: dt.datetime | None = None, today: dt.
         return {"treg": "nobody to look for"}
     room = (1 if dry(db) else CFG["per_day"]) - db.execute("select count(*) from treg where at >= ? and state not in (?, ?)", (now.strftime("%Y-%m-%d"), LATER, OPEN)).fetchone()[0]
     run_id, touched, bad, stop, most = store.start(db, "treg"), set(), 0, "", _micro(CFG["most_usd"])
+    go, miss, at_once = [], 0, CFG["at_once"]
     for p in line:
-        if room < 1:
-            n["wait for tomorrow"] += 1
-            continue
-        there = sites(db, p["account_id"])
-        if not there:                                                                             # then nobody could say if the address is from there
+        p["there"] = sites(db, p["account_id"])
+        if not p["there"]:                                                                        # then nobody could say if the address is from there
             n["no website"] += 1
-            continue
-        if new := not p["at"]:
-            if _micro(spent(db, now)) + most > _micro(CFG["month_usd"]):
-                n["the money for this month is used"] = 1
-                break
-            p["at"] = stamp
-            with db:
-                db.execute("insert into treg(person_id, state, cost, at) values (?,?,?,?) on conflict (person_id) do update set state = excluded.state, cost = excluded.cost, at = excluded.at", (p["id"], OPEN, most, stamp))
-        room -= 1
-        try:
-            state, cost = _one(db, api, p, there, now)
-        except Stop as e:
-            stop = str(e)
-            if new:                                                                                # nothing was asked, so it was free
+        elif len(go) < room:
+            go.append(p)
+        else:
+            n["wait for tomorrow"] += 1
+    for k in range(0, len(go), at_once):
+        some = []
+        for j, p in enumerate(go[k:k + at_once], k):
+            p["new"] = not p["at"]
+            if p["new"]:
+                if _micro(spent(db, now)) + most > _micro(CFG["month_usd"]):
+                    n["the money for this month is used"] = 1
+                    break
+                p["at"] = (now + dt.timedelta(seconds=j)).strftime(STAMP)                           # one second apart, so that the order stays known (dry)
                 with db:
-                    db.execute("delete from treg where person_id = ?", (p["id"],))
-            break
-        if state != OPEN:
-            _close(db, p["id"], state, cost, p["at"] if state != LATER else stamp)
-        if state == FOUND:
-            touched.add(p["account_id"])
-        n[state] += 1
-        bad = bad + 1 if state in (OPEN, LATER) else 0
+                    db.execute("insert into treg(person_id, state, cost, at) values (?,?,?,?) on conflict (person_id) do update set state = excluded.state, cost = excluded.cost, at = excluded.at", (p["id"], OPEN, most, p["at"]))
+            some.append(p)
+        with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
+            answers = list(pool.map(lambda p: _ask(api, p), some))
+        for p, answer in zip(some, answers):
+            try:
+                state, cost = _read(db, p, answer)
+            except Stop as e:
+                stop = str(e)
+                if p["new"]:                                                                      # nothing was asked, so it was free
+                    with db:
+                        db.execute("delete from treg where person_id = ?", (p["id"],))
+                continue                                                                          # the others of this round may have an answer
+            if state != OPEN:
+                _close(db, p["id"], state, cost, p["at"] if state != LATER else stamp)
+            if state == FOUND:
+                touched.add(p["account_id"])
+            n[state] += 1
+            bad = bad + 1 if state in (OPEN, LATER) else 0
+            miss = 0 if state == FOUND else miss + (state not in (OPEN, LATER))
         if bad >= CFG["fails"]:
             n["treg does not answer"] = 1
+        if miss >= CFG["empty"]:
+            n["nothing found, so it stops"] = 1
+        if stop or n["treg does not answer"] or n["nothing found, so it stops"] or n["the money for this month is used"]:
             break
     for a in sorted(touched):                                                                     # so that they can be sent in this run already
         company.refresh(db, a, today)
