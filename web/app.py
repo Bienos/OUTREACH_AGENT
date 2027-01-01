@@ -307,7 +307,7 @@ def serve(where: str, port: int = 8000) -> None:
     import uvicorn
     app = make(where)
     with app.state.opened() as db:
-        at = db.execute("select min(at) from lines").fetchone()[0]
+        at = company.worked_out(db)
         lines, accounts = (db.execute(f"select count(*) from {t}").fetchone()[0] for t in ("lines", "accounts"))
     if lines < accounts or (at and app.state.old(at)):
         print("Working out the list of companies", flush=True)

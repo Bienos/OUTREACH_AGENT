@@ -157,3 +157,10 @@ create table if not exists sheet_rows (tab text not null, ours text not null, th
 create table if not exists profiles (slug text primary key, headline text not null default '', about text not null default '', place text not null default '', skills text not null default '[]', jobs text not null default '[]', at text not null default current_timestamp);
 -- everything the website counted last, packed, so that it does not count again when it wakes up. It can always be counted again
 create table if not exists counted (name text primary key, program text not null, data text not null, at text not null default current_timestamp);
+-- what changed, when and by whom (engine/history.py). Written by triggers, only added to. Numbers of our rows, no names and no addresses. what: the table. who: the agent, website, or sheet
+create table if not exists history (id integer primary key, at text not null default current_timestamp, account_id text not null default '', person text not null default '', what text not null, row_id text not null, field text not null, was text not null default '', now text not null default '', who text not null default '');
+create index if not exists history_account on history(account_id, id);
+create index if not exists history_day on history(what, field, at);
+create index if not exists history_person on history(person) where person <> '';
+create index if not exists places_source on places(source_id) where source_id <> '';
+create index if not exists signals_source on signals(source_id) where source_id is not null;

@@ -230,12 +230,19 @@ def refresh(db, account_id: str | None = None, today: dt.date | None = None) -> 
             db.executemany("insert into same_company(account_id, other_id, how) values (?,?,?)", [(i, o, how) for i, (o, how) in d["same"].items()])
         if rows:
             names = list(rows[0])
-            db.executemany(f"insert into lines({', '.join(names)}) values ({', '.join('?' * len(names))}) on conflict (account_id) do update set {', '.join(f'{n} = excluded.{n}' for n in names[1:])}", [tuple(r.values()) for r in rows])
+            db.executemany(f"insert into lines({', '.join(names)}) values ({', '.join('?' * len(names))}) on conflict (account_id) do update set {', '.join(f'{n} = excluded.{n}' for n in names[1:])}, at = current_timestamp", [tuple(r.values()) for r in rows])
         db.executemany("delete from outreach where account_id = ?", [(i,) for i in was if i not in lines])
         if changed:
             db.executemany("insert into outreach(account_id, state, score, person, line) values (?,?,?,?,?) on conflict (account_id) do update set state = excluded.state, score = excluded.score, person = excluded.person, line = excluded.line, made_at = current_timestamp", changed)
-        db.execute("update lines set at = ?" + (" where account_id = ?" if account_id else ""), (now, account_id) if account_id else (now,))
+        if not account_id:                                                                                          # when all of them were worked out. One row: writing it into every line was the most work the database had
+            db.execute("insert into settings(name, value) values ('lines', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (now,))
     return len(rows)
+
+
+def worked_out(db) -> str:
+    """When the lines of all companies were worked out the last time"""
+    r = db.execute("select value from settings where name = 'lines'").fetchone()
+    return r[0] if r else ""
 
 
 SORTS = {"score": "score is null, score desc, signals = 0, name, account_id", "newest": "new_at desc, score is null, score desc, account_id", "name": "lower(name), account_id", "contact": "last_contact desc, name, account_id",
@@ -347,7 +354,7 @@ def companies(db, q: dict, today: dt.date | None = None) -> dict:
     states = dict(count("state"))
     total = db.execute("select count(*), sum(case when signals > 0 then 1 else 0 end), sum(case when new_at >= ? then 1 else 0 end) from lines", ((today - dt.timedelta(days=CFG["new_days"])).isoformat(),)).fetchone()
     kinds = db.execute("select " + ", ".join(f"sum(case when kinds like '%|{k}|%' then 1 else 0 end)" for k in score.CFG["kinds"]) + " from lines").fetchone()
-    return {"rows": rows, "found": found, "page": n, "pages": pages, "size": size(q), "sort": sort, "ready": states.get("Ready", 0), "all": total[0], "with_signal": int(total[1] or 0), "new": int(total[2] or 0), "at": db.execute("select min(at) from lines").fetchone()[0] or "",
+    return {"rows": rows, "found": found, "page": n, "pages": pages, "size": size(q), "sort": sort, "ready": states.get("Ready", 0), "all": total[0], "with_signal": int(total[1] or 0), "new": int(total[2] or 0), "at": worked_out(db),
             "choices": {"state": [(s, states[s]) for s in STATES if s in states], "country": count("country"), "sector": count("sector"), "fits": count("fits"), "kind": [(k, v["name"], int(c or 0)) for (k, v), c in zip(score.CFG["kinds"].items(), kinds)]}}
 
 

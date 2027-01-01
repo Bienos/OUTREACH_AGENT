@@ -637,7 +637,7 @@ class Campaigns(Base):
     SIGN = '<div style="color:#000000"><b>Pat Example</b><br><a href="https://codest.example/">codest.example</a></div>'
 
     def test_the_signature_comes_from_the_running_campaign_until_pat_saves_his_own(self):
-        saved = lambda: {r[0]: r[1] for r in self.d.execute("select name, value from settings")}
+        saved = lambda: {r[0]: r[1] for r in self.d.execute("select name, value from settings where name <> 'lines'")}
         step = lambda text: {"seq_1": {"steps": [{"type": "email", "message": text}, {"type": "linkedinSend", "message": "Best, no"}]}}
         self.assertEqual(saved(), {})
         for bad in ("Hi,<br>Best,<br>{{signature}}", f"Hi,<br>Best,<br>{self.SIGN}<a href='{{{{unsubscribeUrl}}}}'>x</a>", "Hi there", "Best,"):       # a field that only lemlist can fill is no signature

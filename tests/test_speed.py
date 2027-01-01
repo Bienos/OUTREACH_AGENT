@@ -126,7 +126,7 @@ class Numbers(unittest.TestCase):
 class Connections(unittest.TestCase):
     def setUp(self):
         class Fake(store.Postgres):
-            def __init__(self, where): self.pg, self.shut, self.dead = mock.Mock(), False, False; self.pg.info.transaction_status = 0; made.append(self)
+            def __init__(self, where, who): self.pg, self.shut, self.dead, self._who = mock.Mock(), False, False, who; self.pg.info.transaction_status = 0; made.append(self)
             def execute(self, sql, args=()):
                 if self.dead: raise OSError("gone")
                 return mock.Mock()
