@@ -544,7 +544,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
         "run_at": [str(r[0])[:19] for r in db.execute("select started from runs where agent = 'searcher' order by id desc limit 80")],
-        "mark": stand, "alarms": [*alarm.agents(db), *alarm.quiet(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "mark": stand, "alarms": [*alarm.agents(db), *alarm.broken(db), *alarm.quiet(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],

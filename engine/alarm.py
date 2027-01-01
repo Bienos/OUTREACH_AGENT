@@ -4,6 +4,7 @@ import json
 import pathlib
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "alarm.json").read_text())
+STEPS = json.loads((pathlib.Path(__file__).parent.parent / "config" / "run.json").read_text())["names"]
 
 
 def agents(db, over: bool = False) -> list[dict]:
@@ -31,6 +32,13 @@ def quiet(db, now: dt.datetime | None = None) -> list[dict]:
     return out
 
 
+def broken(db) -> list[dict]:
+    """Steps that stopped with an error in the last run, while the others went on (agents/steps.py). Those that left their run open are in agents() already."""
+    row = db.execute("select value from settings where name = 'broken'").fetchone()
+    said = {a["say"].split(" did not finish")[0] for a in agents(db, over=True)}
+    return [{"say": f"{STEPS.get(n, n)} stopped with an error in the last run. The other steps went on.", "to": "/searches", "new": x["new"]} for n, x in (json.loads(row[0]) if row else {}).items() if STEPS.get(n, n) not in said]
+
+
 def sources(db, since: str = "") -> list[dict]:
     """Sources that gave signals before and can't be read any more. since: the start of this run, new are those that crossed the line in it."""
     rows = [dict(r) for r in db.execute("select name, fails, active, last_at from sources where (fails >= ? or active = 0) and fails > 0 and id in (select source_id from signals where source_id is not null) order by name", (CFG["source_fails"],))]
@@ -52,5 +60,5 @@ def silent(last: str, now: dt.datetime) -> list[dict]:
 
 def after_run(db, since: str) -> tuple[list[str], bool]:
     """For the end of a run on the server: -> (all open problems, is one of them new)"""
-    found = agents(db, over=True) + quiet(db) + sources(db, since)
+    found = agents(db, over=True) + broken(db) + quiet(db) + sources(db, since)
     return [a["say"] for a in found], any(a["new"] for a in found)
