@@ -3,7 +3,7 @@
   "on": true,
   "about_on": "false takes away every photo with the next run.",
   "per_run": null,
-  "about_per_run": "The most people on Campaigns and in the committees in one hourly run, before the texts are written. null is no limit, Pat chose that on 1 January 2027. Searching in lemlist is free and has a daily limit, one search asks for many people. Opening the page of a company brings its photos at once.",
+  "about_per_run": "The most people on Campaigns in one hourly run, before the texts are written. The committees are ten thousand people and come beside the other steps, or the engine would stand still for hours. null is no limit, Pat chose that on 1 January 2027. Searching in lemlist is free and has a daily limit, one search asks for many people. Opening the page of a company brings its photos at once.",
   "everyone": true,
   "about_everyone": "Everyone else on Leads, the best companies first. They come beside the texts and the other steps, one photo a second, so that nothing waits for them. false takes their photos away again.",
   "busy_minutes": 50,

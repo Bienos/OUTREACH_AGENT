@@ -119,14 +119,16 @@ def full(db) -> bool:
     return hasattr(db, "pg") and db.execute("select pg_database_size(current_database())").fetchone()[0] > CFG["most_mb"] * 1_000_000
 
 
-def run(db, api=None, web=None, today=None, now=None, more=None) -> dict:
-    """Who is on Campaigns or in a committee. With more: everyone else on Leads, as long as more() says yes."""
-    n, needed = collections.Counter(), company.reachable(db) if more else list(dict.fromkeys([*company.written(db), *company.seated(db, today)]))             # who stands on Campaigns comes first
-    if not more and (gone := clean(db, needed + (company.reachable(db) if CFG["everyone"] else []))):
+def run(db, api=None, web=None, today=None, now=None, more=None, first=False) -> dict:
+    """Who is on Campaigns or in a committee. first: only Campaigns, because the other steps wait for it. more: the committees and then everyone else on Leads, as long as more() says yes."""
+    n, written, seated = collections.Counter(), company.written(db), company.seated(db, today)
+    everyone = company.reachable(db) if CFG["everyone"] else []
+    needed = list(dict.fromkeys([*written, *([] if first else seated), *(everyone if more else [])]))             # who stands on Campaigns comes first
+    if not more and (gone := clean(db, [*written, *seated, *everyone])):
         n["taken away"] = gone
     if not more and CFG["on"] and (made := shrink(db)):
         n["made small"] = made
-    if not CFG["on"] or more and not CFG["everyone"]:
+    if not CFG["on"]:
         return {"faces": "off", **n}
     api = Counted(api) if api else (d := finder.door()) and Counted(d)
     if not api:
