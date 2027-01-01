@@ -1,6 +1,9 @@
 """What new signals and new companies bring with them, the second person, one ask per message, and what the AI costs."""
 import datetime as dt
 import json
+import os
+import subprocess
+import sys
 import types
 import unittest
 
@@ -179,6 +182,12 @@ class Pages(Base):
             self.d.execute("insert into runs(agent, started, ended, numbers) values (?, ?, ?, ?)", (agent, f"{DAY} 10:00:00", f"{DAY} 10:01:00", json.dumps(n)))
         a = dashboard.ai_use(self.d, DAY); w = next(x for x in a["agents"] if x["id"] == "writer")
         self.assertEqual((round(w["cost"], 2), w["done"], w["runs"], a["unknown"]), (6.0, 2, 1, ["a-new-model"])); self.assertEqual(a["days"][-1]["writer"], 6.0)
+        self.assertEqual((w["model"], list(a["prices"])), ("Haiku 5.5", ["Haiku 5.5"]))                  # older runs used another model. The page names the one in use now
+
+    def test_the_writer_has_one_model_and_no_setting_changes_it(self):
+        say = "from agents import writer; print(writer.MODEL)"
+        r = subprocess.run([sys.executable, "-c", say], cwd=closer.store.ROOT, env={**os.environ, "WRITER_MODEL": "claude-opus-5-6"}, capture_output=True, text=True, check=True)
+        self.assertEqual(r.stdout.strip(), "claude-haiku-5-5"); self.assertIn("claude-haiku-5-5", dashboard.AI["prices"])
 
     def test_signals_start_with_change_and_outside_help_and_tenders_are_apart(self):
         self.d.execute("insert into signals(account_id, signal, title, published) values ('A1', 'Open tender', 'A tender', ?)", (DAY.isoformat(),))

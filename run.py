@@ -35,10 +35,15 @@ BROKE = []                                                            # helpers 
 def helper(name: str, work) -> None:
     """Keeps the database in order: who is who, the history, the search. The run goes on without it, and ends as failed so that somebody looks."""
     try:
+        if hasattr(db, "pg"):                                         # one question may take so long at most. Once one of them held up the whole engine
+            db.pg.execute("set statement_timeout = '180s'")
         print(f"{name:<8}", work(), flush=True)
     except Exception as e:
         BROKE.append(name)
         print(f"{name:<8}", "failed:", type(e).__name__, str(e)[:300], flush=True)
+    finally:
+        if hasattr(db, "pg"):
+            db.pg.execute("set statement_timeout = 0")
 
 
 if __name__ == "__main__":
@@ -129,6 +134,8 @@ if __name__ == "__main__":
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
         print("Finder  ", finder.auto(db), flush=True)
         print("Nobody  ", finder.nobody(db), flush=True)
+    if what in ("faces", "once"):                                     # before the Writer: with many new people it takes hours, and Pat does not want to wait so long for the photos
+        helper("Faces", lambda: faces.run(db))
     if what in ("order", "once"):                                     # after everybody who brings people
         helper("Persons", lambda: persons.refresh(db))
         helper("Sent", lambda: history.keep_sent(db))
@@ -162,8 +169,6 @@ if __name__ == "__main__":
         print("Clay    ", "sent", clay.send(db), flush=True)
     if what in ("logos", "once"):                                     # last, because nothing waits for it
         print("Logos   ", logos.run(db), flush=True)
-    if what in ("faces", "once"):
-        print("Faces   ", faces.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)

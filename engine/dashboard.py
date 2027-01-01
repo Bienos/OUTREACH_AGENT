@@ -194,11 +194,12 @@ def day_of(runs: list[dict], agent: str, clock: dt.datetime) -> dict:
 
 
 def ai_use(db, today: dt.date) -> dict:
-    """Tokens and what they cost, by day and by agent. A run without tokens is not counted. Runs from before the model was written down count with the model of today."""
+    """Tokens and what they cost, by day and by agent. A run without tokens is not counted. Runs from before the model was written down count with the model of today.
+    The page names only the models in use now. What an older run cost is still counted with the price of its own model."""
     from agents import planner, reader_ai, replier, scout, writer
     since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL, "replier": replier.MODEL, "planner": planner.MODEL, "finder": scout.MODEL}
     days, sums = {(since + dt.timedelta(days=n)).isoformat(): collections.Counter() for n in range(AI["days"])}, {a: collections.Counter() for a in AI["agents"]}
-    models, unknown, first = collections.defaultdict(set), set(), ""
+    unknown, first, called = set(), "", lambda m: AI["prices"].get(m, {}).get("name", m)
     for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? union all select 'replier', at, numbers from drafts where at >= ? union all select 'planner', at, numbers from ideas where at >= ? union all select 'finder', at, numbers from lookups where what = 'web' and at >= ? order by 2", (since.isoformat(),) * 4):
         n, a, day = json.loads(r["numbers"] or "{}"), r["agent"], str(r["started"])[:10]
         tokens = n.get("input_tokens", 0), n.get("output_tokens", 0)
@@ -210,11 +211,10 @@ def ai_use(db, today: dt.date) -> dict:
         if not price:
             unknown.add(name)
         first = first or day
-        models[a].add(name)
         days[day][a] += cost
         sums[a].update({"in": tokens[0], "out": tokens[1], "cost": cost, "done": sum(n.get(k, 0) for k in AI["agents"][a]["done"]), "runs": 1})
-    return {"days": [{"day": k, **{a: round(c[a], 4) for a in AI["agents"]}} for k, c in days.items()], "first": first, "unknown": sorted(unknown), "prices": AI["prices"],
-            "agents": [{"id": a, "name": v["name"], "what": v["what"], "unit": v["unit"], "models": sorted(models[a]) or [model[a]], **{k: sums[a][k] for k in ("in", "out", "cost", "done", "runs")}} for a, v in AI["agents"].items()],
+    return {"days": [{"day": k, **{a: round(c[a], 4) for a in AI["agents"]}} for k, c in days.items()], "first": first, "unknown": sorted(unknown), "prices": {called(m): p for m, p in AI["prices"].items() if m in model.values()},
+            "agents": [{"id": a, "name": v["name"], "what": v["what"], "unit": v["unit"], "model": called(model[a]), **{k: sums[a][k] for k in ("in", "out", "cost", "done", "runs")}} for a, v in AI["agents"].items()],
             "limits": {"reader": os.environ.get("READER_LIMIT", ""), "writer": os.environ.get("WRITER_LIMIT", ""), "scout": os.environ.get("SCOUT_BUDGET", "")}}
 
 

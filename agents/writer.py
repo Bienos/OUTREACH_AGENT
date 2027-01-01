@@ -13,8 +13,8 @@ from engine import company, limits, message
 
 from . import lemlist, store
 
-MODEL = os.environ.get("WRITER_MODEL") or "claude-haiku-5-5"
 CFG, VOICE = message.CFG, message.VOICE
+MODEL = CFG["model"]                                                                        # only this one. No setting of the server changes it
 S = {"type": "string"}
 PLAN = {"type": "object", "additionalProperties": False, "required": ["reason_holds", "why", "question", "picture", "new"], "properties": {
     "reason_holds": {"type": "boolean"}, "why": S, "question": S, "picture": S, "new": {"type": "array", "items": S}}}
