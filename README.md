@@ -78,6 +78,15 @@ Campaigns (step 1, Get the emails), Messages (No address) and Lead database have
 - What came back stays (table `found_emails`), also when a newer tab LEADS does not have it yet. The sheet wins when it has a verified address, or says that exactly this one does not work.
 - A tool can bring the file itself: `POST /leads` with `x-leads-token`, the same way in as for the lead database.
 
+## Email addresses from treg
+When somebody is Ready and has no checked address, the engine looks for it by itself (`agents/treg.py`, limits in `config/treg.json`, table `treg`). Pat asked for it on 1 January 2027. It needs `TREG_TOKEN` in Render, `signal-engine`. Without the key the step rests and costs nothing.
+- The order is always the same: our own database, then the free search for a person when nobody is known, then treg for the address. Who has a checked address is never looked for.
+- treg.to asks up to 35 services one after the other. It gets the name, the website and the LinkedIn profile of the person, and nothing else. An address counts only when treg calls it valid and it belongs to the company. Otherwise it could be from an employer before.
+- First those whose emails are approved and wait only for the address, then the best score. Only people in countries where the engine may write emails, and nobody for whom Pat chose LinkedIn.
+- Limits: `per_day` people, `most_usd` for each and `month_usd` in a calendar month. When the last 10 brought nothing, only one person goes each day (`empty`).
+- Nobody is paid for twice. Who is asked for is written down first, and a run that breaks asks again with the same key, which treg answers without a new charge.
+- Lead database says how many were found, what it cost and what is wrong, such as no money left. Nothing is sent: Pat still presses Send.
+
 ## Email addresses from Clay
 Clay works on the tab LEADS of the global Google Sheet. A tick in Send to Clay starts it, and it writes the address into the row and what it thinks of it into Clay status. `agents/clay.py` closes the circle, with the limits in `config/clay.json`. Pat asked for it on 31 December 2026.
 - At the end of a run it ticks people who are Ready and have no checked address, the best score first and `per_day` people at most. Only people whose own country allows emails (`countries`), because each one costs credits. It costs nothing else.

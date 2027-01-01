@@ -159,6 +159,8 @@ create table if not exists uploads (id integer primary key, kind text not null, 
 create table if not exists found_emails (person_id text primary key, email text not null, state text not null, at text not null default current_timestamp);
 -- who went to Clay for an email address (agents/clay.py). state: ticking, sent, or what Clay said. Nobody goes twice, because each one costs credits
 create table if not exists clay (person_id text primary key, theirs text not null, state text not null, at text not null default current_timestamp, answered_at text not null default '');
+-- whose email address treg was asked for (agents/treg.py). state: asking | later | verified | or why there is none. cost: millionths of a US dollar, and the most it can be while nobody knows. Nobody is asked for twice
+create table if not exists treg (person_id text primary key, state text not null, cost integer not null default 0, at text not null default current_timestamp);
 -- which row of the global Google Sheet belongs to which of our rows (agents/sheet.py). tab: accounts | leads | signals. ours: our id, theirs: the id in the sheet. state: writing | added | known (it was there before)
 create table if not exists sheet_rows (tab text not null, ours text not null, theirs text not null, state text not null, at text not null default current_timestamp, primary key (tab, ours));
 -- what a person says about their work on LinkedIn, as lemlist's people database has it (agents/profiles.py). Personal data: deleted when we may not write to the person, or when nobody needs it any more. slug: the last part of their LinkedIn address. jobs: [{title, company, from, to, text}]

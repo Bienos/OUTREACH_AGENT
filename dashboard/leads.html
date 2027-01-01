@@ -14,6 +14,7 @@
   <p id="said" role="status"></p>
   <p style="margin-top:14px;font-size:15px">Who asked us to stop, or must not be written to, stays that way. Addresses that bounced don’t come back.</p></div></section>
 <section><div class="in"><h2>The last files</h2><div id="files"></div></div></section>
+<section><div class="in"><h2>Email addresses found by the engine</h2><div id="treg"></div></div></section>
 <section><div class="in"><h2>Email addresses from Clay</h2><div id="clay"></div></div></section>
 <section><div class="in"><h2>Your Google Sheet</h2><div id="sheet"></div></div></section>
 <script>
@@ -26,6 +27,8 @@ $('find').append(A.to_find ? el('a', {class: 'btn', style: 'margin:0', href: '/f
 const G = A.sheet;
 $('sheet').append(el('p', {}, 'The engine adds new companies that fit, the people it found there and their signals to the tabs ACCOUNTS, LEADS and BUYING SIGNALS. It never changes what stands there, except for the tick in Send to Clay.'), G ? el('p', {style: 'margin-top:14px'}, chip(G.state === 'good' ? 'good' : 'look', G.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(G.at)}: ${G.say}`) : el('p', {style: 'margin-top:14px'}, chip('off', 'Nothing yet'), ' It has not written there so far.'),
   G ? el('p', {}, `From the engine so far: ${fmt(G.accounts)} companies, ${fmt(G.leads)} people, ${fmt(G.signals)} signals.`) : '');
+const T = A.treg;
+$('treg').append(el('p', {}, 'When somebody is Ready and we have no checked address, the engine looks for it with treg. It asks several services one after the other and keeps only an address that was checked and belongs to the company. Each person is looked for once, because it costs about a cent.'), el('p', {style: 'margin-top:14px'}, ...(!T.on ? [chip('off', 'Switched off')] : T.say ? [chip(T.state === 'good' ? 'good' : 'look', T.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(T.at)}: ${T.say} At most ${fmt(T.per_day)} people go on one day.`] : [chip('off', 'Nothing yet'), ' It starts when TREG_TOKEN is in Render, signal-engine.'])));
 const C = A.clay;
 $('clay').append(el('p', {}, 'Clay finds the email addresses of people who are Ready. The engine ticks Send to Clay in the tab LEADS, Clay writes what it found into the sheet, and the next hourly run brings verified addresses here. Each person goes once, because it costs credits.'), el('p', {style: 'margin-top:14px'}, ...(C ? [chip(C.state === 'good' ? 'good' : 'look', C.state === 'good' ? 'Works' : 'Look here'), ` ${stamp(C.at)}: ${C.say}${C.send ? ` At most ${fmt(C.per_day)} people go on one day.` : ''}`] : [chip('off', 'Nothing yet'), ' Nobody was sent so far.'])));
 bring($('put'), $('file'), t => $('said').textContent = t);

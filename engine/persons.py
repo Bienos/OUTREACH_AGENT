@@ -140,7 +140,7 @@ def forget(db, id: str, account: str = "") -> dict | None:
         out("messages", "id", numbers("messages"))
         for table in ("decisions", "ways", "committee", "idea_people"):
             out(table, "person", t["id"])
-        for table in ("found_people", "found_emails", "clay"):
+        for table in ("found_people", "found_emails", "clay", "treg"):
             out(table, "person_id", t["id"])
         for table in ("profiles", "faces"):
             out(table, "slug", t["linkedin"])

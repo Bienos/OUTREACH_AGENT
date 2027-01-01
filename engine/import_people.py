@@ -167,6 +167,7 @@ def follow(db, old: str, new: str) -> None:
     db.execute("update history set person = ? where person = ?", (new, old))
     for t in ("person_keys", "jobs"):
         db.execute(f"update {t} set person_id = ? where person_id = ?", (new, old))
+    db.execute("update treg set person_id = ? where person_id = ? and not exists (select 1 from treg where person_id = ?)", (new, old, new))      # nobody is paid for twice
 
 
 def _same_person(db, rows: list[dict]) -> int:
