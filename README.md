@@ -34,6 +34,7 @@ Everything hangs on the company (`accounts`). These parts keep it in order, in e
 - **Only what changed is worked out** (`engine/touched.py`, `update` in `engine/company.py`): triggers note which companies changed. All of them are worked out once a day, with new rules, with a new company, or when more than `touched_most` changed (`config/company.json`), and then in parts, so that the memory does not grow with the database.
 - Items that a source does not show any more leave `seen` after `forget_days` (`config/look_for.json`).
 - A change of `store.sql` or of a trigger reaches the database by itself with the next start. It adds tables, indexes and triggers. It does not change columns of a table that is there.
+- Two entries of one company become one with `join` in `config/clean_up.json`, the old number first (`engine/join.py`). Its signals move, its name stays as another name, and only an entry of the Searcher that nobody has worked with can go. What it was stays in `settings` under `joined <number>`.
 - `people_old` and `blocks_old` are copies from before 30 December 2026. `"old_tables": "drop"` in `config/clean_up.json` deletes them for good.
 - Backups: Render can take the database back to any minute of the last days (3 or 7, it depends on the plan). For a longer time somebody has to press Create export there (Recovery) and keep the file.
 

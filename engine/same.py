@@ -3,7 +3,7 @@ This finds such pairs by rule, so that the people we already have are used for t
 import collections
 
 from . import people as rules
-from .text import domain, names
+from .text import at_home, domain, names
 
 
 def able(ones: list[dict]) -> bool:
@@ -37,6 +37,8 @@ def pairs(accounts: list[dict], people: dict[str, list[dict]]) -> dict[str, tupl
             continue
         d, home = domain(a["website"]), a["country"] or ""
         same = {i for k in names(a["name"]) for i in called.get(k, ()) if not home or not where[i] or where[i] == home}
+        bare, land = at_home(a["name"])
+        same |= {i for i in called.get(bare, ()) if land and where[i] == land}
         for found, how in ((sites.get(d), "The same website"), (mails.get(d), "Their people use this website in their email"), (same, "The same name and country")):
             if found:
                 if len(found) == 1:
