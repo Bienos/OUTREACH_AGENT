@@ -166,14 +166,17 @@ if __name__ == "__main__":
         long.append(beside.Beside("Faces", server, lambda db, more: faces.run(db, more=more)))
     if server and what in ("logos", "once"):
         long.append(beside.Beside("Logos", server, lambda db, more: logos.run(db, more=more)))
+    if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company, and before the Writer, which takes long
+        print("Sheet   ", sheet.run(db), flush=True)
+        print("Sheet   ", "tab SOURCES", sheet.sources(db), flush=True)
+    if what == "once":                                                # what an earlier run wrote and did not get to approve
+        print("Approver", approver.texts(db), flush=True)
     if what in ("write", "once"):
         print("Writer  ", writer.run(db, writer.most()), dict(writer.USED), flush=True)
         print("Approver", approver.texts(db), flush=True)
     if what in ("log", "once"):
         print("Log     ", crm.run(db), flush=True)
-    if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company
-        print("Sheet   ", sheet.run(db), flush=True)
-        print("Sheet   ", "tab SOURCES", sheet.sources(db), flush=True)
+    if what in ("sheet", "once"):
         helper("Now", lambda: sheet_now.safely(sheet_now.write, db))
     if what in ("clay", "once"):                                      # after the sheet, so that new people have their row
         print("Clay    ", "sent", clay.send(db), flush=True)
