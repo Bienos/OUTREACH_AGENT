@@ -42,7 +42,7 @@
   "stop_at": {"bounced": 2, "stopped": 2},
   "about_reply_days": "Answers of the last days are read again in every run, with the whole conversation.",
   "reply_days": 60,
-  "about_push": "The button Put into lemlist (agents/pusher.py). Pat asked for it on 31 December 2026. Each press makes one new draft with exactly the steps of the page. It never changes, starts or deletes a campaign. 'types': what each step is called there. 'way_field' goes in with each person and says which side of the first fork they take. lemlist looks for a yes to the invitation for 'accept_days' at most, and never longer than until the day before the next step, so that the emails keep their days. 'accept_days_linkedin' is the same without emails. 'message_after': days from the yes to the first LinkedIn message. 'email': what stands around each text, the same as in the first four drafts.",
+  "about_push": "The button Put into lemlist (agents/pusher.py). Pat asked for it on 31 December 2026. Each press makes one new draft with exactly the steps of the page. It never changes, starts or deletes a campaign. 'types': what each step is called there. 'way_field' goes in with each person and says which side of the first fork they take. lemlist looks for a yes to the invitation for 'accept_days' at most, and never longer than until the day before the next step, so that the emails keep their days. 'accept_days_linkedin' is the same without emails. 'message_after': days from the yes to the first LinkedIn message. 'email': what stands around each text, the same as in the first four drafts. What stands below Best, is copied from the emails of the campaign that the new one follows, so that the signature is the same. Pat asked for it on 1 January 2027. 'ending' is used only when no campaign has one.",
   "push": {
     "on": true,
     "name": "SIGNAL ENGINE | {box} | LinkedIn and email | {day} | {n}",
@@ -53,6 +53,7 @@
     "accept_days_linkedin": 14,
     "message_after": 2,
     "types": {"liVisit": "linkedinVisit", "liFollow": "linkedinFollow", "liLike": "linkedinLikeLastPost", "liInvite": "linkedinInvite", "liMessage": "linkedinSend", "liMessage2": "linkedinSend"},
-    "email": "Hi {{firstName}},<br><br>{{text}}<br><br>Best,<br><br>{{signature}}<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#888888\"><a href=\"{{unsubscribeUrl}}\" style=\"color:#888888\">Unsubscribe</a></div>"
+    "email": "Hi {{firstName}},<br><br>{{text}}<br><br>Best,<br><br>",
+    "ending": "{{signature}}<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#888888\"><a href=\"{{unsubscribeUrl}}\" style=\"color:#888888\">Unsubscribe</a></div>"
   }
 }
