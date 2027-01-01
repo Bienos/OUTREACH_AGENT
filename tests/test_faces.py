@@ -1,3 +1,4 @@
+import base64
 import datetime as dt
 import io
 import pathlib
@@ -125,9 +126,12 @@ class Photos(unittest.TestCase):
         with mock.patch.dict(faces.CFG, everyone=False): faces.Beside(where).finish(0)
 
     def test_a_photo_is_kept_small(self):
-        big = io.BytesIO(); Image.effect_noise((400, 300), 90).convert("RGB").save(big, "JPEG", quality=95); got = faces.small(big.getvalue()); self.assertLess(len(got), len(big.getvalue()) / 4)
-        with Image.open(io.BytesIO(got)) as i: self.assertEqual((i.size, i.format), ((160, 120), "JPEG"))
+        big = io.BytesIO(); Image.effect_noise((400, 300), 90).convert("RGB").save(big, "JPEG", quality=95); got = faces.small(big.getvalue()); self.assertLess(len(got), 4000)
+        with Image.open(io.BytesIO(got)) as i: self.assertEqual((i.size, i.format), ((96, 72), "WEBP"))
         self.assertEqual(faces.small(JPG), JPG)
+        self.d.execute("insert into faces(slug, state, kind, data, at) values (?, 'found', 'image/jpeg', ?, '2026-12-30 12:00:00')", (self.who[0], base64.b64encode(big.getvalue()).decode())); self.d.commit()
+        with mock.patch.object(faces.company, "written", lambda db: []): self.assertEqual(self.go(now=dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc))["made small"], 1)
+        self.assertEqual(company.face(self.d, self.who[0]), (got, "image/webp")); self.assertEqual(self.d.execute("select at from faces where slug = ?", (self.who[0],)).fetchone()[0], "2026-12-30 12:00:00"); self.assertNotIn("made small", self.go())
 
     def test_lemlist_or_a_picture_that_does_not_answer(self):
         self.assertEqual(self.go(People(error=RuntimeError("429"))), {"lemlist did not answer": 1}); self.assertEqual(self.rows(), {})
