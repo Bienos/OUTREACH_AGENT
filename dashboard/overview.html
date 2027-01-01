@@ -1,30 +1,29 @@
 <style>
-/* The top of this page is the brand's navy, like the foot of every page. Pink is still only for what can be pressed */
-.top{background:var(--navy);color:var(--on-navy)}.top .waves{display:none}.top>.in{padding-block:16px 0}.top :is(h1,h2){color:var(--white)}
-.sub{justify-content:flex-end}.live{color:var(--on-navy)}.top .live a{color:var(--white)}.live:not(:empty)::before{background:var(--p1)}.live.now::before{background:var(--white)}.live.look::before{background:var(--orange)}.top :focus-visible{outline-color:var(--white)}
+/* The top of this page is plain white, so that the stream is the only drawing on it */
+.top{background:var(--white)}.top .waves{display:none}.top>.in{padding-block:16px 0}.sub{justify-content:flex-end}
 .first{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px 72px;align-items:center;padding-top:18px}.first.alone{grid-template-columns:minmax(0,1fr)}
 /* all headlines lie in the same place, so the page below does not jump when the headline changes */
 .heads{display:grid}.heads>.hero{grid-area:1/1;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start;gap:0;padding:0;visibility:hidden;opacity:0}.heads>.on{visibility:visible;opacity:1}
 .heads :is(h1,h2){font-size:clamp(34px,4vw,56px);line-height:1.06;max-width:20ch}.heads p{margin:16px 0 26px;font-size:18px;line-height:1.5;max-width:60ch}.heads .wrap{margin-top:auto}
 /* what waits: the number, its name, and a line that fills until the next one comes */
-.waits{display:grid}.waits button{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;align-items:baseline;width:100%;min-height:40px;padding:8px 14px 9px 0;font:400 16px/1.3 var(--body);text-align:left;color:var(--on-navy);background:none;border:0;border-bottom:1px solid rgba(255,255,255,.16);cursor:pointer}
-.waits b{font:900 20px/1 var(--display);text-align:right;color:var(--p1)}.waits button:hover{color:var(--white);background:rgba(255,255,255,.06)}.waits [aria-pressed=true]{color:var(--white);font-weight:700}.waits [aria-pressed=true] b{color:var(--white)}
-.waits [aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--white);transform-origin:left}.turns .waits [aria-pressed=true]::after{animation:fill 8s linear both}.rests .waits [aria-pressed=true]::after{animation-play-state:paused}@keyframes fill{from{transform:scaleX(0)}}
-.still{display:block;margin:6px 0 0 auto;padding:6px 0;font:400 14px/1.3 var(--body);color:var(--on-navy);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.still:hover{color:var(--white)}
+.waits{display:grid}.waits button{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;align-items:baseline;width:100%;min-height:40px;padding:8px 14px 9px 0;font:400 16px/1.3 var(--body);text-align:left;color:var(--text);background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer}
+.waits b{font:900 20px/1 var(--display);text-align:right;color:var(--p3)}.waits button:hover{color:var(--navy);background:var(--blue-tint)}.waits [aria-pressed=true]{color:var(--navy);font-weight:700}.waits [aria-pressed=true] b{color:var(--navy)}
+.waits [aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--navy);transform-origin:left}.turns .waits [aria-pressed=true]::after{animation:fill 8s linear both}.rests .waits [aria-pressed=true]::after{animation-play-state:paused}@keyframes fill{from{transform:scaleX(0)}}
+.still{display:block;margin:6px 0 0 auto;padding:6px 0;font:400 14px/1.3 var(--body);color:var(--text);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.still:hover{color:var(--navy)}
 /* the stream: each step is one link as tall as the drawing, so the whole drawing can be pointed at and pressed */
 .river{position:relative;margin-top:14px;padding-bottom:72px}.river canvas{position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none}
 .river ol{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0;padding:0;list-style:none;text-align:center}.river li{position:relative}
-.top .river li a{color:var(--on-navy)}.river li a{position:relative;display:block;padding:296px 4px 12px;text-decoration:none;font-size:14px;line-height:1.35}
-.river li a::before{content:"";position:absolute;top:18px;height:266px;left:50%;width:1px;background:linear-gradient(transparent,rgba(255,255,255,.32))}.river li a:is(:hover,:focus-visible)::before{background:linear-gradient(transparent,var(--white))}.river li a:focus-visible{outline-offset:-3px}
-.river .num{display:block;font-size:30px;line-height:1.1;color:var(--white)}.river li b{display:block;margin-top:2px;font-size:16px;color:var(--white)}.river li a:hover b{text-decoration:underline}.river small{display:block;font-size:13.5px}.river .zero .num{color:var(--p1)}
-.river .fact,.river .scale{position:absolute;margin:0;font-size:15px;line-height:1.4;transition:opacity .15s}.river .fact{z-index:1;top:100%;left:50%;width:300px;transform:translateX(-50%);color:var(--white);opacity:0;pointer-events:none}.river li:first-child .fact{left:0;transform:none;text-align:left}.river li:last-child .fact{left:auto;right:0;transform:none;text-align:right}
+.top .river li a{color:var(--text)}.river li a{position:relative;display:block;padding:296px 4px 12px;text-decoration:none;font-size:14px;line-height:1.35}
+.river li a::before{content:"";position:absolute;top:18px;height:266px;left:50%;width:1px;background:linear-gradient(transparent,rgba(13,18,76,.28))}.river li a:is(:hover,:focus-visible)::before{background:linear-gradient(transparent,var(--navy))}.river li a:focus-visible{outline-offset:-3px}
+.river .num{display:block;font-size:30px;line-height:1.1}.river li b{display:block;margin-top:2px;font-size:16px;color:var(--navy)}.river li a:hover b{text-decoration:underline}.river small{display:block;font-size:13.5px}.river .zero .num{color:#77799a}
+.river .fact,.river .scale{position:absolute;margin:0;font-size:15px;line-height:1.4;transition:opacity .15s}.river .fact{z-index:1;top:100%;left:50%;width:300px;transform:translateX(-50%);color:var(--navy);opacity:0;pointer-events:none}.river li:first-child .fact{left:0;transform:none;text-align:left}.river li:last-child .fact{left:auto;right:0;transform:none;text-align:right}
 .river .scale{inset:auto 0 22px;max-width:none;text-align:center;font-size:14px}.river li:is(:hover,:focus-within) .fact{opacity:1}.river ol:is(:hover,:focus-within)+.scale{opacity:0}
 /* the three steps */
 main>section:first-of-type{background-image:none!important}
 .todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:20px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
 .todo>li{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:0 16px;padding:22px 26px 24px}.todo>li+li{border-left:1px solid var(--line)}
 .todo>li:not(:last-child)::after{content:"";position:absolute;z-index:1;right:-9px;top:28px;width:16px;height:16px;background:var(--white);border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
-.todo>li.next{background:var(--p5);color:var(--on-navy)}.todo>li.next::after{background:var(--p5);border-color:var(--p5)}.todo>li.next :is(h3,.num,b){color:var(--white)}
+.todo>li.next{box-shadow:inset 0 5px var(--navy)}
 .todo h3{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-size:18px}.todo h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font:900 14px/1 var(--display)}
 .todo .num{font-size:52px;line-height:1;margin-top:18px}.todo b{align-self:end;padding-bottom:5px;color:var(--navy);font-size:17px;line-height:1.25}.todo p{grid-column:1/-1;font-size:15px;line-height:1.45;margin:12px 0 18px}.todo .mini{grid-column:1/-1;justify-self:start}
 /* everything right now: one sheet with three parts */
@@ -50,8 +49,8 @@ main>section:first-of-type{background-image:none!important}
 @media(max-width:700px){
 .top>.in{padding-block:10px 20px}.first{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:6px}.sub{justify-content:flex-start}.heads :is(h1,h2){font-size:36px}.heads p{margin:12px 0 20px;font-size:16px}.heads .wrap,.heads .btn{width:100%}
 /* what waits lies side by side and moves with the thumb */
-.waits{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}.waits button{flex:none;display:flex;gap:8px;width:auto;min-height:44px;padding:0 14px;align-items:center;border:1px solid rgba(255,255,255,.3)}.waits b{font-size:17px}.waits [aria-pressed=true]{background:rgba(255,255,255,.1)}.still{margin:4px 0 0;min-height:44px}
-.river{margin-top:6px;padding-bottom:0}.river canvas{left:0;transform:none}.river ol{grid-template-columns:minmax(0,1fr);grid-auto-rows:72px;margin-left:116px;text-align:left}.river li a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;align-content:center;height:100%;padding:0}.river li a::before{top:50%;left:-116px;width:106px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35))}.river .num{font-size:26px}.river small{display:block;grid-column:1/-1}.river .fact{display:none}.river .scale{position:static;margin-top:12px;text-align:left}.river ol:is(:hover,:focus-within)+.scale{opacity:1}
+.waits{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}.waits button{flex:none;display:flex;gap:8px;width:auto;min-height:44px;padding:0 14px;align-items:center;border:1px solid var(--line)}.waits b{font-size:17px}.waits [aria-pressed=true]{background:var(--sky)}.still{margin:4px 0 0;min-height:44px}
+.river{margin-top:6px;padding-bottom:0}.river canvas{left:0;transform:none}.river ol{grid-template-columns:minmax(0,1fr);grid-auto-rows:72px;margin-left:116px;text-align:left}.river li a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;align-content:center;height:100%;padding:0}.river li a::before{top:50%;left:-116px;width:106px;height:1px;background:linear-gradient(90deg,transparent,rgba(13,18,76,.28))}.river .num{font-size:26px}.river small{display:block;grid-column:1/-1}.river .fact{display:none}.river .scale{position:static;margin-top:12px;text-align:left}.river ol:is(:hover,:focus-within)+.scale{opacity:1}
 .todo,.whole{grid-template-columns:minmax(0,1fr)}.todo>li{padding:16px}.todo>li+li{border-left:0;border-top:1px solid var(--line)}.todo>li:not(:last-child)::after{display:none}.todo .num{font-size:40px;margin-top:12px}.todo b{padding-bottom:3px}.todo p{margin:8px 0 14px}
 .whole>div,.whole>div:last-child{padding:18px 0 12px}.whole>div+div{border-left:0;border-top:1px solid var(--line)}
 .feed li{grid-template-columns:38px minmax(0,1fr);padding:16px;gap:8px 14px}.feed :is(.firm2,.what){grid-column:1/-1;grid-row:auto}.feed .chip{grid-column:1/-1}
@@ -60,7 +59,7 @@ main>section:first-of-type{background-image:none!important}
 </style>
 <section><div class="in">
   <h2>Where things stand</h2>
-  <p>The dark step is the one to look at now.</p>
+  <p>The step with the thick line is the one to look at now.</p>
   <ol class="todo" id="todo"></ol>
 </div></section>
 <section><div class="in">
@@ -140,7 +139,7 @@ $('head').append(river);
 // The drawing. A line that runs on to the next step stands for what was kept, a line that leaves the stream and fades for what was not. Along: the way to the meeting. Across: the other direction. On a phone the stream runs down
 const g = sheet.getContext('2d'), STEP = 6, end = F.reduce((a, f, i) => f[0] ? i : a, 0), top10 = Math.log10(Math.max(10, ...F.map(f => f[0])) + 1), big = n => n ? Math.log10(n + 1) / top10 : 0;
 let down, long, wide, mid, spots, lines, pens, lights = [], time = 0, before = 0, shown = calm ? 1 : 0, near = -1, glow = 0, center = 0, hit = -9, mouse = null, push = 0, asked = 0, seen = true, tail = 0;
-const half = n => n ? 7 + (mid - (down ? 9 : 24)) * big(n) ** 1.15 : 2, smooth = u => u * u * (3 - 2 * u), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rgb = (c, a) => `rgba(${c},${a.toFixed(3)})`;
+const INK = '13,18,76', PAPER = '255,255,255', half = n => n ? 7 + (mid - (down ? 9 : 24)) * big(n) ** 1.15 : 2, smooth = u => u * u * (3 - 2 * u), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rgb = (c, a) => `rgba(${c},${a.toFixed(3)})`;
 const lay = () => {
   const box = river.getBoundingClientRect(), sharp = Math.min(2, devicePixelRatio || 1);
   down = matchMedia('(max-width:700px)').matches; long = down ? list.offsetHeight : document.documentElement.clientWidth; wide = down ? 104 : 284; mid = wide / 2;
@@ -158,8 +157,8 @@ const lay = () => {
     for (let s = 0; s < y.length; s++) { const x = Math.min(s * STEP, way[last]); while (i < last && x > way[i]) i++; y[s] = place[i - 1] + (place[i] - place[i - 1]) * smooth((x - way[i - 1]) / Math.max(1, way[i] - way[i - 1])); }
     return {y, k, gone: gone ? last : 0, stop: way[last], fade: gone ? way[last - 1] + (way[last] - way[last - 1]) * .3 : 0};
   });
-  // from blue to white, the nearer to a meeting the brighter. One pen for all lines that end at the same step
-  pens = {}; for (const l of lines) if (!pens[l.gone]) { const p = down ? g.createLinearGradient(0, 0, 0, l.stop || 1) : g.createLinearGradient(0, 0, l.stop || 1, 0); for (let i = 0; i <= 20; i++) { const x = l.stop * i / 20, u = clamp(x / (way[way.length - 1] || 1)), c = [101 + 154 * u, 111 + 144 * u, 227 + 28 * u].map(Math.round).join(); p.addColorStop(i / 20, rgb(c, (.64 + .3 * u) * alive(l, x))); } pens[l.gone] = p; }
+  // from light to dark blue, the nearer to a meeting the darker. One pen for all lines that end at the same step
+  pens = {}; for (const l of lines) if (!pens[l.gone]) { const p = down ? g.createLinearGradient(0, 0, 0, l.stop || 1) : g.createLinearGradient(0, 0, l.stop || 1, 0); for (let i = 0; i <= 20; i++) { const x = l.stop * i / 20, u = clamp(x / (way[way.length - 1] || 1)), c = [122 - 84 * u, 131 - 84 * u, 235 - 86 * u].map(Math.round).join(); p.addColorStop(i / 20, rgb(c, (.62 + .33 * u) * alive(l, x))); } pens[l.gone] = p; }
   if (!lights.length) lights = Array.from({length: down ? 9 : 26}, () => light(Math.random() * long)); else lights.forEach(o => { if (o.k >= lines.length) Object.assign(o, light(0)); });
 };
 const alive = (l, x) => l.gone ? 1 - smooth(clamp((x - l.fade) / (l.stop - l.fade))) : 1, light = x => ({k: Math.floor(Math.random() * lines.length), x, v: (down ? 60 : 120) + Math.random() * 90});
@@ -167,23 +166,23 @@ const alive = (l, x) => l.gone ? 1 - smooth(clamp((x - l.fade) / (l.stop - l.fad
 const across = (l, s) => { const x = s * STEP, calmer = 1 - .85 * clamp(x / (spots[end] || 1)), y = l.y[s] + (down ? .5 : 1) * calmer * (5 * Math.sin(x * .0068 - time * .62 + l.k * .085) + 3.4 * Math.sin(x * .0031 + time * .37 - l.k * .06));
   if (push < .01) return mid + y; const dx = (x - mouse[0]) / 95, dy = mid + y - mouse[1], near = Math.exp(-dx * dx - dy * dy / 2600); return mid + y + push * near * (dy * .45 + 9 * Math.tanh(dy / 16)); };
 const point = (x, y) => down ? [y, x] : [x, y];
-const ring = (x, y, r, a, c = '255,255,255', fill) => { g.beginPath(); g.arc(...point(x, y), r, 0, 7); if (fill) { g.fillStyle = rgb(c, a); g.fill(); } else { g.strokeStyle = rgb(c, a); g.stroke(); } };
+const ring = (x, y, r, a, c = INK, fill) => { g.beginPath(); g.arc(...point(x, y), r, 0, 7); if (fill) { g.fillStyle = rgb(c, a); g.fill(); } else { g.strokeStyle = rgb(c, a); g.stroke(); } };
 const paint = () => {
   g.clearRect(0, 0, down ? wide : long, down ? long : wide); g.lineJoin = g.lineCap = 'round'; g.lineWidth = down ? 1.1 : 1.35;
   for (const l of lines) { g.beginPath(); for (let s = 0; s < l.y.length; s++) g.lineTo(...point(Math.min(s * STEP, l.stop), across(l, s))); g.strokeStyle = pens[l.gone]; g.stroke(); }
   // a light is one thing on its way. Most of them leave early, as in the numbers
   g.lineWidth = down ? 1.7 : 2.2; g.lineCap = 'butt';
-  if (moves || time) for (const o of lights) { const l = lines[o.k], to = Math.floor(o.x / STEP); for (let b = 0; b < 12; b++) { const a = Math.max(0, to - b - 1), z = Math.min(l.y.length - 1, to - b); if (z <= a) continue; g.beginPath(); for (let s = a; s <= z; s++) g.lineTo(...point(s * STEP, across(l, s))); g.strokeStyle = rgb('255,255,255', (1 - b / 12) * alive(l, z * STEP)); g.stroke(); } }
-  // the step that somebody points at stays bright, the others step back. On the way in the stream fills from the start
+  if (moves || time) for (const o of lights) { const l = lines[o.k], to = Math.floor(o.x / STEP); for (let b = 0; b < 12; b++) { const a = Math.max(0, to - b - 1), z = Math.min(l.y.length - 1, to - b); if (z <= a) continue; g.beginPath(); for (let s = a; s <= z; s++) g.lineTo(...point(s * STEP, across(l, s))); g.strokeStyle = rgb(INK, (1 - b / 12) * alive(l, z * STEP)); g.stroke(); } }
+  // the step that somebody points at stays bright, the others fade. On the way in the stream fills from the start
   const veil = (...at) => { const m = down ? g.createLinearGradient(0, 0, 0, long) : g.createLinearGradient(0, 0, long, 0); for (const [x, a] of at) m.addColorStop(clamp(x / long), rgb('0,0,0', clamp(a))); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(0, 0, down ? wide : long, down ? long : wide); g.globalCompositeOperation = 'source-over'; };
   if (glow > .01) { const w = (spots[1] - spots[0]) / 2, a = 1 - .68 * glow; veil([center - w * 1.5, a], [center - w * .5, 1], [center + w * .5, 1], [center + w * 1.5, a]); }
   if (shown < 1) { const x = (long + 160) * (1 - (1 - shown) ** 3); veil([x - 160, 1], [x, 0]); }
   // the goal is always there, also while no meeting is
   const goal = spots[F.length - 1], last = tail; g.lineWidth = 1.5;
-  if (end < F.length - 1) { g.setLineDash([2, 8]); g.strokeStyle = rgb('143,151,239', .9); g.beginPath(); g.moveTo(...point(last + 14, mid)); g.lineTo(...point(goal - 28, mid)); g.stroke(); g.setLineDash([]); ring(last, mid, 4, 1, '255,255,255', true); }
+  if (end < F.length - 1) { g.setLineDash([2, 8]); g.strokeStyle = rgb('143,151,239', .9); g.beginPath(); g.moveTo(...point(last + 14, mid)); g.lineTo(...point(goal - 28, mid)); g.stroke(); g.setLineDash([]); ring(last, mid, 4, 1, INK, true); }
   const beat = (time - hit) / 1.6; if (beat > 0 && beat < 1) ring(goal, mid, 10 + 26 * beat, .7 * (1 - beat));
-  ring(goal, mid, 23, .35); ring(goal, mid, 16, .65); ring(goal, mid, 9, 1, '13,18,76', true); if (C.meeting) ring(goal, mid, 8, 1, '255,255,255', true); else ring(goal, mid, 8, 1);
-  if (near >= 0 && near < F.length - 1) { ring(spots[near], mid, 10, glow, '13,18,76', true); ring(spots[near], mid, 6, glow, '242,9,110', true); }
+  ring(goal, mid, 23, .35); ring(goal, mid, 16, .65); ring(goal, mid, 9, 1, PAPER, true); if (C.meeting) ring(goal, mid, 8, 1, INK, true); else ring(goal, mid, 8, 1);
+  if (near >= 0 && near < F.length - 1) { ring(spots[near], mid, 10, glow, PAPER, true); ring(spots[near], mid, 6, glow, '242,9,110', true); }
 };
 const frame = now => {
   asked = 0; const dt = before ? Math.min(.05, (now - before) / 1000) : .016, soft = calm ? 1 : 1 - Math.exp(-dt * 9); before = now;
