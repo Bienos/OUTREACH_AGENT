@@ -50,6 +50,10 @@ class Saying(unittest.TestCase):
         """'to' once became 'do' in every sentence, because {t} to {t2} took anything."""
         for s in ("We move all customers to the cloud.", "Every reason to stay (3)", "Northmoor Bank replaces its core system", "Head of Sales", "Ready, and nothing else to say", "The answer is yes. No idea.", "Hi Anna,"): self.assertEqual(say(s), [None], s)
 
+    def test_the_buttons_and_lines_of_campaigns(self):
+        """The button Read said 'Wczytane', which is what the engine has read, and some lines stayed English."""
+        self.assertEqual(say("Read the texts", "Only by LinkedIn (1)", "Texts get old after 8 Jan", "1 without an email, 1 held back", "Add 2 people to lemlist"), ["Przeczytaj teksty", "Tylko przez LinkedIn (1)", "Teksty ważne do 8 sty", "1 bez e-maila, 1 wstrzymana", "Dodaj 2 osoby do lemlist"])
+
     def test_parts_that_stand_together(self):
         self.assertEqual(say("Banking, United Kingdom, 8,400 people,", "Edda Fennimore, Poland", "Found since yesterday. 3 companies are ready to write to.", "Ready to send (1)", ", in the future"),
                          ["Bankowość, Wielka Brytania, 8\u00a0400 osób,", "Edda Fennimore, Polska", "Znalezione od wczoraj. 3 firmy gotowe do kontaktu.", "Gotowe do wysyłki (1)", ", w przyszłości"])
