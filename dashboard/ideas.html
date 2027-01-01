@@ -20,7 +20,7 @@
 {
 const O = D.one, C = D.can, many = (n, one, more) => `${fmt(n)} ${n === 1 ? one : more}`, here = i => '/ideas?id=' + i;
 const post = (o, ...kids) => el('form', {method: 'post', action: '/do'}, ...Object.entries({...o, id: O.id, back: 'id=' + O.id}).map(([name, value]) => el('input', {type: 'hidden', name, value})), ...kids);
-head(O ? O.plan.name || 'Your campaign' : 'Your own campaign', O ? 'Read the plan, change what is wrong and save it. Then choose who goes in.' : 'Say what you have in mind, or type it. You get a plan, you choose the companies, and the texts are written with the same rules as always. Nothing goes out before you press Send.');
+head(O ? O.plan.name || 'Your campaign' : 'Your own campaign', O ? 'Read the plan, change what is wrong and save it. Then choose who goes in.' : 'Say what you have in mind, or type it. You get a plan, you choose the companies, and the texts are written with the same rules as always. Nothing goes out before you press Add to lemlist.');
 
 // 1. the idea: spoken, typed or pasted. What was typed stays in this tab until there is a plan of it
 const KEY = 'idea words', store = (v) => { try { v === undefined ? 0 : v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); return sessionStorage.getItem(KEY) || ''; } catch { return ''; } };
@@ -77,7 +77,7 @@ if (O) {
     const count = () => { const n = ticks.filter(t => t.checked).length; go.textContent = n ? `Write to ${many(n, 'person', 'people')}` : 'Tick somebody'; go.disabled = !n || n > MOST; cost.textContent = n > MOST ? `${MOST} at most with one press.` : n ? `The texts cost about $${(n * D.price).toFixed(2)}.` : ''; };
     const f = post({do: 'idea_take'}, who, el('ul', {class: 'rows'}, ...D.fit.map(r => { const t = el('input', {type: 'checkbox', value: r.id, 'aria-label': `${r.who}, ${r.company}`, ...(r.held || !can ? {disabled: ''} : {})}); if (!r.held && can) { t.checked = ticks.length < MOST; ticks.push(t); }
       return el('li', {}, el('div', {class: 'row'}, t, el('div', {class: 'pt'}, fmt(Math.round(r.score))), el('div', {}, el('b', {}, r.who), el('small', {}, r.title), el('small', {}, firm(r.account_id, r.company), r.country ? `, ${r.country}` : '')), el('div', {}, r.happened, el('small', {}, `${r.kind}, ${ago(r.date).toLowerCase()}`)), r.held ? chip('off', r.held) : chip('good', r.start || 'Can be reached'))); })));
-    if (can && ticks.length) f.append(el('div', {class: 'talk', style: 'margin-top:18px'}, go, cost), el('p', {class: 'hint'}, 'This is your yes to these people. The next hourly runs write their texts, a few in each run. Texts they have already are written again. Then they wait on Campaigns until you press Send.'));
+    if (can && ticks.length) f.append(el('div', {class: 'talk', style: 'margin-top:18px'}, go, cost), el('p', {class: 'hint'}, 'This is your yes to these people. The next hourly runs write their texts, a few in each run. Texts they have already are written again. Then they wait on Campaigns until you press Add to lemlist.'));
     f.addEventListener('change', count); f.addEventListener('submit', () => { who.value = ticks.filter(t => t.checked).map(t => t.value).join(','); }); count(); $('f').append(f);
     if (D.fit_all > D.fit.length) $('f').append(el('p', {class: 'hint'}, `The best ${fmt(D.fit.length)} of ${fmt(D.fit_all)} are shown.`));
   }

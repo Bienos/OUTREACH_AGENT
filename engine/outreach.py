@@ -8,6 +8,7 @@ from .text import brand, domain, slug
 
 DEAD = {"Closed": "The offer or tender is closed.", "Too old": "The news is too old.", "Not our market or size": "Not our market or size."}
 SUPPORT = {"Extra reason only"}
+UNSEEN = "Nobody of us has opened this source, because the site does not let programs in. Open the link and read it before you send."
 WEAK, OPEN = "Look for a newer or stronger reason", "Open the link and check the fact"
 WATCHED = "The reason is too old or too weak now. The engine keeps watching and brings the company back with a new one."
 TENDERS = {"Purchase in planning", "Open tender", "Open supplier list", "Tender, closing date not known"}
@@ -128,7 +129,7 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
         "parts": {"reason": [why_now["points"], why_now["say"]], "fit": [fit["points"], fit["say"]], "person": [person_points, _person_say(first)]},
         "kind": k["name"], "signal": s.get("short", ""), "signal_id": s.get("id", ""), "date": s.get("date", ""), "age": best["age"],
         "happened": s.get("text", ""), "means": s.get("means", ""), "link": s.get("link", ""), "proof": s.get("proof", ""),
-        "offer": s.get("offer") or k["offer"], "ask": s.get("ask") or k["ask"], "watch": s.get("watch", ""),
+        "offer": s.get("offer") or k["offer"], "ask": s.get("ask") or k["ask"], "watch": " ".join(x for x in (s.get("watch", ""), UNSEEN if s.get("proof") == "Source not opened" else "") if x),
         "facts": [[f, v["value"], v["source"], v["sure"]] for f, v in account.get("facts", {}).items() if f in ("website", "country", "sector", "people", "group")], "size_doubt": account.get("size_doubt", ""), "match": account.get("match_sure", ""),
         "person": _person(first, kind), "second": _person(second, kind), "start": start, "start_note": note,
         "more": [{"short": o["signal"].get("short", ""), "date": o["signal"].get("date", ""), "text": o["signal"].get("text", ""), "link": o["signal"].get("link", "")} for o in why_now["others"][:5]],
