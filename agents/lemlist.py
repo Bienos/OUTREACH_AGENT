@@ -369,7 +369,7 @@ def taken(db, today: dt.date, ours: set) -> int:
         for k in {r["email"], slug(r["linkedin"]) or ""} - {""}:
             inside[k].append(r)
     for m in db.execute("select m.id, m.account_id, m.made_at, m.route, m.note, p.email, p.linkedin from messages m join people p on p.id = m.person where m.state = 'approved' and m.sent_at = ''").fetchall():
-        if m["route"] == "email" and m["note"] != WAITS and not CFG["by_hand"]:            # he pressed Send, so 'add' looks after this person
+        if m["route"] == "email" and m["note"] != WAITS and not CFG["by_hand"]:            # he pressed Add to lemlist, so 'add' looks after this person
             continue
         there = [r for k in ((m["email"] or "").lower(), slug(m["linkedin"]) or "") if k for r in inside.get(k, [])]
         if r := next((r for r in there if r["campaign_id"] in ours or r["created_at"][:10] >= str(m["made_at"])[:10]), None):
@@ -462,10 +462,10 @@ def _plain(text) -> str:
 def _stop(db, m, stopped: set, today: dt.date) -> str:
     """'' when this person may still get the first email. A few days can lie between the press and the launch, when the campaign was not started yet."""
     if message.too_old(m["asked_at"], today):
-        return "The campaign did not run for too many days after you pressed Send. Read the texts in lemlist, and launch this person there if they still fit"
+        return "The campaign did not run for too many days after you pressed Add to lemlist. Read the texts in lemlist, and launch this person there if they still fit"
     d = db.execute("select decision, person from decisions where account_id = ?", (m["account_id"],)).fetchone()
     if not d or d["decision"] != "approve" or d["person"] != m["person"]:
-        return "You said no to this person after you pressed Send"
+        return "You said no to this person after you pressed Add to lemlist"
     if db.execute("select 1 from replies where account_id = ? and kind <> 'away' and at >= ?", (m["account_id"], str(m["approved_at"])[:10])).fetchone():
         return "Somebody at this company answered"
     if busy := db.execute("select kind from contacts where account_id = ? and kind in ('client', 'open deal', 'in talks')", (m["account_id"],)).fetchone():

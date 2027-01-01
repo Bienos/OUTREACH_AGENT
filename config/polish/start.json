@@ -8,7 +8,7 @@
   "See who is due": "Zobacz, na kogo pora",
   "Dates": "Terminy",
   "{n} [person is|people are] ready to send": "{n} {n:osoba gotowa|osoby gotowe|osób gotowych} do wysyłki",
-  "The people are chosen and the texts are written. One press on Send for all of them, and the engine does the rest in lemlist.": "Osoby są wybrane, a teksty napisane. Jedno kliknięcie Wyślij dla wszystkich, a silnik zrobi resztę w lemlist.",
+  "The people are chosen and the texts are written. One press on Add to lemlist for all of them, and the engine does the rest in lemlist.": "Osoby są wybrane, a teksty napisane. Jedno kliknięcie Dodaj do lemlist dla wszystkich, a silnik zrobi resztę w lemlist.",
   "Go to Send": "Przejdź do wysyłki",
   "{n} [person waits|people wait] for you on LinkedIn": "{n} {n:osoba czeka|osoby czekają|osób czeka} na Ciebie na LinkedIn",
   "The texts are written. Give these people to Linked Helper, or write to them by hand. The best ones stand on top.": "Teksty są napisane. Przekaż te osoby do Linked Helper albo napisz do nich ręcznie. Najlepsze są na górze.",

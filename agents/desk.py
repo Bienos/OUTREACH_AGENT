@@ -82,9 +82,9 @@ def push(db, f, today) -> str:
         all_ = db.execute("select id, person, approved_at from messages where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).fetchall()
         who = [m for m in all_ if m["person"] in have]
         if all_ and not who:
-            return "There is no checked email address yet. Bring it in on Lead database, then press Send."
+            return "There is no checked email address yet. Bring it in on Lead database, then press Add to lemlist."
         if any(max(str(m["approved_at"]), have[m["person"]]) > f.get("until", "") for m in who) or f.get("n", "").isdigit() and len(who) > int(f["n"]):
-            return "New people or new texts came in since you opened this page. Nobody was sent. Look again, then press Send."
+            return "New people or new texts came in since you opened this page. Nobody was sent. Look again, then press Add to lemlist."
         for m in who:
             db.execute("update messages set note = '' where id = ?", (m["id"],))
             if lemlist.CFG["send_launches"]:

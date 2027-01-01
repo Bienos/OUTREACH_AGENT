@@ -1,5 +1,5 @@
 """Agent helper, the Approver. It presses Approve where Pat would only say yes: people at companies that are Ready, and texts in which no check found something serious (hold in config/approve.json).
-It never overrules what a person chose, and it sends nothing. Its texts stop at the last step before lemlist until somebody presses Send."""
+It never overrules what a person chose, and it sends nothing. Its texts stop at the last step before lemlist until somebody presses Add to lemlist."""
 import collections
 import datetime as dt
 import json
