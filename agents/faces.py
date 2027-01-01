@@ -18,6 +18,15 @@ from .readers import Refused, Web
 CFG = json.loads((store.ROOT / "config" / "faces.json").read_text())
 
 
+class Pictures(Web):
+    """A refused photo says nothing about the next one, so the noes are not counted here as they are for other sites."""
+    def get(self, url, **kw):
+        try:
+            return super().get(url, **kw)
+        finally:
+            self.no.clear()
+
+
 def photo(row: dict) -> str:
     """The link to the photo. The grey figure for people without one comes from another server and is left out."""
     link = row.get("lead_logo_url") or ""
@@ -26,11 +35,16 @@ def photo(row: dict) -> str:
 
 
 def fetch(web, link: str) -> tuple[str, bytes]:
-    """-> (found | none | no answer, the picture). Refused goes up: then the run stops."""
+    """-> (found | none | said no | no answer, the picture). A photo that is refused is left out and the others go on, as many as there are: Pat chose this on 1 January 2027.
+    Refused goes up only for slow down or a no in robots.txt: the rest waits for the next run."""
     if not web.allowed(link):
         raise Refused("robots.txt says no")
     try:
         data = web.get(link)[0]
+    except Refused as e:
+        if e.code == 403:
+            return "said no", b""
+        raise
     except requests.RequestException:
         return "no answer", b""
     return ("found", data) if picture.kind(data) and len(data) <= CFG["biggest_kb"] * 1000 else ("none", b"")
@@ -59,17 +73,15 @@ def clean(db, needed: list[str]) -> int:
 def now(db, slugs: list[str], api=None, web=None) -> int:
     """The photos of one company, when somebody opens its page and we have not looked for them yet. -> how many came. It writes nothing into 'runs', because it works in the website."""
     api = CFG["on"] and (api or finder.door())
-    said_no = db.execute(f"select 1 from faces where state = 'said no' and at > datetime('now', '-{int(CFG['rest_days']) * 1440} minutes')").fetchone()
-    if not api or said_no or not slugs:
+    if not api or not slugs:
         return 0
-    n, web, rows = 0, web or Web(), profiles.by_profile(api, slugs[:CFG["per_search"]])
+    n, web, rows = 0, web or Pictures(), profiles.by_profile(api, slugs[:CFG["per_search"]])
     for s in slugs[:CFG["per_search"]]:
         profiles.save(db, s, rows.get(s))
         link = photo(rows.get(s) or {})
         try:
             state, data = fetch(web, link) if link else ("none", b"")
         except Refused:
-            _save(db, s, "said no")
             break
         _save(db, s, state, data)
         n += state == "found"
@@ -89,14 +101,11 @@ def run(db, api=None, web=None, today=None, now=None) -> dict:
     read = {r[0]: str(r[1])[:19] for r in db.execute("select slug, at from profiles")}
     ago = lambda days: ((now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
     rest, old = ago(CFG["rest_days"]), ago(CFG["again_days"])
-    quiet = any(state == "said no" and at > rest for state, at in have.values())             # the picture server said no, so nobody asks it for a while
-    face = {s for s in needed if not quiet and (s not in have or have[s][1] < (old if have[s][0] in ("found", "none") else rest))}
+    face = {s for s in needed if s not in have or have[s][1] < (old if have[s][0] in ("found", "none") else rest)}
     todo = [s for s in needed if s in face or read.get(s, "") < old][:CFG["per_run"]]
-    if quiet:
-        n["the picture server said no, it rests"] = 1
     if not todo:
         return {"faces": "nobody left to look for", **n}
-    web, run_id = web or Web(), store.start(db, "faces")
+    web, run_id = web or Pictures(), store.start(db, "faces")
     try:
         for i in range(0, len(todo), CFG["per_search"]):
             some = todo[i:i + CFG["per_search"]]
@@ -111,9 +120,9 @@ def run(db, api=None, web=None, today=None, now=None) -> dict:
                 try:
                     state, data = fetch(web, link) if link else ("none", b"")
                 except Refused as e:
-                    state, data, face = "said no", b"", set()                                # the profiles go on, the photos stop here
-                    n["photos stopped"] = 1
+                    face, n["photos wait for the next run"] = set(), 1                       # the profiles go on, and whoever has no photo yet keeps the turn
                     print("Faces   ", str(e)[:120], flush=True)
+                    continue
                 _save(db, s, state, data)
                 n[state] += 1
     except (RuntimeError, ValueError, AttributeError, requests.RequestException) as e:
