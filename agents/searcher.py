@@ -104,7 +104,7 @@ def employers(items: list[dict], today) -> list[dict]:
     return out
 
 
-def look(source: dict, items: list[dict], known: set, today) -> tuple[list[dict], list[str]]:
+def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], list[str]]:
     """-> (finds, items seen for the first time)"""
     fresh = [i for i in items if i["item"] not in known and i["title"]]
     first_visit = not known
@@ -239,7 +239,8 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
     today, web = today or dt.date.today(), web or Web()
     now = dt.datetime.now().isoformat(timespec="seconds")
     run_id, todo, n = store.start(db, "searcher"), due(db, now, limit or CFG["batch"]["sources"], readers), collections.Counter()
-    known = {s["id"]: {r[0] for r in db.execute("select item from seen where source_id = ?", (s["id"],))} for s in todo}
+    known = {s["id"]: {r[0]: str(r[1]) for r in db.execute("select item, first_at from seen where source_id = ?", (s["id"],))} for s in todo}
+    long_ago = (today - dt.timedelta(days=CFG["forget_days"])).isoformat()
 
     def one(s):
         return READERS[s["reader"]](web, s)
@@ -264,6 +265,11 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
             wait = pause(s, bool(finds), not items) if ok else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
             with db:                                                                                   # one source, one step: seen and finds are saved together
                 db.executemany("insert or ignore into seen(source_id, item) values (?, ?)", [(s["id"], i) for i in new])
+                if items:                                                                              # what has not stood there for so long does not come back, and if it does, 'finds' still knows it
+                    here = {i["item"] for i in items}
+                    old = [(s["id"], i) for i, first in known[s["id"]].items() if first < long_ago and i not in here]
+                    db.executemany("delete from seen where source_id = ? and item = ?", old)
+                    n["old items forgotten"] += len(old)
                 saved = 0
                 for x in left_out(s, items, finds, new, today):
                     if n["rejected, kept to look at"] < CFG["near"]["per_run"]:

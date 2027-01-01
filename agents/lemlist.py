@@ -585,7 +585,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             out["runs"] = {g: s for g, c in campaigns.items() if (s := _status(api, c))}
             if shared:
                 out["shared"] = shared
-            company.refresh(db, today=today)                                           # an answer from a minute ago counts
+            company.update(db, today)                                           # an answer from a minute ago counts
             out.update(add(db, api, campaigns, today))
             out.update(launch(db, api, campaigns, today, before))
             if n := free(db):

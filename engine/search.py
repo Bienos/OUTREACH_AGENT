@@ -59,7 +59,7 @@ def refresh(db) -> dict:
                 db.executemany("insert into searchable(kind, ref, account_id, person, title, say, day, words, mark) values (?,?,?,?,?,?,?,?,?) on conflict (kind, ref) do update set account_id = excluded.account_id, person = excluded.person, title = excluded.title, say = excluded.say, day = excluded.day, words = excluded.words, mark = excluded.mark", out)
             n[kind] = n.get(kind, 0) + len(out)
         with db:
-            gone = db.execute(f"delete from searchable where kind = ? and ref not in (select x.ref from (select {ref} as ref from {group[0]}) x)", (kind,)).rowcount
+            gone = db.execute(f"delete from searchable where kind = ? and not exists (select 1 from (select {ref} as ref from {group[0]}) x where x.ref = searchable.ref)", (kind,)).rowcount
         if gone:
             n[f"{kind} gone"] = gone
     n["index"] = ready(db)

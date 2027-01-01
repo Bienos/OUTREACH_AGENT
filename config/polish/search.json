@@ -45,5 +45,7 @@
   "Somebody named in a signal": "Osoba z sygnału",
   "Nothing happened here yet.": "Nic się tu jeszcze nie wydarzyło.",
   "nothing": "nic",
-  "{n} [hit|hits]": "{n} {n:wynik|wyniki|wyników}"
+  "{n} [hit|hits]": "{n} {n:wynik|wyniki|wyników}",
+  "Topics": "Tematy",
+  "Signals about the same matter, in the order they happened.": "Sygnały o tej samej sprawie, w kolejności zdarzeń."
 }

@@ -1,9 +1,8 @@
 """Everything that happened with one company, on one line of time: signals, people, decisions, texts, messages, answers and meetings. What has its own date is read from its own table. What would be lost there, such as an old state, comes from 'history'."""
 import collections
 import datetime as dt
-import json
 
-from . import company, score
+from . import company, topics
 from .search import CFG
 from .text import day
 
@@ -22,9 +21,10 @@ def _points(x: str) -> float | None:
 def events(db, account_id: str) -> list[dict]:
     """-> the oldest first. at: date, or date and time. group: signals | contact | changes | people. was and now: what changed"""
     out, rows = [], lambda sql: [dict(r) for r in db.execute(sql, (account_id,))]
-    add = lambda at, group, say, **k: out.append({"at": str(at)[:19], "group": group, "say": say, "text": "", "was": "", "now": "", "who": "", "person": "", "link": "", **k})
+    add = lambda at, group, say, **k: out.append({"at": str(at)[:19], "group": group, "say": say, "text": "", "was": "", "now": "", "who": "", "person": "", "link": "", "topic": "", **k})
+    about = topics.of(db, account_id)
     for s in rows("select id, signal, title, published, saved_at, source_id, link from signals where account_id = ?"):
-        add(s["published"] if day(s["published"]) else s["saved_at"], "signals", s["signal"], text=s["title"], link=f"signals#s{s['id']}", who="" if day(s["published"]) else "No date in the source. This is the day we found it.")
+        add(s["published"] if day(s["published"]) else s["saved_at"], "signals", s["signal"], text=s["title"], link=f"signals#s{s['id']}", topic=about.get(str(s["id"]), {}).get("name", ""), who="" if day(s["published"]) else "No date in the source. This is the day we found it.")
     sent = {w["id"]: w for w in rows("select w.id, w.person, w.name, w.way, w.subject, w.date, coalesce(k.person_id, '') as known from wrote w left join person_keys k on k.kind = 'email' and k.value = w.person and k.sure = 'yes' where w.account_id = ?")}
     for w in sent.values():
         add(w["date"], "contact", "Message on LinkedIn" if w["way"] == "LinkedIn" else "Email sent", text=w["subject"], person=w["known"], name=w["name"])
@@ -81,4 +81,4 @@ def build(db, account_id: str, q: dict, today: dt.date | None = None) -> dict | 
             months.append({"name": m, "events": []})
         months[-1]["events"].append(e)
     began = db.execute("select min(at) from history where account_id = ?", (account_id,)).fetchone()[0]
-    return {**company._head(w), "months": months, "all": len(all_), "groups": [(g, words, count[g]) for g, words in CFG["groups"].items() if count[g]], "began": str(began or "")[:10]}
+    return {**company._head(w), "months": months, "all": len(all_), "groups": [(g, words, count[g]) for g, words in CFG["groups"].items() if count[g]], "began": str(began or "")[:10], "topics": [] if show and show != "signals" else topics.rows(db, account_id)}

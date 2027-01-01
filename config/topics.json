@@ -1,0 +1,17 @@
+{
+ "about": "Which signals of one company are about the same matter (engine/topics.py). Rules only, no AI. It is only for reading: no point and no text depends on it.",
+ "days": 365,
+ "about_days": "Two signals about the same matter are not further apart than this.",
+ "companies": 3,
+ "about_companies": "A name joins signals only when it stands at so many companies at most. A name that stands everywhere, such as Microsoft, says nothing.",
+ "small": 2,
+ "about_small": "A word that was written with a small letter so often is a usual word and no name, such as libraries or performance.",
+ "share": 0.5,
+ "about_share": "A name that stands in more than this share of the company's signals is the company itself or its short name. It counts only from 4 signals on.",
+ "place": "\\b(?:in|near|from|at|to|nach|aus|bei|w|we|z|ze|do|i|fra|från|till|à|en)\\s+$",
+ "about_place": "The words before a place. A name that ever stands behind one of them is taken as a place. Better one topic less than a wrong one.",
+ "not": ["ceo", "cto", "cio", "cdo", "cfo", "coo", "ciso", "head", "chief", "director", "manager", "engineer", "developer", "group", "bank", "digital", "data", "cloud", "software", "senior", "full-time", "monday", "tuesday", "wednesday", "thursday", "friday", "january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"],
+ "adverts": "^(?:\\d+ technology jobs|A job advert names)",
+ "about_adverts": "Lists of adverts hold many job titles and no matter. They belong to the topic Hiring.",
+ "hiring": {"name": "Hiring", "days": 90, "kinds": ["hands"], "signals": ["One open job"]}
+}

@@ -99,3 +99,11 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Europe outside the main countries counts as a lead with fewer points, and only what may be false holds texts back (31 December 2026). `config/clean_up.json` marks 88 old wrong signals once. **Done when** Pat read 10 sets that were held back before and is fine with them, and looked at 10 leads from the new countries.
 - Ask NAV for a token, then Norway works like Sweden. Germany has no official way in, and the terms of Adzuna forbid finding sales leads.
 - News on pages without a date counts from the last visit before it was first seen (`first_seen` in `engine/score.py`). Before, it had 40% of its points and could never be Ready. The day is never shown as the date of the news and never gets into a text.
+
+## 9. The database: built, not live yet
+History, one number for each person, Forget this person, topics, one search, less work in each run. Tried with invented data, also ten times as much as today. To do, in this order:
+- Deploy the engine first, then the website. The first run fills the search and the numbers of the people, which takes some minutes once. **Done when** `Persons`, `Sent`, `Topics` and `Search` stand in the log without “failed”.
+- **Done when** after a week the page History of a company shows every change of its state.
+- Read 50 topics on company pages. **Done when** at least 45 are right. Else change `config/topics.json`.
+- Look at the keys marked `check` in `person_keys`. On 1 January 2027 about 12 were expected.
+- From Pat: the tab COMPANIES NOW on or off, the old copies away or not, more disk before the database is full, and how long we keep people whom we never wrote to. Ask a lawyer for the last one.

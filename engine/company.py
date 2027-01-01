@@ -7,8 +7,8 @@ import pathlib
 import re
 import urllib.parse as up
 
-from . import committee, enrich, ideas, import_sheets, outreach, people, persons, same, score, talks, touches
-from .dashboard import trust
+from . import committee, enrich, ideas, import_sheets, outreach, people, persons, same, score, talks, touched, touches
+from .dashboard import program, trust
 from .text import brand, day, domain, first_link, key, plain, slug
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "company.json").read_text())
@@ -61,25 +61,45 @@ def _by_account(rows) -> dict:
     return out
 
 
-def load(db, account_id: str | None = None) -> dict:
-    """Everything that is needed to work out one company, or all of them."""
-    where, args = (" where {}account_id = ?", (account_id,)) if account_id else ("", ())
-    accounts = db.execute("select * from accounts" + (" where id = ?" if account_id else ""), args)
+def load(db, account_id: str | None = None, some: list[str] | None = None, twins: dict | None = None) -> dict:
+    """Everything that is needed to work out one company, or all of them. some: these ones, when 'twins' holds which entries belong together (engine/same.py)."""
+    if some is not None:
+        marks = f"in ({', '.join('?' * len(some))})"
+        where, args, account_where = f" where {{}}account_id {marks}", tuple(some), f" where id {marks}"
+    else:
+        where, args, account_where = (" where {}account_id = ?", (account_id,), " where id = ?") if account_id else ("", (), "")
+    accounts = db.execute("select * from accounts" + account_where, args)
     out = {"accounts": {r["id"]: {**dict(r), "new": str(r["state"]).startswith("new")} for r in accounts},
             "signals": {a: [signal(r) for r in rs] for a, rs in _by_account(db.execute(SIGNALS + where.format("s.") + " order by s.id", args)).items()},
             "people": _by_account(db.execute(f"select * from {PEOPLE}" + where.format("") + " order by id", args)),
             "contacts": _by_account(db.execute("select * from contacts" + where.format("") + " order by date desc, id", args)),
-            "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if account_id else " where") + " chosen_by = 'Pat' order by at, person", args)),
+            "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if where else " where") + " chosen_by = 'Pat' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
             "talks": {r["account_id"]: dict(r) for r in db.execute("select * from talks" + where.format(""), args)},
-            "written": _by_account(db.execute("select m.account_id, m.person, p.email, p.linkedin from messages m left join people p on p.id = m.person" + where.format("m.") + (" and" if account_id else " where") + " m.sent_at <> ''", args)),
+            "written": _by_account(db.execute("select m.account_id, m.person, p.email, p.linkedin from messages m left join people p on p.id = m.person" + where.format("m.") + (" and" if where else " where") + " m.sent_at <> ''", args)),
             "ways": {(r[0], r[1]): r[2] for r in db.execute("select account_id, person, way from ways" + where.format(""), args)},
             "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
-    return _with_leads(db, out, account_id)
+    return _with_leads(db, out, account_id, twins)
 
 
-def _with_leads(db, d: dict, account_id: str | None) -> dict:
+def parts(db, size: int = CFG["part"]):
+    """All companies, some at a time, so that the memory does not grow with the database. -> (these companies, everything about them as 'load' gives it)"""
+    firms, who = [dict(r) for r in db.execute("select id, name, country, website from accounts order by id")], collections.defaultdict(list)
+    for r in db.execute("select account_id, title, team, level, email, may_write from people"):
+        who[r["account_id"]].append(dict(r))
+    twins, group = same.all_pairs(firms, who), collections.defaultdict(set)
+    del who
+    for i, (other, _) in twins.items():
+        group[other].add(i)
+    for n in range(0, len(firms), size):
+        ids = [a["id"] for a in firms[n:n + size]]
+        more = {x for i in ids for o in [twins[i][0] if i in twins else i] for x in (o, *group.get(o, ()))}
+        need = sorted({*ids, *more})
+        yield ids, load(db, some=need, twins={i: twins[i] for i in need if i in twins})
+
+
+def _with_leads(db, d: dict, account_id: str | None, twins: dict | None = None) -> dict:
     """A company without people, or with nobody who can be picked, gets the ones that the lead database has under its other entry (engine/same.py).
     Contact with one entry counts for all of them, and only one of them can be written to, so nobody at the company gets two first messages."""
     if account_id:
@@ -93,7 +113,7 @@ def _with_leads(db, d: dict, account_id: str | None) -> dict:
         busy = {r[0] for r in db.execute(f"select distinct account_id from signals where account_id in ({', '.join('?' * len(ids))})", ids)}
         name = {r[0]: r[1] for r in db.execute(f"select id, name from accounts where id in ({', '.join('?' * len(ids))})", ids)}
     else:
-        d["same"] = same.all_pairs(list(d["accounts"].values()), d["people"])
+        d["same"] = same.all_pairs(list(d["accounts"].values()), d["people"]) if twins is None else twins
         people_, contacts, busy, name = dict(d["people"]), dict(d["contacts"]), {i for i, s in d["signals"].items() if s}, {i: a["name"] for i, a in d["accounts"].items()}
     d["twin"], group = {}, collections.defaultdict(list)                                                             # twin: {entry: (the entry that is written to, its name)}
     for i, (other, _) in d["same"].items():
@@ -211,31 +231,60 @@ def _row(w: dict, today: dt.date) -> dict:
 def refresh(db, account_id: str | None = None, today: dt.date | None = None) -> int:
     """Works out the lines again and saves the ones that changed. -> how many changed"""
     today = today or dt.date.today()
-    d = load(db, account_id)
-    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    old = {r["account_id"]: {k: r[k] for k in r.keys() if k != "at"} for r in db.execute("select * from lines" + (" where account_id = ?" if account_id else ""), (account_id,) if account_id else ())}
-    was = {r[0]: r[1] for r in db.execute("select account_id, line from outreach" + (" where account_id = ?" if account_id else ""), (account_id,) if account_id else ())}
-    rows, lines = [], {}
-    for a in d["accounts"].values():                                                                                 # the list here and the Outreach page come from the same work, so they never disagree
+    if account_id:
+        return _save(db, load(db, account_id), [account_id], today)
+    now, was, changed, pairs = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), touched.waiting(db), 0, {}
+    for ids, d in parts(db):
+        changed += _save(db, d, ids, today)
+        pairs.update({i: x for i, x in d["same"].items() if i in set(ids)})
+    with db:
+        db.execute("delete from same_company")
+        db.executemany("insert into same_company(account_id, other_id, how) values (?,?,?)", [(i, o, how) for i, (o, how) in pairs.items()])
+        for name, value in (("lines", now), ("lines rules", f"{today} {program()}")):                               # when all of them were worked out. One row: writing it into every line was the most work the database had
+            db.execute("insert into settings(name, value) values (?, ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (name, value))
+    touched.done(db, was)
+    return changed
+
+
+def update(db, today: dt.date | None = None) -> dict:
+    """The same for the companies where something changed since the last time. All of them with a new day, because reasons get older, with new rules, with a new company, and when it would be many. -> {changed, looked at}"""
+    today = today or dt.date.today()
+    was, all_ = touched.waiting(db), db.execute("select count(*) from accounts").fetchone()[0]
+    r = db.execute("select value from settings where name = 'lines rules'").fetchone()
+    if "*" in was or len(was) > CFG["touched_most"] or not r or r[0] != f"{today} {program()}":
+        return {"changed": refresh(db, today=today), "looked at": all_}
+    ids, n = sorted(was), 0
+    if ids:
+        marks = ", ".join("?" * len(ids))                                                                            # a company and its other entry depend on each other
+        ids = sorted({*ids, *(x for r in db.execute(f"select account_id, other_id from same_company where account_id in ({marks}) or other_id in ({marks}) or other_id in (select other_id from same_company where account_id in ({marks}))", ids * 3) for x in (r[0], r[1]))} - {"-"})
+    for i in ids:
+        n += refresh(db, i, today)
+    touched.done(db, was)
+    return {"changed": n, "looked at": len(ids)}
+
+
+def _save(db, d: dict, ids: list[str], today: dt.date) -> int:
+    rows, lines, changed = [], {}, 0
+    marks, ids = ", ".join("?" * len(ids)), [i for i in ids]
+    old = {r["account_id"]: {k: r[k] for k in r.keys() if k != "at"} for r in db.execute(f"select * from lines where account_id in ({marks})", ids)}
+    was = {r[0]: r[1] for r in db.execute(f"select account_id, line from outreach where account_id in ({marks})", ids)}
+    for i in ids:                                                                                                   # the list here and the Outreach page come from the same work, so they never disagree
+        if not (a := d["accounts"].get(i)):
+            continue
         w = work_out(a, d, today)
         r = _row(w, today)
-        if old.get(a["id"]) != r:
+        if old.get(i) != r:
             rows.append(r)
         if w["line"]:
-            lines[a["id"]] = (a["id"], w["state"], w["line"]["score"], (w["line"]["person"] or {}).get("contact_id", ""), json.dumps(w["line"], ensure_ascii=False))
-    changed = [x for i, x in lines.items() if was.get(i) != x[-1]]
+            lines[i] = (i, w["state"], w["line"]["score"], (w["line"]["person"] or {}).get("contact_id", ""), json.dumps(w["line"], ensure_ascii=False))
+    new = [x for i, x in lines.items() if was.get(i) != x[-1]]
     with db:
-        if not account_id:
-            db.execute("delete from same_company")
-            db.executemany("insert into same_company(account_id, other_id, how) values (?,?,?)", [(i, o, how) for i, (o, how) in d["same"].items()])
         if rows:
             names = list(rows[0])
             db.executemany(f"insert into lines({', '.join(names)}) values ({', '.join('?' * len(names))}) on conflict (account_id) do update set {', '.join(f'{n} = excluded.{n}' for n in names[1:])}, at = current_timestamp", [tuple(r.values()) for r in rows])
         db.executemany("delete from outreach where account_id = ?", [(i,) for i in was if i not in lines])
-        if changed:
-            db.executemany("insert into outreach(account_id, state, score, person, line) values (?,?,?,?,?) on conflict (account_id) do update set state = excluded.state, score = excluded.score, person = excluded.person, line = excluded.line, made_at = current_timestamp", changed)
-        if not account_id:                                                                                          # when all of them were worked out. One row: writing it into every line was the most work the database had
-            db.execute("insert into settings(name, value) values ('lines', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (now,))
+        if new:
+            db.executemany("insert into outreach(account_id, state, score, person, line) values (?,?,?,?,?) on conflict (account_id) do update set state = excluded.state, score = excluded.score, person = excluded.person, line = excluded.line, made_at = current_timestamp", new)
     return len(rows)
 
 
@@ -287,9 +336,9 @@ def profile(p: dict) -> str:
 
 def seated(db, today: dt.date | None = None) -> list[str]:
     """The profiles of everyone who sits in a committee now and may be written to, the best companies first."""
-    d, out = load(db), {}
-    for a in d["accounts"].values():
-        if d["signals"].get(a["id"]):
+    out = {}
+    for ids, d in parts(db):
+        for a in (d["accounts"][i] for i in ids if d["signals"].get(i)):
             w = work_out(a, d, today or dt.date.today())
             for p in (p for s in w["seats"] for p in s["people"] if not p["stop"] and profile(p)):
                 out[profile(p)] = max(out.get(profile(p), 0), w["line"]["score"] if w["line"] else 0)

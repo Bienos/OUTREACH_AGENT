@@ -9,14 +9,14 @@ import time
 import weakref
 from contextlib import contextmanager
 
-from engine import history, old_tables, persons
+from engine import history, old_tables, persons, touched
 from engine.text import slug
 
 ROOT = pathlib.Path(__file__).parent.parent
-TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "proof_checks", "left_out", "runs", "people", "person_keys", "jobs", "blocks", "contacts", "wrote", "touches", "letters", "plans", "pushed", "placed", "signal_details", "committee", "signal_reviews", "lines", "same_company", "outreach", "decisions", "ways", "company_checks", "messages", "launches", "linkedin_steps", "replies", "mails", "pages", "boxes", "outbox", "drafts", "ideas", "idea_people", "talks", "meetings", "campaigns", "campaign_people", "sending", "facts", "texts", "places", "watched", "settings", "logos", "faces", "found_people", "profiles", "lookups", "uploads", "found_emails", "clay", "sheet_rows", "sheet_now", "counted", "history", "searchable"]              # in this order, so that every link points at a row that is there
+TABLES = ["accounts", "sources", "seen", "finds", "signals", "proofs", "checks", "proof_checks", "left_out", "runs", "people", "person_keys", "jobs", "blocks", "contacts", "wrote", "touches", "letters", "plans", "pushed", "placed", "signal_details", "committee", "signal_reviews", "lines", "same_company", "outreach", "decisions", "ways", "company_checks", "messages", "launches", "linkedin_steps", "replies", "mails", "pages", "boxes", "outbox", "drafts", "ideas", "idea_people", "talks", "meetings", "campaigns", "campaign_people", "sending", "facts", "texts", "places", "watched", "settings", "logos", "faces", "found_people", "profiles", "lookups", "uploads", "found_emails", "clay", "sheet_rows", "sheet_now", "counted", "history", "searchable", "topics", "signal_topics", "touched"]              # in this order, so that every link points at a row that is there
 NUMBERED = ["finds", "signals", "runs", "contacts", "messages", "meetings", "drafts", "ideas", "lookups", "uploads", "pushed", "history"]
 NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')"
-SHAPE = hashlib.sha256(((ROOT / "store.sql").read_text() + history.sqlite() + history.postgres() + persons.sqlite() + persons.postgres()).encode()).hexdigest()[:16]          # another text means: an older database has to get what is new
+SHAPE = hashlib.sha256(((ROOT / "store.sql").read_text() + history.sqlite() + history.postgres() + persons.sqlite() + persons.postgres() + touched.sqlite() + touched.postgres()).encode()).hexdigest()[:16]          # another text means: an older database has to get what is new
 ONE_RUN = 4815162342                                                                                   # any number, as long as every run uses the same one
 
 
@@ -41,7 +41,7 @@ def connect(where: str, who: str = "engine"):
         with db:
             old_tables.bring_over(db, old)
     if db.execute("pragma user_version").fetchone()[0] != int(SHAPE[:7], 16):                          # the triggers are made once, or again when they changed
-        db.executescript(f"{history.sqlite()}\n{persons.sqlite()}\npragma user_version = {int(SHAPE[:7], 16)};")
+        db.executescript(f"{history.sqlite()}\n{persons.sqlite()}\n{touched.sqlite()}\npragma user_version = {int(SHAPE[:7], 16)};")
     with db:
         history.begin(db)
     return db
@@ -110,6 +110,7 @@ class Postgres:
                     old_tables.bring_over(self, old)
                     self.pg.execute(history.postgres())
                     self.pg.execute(persons.postgres())
+                    self.pg.execute(touched.postgres())
                     history.begin(self)
                     self.pg.execute(f"comment on table history is '{SHAPE}'")                          # no row, so that an empty database stays empty
         self.who = who
@@ -202,8 +203,8 @@ def move(old: sqlite3.Connection, new: Postgres) -> dict:
         for t in TABLES:
             if not old.execute("select 1 from sqlite_master where name = ?", (t,)).fetchone():
                 continue                                                                               # a file from before this table
-            if t == "history":                                                                         # the copy itself is no news
-                new.execute("delete from history")
+            if t in ("history", "touched"):                                                            # the copy itself is no news
+                new.execute(f"delete from {t}")
             rows = old.execute(f"select * from {t}")
             names = [c[0] for c in rows.description]
             with new.pg.cursor().copy(f"copy {t} ({', '.join(names)}) from stdin") as copy:

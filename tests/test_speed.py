@@ -112,6 +112,14 @@ class Numbers(unittest.TestCase):
         asked = []; self.d.set_trace_callback(asked.append); r = dashboard.work(self.d, DAY)["replies"]
         self.assertEqual(sum("from people where" in q for q in asked), 1); self.assertEqual({x["title"] for x in r}, {"Chief Technology Officer"})
 
+    def test_the_signals_are_read_in_parts_and_every_text_is_kept_once(self):
+        few = dashboard._some; a = dashboard.collect(self.d, DAY, {})
+        with mock.patch.object(dashboard, "_some", lambda db, sql, key, first=0: few(db, sql, key, first, 3)): self.assertTrue(dashboard.same(a, dashboard.collect(self.d, DAY, {})))
+        names = [r["company"] for r in a["rows"] if r["account_id"] == "E02"]; self.assertEqual(len({id(n) for n in names}), 1)
+
+    def test_a_long_list_is_saved_whole(self):
+        a = dashboard.collect(self.d, DAY, {}); a["rows"] = [{**a["rows"][n % 50], "id": n} for n in range(2345)]; dashboard.keep(self.d, a); self.assertEqual([r["id"] for r in dashboard.kept(self.d)["rows"]], list(range(2345)))
+
     def test_numbers_of_the_lead_database(self):
         x = dashboard.collect(self.d, DAY, {}); n = lambda q: self.d.execute(q).fetchone()[0]
         self.assertEqual((x["contacts"], x["mails"], x["leads"]["companies"]), (n("select count(*) from people"), n("select count(*) from people where email <> '' and email_state = 'Verified'"), n("select count(distinct account_id) from people")))
