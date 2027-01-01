@@ -14,7 +14,7 @@ import requests
 
 from engine import facts, limits, score
 from engine.company import NO_SITE
-from engine.text import LEGAL, domain, first_link, like
+from engine.text import GENERIC, LEGAL, domain, first_link, key, like, names
 from engine.text import plain as bare
 
 from . import inbox, store
@@ -23,7 +23,8 @@ from .searcher import CFG, sentence
 
 C = CFG["checker"]
 WAITS = "Open the link"                                                                # how engine/outreach.py says that a company waits for this
-LOOKED = "Not in the text, the description or the address of the page"               # rows without this note are from before the Checker looked there
+LOOKED = "Not in the text, the description or the address of the page, also not as a short name"               # rows without this note are from before the Checker looked there
+BEFORE = ("", "Not in the text, the description or the address of the page")             # notes of older checks: a company that waits is looked at once more
 
 
 def spelled(name: str) -> list[re.Pattern]:
@@ -33,11 +34,31 @@ def spelled(name: str) -> list[re.Pattern]:
         words = re.findall(r"\w+", n)
         while len(words) > 1 and re.fullmatch(LEGAL, words[-1].lower()):
             words.pop()
+        words = next((words[:i] for i in range(1, len(words)) if key(" ".join(words[:i])) == key(" ".join(words))), words)          # forms of two words, such as A/S
         if words and len("".join(words)) > 1:
             one = len(words) == 1
-            say = "(?:" + "|".join(dict.fromkeys(re.escape(w) for w in (words[0], words[0].upper()))) + ")" if one else r"\W{1,3}".join(map(re.escape, words))
+            say = "(?:" + "|".join(dict.fromkeys(re.escape(w) for w in (words[0], words[0].upper()))) + ")" if one else r"\W{1,3}".join(re.sub("ue|ü", "(?:ue|ü)", re.sub("oe|ö", "(?:oe|ö)", re.sub("ae|ä", "(?:ae|ä)", re.escape(w)))) for w in words)
             out.append(re.compile(rf"(?<!\w){say}(?!\w)", 0 if one else re.I))
     return out
+
+
+def shorter(name: str, fact: str, taken: set[str]) -> list[str]:
+    """Shorter names that our own words about this page use for the company: 'Tarnhelm' for 'Grupa Tarnhelm', 'Amber Quill' for 'Amber Quill Feather', 'DLX' for a name with (DLX).
+    Only when the short name belongs to no other company that we know, and is more than an everyday word, a place or a kind of company. A town or a state is never shortened: its name stands on every page about the place."""
+    if re.search(C["no_short"], name, re.I):
+        return []
+    words, out = re.findall(r"[\w&]+", re.sub(r"\([^)]*\)", " ", name)), re.findall(r"\(([A-ZÄÖÜÅÆØ]{3,})\)", name)
+    for n in range(len(words) - 1, 0, -1):
+        for i in range(len(words) - n + 1):
+            w = words[i:i + n]
+            plain_ = [x for x in w if x.lower() not in GENERIC and x.lower() not in C["around"] and not re.fullmatch(LEGAL, x.lower())]
+            if plain_ and w[0][0].isupper() and len("".join(plain_)) >= 4 and key(" ".join(w)) not in taken:
+                out.append(" ".join(w))
+    for s in out:
+        m = re.search(rf"(?<!\w){re.escape(s)}(?!\w)", fact, re.I)
+        if m and m[0][0].isupper() and key(s) not in taken:
+            return [m[0]]                                                              # as our words write it, 'Tarnhelm' for 'TARNHELM Group'
+    return []
 
 
 PARAGRAPH = re.compile(r"<(?:p|li|h2|h3)\b[^>]*>(.*?)</(?:p|li|h2|h3)>", re.S | re.I)
@@ -194,7 +215,7 @@ def todo(db, today: dt.date, limit: int) -> list[dict]:
         spare[r["signal_id"]] = r["link"]
     rows = [dict(r) for r in db.execute("select s.id, s.signal, s.title, s.link, s.published, a.name, a.aliases, a.website, a.origin, s.account_id, s.source_id, s.how, d.text, c.state, c.note, c.tries, c.at < datetime('now', '-1440 minutes') as day, c.at < datetime('now', '-10080 minutes') as week from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id left join signal_details d on d.signal_id = s.id "
                                        "where (s.source_id is null or s.sure in ('likely', 'check')) and s.link like '%http%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-1440 minutes')) or (c.state = 'not named' and (c.note = '' or c.note = ? or c.note = ? and coalesce(a.website, '') <> '')) or (c.state <> 'named' and s.id in (select signal_id from proofs)))", NO_SITE)]
-    again = lambda r: r["state"] == "not named" and (r["note"] == "" or r["note"] in NO_SITE and bool(r["website"]) or r["note"] == NO_SITE[0] and r["origin"] == "found by the Searcher")          # the website came later: now the page can prove it
+    again = lambda r: r["state"] == "not named" and (r["note"] in BEFORE or r["note"] in NO_SITE and bool(r["website"]) or r["note"] == NO_SITE[0] and r["origin"] == "found by the Searcher")          # the website came later: now the page can prove it
     for r in rows:                                                                     # the first link was opened already: now the page of the second source has its turn
         r["second"] = r["state"] is not None and spare.get(r["id"], "")
     rows = [r for r in rows if r["second"] or r["state"] is None or (r["state"] == "no answer" and r["tries"] < 3 and r["day"]) or again(r)]
@@ -221,9 +242,12 @@ def run(db, limit=None, web=None, today=None, workers=12) -> dict:
     short = thin(db, today or dt.date.today(), limits.most(C["stories"]))
     if not rows and not short:
         return {"checker": "nothing left to check"}
+    everyone = [(r[0], names(r[1])) for r in db.execute("select id, name from accounts")] if any(r["source_id"] is None for r in rows) else []
+    for r in rows:
+        r["short"] = shorter(r["name"], f"{r['title']} {r['text'] or ''}", {k for i, ks in everyone if i != r["account_id"] for k in ks}) if r["source_id"] is None else []
     run_id = store.start(db, "checker")
     with cf.ThreadPoolExecutor(workers) as ex:
-        jobs = {ex.submit(sure_of, web, r["link"], r["name"], domain(r["website"] or ""), r.setdefault("found", []) if r["origin"] == "found by the Searcher" else None) if r["source_id"] is not None else ex.submit(look, web, r["link"], [r["name"], *json.loads(r["aliases"] or "[]")], domain(r["website"] or ""), r["text"] or r["title"]): r for r in rows}
+        jobs = {ex.submit(sure_of, web, r["link"], r["name"], domain(r["website"] or ""), r.setdefault("found", []) if r["origin"] == "found by the Searcher" else None) if r["source_id"] is not None else ex.submit(look, web, r["link"], [r["name"], *json.loads(r["aliases"] or "[]"), *r["short"]], domain(r["website"] or ""), r["text"] or r["title"]): r for r in rows}
         for f in cf.as_completed(jobs):
             state, why, words = f.result()
             if state == "named" and jobs[f].get("found") and not jobs[f]["website"]:

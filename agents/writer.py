@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import os
 import threading
+import time
 
 import requests
 
@@ -277,18 +278,24 @@ def tidy(db, today: dt.date) -> int:
     return n
 
 
-def at_once(db, todo: list, key: str, ask):
-    """Some people at the same time, because each one takes a minute or more. Only the questions to the AI run side by side, the database stays with one. -> (case, message, its answer), and it is saved before the next group starts."""
-    size = CFG["answer"]["at_once"]
+def at_once(db, todo: list, key: str, ask, until: float = float("inf")):
+    """Some people at the same time, because each one takes a minute or more. When one is ready the next one starts, so a slow one holds up nobody. Only the questions to the AI run side by side, the database stays with one. -> (case, message, its answer)
+    until: a moment of time.monotonic(). After it nobody new starts, and who was started is still saved."""
+    size, line, now, done, stop = CFG["answer"]["at_once"], iter(todo), {}, 0, False
     with cf.ThreadPoolExecutor(size) as pool:
-        for i in range(0, len(todo), size):
-            group = [(c, m, pool.submit(write, c, key, ask, m["note"] if m and m["state"] == "again" else "", *earlier(db, c))) for c, m in todo[i:i + size]]
-            for c, m, job in group:
-                yield c, m, job.result
-            if any(isinstance(job.exception(), Refused) for _, _, job in group):
+        while True:
+            while not stop and len(now) < size and time.monotonic() < until and (x := next(line, None)):
+                c, m = x
+                now[pool.submit(write, c, key, ask, m["note"] if m and m["state"] == "again" else "", *earlier(db, c))] = c, m
+            if not now:
                 return
-            if len(todo) > size:
-                print(f"Writer   {min(i + size, len(todo))} of {len(todo)}", flush=True)
+            for job in cf.wait(now, return_when=cf.FIRST_COMPLETED).done:
+                c, m = now.pop(job)
+                stop = stop or isinstance(job.exception(), Refused)
+                done += 1
+                yield c, m, job.result
+                if done % size == 0 and len(todo) > size:
+                    print(f"Writer   {done} of {len(todo)}", flush=True)
 
 
 def most(env=os.environ) -> int:
@@ -297,6 +304,7 @@ def most(env=os.environ) -> int:
 
 
 def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | None = None) -> dict:
+    until = time.monotonic() + 60 * limits.most(CFG["answer"]["minutes"])
     today, key = today or dt.date.today(), key or os.environ.get("ANTHROPIC_API_KEY")
     with db:
         old = tidy(db, today)
@@ -308,7 +316,9 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
     checked = {}
     try:
         checked = recheck(db, key, ask)                                                  # before writing, so that nothing is paid for twice
-        for c, m, answer in at_once(db, waiting(db, today)[:limit], key, ask):
+        todo = waiting(db, today)[:limit]
+        for c, m, answer in at_once(db, todo, key, ask, until):
+            n["looked at"] += 1
             try:
                 a = answer()
             except Refused as e:                                                       # the others of this group are still saved, and no new group starts
@@ -326,6 +336,9 @@ def run(db, limit: int = 0, today: dt.date | None = None, ask=ask, key: str | No
                 db.execute("""insert into messages(account_id, person, signal_id, kind, country, route, given, fields, first, uses, problems, state, team, linkedin) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                   on conflict (account_id, person, signal_id) do update set kind = excluded.kind, country = excluded.country, route = excluded.route, given = excluded.given, fields = excluded.fields, first = excluded.first, uses = excluded.uses, problems = excluded.problems, state = excluded.state, team = excluded.team, linkedin = excluded.linkedin, note = '', tries = 0, approved_at = '', made_at = current_timestamp""",
                            (c["account_id"], c["person_id"], c["signal_id"], c["kind"], c["person"]["country"], route, js(c), js(a["fields"]), js(a["fields"]), js(a["uses"]), js(a["problems"]), state, c["team"], done))
+        if n["looked at"] < len(todo):
+            n["left for the next run"] = len(todo) - n["looked at"]
+        del n["looked at"]
     finally:
         store.finish(db, run_id, {**n, **({"checked again": checked} if checked else {}), **USED, "model": MODEL})
     return {**n, **({"checked again": checked} if checked else {}), **({"written again for new rules": renewed} if renewed else {}), **({"written again with emails": more} if more else {})}
