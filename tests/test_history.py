@@ -83,6 +83,11 @@ class Shape(unittest.TestCase):
         d = empty(); d.execute("comment on table history is 'older'"); d.execute("drop index places_source"); d.close()
         d = store.connect(SERVER); self.assertFalse(d._old()); self.assertEqual(d.execute("select count(*) from pg_indexes where indexname = 'places_source' and schemaname = current_schema()").fetchone()[0], 1); d.close()
 
+    @unittest.skipUnless(SERVER, "needs a Postgres database for tests")
+    def test_a_copy_into_an_empty_postgres_brings_the_history_as_it_was(self):
+        old = store.connect(":memory:"); example.fill(old, DAY); old.execute("insert into decisions(account_id, person, decision) values ('E01', 'P0001', 'skip')"); old.commit(); new = empty(); out = store.move(old, new)
+        self.assertEqual((out["history"], out["people"]), tuple(old.execute(f"select count(*) from {t}").fetchone()[0] for t in ("history", "people"))); new.close()
+
 
 if __name__ == "__main__":
     unittest.main()

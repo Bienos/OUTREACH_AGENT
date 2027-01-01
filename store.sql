@@ -38,8 +38,14 @@ create table if not exists people (
   level text not null default '', country text not null default '', linkedin text not null default '', email text not null default '', email_state text not null default '', since text not null default '',
   may_write text not null default 'yes', why_not text not null default '', search text not null default '', added_at text not null default current_timestamp);   -- may_write = no: never write to this person
 create index if not exists people_account on people(account_id);
--- emails and profiles that must never be contacted, also when the person is not in 'people'
-create table if not exists blocks (kind text not null, value text not null, note text not null default '', source text not null default '', added_at text not null default current_timestamp, primary key (kind, value));   -- kind: email | linkedin
+-- which profiles, addresses and ids belong to one human (engine/persons.py). person_id: the id of their first row in 'people'. kind: id | linkedin | email. sure: yes | check (two keys lead to different people, a person has to look)
+create table if not exists person_keys (kind text not null, value text not null, person_id text not null, source text not null default '', sure text not null default 'yes', at text not null default current_timestamp, primary key (kind, value));
+create index if not exists person_keys_person on person_keys(person_id);
+-- where somebody works and worked, as far as our own rows say. row_id: their row in 'people'. until: '' as long as it is so
+create table if not exists jobs (row_id text not null, person_id text not null, account_id text not null references accounts(id), title text not null default '', since text not null default '', until text not null default '', seen_at text not null, primary key (row_id, account_id, title, seen_at));
+create index if not exists jobs_person on jobs(person_id);
+-- emails and profiles that must never be contacted, also when the person is not in 'people'. Who was forgotten (engine/persons.py) has the note 'Forgotten on request'
+create table if not exists blocks (kind text not null, value text not null, note text not null default '', source text not null default '', added_at text not null default current_timestamp, primary key (kind, value));   -- kind: email | linkedin | contact (their number in lemlist, only for who was forgotten)
 create table if not exists contacts (
   id integer primary key, account_id text not null references accounts(id), person text not null default '', kind text not null, date text not null default '', what text not null default '', source text not null default '',
   unique (account_id, person, kind, date, what));                                   -- kind: written | campaign | open deal | client | in talks | colleague
@@ -160,6 +166,7 @@ create table if not exists counted (name text primary key, program text not null
 -- what changed, when and by whom (engine/history.py). Written by triggers, only added to. Numbers of our rows, no names and no addresses. what: the table. who: the agent, website, or sheet
 create table if not exists history (id integer primary key, at text not null default current_timestamp, account_id text not null default '', person text not null default '', what text not null, row_id text not null, field text not null, was text not null default '', now text not null default '', who text not null default '');
 create index if not exists history_account on history(account_id, id);
+create index if not exists history_row on history(what, row_id);
 create index if not exists history_day on history(what, field, at);
 create index if not exists history_person on history(person) where person <> '';
 create index if not exists places_source on places(source_id) where source_id <> '';

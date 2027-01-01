@@ -17,7 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agents import faces, finder, letters, logos, profiles, store
 from agents.readers import Web
-from engine import company, dashboard
+from engine import company, dashboard, persons
 
 HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "signal", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page", "rows"]
@@ -186,10 +186,10 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
         return show("people.html", d=d, q=q, to=to, filtered=any(f in q for f in LEADS[:-3]), here="/people")
 
     @app.get("/companies/{account_id}")
-    def one(account_id: str):
+    def one(account_id: str, forgotten: str = ""):
         with opened() as db:
             c = company.one(db, account_id, today())
-        return show("company.html", c=c, coming=texts(c["reading"]), tab="") if c else show("missing.html", 404)
+        return show("company.html", c=c, coming=texts(c["reading"]), tab="", forgotten=forgotten == "1") if c else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/logo")
     def logo(account_id: str, v: str = ""):
@@ -260,6 +260,20 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
                 except (RuntimeError, ValueError, AttributeError, requests.RequestException) as e:
                     print("profile failed:", type(e).__name__, str(e)[:200], flush=True)
         return RedirectResponse(f"/companies/{up.quote(account_id, safe='')}/people/{up.quote(person_id, safe='')}", 303)
+
+    @app.post("/companies/{account_id}/people/{person_id}/forget")
+    def forget(account_id: str, person_id: str, request: Request, sure: str = Form("", max_length=3)):
+        """Takes one person out of every table. It can't be undone, so the page asks for a tick first."""
+        if not ours(request):
+            return Response("Not from this page", 403)
+        back = f"/companies/{up.quote(account_id, safe='')}"
+        if sure != "yes":
+            return RedirectResponse(f"{back}/people/{up.quote(person_id, safe='')}#forget", 303)
+        with opened() as db:
+            done = persons.forget(db, person_id, account_id)
+            for a in done["accounts"] if done else []:
+                company.refresh(db, a, today())
+        return RedirectResponse(back + "?forgotten=1", 303) if done else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/signals")
     def signals(account_id: str, request: Request):

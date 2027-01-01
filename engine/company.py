@@ -7,7 +7,7 @@ import pathlib
 import re
 import urllib.parse as up
 
-from . import committee, enrich, ideas, import_sheets, outreach, people, same, score, talks, touches
+from . import committee, enrich, ideas, import_sheets, outreach, people, persons, same, score, talks, touches
 from .dashboard import trust
 from .text import brand, day, domain, first_link, key, plain, slug
 
@@ -744,7 +744,8 @@ def the_person(db, account_id: str, i: str, today: dt.date | None = None) -> dic
         for x in s["people"]:
             if x["id"] != p["id"]:
                 near.setdefault(x["id"], {**_show(x), "roles": []})["roles"].append(s["name"])
-    return {**_head(w), "score": w["line"]["score"] if w["line"] else None, "near": list(near.values())[:6], "p": {**p, "team": team}, "asked": bool(r), "profile": mine if said else None, "now": now, "signs": signs(mine) if said else [], "guide": guide_, "seat": [{**x, "does": next(s["does"] for s in w["seats"] if s["id"] == x["id"])} for x in p["roles"]],
+    known_jobs = persons.jobs(db, i)
+    return {**_head(w), "jobs": known_jobs if len(known_jobs) > 1 else [], "score": w["line"]["score"] if w["line"] else None, "near": list(near.values())[:6], "p": {**p, "team": team}, "asked": bool(r), "profile": mine if said else None, "now": now, "signs": signs(mine) if said else [], "guide": guide_, "seat": [{**x, "does": next(s["does"] for s in w["seats"] if s["id"] == x["id"])} for x in p["roles"]],
             "reason": best and {"id": best["id"], "short": best["short"], "text": best["text"], "date": best["date"], "ask": best["ask"], "offer": best["offer"]}}
 
 

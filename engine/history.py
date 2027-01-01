@@ -47,6 +47,13 @@ def postgres() -> str:
     return "\n".join(out)
 
 
+def keep_sent(db) -> int:
+    """Every message that lemlist told us about, by number only. lemlist shows the last 90 days, and with each check the older ones leave the table 'wrote'. -> how many are new"""
+    with db:
+        return db.execute("""insert into history(at, account_id, person, what, row_id, field, now, who) select w.date, w.account_id, coalesce((select k.person_id from person_keys k where k.kind = 'email' and k.value = w.person and k.sure = 'yes'), ''), 'wrote', w.id, 'sent', w.way, 'lemlist'
+          from wrote w where not exists (select 1 from history h where h.what = 'wrote' and h.row_id = w.id and h.account_id = w.account_id)""").rowcount
+
+
 def begin(db) -> int:
     """Once: where every company with a signal stands today, so that the first change has a 'before'. -> how many lines"""
     if db.execute("select 1 from history limit 1").fetchone():

@@ -5,6 +5,7 @@
 {% block head %}{% include "head.html" %}{% endblock %}
 {% block main %}
 {% include "tabs.html" %}
+{% if forgotten %}<p class="told" role="status"><b>This person is forgotten.</b> Nobody will write to them, and no import brings them back. Delete them in lemlist, in Pipedrive and in the Google Sheet too: the engine can’t do that.</p>{% endif %}
 
 <section class="glance" aria-label="About the company">
   <h2 class="hide">About the company</h2>
