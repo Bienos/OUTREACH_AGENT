@@ -142,9 +142,9 @@ To start again with an empty database: `DATABASE_URL=... python3 run.py move` co
 
 ## When a source is read
 The engine starts every hour and takes one batch, 400 sources at most, those that waited longest first (`batch` in `config/look_for.json`).
-- Most sources have their turn once a day, web searches once a week, tenders twice a day (`every_hours` of the source).
+- Most sources have their turn once a day, tenders twice a day, those of the other countries in Europe once (`every_hours` of the source).
 - A company's own page that never gave a signal is read every 3 days (`quiet_hours`). When it gives one, it goes back to its own rhythm.
-- Sites that allow few questions get a small share per batch (`per_run`). A source that fails waits longer each time.
+- Sites that allow few questions get a small share per batch (`per_run`). A source that fails for the first time comes again after 2 hours (`retry_hours`) and nothing is counted. When it fails again it waits longer each time, and after six times it is switched off. How many are off stands in the log line `Sources`. When a site refuses several questions in one run, its other sources wait 2 hours and are not counted as failed.
 - The Checker opens all links that have their turn, 15 per site in one run (`checker`).
 
 ## The website
@@ -212,7 +212,12 @@ Every company has three tabs: Overview, Buying committee and Signal history. Pic
 ## What it can read
 Any other career page of a company (reader `careers`, `own_jobs` in `agents/searcher.py`, work in `agents/careers.py`): it follows the list that the site keeps for search engines and opens each advert once (table `adverts`), 20 on one visit. The Watcher puts every career page and every blog or news page that it finds on the source list (`follow`), also without a list or a feed that we know. Tried on 21 career pages on 1 January 2027: 5 could be read, the others show their adverts only to a browser or let no program in.
 
-News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed (all IT adverts of the country in one question, without staffing firms and public offices, see `employers` in `config/look_for.json`), EU tenders (TED), Find a Tender and Verama, the public job list of the broker Ework. Requests that hide the client are left out. A source that is new in `config/sources.json` is added by the next run. A new kind of source is one function in `agents/readers.py`.
+News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, Personio, Recruitee, Workable, the Swedish job feed (all IT adverts of the country in one question, without staffing firms and public offices, see `employers` in `config/look_for.json`), tenders (see below) and Verama, the public job list of the broker Ework. Requests that hide the client are left out. A source that is new in `config/sources.json` is added by the next run. A new kind of source is one function in `agents/readers.py`.
+
+Tenders (`TENDER_READERS` in `agents/readers.py`, limits under `tenders` in `config/look_for.json`): TED for 31 countries, all pages of each answer. The main countries count with IT services and software, the rest of Europe only with IT services. For smaller purchases Find a Tender and Contracts Finder (UK), the federal notice service oeffentlichevergabe.de (Germany), Biuletyn Zamówień Publicznych (Poland) and simap (Switzerland). Licences, subscriptions and hardware are left out (`tender_never`). A purchase whose closing date is over is no reason any more (`closed` in `engine/outreach.py`). Two purchases of one buyer are two signals, and one purchase in two lists is one (`same_purchase` in `agents/matcher.py`). Nobody gets a cold message because of a tender, as before. Not read: Hilma (Finland) and BOAMP (France) say no in robots.txt, Doffin (Norway) needs a key. Their larger purchases come through TED.
+
+Google News is not read since 1 January 2027: its robots.txt says no to every program. News feeds follow robots.txt too since that day. Before, only news pages did.
+A job list that answers but never held one advert, such as a test account with the name of the company, does not keep the Watcher from looking for the real one (`EMPTY` in `agents/watcher.py`). At SmartRecruiters all pages of the list are read, and the texts of the IT jobs in our markets are opened once, 20 on one visit.
 It follows robots.txt, waits between questions, and stops when a site says no. Sites that allow few questions get a small share per run (`per_run`).
 
 ## Change the rules, no code needed
