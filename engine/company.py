@@ -7,7 +7,7 @@ import pathlib
 import re
 import urllib.parse as up
 
-from . import committee, enrich, ideas, import_sheets, outreach, people, same, score, talks, touches
+from . import committee, enrich, ideas, import_sheets, linkedin, outreach, people, same, score, talks, touches
 from .dashboard import trust
 from .text import brand, day, domain, first_link, key, plain, slug
 
@@ -290,6 +290,16 @@ def seated(db, today: dt.date | None = None) -> list[str]:
             for p in (p for s in w["seats"] for p in s["people"] if not p["stop"] and profile(p)):
                 out[profile(p)] = max(out.get(profile(p), 0), w["line"]["score"] if w["line"] else 0)
     return sorted(out, key=lambda s: (-out[s], s))
+
+
+def written(db) -> list[str]:
+    """The profiles of everyone with texts on the page Campaigns who may be written to. Some of them sit in no committee any more, because their signal got old or somebody else came first."""
+    links = linkedin.profiles(db)
+    no = {r[0] for r in db.execute("select value from blocks")} | {slug(r[0]) for r in db.execute("select linkedin from people where may_write = 'no' and linkedin <> ''")}
+    mails = {r[0]: r[1] for r in db.execute("select id, lower(email) from people where email <> '' and id in (select person from messages)")}
+    rows = db.execute("select account_id, person from messages where state <> 'old' order by case when sent_at = '' then 0 else 1 end, id").fetchall()
+    who = [(profile({"linkedin": links.get((r["account_id"], r["person"]), "")}), mails.get(r["person"], "")) for r in rows]
+    return list(dict.fromkeys(s for s, mail in who if s and s not in no and mail not in no))
 
 
 def faces(db, slugs: list[str]) -> dict[str, str]:

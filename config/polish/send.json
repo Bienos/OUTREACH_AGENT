@@ -280,7 +280,6 @@
   "Take {x} out": "Wyjmij: {x}",
   "Take out": "Wyjmij",
   "What {x} gets": "Co dostanie {x}",
-  "What gets": "Co dostanie",
   "What was sent": "Co wysłano",
   "Every message to {x}": "Każda wiadomość do {x}",
   "stands on the page of the company.": "jest na stronie firmy.",
@@ -401,7 +400,6 @@
   "Nobody has texts here yet. They appear with the next people.": "Nikt tu jeszcze nie ma tekstów. Pojawią się z kolejnymi osobami.",
   "The person before": "Poprzednia osoba",
   "The next person": "Następna osoba",
-  "Why we write to {x}": "Dlaczego piszemy do: {x}",
   "Open the source": "Otwórz źródło",
   "This step": "Ten krok",
   "About day {n}. {t}": "Około {n}. dnia. {t}",
@@ -678,5 +676,12 @@
   "{n} [person|people] in them or ready for them get no email until you turn them on in lemlist.": "{n} {n:osoba|osoby|osób} w tych kampaniach lub gotowych do nich nie dostanie e-maila, dopóki ich nie włączysz w lemlist.",
   "Open lemlist": "Otwórz lemlist",
   "The campaigns with the most new people first.": "Najpierw kampanie z największą liczbą nowych osób.",
-  "{n} have their last day, their news gets old": "{n} {n:osoba ma|osoby mają|osób ma} ostatni dzień, ich wiadomość się starzeje"
+  "{n} have their last day, their news gets old": "{n} {n:osoba ma|osoby mają|osób ma} ostatni dzień, ich wiadomość się starzeje",
+  "What they do": "Czym się zajmuje",
+  "Usual for this job title:": "Typowe dla tego stanowiska:",
+  "We know only the job title.": "Znamy tylko stanowisko.",
+  "Press to read what they get": "Kliknij, żeby zobaczyć teksty",
+  "Press to see more": "Kliknij, żeby zobaczyć więcej",
+  "Everything about them": "Wszystko o tej osobie",
+  "About this person": "O tej osobie"
 }

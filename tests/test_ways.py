@@ -9,7 +9,7 @@ from unittest import mock
 
 import serve
 from agents import closer, desk, lemlist, store
-from engine import dashboard, linkedin, message
+from engine import dashboard, linkedin, message, who
 
 from .test_agents import DAY
 from . import test_messages
@@ -84,6 +84,15 @@ class Ways(Base):
     def test_a_person_has_their_photo_when_we_have_one_and_only_then(self):
         self.write(); p = self.one(); self.assertEqual((p["who"], p["title"], p["company"], p["slug"], p["face"]), ("Anna Reed", "Chief Technology Officer", "Northmoor Bank plc", "c1", ""))
         self.d.execute("insert into faces(slug, state, at) values ('c1', 'none', '2026-12-31 10:00:00')"); self.assertEqual(self.one()["face"], ""); self.d.execute("update faces set state = 'found'"); self.assertEqual(self.one()["face"], "20261231100000")
+
+    def test_a_person_comes_with_what_they_do_and_nothing_is_guessed(self):
+        self.write(); p = self.one(); self.assertEqual((p["told"], p["person"], p["does"], p["fits"]), ({}, "C1", "Decides on technology for the company.", "A system change like this usually runs through this role."))
+        job = lambda **k: {"title": "CTO", "company": "Northmoor Bank", "from": "May 2026", "to": "", "text": "", **k}
+        for headline, about, jobs, want in (("Chief Technology Officer at Northmoor", "", [job()], ("May 2026", "", "")), ("I move banks", "", [], ("", "I move banks", "headline")), ("x", "I like small teams.", [job(text="I run the platform.")], ("May 2026", "I run the platform.", "job")),
+                                            ("x", "I like small teams.", [job(company="Another Firm", text="I sell shoes.")], ("", "I like small teams.", "about")), ("", "", [job(to="June 2026", text="I ran it.")], ("", "", ""))):
+            self.d.execute("insert into profiles(slug, headline, about, jobs) values ('c1',?,?,?) on conflict (slug) do update set headline = excluded.headline, about = excluded.about, jobs = excluded.jobs", (headline, about, json.dumps(jobs)))
+            self.assertEqual(tuple(self.one()["told"][k] for k in ("since", "words", "from")), want)
+        long = who.short("I lead the teams that run our shops in nine countries and their apps. " * 6); self.assertTrue(long.endswith("apps.") and len(long) <= who.MOST); self.assertTrue(who.short("word " * 90).endswith("word…"))
 
     def test_everyone_in_a_box_has_one_step_and_the_counts_say_the_same(self):
         self.write(); self.assertEqual((self.one()["step"], self.one()["until"]), ("read", dashboard.last_day({"approved_at": "", "made_at": self.m()["made_at"]})))
