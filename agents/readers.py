@@ -26,8 +26,9 @@ def one_line(host: str) -> str:
 
 class Refused(Exception):
     """The site said no or asked us to slow down. We stop there and never look for a way around it.
-    no_file: it was a store of files that says so about a robots.txt it does not have. That is still a no, but agents/logos.py may tell the two apart."""
-    no_file = False
+    no_file: it was a store of files that says so about a robots.txt it does not have. That is still a no, but agents/logos.py may tell the two apart.
+    code: the number of the answer, 0 when nobody was asked (robots.txt, or too many noes before)."""
+    no_file, code = False, 0
 
 
 NO_FILE = re.compile(rb"\s*(?:<\?xml[^>]*>\s*)?<Error>\s*<Code>(?:AccessDenied|MissingKey|NoSuchKey)</Code>")        # what the stores of Amazon answer, with 403, for a file that is not there
@@ -60,7 +61,9 @@ class Web:
                 raise no
             with self.lock:
                 self.no[one_line(host)] = self.no.get(one_line(host), 0) + 1
-            raise Refused(f"answered {r.status_code}")
+            no = Refused(f"answered {r.status_code}")
+            no.code = r.status_code
+            raise no
         r.raise_for_status()
         data = b""
         for part in r.iter_content(65536):
