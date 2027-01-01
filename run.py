@@ -7,6 +7,7 @@ python3 run.py watch     looks for the job lists and news feeds of companies tha
 python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
 python3 run.py clay      reads the email addresses that Clay found in the global Google Sheet, and sends it people who are Ready, a few each day (config/clay.json). It costs Clay credits
+python3 run.py treg      looks for the email addresses of people who are Ready and have none, a few each day (config/treg.json). It costs about a cent for each and needs TREG_TOKEN
 python3 run.py order     finds out who is who, keeps what lemlist will forget and updates the search. Part of each run (engine/persons.py, engine/history.py)
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off, all is no limit. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
@@ -26,7 +27,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, watcher, writer
+from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BROKE = []                                                            # helpers of the database that did not finish
@@ -63,7 +64,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "once", "move", "order", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -141,6 +142,8 @@ if __name__ == "__main__":
         helper("Sent", lambda: history.keep_sent(db))
         helper("Topics", lambda: topics.refresh(db))
         helper("Search", lambda: search.refresh(db))
+    if what in ("treg", "once"):                                      # before lemlist and the Writer, so that an address counts in this run already
+        helper("Treg", lambda: treg.run(db))
     if what in ("sheet", "once"):                                     # what Pat wrote in the tab COMPANIES NOW, before the Approver looks
         helper("Choices", lambda: sheet_now.safely(sheet_now.take, db))
     if what == "once":

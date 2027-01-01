@@ -1,0 +1,19 @@
+{
+  "about": "treg finds the email addresses of people who are Ready (agents/treg.py). It asks up to 35 services one after the other until one has a checked address. Pat asked for it on 1 January 2027, because Clay found nothing and lemlist has no credits. It needs TREG_TOKEN in Render, signal-engine. Without the key it rests and costs nothing.",
+  "on": true,
+  "address": "https://treg.to/call/treg.people.email.find",
+  "per_day": 10,
+  "about_per_day": "So many people are looked for on one day (UTC) at most. First those whose emails are approved and wait only for the address, then the best score. 10 is the first test. More needs Pat's yes.",
+  "most_usd": 0.05,
+  "about_most_usd": "The most US dollars for one person. treg refuses what would cost more. Nothing found is mostly free.",
+  "month_usd": 5,
+  "about_month_usd": "The most US dollars in a calendar month (UTC). Somebody is looked for only when most_usd is still free, so it is never crossed. 0 is off.",
+  "empty": 10,
+  "about_empty": "When the last so many people brought no address that we can use, only one person goes each day, so that no money is lost.",
+  "again_hours": 24,
+  "about_again_hours": "When treg did not answer, the same question is asked again for so long. treg keeps the answer for 24 hours and does not charge twice for it. After that the person counts as asked. When treg said that it was busy, the person waits for so long.",
+  "fails": 3,
+  "about_fails": "After so many failures in a row the step stops until the next run.",
+  "seconds": 150,
+  "about_seconds": "How long it waits for one answer. Most take 8 seconds, slow ones about a minute."
+}
