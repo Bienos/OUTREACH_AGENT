@@ -1,6 +1,7 @@
 """Fill in an account. Every value keeps where it came from. Nothing is guessed: an unknown field stays empty and goes on the to-do list."""
 import json
 import pathlib
+import re
 
 from .text import domain, number
 
@@ -9,6 +10,16 @@ FIELDS = ["website", "country", "sector", "people", "what", "group"]
 NEEDED = ["website", "country", "sector", "people"]
 REGION = {c: r for r, cs in CFG["regions"].items() for c in cs}                       # the main group
 COUNTRIES = [*REGION, *CFG["also"]]                                                    # everywhere a signal makes a lead
+
+
+PUBLIC = {k: re.compile(CFG["public_bodies"][k], re.I) for k in ("always", "firm", "public")}
+
+
+def institution(name: str, sector: str = "", said: bool = False) -> bool:
+    """A ministry, a town, a hospital, and not a company that one of them owns. said: the notice itself calls the buyer a public body. That is also true for some companies, so a legal form such as GmbH counts more."""
+    if PUBLIC["always"].search(name or ""):
+        return True
+    return not PUBLIC["firm"].search(name or "") and bool(said or sector == "Public Sector" or PUBLIC["public"].search(name or ""))
 
 
 def put(account: dict, field: str, value, source: str, sure: str = "likely") -> bool:

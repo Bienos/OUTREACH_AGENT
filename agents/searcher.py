@@ -9,12 +9,12 @@ import re
 import threading
 import zlib
 
-from engine import facts
+from engine import enrich, facts
 from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
 from . import careers, store
-from .readers import JOB_READERS, OWN_WORDS, READERS, TENDER_READERS, Refused, Web, advert_text, near
+from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
@@ -172,7 +172,7 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
     for i in fresh:
         if source["reader"] in TENDER_READERS:
             end = re.search(r"Closing date: (\d{4}-\d{2}-\d{2})", i["body"])
-            if NOT_TENDER.search(i["title"]):
+            if NOT_TENDER.search(i["title"]) or not enrich.CFG["public_bodies"]["tenders"] and enrich.institution(i["company"], "", PUBLIC_BUYER in i["body"]):
                 continue
             if source["reader"] == "ted" and not TOPIC.search(" ".join(i["title"].split(" – ")[1:2]) or i["title"]):
                 continue

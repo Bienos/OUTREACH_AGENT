@@ -142,7 +142,7 @@ To start again with an empty database: `DATABASE_URL=... python3 run.py move` co
 
 ## When a source is read
 The engine starts every hour and takes one batch, 400 sources at most, those that waited longest first (`batch` in `config/look_for.json`).
-- Most sources have their turn once a day, tenders twice a day, those of the other countries in Europe once (`every_hours` of the source).
+- Most sources have their turn once a day, web searches once a day or once a week, tenders twice a day, those of the other countries in Europe once (`every_hours` of the source).
 - A company's own page that never gave a signal is read every 3 days (`quiet_hours`). When it gives one, it goes back to its own rhythm.
 - Sites that allow few questions get a small share per batch (`per_run`). A source that fails for the first time comes again after 2 hours (`retry_hours`) and nothing is counted. When it fails again it waits longer each time, and after six times it is switched off. How many are off stands in the log line `Sources`. When a site refuses several questions in one run, its other sources wait 2 hours and are not counted as failed.
 - The Checker opens all links that have their turn, 15 per site in one run (`checker`).
@@ -216,7 +216,9 @@ News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, P
 
 Tenders (`TENDER_READERS` in `agents/readers.py`, limits under `tenders` in `config/look_for.json`): TED for 31 countries, all pages of each answer. The main countries count with IT services and software, the rest of Europe only with IT services. For smaller purchases Find a Tender and Contracts Finder (UK), the federal notice service oeffentlichevergabe.de (Germany), Biuletyn Zamówień Publicznych (Poland) and simap (Switzerland). Licences, subscriptions and hardware are left out (`tender_never`). A purchase whose closing date is over is no reason any more (`closed` in `engine/outreach.py`). Two purchases of one buyer are two signals, and one purchase in two lists is one (`same_purchase` in `agents/matcher.py`). Nobody gets a cold message because of a tender, as before. Not read: Hilma (Finland) and BOAMP (France) say no in robots.txt, Doffin (Norway) needs a key. Their larger purchases come through TED.
 
-Google News is not read since 1 January 2027: its robots.txt says no to every program. News feeds follow robots.txt too since that day. Before, only news pages did.
+Public institutions are left out of the tenders since 1 January 2027, because Pat does not want them: ministries, towns, hospitals, universities. Companies that a state or town owns stay, such as energy suppliers, railways, airports and banks (`institution` in `engine/enrich.py`, words under `public_bodies` in `config/target.json`, `"tenders": true` brings them back). An institution that we have already stands under Not now, so that no other reason makes the engine write to it.
+
+News feeds follow robots.txt since 1 January 2027, before only news pages did. The news search of Google says no to every program there. Pat decided on the same day to go on reading it (`read_anyway` in `config/look_for.json`). Its articles are not opened there.
 A job list that answers but never held one advert, such as a test account with the name of the company, does not keep the Watcher from looking for the real one (`EMPTY` in `agents/watcher.py`). At SmartRecruiters all pages of the list are read, and the texts of the IT jobs in our markets are opened once, 20 on one visit.
 It follows robots.txt, waits between questions, and stops when a site says no. Sites that allow few questions get a small share per run (`per_run`).
 

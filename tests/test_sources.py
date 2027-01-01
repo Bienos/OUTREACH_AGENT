@@ -6,7 +6,7 @@ from unittest import mock
 
 import requests
 
-from agents import readers, searcher, store, watcher
+from agents import readers, searcher, watcher
 
 from .test_agents import DAY, FakeWeb, db, feed
 from .test_watcher import SITE
@@ -35,7 +35,8 @@ class Waiting(unittest.TestCase):
 
     def test_a_feed_follows_robots(self):
         web = FakeWeb({}); self.assertRaisesRegex(readers.Refused, "robots.txt", readers.rss, web, {"address": "https://closed.example/feed"})
-        rows = json.loads((store.ROOT / "config" / "sources.json").read_text())["sources"]; self.assertFalse([r[0] for r in rows if "news.google.com" in r[3]])          # its rules say no to every program
+        google = "https://news.google.com/rss/search?q=x"; web = mock.Mock(allowed=lambda u: False, get=lambda u: (feed("x").encode(), None)); self.assertEqual(len(readers.rss(web, {"address": google})), 1)          # Pat allowed this one by name
+        self.assertRaises(readers.Refused, readers.rss, web, {"address": "https://news.google.com/rss/articles/x"})
 
     def test_a_retired_source_is_no_failure(self):
         self.d.execute("update sources set fails = 3 where id = 'news'"); searcher.retire(self.d, ["news"]); self.assertEqual(self.row()[:3], (0, "retired", 0)); self.assertEqual(searcher.line(self.d)["switched off after failures"], 0)

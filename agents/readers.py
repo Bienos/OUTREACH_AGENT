@@ -111,7 +111,9 @@ class Web:
 
 
 def follow_rules(web, url: str) -> None:
-    """robots.txt first, for every address that is not the open interface of a service."""
+    """robots.txt first, for every address that is not the open interface of a service. Only what Pat allowed by name is read without it (read_anyway in config/look_for.json)."""
+    if url.startswith(tuple(LOOK["read_anyway"])):
+        return
     if not web.allowed(url):
         raise Refused("robots.txt says no") if getattr(web, "heard", lambda u: True)(url) else not_asked(f"{up.urlparse(url).netloc} asked us to slow down")
 
@@ -333,7 +335,7 @@ def _ocds(r: dict, link: str, country: str) -> dict | None:
     buyer, worth, end = r.get("buyer") or {}, t.get("value") or {}, date((t.get("tenderPeriod") or {}).get("endDate"))
     firm = next((p for p in r.get("parties") or [] if "buyer" in (p.get("roles") or [])), buyer)
     site = (firm.get("details") or {}).get("url") or (firm.get("contactPoint") or {}).get("url") or ""
-    return _tender(r.get("ocid") or r["id"], t.get("title", ""), _tender_body(end, worth.get("amount"), worth.get("currency") or "", site=site, what=[t.get("description") or ""]), link, r.get("date"), buyer.get("name") or firm.get("name") or "", country, bool({"planning", "planningUpdate"} & tags))
+    return _tender(r.get("ocid") or r["id"], t.get("title", ""), _tender_body(end, worth.get("amount"), worth.get("currency") or "", r.get("public", False), site, what=[t.get("description") or ""]), link, r.get("date"), buyer.get("name") or firm.get("name") or "", country, bool({"planning", "planningUpdate"} & tags))
 
 
 def _releases(web, url: str, link, country: str) -> list[dict]:
@@ -392,6 +394,7 @@ def vergabe(web, s):
             for r in d.get("releases", [d]):
                 if end and r.get("tender"):
                     r["tender"].setdefault("tenderPeriod", {"endDate": end})
+                r["public"] = bool(re.search(rb'listName="buyer-legal-type">(?!pub-undert|org-sub|def-cont)[a-z]', dates.get(name, b"")))          # not a company that a state or town owns, and not a private buyer with public money
                 if x := _ocds(r, f"https://oeffentlichevergabe.de/ui/de/search/details?noticeId={r.get('id', '')}", "Germany"):
                     out[x["item"]] = x
     return list(out.values())
