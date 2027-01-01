@@ -132,6 +132,10 @@ class Photos(unittest.TestCase):
         with mock.patch.dict(faces.CFG, everyone=False): self.assertEqual(faces.run(d, People(), Server(), more=lambda: True), {"faces": "nobody left to look for"})
         beside.Beside('Broken', where, lambda db, more: 1 / 0).finish(time.monotonic() + 9)
 
+    def test_nothing_slow_stands_before_them_in_the_run(self):
+        """treg took twenty minutes on 1 January 2027, and no photo and no logo came in that time."""
+        text = (store.ROOT / "run.py").read_text(); at = [text.index(x) for x in ('step("Search"', 'Beside("Faces"', 'Beside("Logos"', 'step("Treg"', 'step("Sheet"', 'step("Writer"')]; self.assertEqual(at, sorted(at))
+
     def test_a_photo_is_kept_small(self):
         big = io.BytesIO(); Image.effect_noise((400, 300), 90).convert("RGB").save(big, "JPEG", quality=95); got = faces.small(big.getvalue()); self.assertLess(len(got), 4000)
         with Image.open(io.BytesIO(got)) as i: self.assertEqual((i.size, i.format), ((96, 72), "WEBP"))
