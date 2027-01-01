@@ -30,6 +30,8 @@
   "about_spellings": "The most ways to write the name that lemlist is asked for in one question, such as with and without Aktiebolag.",
   "endings": {"Germany": "de", "Poland": "pl", "Sweden": "se", "Norway": "no", "Denmark": "dk", "Finland": "fi", "Austria": "at", "Switzerland": "ch", "United Kingdom": "uk", "Netherlands": "nl", "Belgium": "be", "France": "fr", "Italy": "it", "Spain": "es"},
   "about_endings": "Some entries name no country. Then the end of the website says it.",
+  "sites": {"per_run": 40, "at_once": 8, "again_days": 7, "part": "^(?:careers?|jobs?|karriere?|karriar|newsroom|arbeitgeber|corporate|www)\\.", "not_it": "career|karriere|\\bjobs?\\b|dienst\\.|\\bnews|news\\."},
+  "about_sites": "A company without a website gets the one that lemlist knows, when the start page names the company. part: what goes away at the front, careers.ours.com is ours.com. not_it: a page for jobs or news is not the website of the company. A site that gave no answer is tried again after again_days.",
   "big": 50,
   "about_big": "A company with this many people is taken without asking when every other entry with its name and website has less than a twentieth of them.",
   "choices": 6,

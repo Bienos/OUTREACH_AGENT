@@ -23,6 +23,7 @@ from .searcher import J
 
 CFG = json.loads((store.ROOT / "config" / "watch.json").read_text())
 R = {k: re.compile(CFG[k], re.I) for k in ("job_words", "more_jobs", "news_words", "other_systems")}
+NO = {k: re.compile(CFG[f"no_{k}"], re.I) for k in ("jobs", "news")}
 PROFILES = {k: re.compile(v, re.I) for k, v in CFG["profiles"].items()}
 OPEN = {"greenhouse": "{}", "ashby": "{}", "lever": "{}", "teamtailor": "https://{}.teamtailor.com", "personio": "https://{}.jobs.personio.de", "recruitee": "https://{}.recruitee.com"}      # job systems that say in the open what a company looks for
 SHOWN = {"greenhouse": "https://boards.greenhouse.io/{}", "ashby": "https://jobs.ashbyhq.com/{}", "lever": "https://jobs.lever.co/{}", "smartrecruiters": "https://jobs.smartrecruiters.com/{}", "workable": "https://apply.workable.com/{}"}
@@ -218,6 +219,33 @@ def save(db, a: dict, state: str, found: list[dict]) -> collections.Counter:
     return n
 
 
+def follow(db) -> collections.Counter:
+    """Pages for jobs and news that we know and did not read yet become sources. A career page without a list that we know is read by agents/careers.py, and a blog or news page without a feed by its links. Only on the website of the company or its own job site, never a job board."""
+    n, has = collections.Counter(), {r[0] for r in db.execute("select id from sources where id like 'jobs:%' or id like 'news:%'")}
+    has |= {f"{'jobs' if r[0] == 'Job list' else 'news'}:{r[1]}" for r in db.execute("select kind, account_id from places where kind in ('Job list', 'News feed')")}          # we know the real list, and when it is not read here another company of the group has it
+    taken, best = {(r[0], r[1]) for r in db.execute("select reader, address from sources where active = 1")}, {}
+    shared = {(r[0].split(":")[0], r[1]) for r in db.execute("select s.id, p.address from places p join sources s on s.account_id = p.account_id and s.active = 1 where s.id like 'jobs:%' and p.kind in ('Job system', 'Job page') or s.id like 'news:%' and p.kind = 'News page'")}          # one page is never read for two companies
+    rank = {"Job system": 0, "Job page": 1, "News page": 2}
+    for r in map(dict, db.execute("""select p.account_id, p.kind, p.address, a.name, a.country, a.sector, a.people, (select max(points) from signals g where g.account_id = a.id) as points
+      from places p join accounts a on a.id = p.account_id where p.kind in ('Job system', 'Job page', 'News page') and coalesce(p.source_id, '') = ''""").fetchall()):
+        what, u = "news" if r["kind"] == "News page" else "jobs", r["address"]
+        path = up.urlparse(u).path
+        if f"{what}:{r['account_id']}" in has or r["kind"] == "Job system" and "myworkdayjobs.com" not in u or NO[what].search(u) or what == "news" and path.rstrip("/").rsplit("/", 1)[-1].count("-") > CFG["article_words"]:
+            continue
+        if (k := (r["account_id"], what)) not in best or rank[r["kind"]] < rank[best[k]["kind"]]:
+            best[k] = r
+    with db:
+        for (account, what), r in best.items():
+            reader = "careers" if what == "jobs" else "page"
+            if (reader, r["address"]) in taken or (what, r["address"]) in shared or enrich.target(r, 34)[0] == "no":
+                continue
+            taken.add((reader, r["address"]))
+            db.execute("insert into sources(id, name, reader, address, account_id, country, kind, every_hours) values (?,?,?,?,?,?,?,?)", (f"{what}:{account}", f"{r['name']}, {what}", reader, r["address"], account, r["country"] or "", "Company jobs" if what == "jobs" else "Company news", CFG["hours"][what]))
+            db.execute("update places set source_id = ? where account_id = ? and address = ?", (f"{what}:{account}", account, r["address"]))
+            n["career pages to follow" if what == "jobs" else "blogs and news pages to follow"] += 1
+    return n
+
+
 def rest(db) -> int:
     """Companies that turned out not to fit, for example when their size came in, are not read any more. Only sources that the Watcher added."""
     rows = db.execute("select s.id, a.country, a.sector, a.people, (select max(points) from signals g where g.account_id = a.id) as points from places p join sources s on s.id = p.source_id join accounts a on a.id = p.account_id where s.active = 1").fetchall()
@@ -245,6 +273,7 @@ def run(db, today: dt.date | None = None, web=None) -> dict:
                     print("Watcher ", jobs[f]["id"], type(e).__name__, str(e)[:100], flush=True)
                     state, found = "no answer", []
                 n += save(db, jobs[f], state, found)
+        n += follow(db)
         n["companies"], n["still in the line"] = len(todo), len(line) - len(todo)
         return dict(n)
     finally:

@@ -146,9 +146,9 @@ def leads_to(page: str, site: str) -> str:
     return m[0] if m else ""
 
 
-def read(web, site: str, wanted, near, have: dict | None = None) -> tuple[list[dict], dict]:
+def read(web, site: str, wanted, near, have: dict | None = None, most: int = PAGES) -> tuple[list[dict], dict]:
     """-> (adverts that are open now, how it went). wanted(title) says which adverts are worth opening, near(text) puts our markets first.
-    have: adverts from earlier visits by address. They are not opened again, so a second visit costs the site very little."""
+    have: adverts from earlier visits by address. They are not opened again, so a second visit costs the site very little. most: how many adverts are opened on one visit, the next visit goes on from there."""
     have = have or {}
     known = known_system(site)
     if known:
@@ -167,7 +167,7 @@ def read(web, site: str, wanted, near, have: dict | None = None) -> tuple[list[d
             got = parse_feed(web.get(other)[0])
             return got, {"way": "feed", "listed": len(got), "opened": 0}
         if other and up.urlparse(other).netloc != up.urlparse(site).netloc:
-            return read(web, other, wanted, near, have)
+            return read(web, other, wanted, near, have, most)
         more = links(text, site)
         listed, way = (more, "links on the job page") if len(more) > len(listed) else (listed, way)
     good = sorted((u for u in listed if wanted(words(u))), key=lambda u: not near(words(u)))
@@ -177,7 +177,7 @@ def read(web, site: str, wanted, near, have: dict | None = None) -> tuple[list[d
         if k in have:
             out.append(have[k])
             continue
-        if opened >= PAGES or (empty >= 5 and not out) or not web.allowed(u):                # five pages without advert data: this site does not publish it
+        if opened >= most or (empty >= 5 and not out) or not web.allowed(u):                # five pages without advert data: this site does not publish it
             continue
         opened += 1
         try:
