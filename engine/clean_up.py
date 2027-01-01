@@ -1,6 +1,7 @@
 """Corrects once what older rules saved wrongly (config/clean_up.json). It deletes no signal: it marks them, like the buttons Wrong company and Not a real reason, and what a person marked before stays."""
 import json
 import pathlib
+import re
 
 from . import join
 
@@ -37,6 +38,12 @@ def run(db) -> dict:
                 db.execute("delete from facts where account_id = ? and field = 'people' and value = ?", (a, str(wrong)))
             for i in step.get("sources off", []):
                 n["sources off"] = n.get("sources off", 0) + db.execute("update sources set active = 0, last_state = 'retired' where id = ? and active = 1", (i,)).rowcount
+            if step.get("banner"):                                                                                  # the notice about cookies stood where the text belongs. The Checker fetches the page again
+                for s in db.execute("select s.id, s.body, f.body as was from signals s join finds f on f.id = s.find_id where s.saved_at < ? and s.body <> f.body", (step["before"],)).fetchall():
+                    if re.search(step["banner"], (s["body"] or "")[:300], re.I):
+                        db.execute("update signals set body = ? where id = ?", (s["was"], s["id"]))
+                        db.execute("delete from texts where signal_id = ?", (s["id"],))
+                        n["texts put back"] = n.get("texts put back", 0) + 1
             for old, new in step.get("join", {}).items():                                                       # the same company under two names
                 there = db.execute("select 1 from accounts where id = ? and added_at < ?", (old, step["before"])).fetchone()
                 why = join.one(db, old, new) if there else ""

@@ -135,6 +135,12 @@ search = lambda most: [{"type": "web_search_20260318", "name": "web_search", "ma
 FAILED = (requests.RequestException, ValueError, KeyError, IndexError, TypeError)
 
 
+def busy(e: Exception) -> bool:
+    """Nobody answered, or the key or the money is the problem. Asking the same again later can help."""
+    code = getattr(getattr(e, "response", None), "status_code", 0)
+    return isinstance(e, requests.RequestException) and (not code or code in (400, 401, 403, 429) or code >= 500)
+
+
 def wrong(a: dict, text: str, day: str, today: dt.date) -> str:
     """'' when the page proves the find, else why not. These are the criteria that stand in for a person."""
     if not a["useful"] or a["signal"] == "None" or not a["happened"].strip():
@@ -182,7 +188,7 @@ def run(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=None
         try:
             places = ask(SEARCH, f"Today is {today}. {what} At most {CFG['searches']} searches and {CFG['pages']} pages.", PLACES, key, bill, search(CFG["searches"]))["pages"]
         except FAILED as e:
-            ones = []                                                                      # nobody was looked for, so they keep their turn
+            ones = [] if busy(e) else ones                                                 # nobody was looked for, so they keep their turn. A question that has no answer may not stop the ones behind it
             n["no answer"] += 1
             return {**n, "why": f"{type(e).__name__} {getattr(getattr(e, 'response', None), 'text', '') or e}"[:300]}
         n["places"], rows = len(places), []
@@ -226,18 +232,30 @@ def stands(day: str, text: str) -> bool:
     return bool(m) and re.search(rf"\b{m[1]}\b", text) is not None and re.search(rf"(?<!\d)0?{int(m[2])}(?!\d)", text) is not None
 
 
+def first(rows: list[dict], today: dt.date, unknown_first: bool) -> list[dict]:
+    """One row per signal -> one per company, in the order in which they are looked up."""
+    best = {}
+    for r in rows:
+        p = score.points({"short": r["signal"], "date": r["published"] or str(r["saved_at"])[:10], "open": r["open_at"], "proof": "Page opened"}, today)["points"]
+        b = best.setdefault(r["id"], {**r, "points": 0, "ours": 0})
+        b["points"], b["ours"] = max(b["points"], p), max(b["ours"], r["ours"])
+    good = [r for r in best.values() if r["points"] >= score.CFG["min_reason_points"]]
+    return sorted(good, key=lambda r: (bool(r["country"]) if unknown_first else False, -r["ours"], not r["country"], -r["points"], r["id"]))
+
+
 def fill(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=None, key: str | None = None) -> dict:
     """New companies without a size, a website, a sector or a country: one search for each, and again after a month when something is still missing. The engine opens the pages, and only what stands there is saved, with the words. The number itself is read by rule.
-    A company that only buys by tender is left out: nobody writes to it, so its size changes nothing. One whose country we don't know comes last, because many of them are outside Europe."""
+    A company that only buys by tender is left out: nobody writes to it, so its size changes nothing. So is one whose reason is too weak by now. The best reason of today comes first. One whose country we don't know comes last, because many of them are outside Europe, but every third time it comes first."""
     key, now = key or os.environ.get("ANTHROPIC_API_KEY"), now or dt.datetime.now(dt.timezone.utc)
     if why := ready(db, budget, now, key, "filler"):
         return {"filler": why}
     tenders = sorted(outreach.TENDERS)
-    rows = [dict(r) for r in db.execute(f"""select a.id, a.name, a.country, a.sector, a.people, a.website, max(s.points) as points, max(case when s.source_id = ? then 1 else 0 end) as ours from accounts a join signals s on s.account_id = a.id
-      where a.origin = 'found by the Searcher' and (a.people is null or coalesce(a.website, '') = '' or coalesce(a.sector, '') = '' or coalesce(a.country, '') = '') and s.source_id is not null and s.fits <> 'no'
+    rows = [dict(r) for r in db.execute(f"""select a.id, a.name, a.country, a.sector, a.people, a.website, s.signal, s.published, s.saved_at, o.at as open_at, case when s.source_id = ? then 1 else 0 end as ours from accounts a join signals s on s.account_id = a.id left join still_open o on o.signal_id = s.id left join signal_reviews v on v.signal_id = s.id
+      where a.origin = 'found by the Searcher' and (a.people is null or coalesce(a.website, '') = '' or coalesce(a.sector, '') = '' or coalesce(a.country, '') = '') and s.source_id is not null and s.fits <> 'no' and coalesce(v.answer, '') in ('', 'right')
         and s.signal not in ({','.join('?' * len(tenders))})
         and not exists (select 1 from facts f where f.account_id = a.id and f.field = 'looked up' and f.value > ?)
-      group by a.id, a.name, a.country, a.sector, a.people, a.website order by ours desc, case when coalesce(a.country, '') = '' then 1 else 0 end, points desc, a.id limit ?""", (inbox.CFG["source"]["id"], *tenders, (now.date() - dt.timedelta(days=CFG["again_days"])).isoformat(), CFG["companies"]))]
+      order by a.id""", (inbox.CFG["source"]["id"], *tenders, (now.date() - dt.timedelta(days=CFG["again_days"])).isoformat()))]
+    rows = first(rows, now.date(), db.execute("select count(*) from runs where agent = 'filler'").fetchone()[0] % 3 == 2)[:CFG["companies"]]
     if not rows:
         return {"filler": "nothing to look up"}
     bill, n, web, run_id = Bill(), collections.Counter({"looked up": 0}), web or Web(), store.start(db, "filler")
@@ -272,6 +290,9 @@ def fill(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=Non
                 n["no answer"] += 1
                 if getattr(getattr(e, "response", None), "status_code", 0) in (400, 401, 403):
                     return {**n, "why": e.response.text[:300]}
+                if not busy(e):                                                            # the answer itself was no good: tomorrow again, and the next one now
+                    with db:
+                        db.execute("insert into facts(account_id, field, value) values (?, 'looked up', ?) on conflict (account_id, field) do update set value = excluded.value", (r["id"], (now.date() - dt.timedelta(days=CFG["again_days"] - 1)).isoformat()))
                 continue
             if found:
                 facts.save(db, r["id"], found)
