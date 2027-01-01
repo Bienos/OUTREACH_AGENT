@@ -170,6 +170,8 @@
   "found by the Searcher": "znalezione przez Searchera",
   "The engine has not worked for {n} hours. Look in Render, signal-engine.": "Silnik nie pracuje od {n} {n:godziny|godzin|godzin}. Zajrzyj do Render, signal-engine.",
   "{t} did not finish its last run. It tries again every hour.": "{t}: ostatni przebieg nie został dokończony. Próbuje ponownie co godzinę.",
+  "{t} did not work {n} times in a row. Look in the log in Render, signal-engine.": "{t}: nie udało się {n} razy z rzędu. Zajrzyj do logu w Render, signal-engine.",
+  "{t} has not worked for {n} hours, although the engine runs. Look if its key is still in Render, signal-engine.": "{t}: nie działa od {n} godz., choć silnik pracuje. Sprawdź, czy klucz nadal jest w Render, signal-engine.",
   "{n} [source|sources] that gave signals before can't be read any more: {x}.": "Źródła, które wcześniej dawały sygnały, a teraz nie da się ich czytać ({n}): {x}.",
   "The Searcher": "Searcher",
   "The Scout": "Scout",

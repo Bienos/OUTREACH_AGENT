@@ -36,6 +36,8 @@ def save(db, f, today, approve=False) -> str:
         d = db.execute("select d.decision, d.person from decisions d join outreach o on o.account_id = d.account_id and o.person = d.person where d.account_id = ?", (m["account_id"],)).fetchone()
         if not d or d["decision"] != "approve" or d["person"] != m["person"]:
             return "Not approved. First approve this person on the Outreach page."
+        if db.execute("select state from outreach where account_id = ?", (m["account_id"],)).fetchone()[0] != "Ready":
+            return "Not approved. The company is not Ready now."
     say, approve = ("Saved, but not approved. " + ". ".join(r["stop"][:4]) + ".", False) if approve and r["stop"] else ("", approve)
     problems = r["stop"] + r["look"] + ([p for p in json.loads(m["problems"]) if p.startswith(message.KEPT)] if fields == old else [])
     with db:
@@ -80,6 +82,8 @@ def push(db, f, today) -> str:
     with db:
         have = message.addresses(db)
         all_ = db.execute("select id, person, approved_at from messages where state = 'approved' and route = 'email' and note = ?" + one, (WAITS, *what)).fetchall()
+        hold = message.on_hold(db)
+        all_ = [m for m in all_ if m["id"] not in hold]
         who = [m for m in all_ if m["person"] in have]
         if all_ and not who:
             return "There is no checked email address yet. Bring it in on Lead database, then press Add to lemlist."
@@ -276,8 +280,8 @@ def reply(db, f, today) -> str:
     with db:
         db.execute("update replies set text = ?, kind = ?, kind_by = ?, note = ?, state = ? where id = ?", (text, kind, by, f.get("note", r["note"])[:1000], "done" if f.get("done") else "open", r["id"]))
         if kind != r["kind"]:
-            if r["kind"] == "stop":                                                    # the rules read it wrong: only our own block goes, never one from lemlist or a file
-                db.execute("delete from blocks where source = 'Answer in lemlist' and value in (?, ?)", ((r["email"] or "-").lower(), slug(r["linkedin"]) or "-"))
+            if kind != "stop":                                                         # the rules read it wrong, now or before the whole text was there
+                lemlist.unstop(db, r)
             lemlist.took(db, r["account_id"], {**dict(r), "kind": kind}, today)
     if r["account_id"] and kind != r["kind"]:
         company.refresh(db, r["account_id"], today)

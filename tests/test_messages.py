@@ -641,8 +641,8 @@ class Campaigns(Base):
 
     def test_one_box_goes_and_the_others_stay(self):
         self.d.execute("delete from messages")
-        for n, kind in enumerate(("product", "hands", "money")): self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values ('A1', ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"P{n}", kind, lemlist.WAITS))
-        for n in range(3): self.person(f"P{n}")
+        for n, kind in enumerate(("product", "hands", "money")): self.d.execute("insert into accounts(id, name, country) values (?, ?, '')", (f"B{n}", f"Firm {n}")); self.d.execute("insert into messages(account_id, person, signal_id, kind, route, state, approved_at, note) values (?, ?, 'S', ?, 'email', 'approved', '2026-12-28', ?)", (f"B{n}", f"P{n}", kind, lemlist.WAITS))
+        for n in range(3): self.person(f"P{n}"); self.d.execute("insert into outreach(account_id, state, person, score, line) values (?, 'Ready', ?, 50, '{}')", (f"B{n}", f"P{n}"))
         self.assertTrue(desk.act(self.d, {"do": "push", "box": "nothing", "until": "9"}, DAY)[0]); self.assertEqual(desk.act(self.d, {"do": "push", "box": "growth", "until": "9"}, DAY)[0], "")
         self.assertEqual([r[0] for r in self.d.execute("select kind from messages where note = '' order by kind")], ["money", "product"]); self.assertTrue(desk.act(self.d, {"do": "push", "box": "growth", "until": "9"}, DAY)[0])
 

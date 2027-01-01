@@ -16,6 +16,21 @@ def agents(db, over: bool = False) -> list[dict]:
     return out
 
 
+def quiet(db, now: dt.datetime | None = None) -> list[dict]:
+    """Failures that leave no run open: a step that writes the same trouble again and again, and one that does not start any more, mostly because its key is gone."""
+    now, out, k = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), [], CFG["repeat_runs"]
+    for agent, words in CFG["repeats"].items():
+        last = [any(w in json.loads(r[0] or "{}") for w in words) for r in db.execute("select numbers from runs where agent = ? and ended is not null order by id desc limit ?", (agent, k + 1))]
+        if len(last) >= k and all(last[:k]):
+            out.append({"say": f"{CFG['names'][agent]} did not work {k} times in a row. Look in the log in Render, signal-engine.", "to": "/searches", "new": len(last) <= k or not last[k]})
+    newest = db.execute("select max(started) from runs").fetchone()[0]
+    for agent, most in CFG["expected"].items():
+        last = db.execute("select max(started) from runs where agent = ?", (agent,)).fetchone()[0]
+        if last and newest and (gap := (dt.datetime.fromisoformat(str(newest)[:19]) - dt.datetime.fromisoformat(str(last)[:19])).total_seconds() / 3600) > most:
+            out.append({"say": f"{CFG['names'][agent]} has not worked for {int(gap)} hours, although the engine runs. Look if its key is still in Render, signal-engine.", "to": "/searches", "new": gap <= most + 1.5})
+    return out
+
+
 def sources(db, since: str = "") -> list[dict]:
     """Sources that gave signals before and can't be read any more. since: the start of this run, new are those that crossed the line in it."""
     rows = [dict(r) for r in db.execute("select name, fails, active, last_at from sources where (fails >= ? or active = 0) and fails > 0 and id in (select source_id from signals where source_id is not null) order by name", (CFG["source_fails"],))]
@@ -37,5 +52,5 @@ def silent(last: str, now: dt.datetime) -> list[dict]:
 
 def after_run(db, since: str) -> tuple[list[str], bool]:
     """For the end of a run on the server: -> (all open problems, is one of them new)"""
-    found = agents(db, over=True) + sources(db, since)
+    found = agents(db, over=True) + quiet(db) + sources(db, since)
     return [a["say"] for a in found], any(a["new"] for a in found)

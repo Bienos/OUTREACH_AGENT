@@ -37,6 +37,15 @@ def has_address(person: dict) -> bool:
     return bool(person.get("email")) and person.get("email_state") == "Verified"
 
 
+WAITS_FOR_LINE = "The company is not Ready now, so these texts wait."
+
+
+def on_hold(db) -> set[int]:
+    """Approved texts that can't go out now: the company is not Ready any more, or another person leads. They are not counted, and nobody can send them. When the company is Ready again, they are back. Who is being written to on LinkedIn already is not on hold: the second message still comes."""
+    return {r[0] for r in db.execute("""select m.id from messages m left join outreach o on o.account_id = m.account_id where m.state = 'approved' and m.sent_at = '' and m.linkedin in ('', 'helper')
+      and (o.account_id is null or o.state <> 'Ready' or o.person <> m.person)""")}
+
+
 def addresses(db) -> dict[str, str]:
     """{person: when their address came in, '' when it was always there} for everyone with texts and a checked address. Somebody who is known only from a signal has no row in 'people', so their line counts."""
     out = {p["contact_id"]: "" for r in db.execute("select line from outreach where person like 'signal:%'") for p in [json.loads(r[0]).get("person") or {}] if has_address(p)}
