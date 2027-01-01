@@ -5,6 +5,7 @@ import pathlib
 import re
 import tempfile
 import unittest
+from unittest import mock
 
 from agents import closer, store
 from engine import company, example, history
@@ -82,6 +83,12 @@ class Shape(unittest.TestCase):
     def test_an_older_postgres_gets_what_is_new_once(self):
         d = empty(); d.execute("comment on table history is 'older'"); d.execute("drop index places_source"); d.close()
         d = store.connect(SERVER); self.assertFalse(d._old()); self.assertEqual(d.execute("select count(*) from pg_indexes where indexname = 'places_source' and schemaname = current_schema()").fetchone()[0], 1); d.close()
+
+    @unittest.skipUnless(SERVER, "needs a Postgres database for tests")
+    def test_an_upgrade_does_not_wait_for_somebody_who_reads(self):
+        d = empty(); d.execute("comment on table history is 'older'"); d.close(); reader = store.connect(SERVER); reader.pg.execute("begin"); reader.execute("select count(*) from accounts").fetchone()
+        with mock.patch.object(store, "schema_for_postgres", lambda sql, real=store.schema_for_postgres: "set local lock_timeout = '1s';" + real(sql)): new = store.connect(SERVER)
+        self.assertFalse(new._old()); self.assertEqual(new.execute("select count(*) from pg_class where relname = any(%s) and relnamespace = current_schema()::regnamespace and not relrowsecurity".replace("%s", "?"), (store.TABLES,)).fetchone()[0], 0); reader.pg.execute("rollback"); reader.close(); new.close()
 
     @unittest.skipUnless(SERVER, "needs a Postgres database for tests")
     def test_a_copy_into_an_empty_postgres_brings_the_history_as_it_was(self):
