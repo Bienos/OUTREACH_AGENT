@@ -67,6 +67,27 @@ class Ways(Base):
         self.write(); self.act("approve"); self.send(); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
         self.d.execute("insert into blocks(kind, value) values ('linkedin', 'c1')"); self.assertEqual(self.rows(), [])
 
+    STOPS = {"client": "insert into contacts(account_id, kind) values ('A1', 'client')", "deal": "insert into contacts(account_id, kind) values ('A1', 'open deal')", "ask first": "insert into contacts(account_id, kind) values ('A1', 'ask first')",
+             "skip": "update decisions set decision = 'skip'", "later": "update decisions set decision = 'later'", "no": "update people set may_write = 'no'", "unsubscribed from the emails": "insert into blocks(kind, value) values ('email', 'C1@northmoor.example')",
+             **{s: f"insert into talks(account_id, state, by_who, next_at) values ('A1', '{s}', 'Pat', '2099-01-01') on conflict (account_id) do update set state = excluded.state, by_who = excluded.by_who, next_at = excluded.next_at" for s in ("Never again", "Meeting set", "Talking", "Resting")}}
+
+    def test_linkedin_asks_the_same_as_an_email_before_anybody_gets_a_step(self):
+        for given in (False, True):                                                     # before somebody went to Linked Helper, and while they still stand in the file
+            for name, sql in self.STOPS.items():
+                with self.subTest(name, given=given):
+                    self.setUp(); self.choose("linkedin"); self.write({**GOOD, **{f: "" for f in EMAILS}}); self.act("approve"); self.assertEqual(len(linkedin.queue(self.d, DAY)), 1)
+                    if given: self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0], ""); self.assertEqual(len(self.rows()), 1)
+                    self.d.execute(sql); self.assertEqual((linkedin.queue(self.d, DAY), self.rows()), ([], [])); self.assertEqual(desk.act(self.d, {"do": "helper", "all": "1"}, DAY)[0][:6], "Nobody")
+
+    def test_nobody_new_gets_a_step_when_the_company_is_not_ready_or_the_reason_was_wrong(self):
+        for sql in ("update outreach set state = 'One step missing'", "update outreach set person = 'C9'", "delete from decisions", "insert into signal_reviews(signal_id, answer) select id, 'not a real reason' from signals"):
+            self.setUp(); self.choose("linkedin"); self.write({**GOOD, **{f: "" for f in EMAILS}}); self.act("approve"); self.d.execute(sql); self.assertEqual(linkedin.queue(self.d, DAY), [], sql)
+
+    def test_a_rest_after_no_answer_does_not_take_the_last_step_away(self):
+        self.choose("linkedin"); self.write({**GOOD, **{f: "" for f in EMAILS}}); self.act("approve"); self.act("linkedin", step="written")
+        self.d.execute("update talks set state = 'Resting', by_who = 'rules', next_at = '2099-01-01'"); late = DAY + dt.timedelta(days=40)
+        self.assertEqual(len(linkedin.queue(self.d, late)), 1); self.d.execute("update talks set by_who = 'Pat'"); self.assertEqual(linkedin.queue(self.d, late), [])
+
     def test_the_file_never_shows_the_profile_of_somebody_else(self):
         self.write(); self.act("approve"); self.send(); self.lemlist(); desk.act(self.d, {"do": "helper", "all": "1"}, DAY)
         line = json.loads(self.d.execute("select line from outreach").fetchone()[0]); line["person"].update(contact_id="C9", linkedin="https://www.linkedin.com/in/c9")

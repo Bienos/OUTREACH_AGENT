@@ -152,6 +152,17 @@ class NextPerson(Base):
         self.assertEqual(tuple(self.line()), ("Ready", "C2"))
         self.quiet("C2"); self.assertEqual((talks.tick(self.d, late), self.state()), (1, "Resting"))
 
+    def test_nobody_else_gets_a_turn_while_the_first_person_got_nothing(self):
+        """In a campaign that is off. The 30 days start with the first message that went out."""
+        late, launched = DAY + dt.timedelta(days=31), (DAY + dt.timedelta(days=40)).isoformat()
+        for name, sql in {"launched from here": f"insert into launches(message_id, approved_at, state, done_at) select id, '', 'done', '{launched} 09:00:00' from messages", "seen in lemlist": """insert into campaign_people(campaign_id, lead_id, events) values ('c', 'lea_1', '[{"what": "opened", "at": "2026-01-01"}, {"what": "sent", "at": "%s 09:00:00"}]')""" % launched, "seen by the daily check": f"insert into contacts(account_id, person, kind, date) values ('A1', 'c1@northmoor.example', 'written', '{launched}')"}.items():
+            with self.subTest(name):
+                self.setUp(); self.second(); self.quiet("C1"); self.d.execute("delete from contacts where kind = 'written'"); self.d.execute("update messages set lead_id = 'lea_1'"); self.d.execute("insert into campaigns(id, name) values ('c', 'One')")
+                talks.tick(self.d, late); self.assertEqual(self.state(), "In sequence")
+                self.d.execute(sql); talks.tick(self.d, DAY + dt.timedelta(days=65)); self.assertEqual(self.state(), "In sequence")
+                self.assertEqual(self.d.execute("select next_at from talks").fetchone()[0], (DAY + dt.timedelta(days=70)).isoformat())
+                talks.tick(self.d, DAY + dt.timedelta(days=71)); self.assertEqual(self.state(), "Next person")
+
     def test_somebody_else_in_a_campaign_still_holds_the_company_back(self):
         self.second(); self.quiet("C1")
         self.d.execute("insert into contacts(account_id, person, kind, what) values ('A1', 'other@northmoor.example', 'campaign', 'An older one')")

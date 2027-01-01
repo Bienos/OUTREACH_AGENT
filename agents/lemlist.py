@@ -470,6 +470,11 @@ def _stop(db, m, stopped: set, today: dt.date) -> str:
         return "Somebody at this company answered"
     if busy := db.execute("select kind from contacts where account_id = ? and kind in ('client', 'open deal', 'in talks')", (m["account_id"],)).fetchone():
         return f"This company is with us already: {busy['kind']}"
+    if ask := db.execute("select what from contacts where account_id = ? and kind = 'ask first'", (m["account_id"],)).fetchone():
+        return f"Ask first: {ask['what']}"
+    talk = db.execute("select * from talks where account_id = ?", (m["account_id"],)).fetchone()
+    if held := talks.holds(dict(talk) if talk else None, today):                        # Pat chose Never again, a meeting or a rest after he pressed the button
+        return held[1]
     p = db.execute("select email, linkedin, may_write from people where id = ?", (m["person"],)).fetchone()
     if p:
         mine = {p["email"].lower(), slug(p["linkedin"]) or ""} - {""}
