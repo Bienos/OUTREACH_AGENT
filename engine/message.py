@@ -277,7 +277,7 @@ def lasts(route: str) -> int:
 
 
 def last_day(start: str, route: str = "", address: bool = True, found: str = "") -> dt.date | None:
-    """The last day on which texts that wait can still go out. Emails without an address wait as long as LinkedIn texts, and once it is found there are the usual days to press Send."""
+    """The last day on which texts that wait can still go out. Emails without an address wait as long as LinkedIn texts, and once it is found there are the usual days to press Add to lemlist."""
     d = score.day(str(start)[:10])
     if not d:
         return None

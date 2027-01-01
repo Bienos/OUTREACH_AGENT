@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse as up
 
-from agents import closer, desk, emails, inbox, leads, linkedhelper, picture, planner, replier, store, watcher
+from agents import closer, desk, emails, inbox, leads, lemlist, linkedhelper, picture, planner, replier, store, watcher
 from engine import dashboard, linkedin, polish
 
 DAYS, FRESH, TRIES, WINDOW = 7, 300, 8, 900                                    # stay logged in, seconds until the numbers are counted again where nobody can say that something changed, wrong passwords per address in 15 minutes
@@ -28,11 +28,12 @@ ROOT = {"/favicon.ico": "/assets/favicon.ico", "/apple-touch-icon.png": "/assets
 
 
 class Site:
-    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None, leads=None, leads_token="", linkedin=None, linkedin_token="", part=None, keep=None, kept=None, emails=None, sources=None):
+    def __init__(self, password: str, build, draw=dashboard.page, decide=None, companies=None, act=None, reply=None, pulse=None, file=None, finds=None, finds_token="", picture=None, leads=None, leads_token="", linkedin=None, linkedin_token="", part=None, keep=None, kept=None, emails=None, sources=None, to_lemlist=None):
         if len(password) < 12:
             raise SystemExit("DASHBOARD_PASSWORD is missing or shorter than 12 characters. The site does not start without it.")
         self.password, self.build, self.draw, self.decide, self.companies, self.act, self.pulse, self.file = password.encode(), build, draw, decide, companies, act, pulse, file
         self.reply, self.picture, self.leads, self.part, self.keep, self.kept, self.emails, self.sources = reply, picture, leads, part, keep, kept, emails, sources
+        self.to_lemlist = to_lemlist
         self.leads_token = leads_token.strip().lower()                                       # the same for the lead database. Empty: this way in is shut
         self.finds, self.finds_token = finds, finds_token.strip().lower()                    # the SHA-256 of the token, never the token
         self.linkedin, self.linkedin_token = linkedin, linkedin_token.strip().lower()        # the same for the answers from Linked Helper
@@ -208,13 +209,13 @@ def make(site: Site):
                 return self.send(303, Location=polish.back(self.headers.get("Referer", ""), self.headers.get("Host", "")), Set_Cookie=polish.choice(url.query))
             if path == polish.ADDRESS:
                 return self.send(200, polish.SCRIPT, Content_Type="text/javascript; charset=utf-8", Cache_Control="private, max-age=604800") if self.inside() else self.send(401)
-            if path in ("/now", "/linked-helper.csv", "/find-emails.csv", "/company-sources.csv"):
+            if path in ("/now", "/linked-helper.csv", "/find-emails.csv", "/company-sources.csv", "/lemlist.csv"):
                 if not self.inside():
                     return self.send(401)
                 try:
                     if path == "/now":
                         return self.send(200, json.dumps(site.news()).encode(), Content_Type="application/json")
-                    data = {"/linked-helper.csv": site.file, "/find-emails.csv": site.emails, "/company-sources.csv": site.sources}[path]()
+                    data = {"/linked-helper.csv": site.file, "/find-emails.csv": site.emails, "/company-sources.csv": site.sources, "/lemlist.csv": lambda: site.to_lemlist(*(up.parse_qs(url.query).get(k, [d])[0] for k, d in (("box", ""), ("way", "email"))))}[path]()
                     return self.send(200, data.encode(), Content_Type="text/csv; charset=utf-8", Content_Disposition=f'attachment; filename="{path[1:-4]}-{dt.date.today()}.csv"')
                 except Exception as e:
                     print(path, "failed:", type(e).__name__, str(e)[:200], flush=True)
@@ -463,7 +464,7 @@ def first_look(site: Site):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), emails=lambda: ask(emails.file), sources=lambda: ask(watcher.file), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured, leads=lambda data: ask(lambda db: leads.take(db, data)), leads_token=os.environ.get("LEADS_TOKEN_SHA256", ""),
+    site = Site(os.environ.get("DASHBOARD_PASSWORD", ""), build, decide=decide, companies=companies(), act=act, reply=reply, pulse=lambda: ask(pulse), file=lambda: ask(linkedin.file), emails=lambda: ask(emails.file), sources=lambda: ask(watcher.file), to_lemlist=lambda box, way: ask(lambda db: lemlist.file(db, box, way)), finds=lambda rows: ask(lambda db: inbox.take(db, rows)), finds_token=os.environ.get("FINDS_TOKEN_SHA256", ""), picture=pictured, leads=lambda data: ask(lambda db: leads.take(db, data)), leads_token=os.environ.get("LEADS_TOKEN_SHA256", ""),
                 linkedin=lambda answer: ask(lambda db: linkedhelper.take(db, answer)), linkedin_token=os.environ.get("LINKEDHELPER_TOKEN_SHA256", ""),
                 part=lambda data, account: ask(lambda db: dashboard.part(db, data, account)), keep=lambda data: ask(lambda db: dashboard.keep(db, data)), kept=lambda: ask(dashboard.kept))
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), make(site))

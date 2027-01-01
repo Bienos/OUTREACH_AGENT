@@ -13,6 +13,7 @@ from .text import brand, day, domain, first_link, key, plain, slug
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "company.json").read_text())
 STATES = [*outreach.ORDER, *CFG["no_line"]]
+UNSEEN = "Source not opened"                                                         # the site did not let us in, see unseen_days in config/scoring.json
 WRONG = {"wrong company", "not a real reason"}
 NOT_CHECKED = "Check Pipedrive and lemlist: client, open deal or already written to"
 TECH = [(t, re.compile(rf"(?<![\w.]){re.escape(t)}(?![\w#+])", 0 if re.fullmatch(r"[A-Z][A-Za-z]+|[A-Z/0-9]+", t) else re.I)) for t in CFG["technologies"]]
@@ -45,6 +46,8 @@ def signal(r) -> dict:
     elif sure == "read":
         proof, use = "Not opened yet", "Check the company first" if use in ("", "Yes") else use
     date = day(t("published"))
+    if proof == "Not opened yet" and sure != "ok" and t("page") in ("said no", "no answer") and (not own or r["matched"] != "check") and r["signal"] not in outreach.TENDERS and date and 0 <= (today - date).days <= score.CFG["unseen_days"]:
+        proof, use = UNSEEN, "Yes" if use == "" or use.startswith(("Check the company", "Open the link")) else use
     final = t("page") in ("said no", "gone", "not named") or (t("page") == "no answer" and (r["page_tries"] or 0) >= 3)
     seen = day(str(t("page_at"))[:10]) if final and proof == "Not opened yet" and r["signal"] not in outreach.TENDERS else None
     first = "" if date or not own else score.first_seen(t("reader"), r["saved_at"], r["every_hours"], bool(r["own_page"]))
@@ -445,7 +448,7 @@ def standing(s: dict, today: dt.date) -> str:
         return "Only an extra reason"
     if s["page"] == "gone":
         return "The page is gone"
-    return "Link not opened yet" if s["proof"] == "Not opened yet" else ""
+    return {"Not opened yet": "Link not opened yet", UNSEEN: "The site did not let us read it"}.get(s["proof"], "")
 
 
 def _points(s: dict, today: dt.date) -> float | None:

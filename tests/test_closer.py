@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 
 from agents import checker, closer, store
-from engine import company, dashboard, message, outreach
+from engine import company, dashboard, message, outreach, score
 
 from .test_agents import DAY, db, feed, go
 
@@ -89,7 +89,8 @@ class Closing(unittest.TestCase):
         lines = lambda: closer.run(self.d, DAY) and self.d.execute("select count(*) from outreach").fetchone()[0]
         for state, tries, days, left in (("said no", 1, 10, 1), ("said no", 1, 20, 0), ("no answer", 2, 20, 1), ("no answer", 3, 20, 0), ("not named", 1, 20, 0), ("named", 1, 20, 1)):
             self.d.execute("delete from checks"); self.d.execute("insert into checks(signal_id, state, tries, at) values (?, ?, ?, ?)", (i, state, tries, f"{dt.date.today() - dt.timedelta(days=days)} 10:00:00"))
-            self.assertEqual(lines(), left, (state, tries, days))
+            with unittest.mock.patch.dict(score.CFG, unseen_days=0): self.assertEqual(lines(), left, (state, tries, days))
+            with unittest.mock.patch.dict(score.CFG, unseen_days=9999): self.assertEqual(lines(), 1 if state in ("said no", "no answer") else left, (state, tries, days))      # a site that lets no program in proves nothing against the signal
         self.d.execute("update checks set state = 'gone'"); self.assertEqual(lines(), 0); self.d.execute("insert into signal_reviews(signal_id, answer) values (?, 'right')", (i,)); self.assertEqual(self.line()["state"], "Ready")
 
     def test_news_without_a_date_counts_from_the_visit_before_it_was_seen_and_the_text_gets_no_date(self):

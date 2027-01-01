@@ -2,8 +2,10 @@
 The class Door can add one person to one campaign and launch one person. It cannot start, pause, change or delete a campaign, so whatever has to stop in lemlist is shown to Pat on the website.
 Adding needs "on": true in config/lemlist.json and LEMLIST_CAMPAIGNS. Pat switched it on on 29 December 2026."""
 import collections
+import csv
 import datetime as dt
 import html
+import io
 import json
 import os
 import re
@@ -319,8 +321,64 @@ def ready(db, m, stopped: set, today: dt.date) -> tuple[dict | None, str]:
         return None, "This person is on the block list in lemlist"
     if stop := message.check(fields, c)["stop"]:
         return None, stop[0]
+    return _row(m, c, p, fields), ""
+
+
+def _row(m, c: dict, p: dict, fields: dict) -> dict:
+    """One person as lemlist takes them: who they are, the texts, and the way."""
     return {"email": p["email"], "firstName": c["person"]["first"], "lastName": c["person"]["last"], "companyName": c["company"], "jobTitle": p["title"], **({"linkedinUrl": p["linkedin"]} if p["linkedin"] else {}),
-            **{f: message.html(fields[f]) if f.startswith("sigBody") else fields[f] for f in message.FIELDS}, "signalId": str(m["signal_id"]), CFG["push"]["way_field"]: message.way_of(c)}, ""
+            **{f: message.html(fields[f]) if f.startswith("sigBody") else fields[f] for f in message.FIELDS}, "signalId": str(m["signal_id"]), CFG["push"]["way_field"]: message.way_of(c)}
+
+
+def by_hand(db, box: str = "", way: str = "email", today: dt.date | None = None) -> list[dict]:
+    """The people whom Pat imports in lemlist himself: approved texts, and a checked address when they get emails. way: email | linkedin. Looked at once more, as 'ready' does before somebody is added."""
+    today, out, have = today or dt.date.today(), [], message.addresses(db)
+    no, kinds = {r[0].lower() for r in db.execute("select value from blocks")}, CFG["campaigns"].get(box, {}).get("kinds", [])
+    for m in db.execute("select * from messages where state = 'approved' and approved_at <> '' and sent_at = '' order by approved_at, id").fetchall():
+        if (m["route"] == "email") != (way == "email") or box and m["kind"] not in kinds or way == "email" and m["person"] not in have:
+            continue
+        w = company._open(db, m["account_id"], today)
+        c = message.case(w) if w else None
+        d = db.execute("select decision, person from decisions where account_id = ?", (m["account_id"],)).fetchone()
+        if not c or c["person_id"] != m["person"] or c["signal_id"] != m["signal_id"] or not d or d["decision"] != "approve" or d["person"] != m["person"]:
+            continue
+        p = w["line"]["person"]
+        if {p["email"].lower(), slug(p["linkedin"]) or ""} - {""} & no or way == "linkedin" and not p["linkedin"]:
+            continue
+        fields = {**{f: "" for f in message.FIELDS}, **{f: t for f, t in json.loads(m["fields"]).items() if f in message.needed(c)}}
+        if not message.check(fields, c)["stop"]:
+            out.append({**_row(m, c, p, fields), "campaign": CFG["campaigns"].get(GROUP.get(m["kind"], ""), {}).get("name", "")})
+    return out
+
+
+def file(db, box: str = "", way: str = "email", today: dt.date | None = None) -> str:
+    """The same people as a file for lemlist (Add leads, CSV). The headings are the names of its variables. Who gets no email has no address in it, so that nobody writes one by mistake."""
+    rows, f = by_hand(db, box, way, today), io.StringIO()
+    names = ["email", "firstName", "lastName", "companyName", "jobTitle", "linkedinUrl", *message.FIELDS, "campaign", "signalId", CFG["push"]["way_field"]]
+    safe = lambda t: "'" + t if t[:1] in tuple("=+-@") else t                                  # a name must not become a formula in Excel
+    w = csv.DictWriter(f, [n for n in names if way == "email" or n not in ("email", *message.CFG["email_fields"])], extrasaction="ignore")
+    w.writeheader()
+    w.writerows({k: safe(str(v or "")) for k, v in r.items()} for r in rows)
+    return "\ufeff" + f.getvalue()
+
+
+def taken(db, today: dt.date, ours: set) -> int:
+    """Whom Pat imported himself: they stand in one of the campaigns of this tool, or in one that is not older than their texts. The other campaigns hold people from before."""
+    inside, n = collections.defaultdict(list), 0
+    for r in db.execute("select p.campaign_id, p.lead_id, lower(p.email) as email, p.linkedin, c.created_at from campaign_people p join campaigns c on c.id = p.campaign_id").fetchall():
+        for k in {r["email"], slug(r["linkedin"]) or ""} - {""}:
+            inside[k].append(r)
+    for m in db.execute("select m.id, m.account_id, m.made_at, m.route, m.note, p.email, p.linkedin from messages m join people p on p.id = m.person where m.state = 'approved' and m.sent_at = ''").fetchall():
+        if m["route"] == "email" and m["note"] != WAITS and not CFG["by_hand"]:            # he pressed Add to lemlist, so 'add' looks after this person
+            continue
+        there = [r for k in ((m["email"] or "").lower(), slug(m["linkedin"]) or "") if k for r in inside.get(k, [])]
+        if r := next((r for r in there if r["campaign_id"] in ours or r["created_at"][:10] >= str(m["made_at"])[:10]), None):
+            with db:
+                db.execute("update messages set state = 'in lemlist', lead_id = ?, sent_at = ?, note = '' where id = ?", (r["lead_id"], today.isoformat(), m["id"]))
+                db.execute("insert into placed(message_id, campaign_id, linkedin) values (?,?,0) on conflict (message_id) do update set campaign_id = excluded.campaign_id", (m["id"], r["campaign_id"]))
+                talks.put(db, m["account_id"], "In sequence", today, "Imported into lemlist by hand")
+            n += 1
+    return n
 
 
 def only_waits(db, api) -> set:
@@ -404,10 +462,10 @@ def _plain(text) -> str:
 def _stop(db, m, stopped: set, today: dt.date) -> str:
     """'' when this person may still get the first email. A few days can lie between the press and the launch, when the campaign was not started yet."""
     if message.too_old(m["asked_at"], today):
-        return "The campaign did not run for too many days after you pressed Send. Read the texts in lemlist, and launch this person there if they still fit"
+        return "The campaign did not run for too many days after you pressed Add to lemlist. Read the texts in lemlist, and launch this person there if they still fit"
     d = db.execute("select decision, person from decisions where account_id = ?", (m["account_id"],)).fetchone()
     if not d or d["decision"] != "approve" or d["person"] != m["person"]:
-        return "You said no to this person after you pressed Send"
+        return "You said no to this person after you pressed Add to lemlist"
     if db.execute("select 1 from replies where account_id = ? and kind <> 'away' and at >= ?", (m["account_id"], str(m["approved_at"])[:10])).fetchone():
         return "Somebody at this company answered"
     if busy := db.execute("select kind from contacts where account_id = ? and kind in ('client', 'open deal', 'in talks')", (m["account_id"],)).fetchone():
@@ -572,7 +630,9 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
         if people or not db.execute("select 1 from settings where name = 'signature'").fetchone():
             signed(db, api)
         from . import pusher
-        if made := pusher.work(db, pusher.door(key), today) if key else {}:
+        if (n := taken(db, today, set(numbers(env.get("LEMLIST_CAMPAIGNS", "")).values()))):
+            out["imported by hand"] = n
+        if made := pusher.work(db, pusher.door(key), today) if key and not CFG["by_hand"] else {}:
             out["put into lemlist"] = made
         pusher.look(db, api)
         first = numbers(env.get("LEMLIST_CAMPAIGNS", ""))
@@ -586,8 +646,11 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             if shared:
                 out["shared"] = shared
             company.refresh(db, today=today)                                           # an answer from a minute ago counts
-            out.update(add(db, api, campaigns, today))
-            out.update(launch(db, api, campaigns, today, before))
+            if CFG["by_hand"]:
+                out["adding people"] = "off, Pat imports them himself"
+            else:
+                out.update(add(db, api, campaigns, today))
+                out.update(launch(db, api, campaigns, today, before))
             if n := free(db):
                 out["free again"] = n
             where(db, api)
