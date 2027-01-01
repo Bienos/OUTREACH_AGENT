@@ -8,7 +8,7 @@
   "again_days": 90,
   "about_again_days": "After this many days lemlist is asked again, so that a photo that somebody took off their profile goes away here too.",
   "rest_days": 7,
-  "about_rest_days": "When the picture server says no or slow down, nobody is asked for this many days.",
+  "about_rest_days": "A photo that the picture server refused, or that did not answer, is tried again after this many days. The others do not wait for it: Pat chose this on 1 January 2027, because one refused photo had stopped all of them for a week. After slow down the rest comes with the next hourly run.",
   "host": "media.licdn.com",
   "biggest_kb": 60
 }

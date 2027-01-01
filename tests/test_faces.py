@@ -17,6 +17,7 @@ from .test_company import DAY, empty
 
 JPG = b"\xff\xd8\xff\xe0 a face"
 NOW = dt.datetime.now(dt.timezone.utc)
+def no(code=403): e = Refused(f"answered {code}"); e.code = code; return e
 GREY = "https://static.licdn.com/aero-v1/sc/h/grey"
 
 
@@ -37,8 +38,9 @@ class Server:
     def allowed(self, url): return self.ok
     def get(self, url):
         self.asked.append(url)
-        if isinstance(self.answer, Exception): raise self.answer
-        return self.answer, None
+        answer = self.answer.pop(0) if isinstance(self.answer, list) else self.answer
+        if isinstance(answer, Exception): raise answer
+        return answer, None
 
 
 class Photos(unittest.TestCase):
@@ -82,12 +84,22 @@ class Photos(unittest.TestCase):
         self.go(People(rows)); self.assertEqual([s for s, state in self.rows().items() if state == "found"], [self.who[2]]); self.assertEqual(self.web.asked, [link("y")])
         self.assertEqual(list(profiles.by_profile(People([{"linkedin_short": "J%C3%B6rg-x"}]), ["jörg-x"])), ["jörg-x"])
 
-    def test_a_no_stops_everything_for_a_while(self):
-        for web in (Server(Refused("answered 403")), Server(ok=False)):
+    def test_a_refused_photo_never_stops_the_others(self):
+        """On 30 December 2026 one 403 after 287 photos stopped all of them for a week."""
+        n = self.go(web=Server([*[no()] * 6, *[JPG] * 99])); self.assertEqual((n["said no"], n["found"]), (6, len(self.who) - 6)); self.assertEqual(self.go(), {"faces": "nobody left to look for"})
+        self.assertEqual(self.go(now=NOW + dt.timedelta(days=8))["found"], 6)
+
+    def test_slow_down_and_robots_wait_only_for_the_next_run(self):
+        for web in (Server([JPG, no(429)]), Server(ok=False)):
             for t in ("faces", "profiles"): self.d.execute(f"delete from {t}")
-            self.d.commit(); n = self.go(web=web); self.assertEqual((n["photos stopped"], list(self.rows().values())), (1, ["said no"])); self.assertLessEqual(len(web.asked), 1); self.assertEqual(n["profiles"], len(self.who))
-            self.assertIn("the picture server said no, it rests", self.go()); self.assertEqual((self.api.asked, self.web.asked), ([], []))
-        self.assertEqual(self.go(now=NOW + dt.timedelta(days=8))["found"], len(self.who))
+            self.d.commit(); n = self.go(web=web); self.assertEqual((n["photos wait for the next run"], n["profiles"]), (1, len(self.who))); self.assertEqual(len(web.asked), 2 if web.ok else 0)
+            self.assertEqual(self.go()["found"], len(self.who) - (1 if web.ok else 0)); self.assertEqual(set(self.rows().values()), {"found"})
+
+    def test_many_noes_do_not_close_the_door(self):
+        web = faces.Pictures(); web._wait = lambda host: self.assertEqual(web.no, {}); web.s = mock.Mock(); web.s.request.return_value = mock.Mock(status_code=403); web.allowed = lambda url: True
+        self.assertEqual([faces.fetch(web, link("x")) for _ in range(9)], [("said no", b"")] * 9)
+        web.s.request.return_value.status_code = 429
+        with self.assertRaises(Refused): faces.fetch(web, link("x"))
 
     def test_lemlist_or_a_picture_that_does_not_answer(self):
         self.assertEqual(self.go(People(error=RuntimeError("429"))), {"lemlist did not answer": 1}); self.assertEqual(self.rows(), {})
@@ -111,8 +123,11 @@ class OnOpening(unittest.TestCase):
         late = self.late(); self.assertGreater(len(late), 3); self.assertEqual(faces.now(self.d, late, People(), Server()), len(late)); self.assertEqual(self.late(), [])
         self.assertEqual(self.d.execute("select count(*) from runs").fetchone()[0], 0); self.assertTrue(company.the_committee(self.d, "E01", {}, DAY)["rows"][0]["people"][0]["face"])
 
-    def test_a_no_is_a_no(self):
-        late = self.late(); api = People(); faces.now(self.d, late, api, Server(Refused("answered 403"))); self.assertEqual(faces.now(self.d, late, api, Server()), 0); self.assertEqual(len(api.asked), 1)
+    def test_a_refused_photo_is_not_asked_for_again_at_once_and_the_others_come(self):
+        late = self.late(); self.assertEqual(faces.now(self.d, late, People(), Server([no(), *[JPG] * 99])), len(late) - 1); self.assertEqual(self.late(), [])
+
+    def test_after_slow_down_the_rest_keeps_its_turn(self):
+        late = self.late(); self.assertEqual(faces.now(self.d, late, People(), Server([JPG, no(429)])), 1); self.assertEqual(self.late(), late[1:])
 
 
 class Shown(unittest.TestCase):
@@ -131,7 +146,7 @@ class Shown(unittest.TestCase):
         test_serve.Companies.setUp(self); got = threading.Event(); find = lambda web, site: (got.set(), ("none", "", b"", ""))[1]
         for fetch in (False, True):
             pages = app.make(self.file, online=True, fetch=fetch); self.site.companies = lambda *ask: app.answer(pages, *ask); got.clear()
-            with mock.patch.object(finder, "door", People), mock.patch.object(faces, "Web", Server), mock.patch.object(logos, "find", find):
+            with mock.patch.object(finder, "door", People), mock.patch.object(faces, "Pictures", Server), mock.patch.object(logos, "find", find):
                 page = self.ask("GET", "/companies/E01/committee", Cookie=self.ticket)[2]; self.assertEqual("data-late=" in page, fetch); self.assertEqual(got.wait(3 if fetch else .2), fetch)
                 for t in threading.enumerate():
                     if fetch and t.name.endswith("(work)"): t.join(5)
