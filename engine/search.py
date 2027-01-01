@@ -58,6 +58,8 @@ def refresh(db) -> dict:
             with db:
                 db.executemany("insert into searchable(kind, ref, account_id, person, title, say, day, words, mark) values (?,?,?,?,?,?,?,?,?) on conflict (kind, ref) do update set account_id = excluded.account_id, person = excluded.person, title = excluded.title, say = excluded.say, day = excluded.day, words = excluded.words, mark = excluded.mark", out)
             n[kind] = n.get(kind, 0) + len(out)
+        if hasattr(db, "pg") and len(rows) > 1000:
+            db.pg.execute("analyze searchable")
         with db:
             gone = db.execute(f"delete from searchable where kind = ? and not exists (select 1 from (select {ref} as ref from {group[0]}) x where x.ref = searchable.ref)", (kind,)).rowcount
         if gone:

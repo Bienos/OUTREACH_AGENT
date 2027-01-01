@@ -35,10 +35,15 @@ BROKE = []                                                            # helpers 
 def helper(name: str, work) -> None:
     """Keeps the database in order: who is who, the history, the search. The run goes on without it, and ends as failed so that somebody looks."""
     try:
+        if hasattr(db, "pg"):                                         # one question may take so long at most. Once one of them held up the whole engine
+            db.pg.execute("set statement_timeout = '180s'")
         print(f"{name:<8}", work(), flush=True)
     except Exception as e:
         BROKE.append(name)
         print(f"{name:<8}", "failed:", type(e).__name__, str(e)[:300], flush=True)
+    finally:
+        if hasattr(db, "pg"):
+            db.pg.execute("set statement_timeout = 0")
 
 
 if __name__ == "__main__":
