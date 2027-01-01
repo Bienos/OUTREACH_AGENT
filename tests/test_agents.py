@@ -101,6 +101,23 @@ class Searching(unittest.TestCase):
         for r in c["sources"]:
             if "news.google" in r[3]: self.assertLessEqual(len(re.findall(r"[^\W_]+", urllib.parse.unquote_plus(re.search("q=([^&]*)", r[3])[1]))), 30, r[1])
 
+    def test_a_headline_that_says_the_opposite_is_no_signal(self):
+        for title in ("Northmoor Bank has no plans to replace its legacy systems", "Northmoor Bank scraps plan to replace core banking system", "Northmoor Bank cancels ERP implementation", "Northmoor drops plan to acquire fintech Harbourlight", "Northmoor denies talks to acquire fintech Harbourlight",
+                      "Nordlicht stoppt Einführung von SAP S/4HANA", "Fjordbanken skrotar införandet av nytt affärssystem", "Bank Morski rezygnuje z wymiany systemu ERP", "Northmoor Bank brings outsourced IT back in-house", "Former Northmoor Bank CIO appointed chair of a museum",
+                      "Northmoor Bank raises £20 million for children's charity", "Northmoor Bank raises interest rates to 4.5% - £2 million savers benefit", "Northmoor raises full-year profit forecast to £40 million", "Harbourlight launches $16 per share tender offer for software group"):
+            self.assertEqual(searcher.news(title, ""), [], title)
+        for title, signal in (("Northmoor Bank replaces its legacy core banking system", "Replacing an old system"), ("Northmoor drops Volta for a new ERP implementation", "Replacing an old system"), ("Nordlicht schließt Umstellung auf S/4HANA ab", "Replacing an old system"), ("Northmoor Bank stoppt IT-Projekt nach Panne", "Problems with a system"), ("Northmoor CIO steps down after halted ERP project", "Leader leaves"),
+                              ("Northmoor hires former Volta executive as CTO", "New technology chief"), ("Former Volta CTO joins Northmoor as new CIO", "New technology chief"), ("Forecasting software startup Harbourlight raises €5 million", "New money from investors"), ("Northmoor Bank moves from in-house to outsourced IT", "Works with outside teams"), ("Council starts tender for new IT system", "Purchase in planning")):
+            self.assertEqual([s for s, _ in searcher.news(title, "")], [signal], title)
+
+    def test_an_advert_that_turns_suppliers_away_is_no_signal(self):
+        found = lambda key, body: bool(searcher.in_body(searcher.J[key], body))
+        for body in ("Vi sköter rekryteringen internt och undanber oss därför kontakt från externa leverantörer.", "We do not accept CVs from external agencies.", "No external agencies please.", "Bakgrundskontroll görs i samarbete med en extern leverantör.", "Vi modtager ikke henvendelser fra eksterne konsulenter.", "Nie współpracujemy z zewnętrznymi firmami rekrutacyjnymi."):
+            self.assertFalse(found("outside", body), body)
+        for body in ("You will not only build software but also coordinate external suppliers.", "Du steuerst externe Dienstleister. Bitte keine Anfragen von Personalberatern.", "You work with external development teams in Poland. We do not accept CVs from external agencies."):
+            self.assertTrue(found("outside", body), body)                                # only the sentence itself counts
+        self.assertFalse(found("old_system", "A modern stack, no mainframe, no COBOL.")); self.assertTrue(found("old_system", "We migrate from our legacy mainframe to the cloud."))
+
     def test_a_wish_for_the_person_is_not_a_signal(self):
         ad = lambda b: [dict(item="1", title="Senior Software Engineer", body=b, link="l", published="2026-12-20", company="", country="", place="London")]
         self.assertEqual([x["signal"] for x in searcher.jobs(ad("You have experience replacing legacy systems."), DAY)], [])
