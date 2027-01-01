@@ -171,3 +171,5 @@ create index if not exists history_day on history(what, field, at);
 create index if not exists history_person on history(person) where person <> '';
 create index if not exists places_source on places(source_id) where source_id <> '';
 create index if not exists signals_source on signals(source_id) where source_id is not null;
+-- one row for everything that can be found with the search (engine/search.py). It is worked out from the other tables and can always be made again. kind: company | person | answer | signal | text | sent. ref: the id there. words: small letters without marks. mark: changes when the row has to be written again
+create table if not exists searchable (kind text not null, ref text not null, account_id text not null default '', person text not null default '', title text not null default '', say text not null default '', day text not null default '', words text not null default '', mark text not null default '', primary key (kind, ref));

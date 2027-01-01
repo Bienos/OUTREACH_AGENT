@@ -27,7 +27,7 @@ import sqlite3
 import sys
 
 from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, watcher, writer
-from engine import alarm, clean_up, company, dashboard, example, facts, history, import_people, lead_sheet, limits, persons
+from engine import alarm, clean_up, company, dashboard, example, facts, history, import_people, lead_sheet, limits, persons, search
 
 BROKE = []                                                            # helpers of the database that did not finish
 
@@ -130,6 +130,7 @@ if __name__ == "__main__":
     if what in ("order", "once"):                                     # after everybody who brings people
         helper("Persons", lambda: persons.refresh(db))
         helper("Sent", lambda: history.keep_sent(db))
+        helper("Search", lambda: search.refresh(db))
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):

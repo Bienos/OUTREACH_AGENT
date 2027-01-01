@@ -65,7 +65,7 @@ def menu(path: str) -> str:
     return f'<a href="/"{" aria-current=page" if path == "/" else ""}>{icon('<path d="M2 9l7-6 7 6M4 8v7h10V8"/>')}Start</a><ol>{steps}</ol>{books}{link(FLOW["room"], icon('<path d="M2 5h14M2 13h14"/><circle cx="6" cy="5" r="2"/><circle cx="12" cy="13" r="2"/>') + f'<span>{first}<span class="long"> {rest}</span></span>', ' class="room"')}'
 
 
-FIND = '''<form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form>'''
+FIND = '''<form class="find" action="/search" role="search"><input type="search" name="q" placeholder="Search everything" aria-label="Find a company, a person, a signal or a message" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form>'''
 
 
 def bar(path: str) -> str:
@@ -223,7 +223,7 @@ def imports(rows: list[dict], lines: list[dict]) -> dict:
             "new": len(new), "size": sum(bool(r["people"]) for r in new.values()), "sector": sum(bool(r["sector"]) for r in new.values()), "website": sum(bool(r["website"]) for r in new.values()), "person": sum(a in person for a in new)}
 
 
-NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history")                                              # these tables change without a new number on these pages
+NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history", "searchable", "person_keys", "jobs")                                              # these tables change without a new number on these pages
 
 
 def mark(db, today: dt.date | None = None) -> str:

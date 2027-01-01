@@ -17,11 +17,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agents import faces, finder, letters, logos, profiles, store
 from agents.readers import Web
-from engine import company, dashboard, persons
+from engine import company, dashboard, persons, search, timeline
 
 HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "signal", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page", "rows"]
 LEADS = ["q", "at", "email", "level", "team", "country", "state", "sort", "page", "rows"]
+KIND = {"company": "Company", "person": "Person", "answer": "Answer", "signal": "Signal", "text": "Our text", "sent": "Message sent"}
 FITS = {"yes": "Fits", "check": "Check first", "low": "Lead, not our main group", "unknown": "Not known yet", "no": "Does not fit"}
 LOGOS = 300                                                                        # how many logos stay in memory
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
@@ -185,6 +186,13 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
             return address("/people", q, **{"page": "", **change})
         return show("people.html", d=d, q=q, to=to, filtered=any(f in q for f in LEADS[:-3]), here="/people")
 
+    @app.get("/search")
+    def everything(request: Request):
+        q = given(request, ["q", "kind", "page"])
+        with opened() as db:
+            d = search.find(db, q)
+        return show("search.html", d=d, q=q, to=lambda **change: address("/search", q, **{"page": "", **change}), kinds=search.CFG["kinds"], one=KIND, here="/search")
+
     @app.get("/companies/{account_id}")
     def one(account_id: str, forgotten: str = ""):
         with opened() as db:
@@ -282,6 +290,13 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
             c = company.history(db, account_id, q, today())
         here = f"/companies/{up.quote(account_id, safe='')}/signals"
         return show("signals.html", c=c, q=q, here=here, query=address("", q), tab="signals") if c else show("missing.html", 404)
+
+    @app.get("/companies/{account_id}/history")
+    def history(account_id: str, request: Request):
+        q = given(request, ["show"])
+        with opened() as db:
+            c = timeline.build(db, account_id, q, today())
+        return show("timeline.html", c=c, q=q, here=f"/companies/{up.quote(account_id, safe='')}/history", tab="history") if c else show("missing.html", 404)
 
     @app.post("/companies/{account_id}/signals/{signal_id}")
     def review(account_id: str, signal_id: str, request: Request, answer: str = Form("", max_length=30)):

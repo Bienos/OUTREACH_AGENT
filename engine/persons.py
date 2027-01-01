@@ -157,6 +157,8 @@ def forget(db, id: str, account: str = "") -> dict | None:
         db.execute(f"update history set row_id = '' where what = 'people' and row_id in {ids}", args)
         marks, args = _in(numbers("signal_details") or {-1})
         db.execute(f"update signal_details set person = '', title = '', sure = '', why = '', linkedin = '', email = '' where signal_id in {marks}", args)
+        for kind, refs in (("person", t["id"]), ("text", t["messages"]), ("sent", t["wrote"]), ("answer", t["replies"])):
+            out("searchable", "ref", refs, f" and kind = '{kind}'")
         out("jobs", "person_id", t["id"])
         out("person_keys", "person_id", t["id"])
         out("people", "id", t["id"])

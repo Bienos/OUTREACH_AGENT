@@ -12,7 +12,7 @@ WATCH = {       # table: (the company, the person, the number of the row, the co
     "accounts": ("{r}.id", "''", "{r}.id", ("country", "sector", "people")),
     "signal_reviews": ("(select account_id from signals where id = {r}.signal_id)", "''", "{r}.signal_id", ("answer",)),
 }
-FIRST = ("decisions", "messages", "talks", "meetings", "signal_reviews")          # here a new row is news too. New companies, people, signals and answers have their own date already
+FIRST = {"lines": ("state", "score"), "decisions": ("decision",), "messages": ("state",), "talks": ("state",), "meetings": ("state",), "signal_reviews": ("answer",)}          # here a new row is news too. New companies, people, signals and answers have their own date already
 START = "the first day"                                                          # who: the state and the points of each company when the history began
 
 
@@ -31,7 +31,7 @@ def sqlite() -> str:
         for f in fields:
             out.append(f"drop trigger if exists h_{t}_{f};\ncreate trigger h_{t}_{f} after update of {f} on {t} when old.{f} is not new.{f} begin {_put(t, f, False)} end;")
         if t in FIRST:
-            out.append(f"drop trigger if exists h_{t}_new;\ncreate trigger h_{t}_new after insert on {t} begin {_put(t, fields[0], True)} end;")
+            out.append(f"drop trigger if exists h_{t}_new;\ncreate trigger h_{t}_new after insert on {t} begin {" ".join(_put(t, f, True) for f in FIRST[t])} end;")
     return "\n".join(out)
 
 
@@ -43,7 +43,7 @@ def postgres() -> str:
         other = [f"old.{f} is distinct from new.{f}" for f in fields]
         out.append(make(f"h_{t}", " ".join(f"if {o} then {_put(t, f, False)} end if;" for o, f in zip(other, fields)), "update", t, f"when ({' or '.join(other)}) "))
         if t in FIRST:
-            out.append(make(f"h_{t}_new", _put(t, fields[0], True), "insert", t))
+            out.append(make(f"h_{t}_new", " ".join(_put(t, f, True) for f in FIRST[t]), "insert", t))
     return "\n".join(out)
 
 
