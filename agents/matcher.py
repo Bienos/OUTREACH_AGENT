@@ -11,6 +11,7 @@ from engine.text import GENERIC, key
 
 from . import inbox, store
 from .readers import OWN_WORDS, near
+from .searcher import lists
 
 BOTH = {"Takeover done", "Takeover planned", "Many systems become one", "Part of the company sold"}      # two companies in one headline both have the signal
 SAME_FACT_DAYS = 30
@@ -107,7 +108,14 @@ class Matcher:
         return hits[:3], ""
 
     def save(self, f: dict, a: dict, how: str, sure: str, own: bool) -> str:
-        """-> new | second proof"""
+        """-> new | second proof | brought up to date"""
+        if lists(f) and (was := self.db.execute("select s.id from signals s join finds w on w.id = s.find_id where s.account_id = ? and s.signal = ? and s.source_id = ? and coalesce(w.company, '') = ? order by s.id desc", (a["id"], f["signal"], f["source_id"], f["company"] or "")).fetchone()):
+            if not self.db.execute("select 1 from messages where signal_id = ? and state <> 'old'", (str(was["id"]),)).fetchone():          # texts are written about the words that stood there, so those stay
+                self.db.execute("update signals set title = ?, body = ?, proof = ?, link = ?, published = ? where id = ?", (f["title"], f["body"], f["proof"], f["link"], f["published"], was["id"]))
+                self.db.execute("delete from texts where signal_id = ?", (was["id"],))
+            self.db.execute("update signals set find_id = ? where id = ?", (f["id"], was["id"]))
+            self.db.execute("insert into still_open(signal_id, at) values (?, ?) on conflict (signal_id) do update set at = excluded.at", (was["id"], self.today.isoformat()))
+            return "brought up to date"
         old = self.db.execute("select id, link from signals where account_id = ? and signal = ? and coalesce(nullif(published, ''), substr(saved_at, 1, 10)) >= ? order by id desc", (a["id"], f["signal"], (self.today - dt.timedelta(days=SAME_FACT_DAYS)).isoformat())).fetchone()
         if old:
             if f["link"] and f["link"] != old["link"]:
@@ -117,6 +125,8 @@ class Matcher:
         fits, why = enrich.target(a, p["base"], f["company_country"] or "")
         self.db.execute("insert into signals(account_id, signal, title, body, proof, link, published, source_id, find_id, how, sure, fits, fits_why, points) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (a["id"], f["signal"], f["title"], f["body"], f["proof"], f["link"], f["published"], f["source_id"], f["id"] if not self.db.execute("select 1 from signals where find_id = ?", (f["id"],)).fetchone() else None, how, sure, fits, why, p["points"]))
+        if lists(f):
+            self.db.execute("insert into still_open(signal_id, at) select id, ? from signals where find_id = ? on conflict (signal_id) do update set at = excluded.at", (self.today.isoformat(), f["id"]))
         return "new"
 
     def run(self, limit=100000) -> dict:
@@ -139,7 +149,7 @@ class Matcher:
                     hits = [(a, inbox.WAIT, "check") if f["note"] == inbox.WAIT else (a, "Found by the AI search" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, _, sure in hits]
                 for a, how, sure in hits:
                     r = self.save(f, a, how, sure, bool(f["account_id"]))
-                    n["signals saved" if r == "new" else "second proof added"] += 1
+                    n[{"new": "signals saved", "second proof": "second proof added"}.get(r, r)] += 1
                     n[f"  {sure}"] += r == "new"
                 if state == "needs reader" and score.kind({"short": f["signal"]})[1] < 24:                 # not worth a question to the reader
                     state = "dropped"

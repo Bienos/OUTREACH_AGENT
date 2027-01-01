@@ -30,7 +30,7 @@ def first_seen(reader: str, saved_at: str, hours: int | None, own_page: bool = F
 def points(signal: dict, today) -> dict:
     k, base = kind(signal)
     proof = CFG["proof"].get(signal.get("proof", ""), 0.65)
-    d = day(signal.get("date", "")) or day(signal.get("seen", ""))
+    d = max(filter(None, (day(signal.get("open", "")), day(signal.get("date", "")))), default=None) or day(signal.get("seen", ""))          # open: the adverts stood there on that day
     age = max((today - d).days, 0) if d else None
     half = CFG["kinds"][k]["half_life_days"]
     fresh = 0.4 if age is None else 1.0 if age <= 14 else max(0.2, 0.5 ** ((age - 14) / half))
@@ -56,6 +56,8 @@ def reason(signals: list[dict], today) -> dict:
     when = "no date" if age is None else "today" if age == 0 else f"{age} day{'s' if age != 1 else ''} old"
     if age is not None and not best["signal"].get("date"):
         when = f"no date, first seen in the last {max(age, 1)} day{'s' if age > 1 else ''}"
+    if (best["signal"].get("open") or "") > (best["signal"].get("date") or ""):
+        when = "still open today" if age == 0 else f"still open {age} day{'s' if age != 1 else ''} ago"
     say = f"{best['signal'].get('short') or best['signal'].get('category')}, {when}, {best['signal'].get('proof', '').lower().replace('linkedin', 'LinkedIn') or 'not opened yet'}"
     if extra:
         say += f". {len(kinds)} different reasons"

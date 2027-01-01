@@ -27,6 +27,8 @@ create index if not exists signals_account on signals(account_id, signal);
 create table if not exists proofs (signal_id integer not null references signals(id), link text not null, source_id text, primary key (signal_id, link));
 -- what the Checker saw when it opened the link of a signal from the sheet
 create table if not exists checks (signal_id integer primary key references signals(id), state text not null, note text not null default '', words text not null default '', tries integer not null default 1, at text not null default current_timestamp);
+-- the last day on which the adverts behind a signal stood on the job list of the company (agents/searcher.py). The signal is as fresh as this day
+create table if not exists still_open (signal_id integer primary key references signals(id), at text not null);
 -- which of the second links in 'proofs' the Checker opened, because the first one proved nothing
 create table if not exists proof_checks (signal_id integer not null references signals(id), link text not null, state text not null, at text not null default current_timestamp, primary key (signal_id, link));
 -- fresh news that no rule took although the title sounds like our topics. A few from each run, for a person to look at on Checks

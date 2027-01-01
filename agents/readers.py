@@ -206,8 +206,9 @@ def jobtech(web, s):
             data, _ = web.get("https://jobsearch.api.jobtechdev.se/search?" + up.urlencode({"occupation-field": s["address"][6:], "published-after": since, "limit": 100, "offset": n * 100, "sort": "pubdate-desc"}))
             hits = json.loads(data)["hits"]
             for j in hits:
-                boss = j.get("employer") or {}
-                out.append({**item(j["id"], j["headline"], (j.get("description") or {}).get("text") or "", j.get("webpage_url") or "", j.get("publication_date"), boss.get("name") or "", "Sweden", "Sweden"), "site": boss.get("url") or ""})
+                boss, how = j.get("employer") or {}, j.get("application_details") or {}
+                out.append({**item(j["id"], j["headline"], (j.get("description") or {}).get("text") or "", j.get("webpage_url") or "", j.get("publication_date"), boss.get("name") or "", "Sweden", "Sweden"), "site": boss.get("url") or "",
+                            "sites": [x for x in (how.get("url"), how.get("email"), *((p or {}).get("email") for p in j.get("application_contacts") or [])) if x]})
             if len(hits) < 100:
                 break
         return out
