@@ -132,6 +132,8 @@ if __name__ == "__main__":
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
         print("Finder  ", finder.auto(db), flush=True)
         print("Nobody  ", finder.nobody(db), flush=True)
+    if what in ("faces", "once"):                                     # before the Writer: with many new people it takes hours, and Pat does not want to wait so long for the photos
+        helper("Faces", lambda: faces.run(db))
     if what in ("order", "once"):                                     # after everybody who brings people
         helper("Persons", lambda: persons.refresh(db))
         helper("Sent", lambda: history.keep_sent(db))
@@ -165,8 +167,6 @@ if __name__ == "__main__":
         print("Clay    ", "sent", clay.send(db), flush=True)
     if what in ("logos", "once"):                                     # last, because nothing waits for it
         print("Logos   ", logos.run(db), flush=True)
-    if what in ("faces", "once"):
-        print("Faces   ", faces.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
             print("Trial   ", json.dumps(a, ensure_ascii=False), flush=True)
