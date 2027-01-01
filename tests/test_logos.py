@@ -94,10 +94,16 @@ class Kept(unittest.TestCase):
         self.assertEqual(self.see("E03")[1], 3); self.assertEqual(logos.todo(self.d, 99), [])
         self.d.execute("update accounts set website = 'northmoor.example/new' where id = 'E01'"); self.assertEqual(dict(logos.todo(self.d, 99)), {"E01": "northmoor.example/new"})
 
-    def test_only_a_share_in_each_run_and_only_companies_with_a_signal(self):
+    def test_only_as_many_as_the_limit_says(self):
         self.assertEqual(logos.run(self.d, limit=0), {"logos": "off"}); self.assertEqual(logos.run(self.d, limit=2, web=Site({}))["websites opened"], 2)
         self.d.execute("update logos set state = 'none', note = 'No sign that we can show', site = 'quarry.example', tries = 3 where account_id = 'E02'"); self.d.execute("update accounts set website = 'quarry.example' where id = 'E02'"); self.assertIn("E02", dict(logos.todo(self.d, 99)))      # left out by the rule before 30 December 2026
-        self.d.execute("update lines set signals = 0"); self.assertEqual(logos.todo(self.d, 99), [])
+
+    def test_companies_with_a_signal_come_first_and_then_all_the_others(self):
+        all_ = [a for a, _ in logos.todo(self.d, 99)]; best = all_[0]; self.d.execute("update lines set signals = 0 where account_id = ?", (best,)); self.d.execute("delete from lines where account_id = ?", (all_[1],)); self.d.commit()
+        has = {r[0] for r in self.d.execute("select account_id from lines where signals > 0")}; now = [a in has for a, _ in logos.todo(self.d, 99)]; self.assertEqual((len(now), now), (len(all_), sorted(now, reverse=True))); self.assertGreaterEqual(now.count(False), 2)
+        with mock.patch.dict(logos.CFG, group=2):
+            self.assertEqual(logos.run(self.d, web=Site({}), more=lambda: self.d.execute("select count(*) from logos").fetchone()[0] < 3)["websites opened"], 4)
+            self.assertEqual(logos.run(self.d, web=Site({}))["websites opened"], len(all_) - 4)
 
     def test_logos_are_kept_small_and_old_ones_become_small_once(self):
         big = lambda form: (b := io.BytesIO(), Image.effect_noise((180, 180), 60).convert("RGBA" if form != "JPEG" else "RGB").save(b, form))[0].getvalue()

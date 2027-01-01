@@ -1,7 +1,10 @@
 {
   "about": "The logos of companies on the company pages. They come from the company's own website and from nowhere else. A company without one shows its first letters.",
-  "per_run": 60,
-  "about_per_run": "The most companies in one hourly run. 0 is off.",
+  "per_run": null,
+  "about_per_run": "The most companies in one hourly run. null is no limit, 0 is off. Pat asked for the logos of all companies on 1 January 2027. They come beside the other steps, those with a signal first, until the run is as old as busy_minutes in config/faces.json says.",
+  "group": 48,
+  "at_once": 12,
+  "about_group": "So many companies are taken at a time, and so many websites are open at once. Each website is asked slowly.",
   "stores_without_rules": true,
   "about_stores_without_rules": "Pat allowed this on 30 December 2026. Website builders such as Framer and Webflow keep the pictures of a site in a store that has no robots.txt and answers 403 when asked for it. true: a picture there is loaded when the company's own page names it as its sign. A no that is written in a robots.txt always counts, and so does a no to the picture itself. false: such pictures are left out.",
   "tries": 5,

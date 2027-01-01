@@ -1,6 +1,6 @@
-"""Agent helper, the logos. For each company with a signal it opens the start page of the company's own website and keeps the small sign that the page gives to browsers and phones. No LinkedIn, no paid service, no AI.
+"""Agent helper, the logos. For each company it opens the start page of the company's own website and keeps the small sign that the page gives to browsers and phones. No LinkedIn, no paid service, no AI.
 Only the website that we already have for the company counts, and only when it does not lead to a site with another name: a wrong logo is worse than none. Without a logo the pages show the first letters.
-What it found goes into the table 'logos', a small share of companies in each run."""
+What it found goes into the table 'logos'. Companies with a signal come first, then all the others: Pat asked for them on 1 January 2027."""
 import base64
 import collections
 import concurrent.futures as cf
@@ -12,6 +12,7 @@ import urllib.parse as up
 
 import requests
 
+from engine import limits
 from engine.text import domain
 
 from . import picture, store
@@ -93,12 +94,12 @@ def find(web, site: str) -> tuple[str, str, bytes, str]:
 
 
 def todo(db, limit: int) -> list[tuple[str, str]]:
-    """Companies with a signal and a website, the highest score first. A new website is looked at again. No answer gets three tries, and a site without a sign one more look after a while. A site that said no is not asked again.
+    """Companies with a website, those with a signal first, and there the highest score. A new website is looked at again. No answer gets three tries, and a site without a sign one more look after a while. A site that said no is not asked again.
     'No sign that we can show' was the note before 30 December 2026, when pictures in a store without rules were left out: those are looked at once more at once."""
     days = f"datetime('now', '-{int(CFG['again_days']) * 1440} minutes')"
-    return [(r[0], r[1]) for r in db.execute(f"""select a.id, a.website from accounts a join lines l on l.account_id = a.id left join logos g on g.account_id = a.id
-      where l.signals > 0 and a.website <> '' and (g.account_id is null or g.site <> a.website or (g.state in ('no answer', 'none') and g.tries < 3 and g.at < {days}) or g.note = 'No sign that we can show')
-      order by case when g.account_id is null then 0 else 1 end, l.score is null, l.score desc, a.id limit ?""", (limit,))]
+    return [(r[0], r[1]) for r in db.execute(f"""select a.id, a.website from accounts a left join lines l on l.account_id = a.id left join logos g on g.account_id = a.id
+      where a.website <> '' and (g.account_id is null or g.site <> a.website or (g.state in ('no answer', 'none') and g.tries < 3 and g.at < {days}) or g.note = 'No sign that we can show')
+      order by case when l.signals > 0 then 0 else 1 end, case when g.account_id is null then 0 else 1 end, l.score is null, l.score desc, a.id limit ?""", (limit,))]
 
 
 def keep(db, account: str, site: str, got: tuple) -> None:
@@ -123,24 +124,25 @@ def due(db, account: str) -> str:
     """The website to look at when somebody opens the page of a company that has no logo yet, else ''. A site that said no is not asked again, and the others once a day at most."""
     r = db.execute("""select a.website from accounts a left join logos g on g.account_id = a.id where a.id = ? and a.website <> ''
       and (g.account_id is null or g.site <> a.website or (g.state in ('no answer', 'none') and g.at < datetime('now', '-1440 minutes')) or g.note = 'No sign that we can show')""", (account,)).fetchone()
-    return r[0] if r and CFG["per_run"] else ""
+    return r[0] if r and CFG["per_run"] != 0 else ""
 
 
-def run(db, limit=None, web=None, workers=8) -> dict:
-    limit = CFG["per_run"] if limit is None else limit
+def run(db, limit=None, web=None, more=lambda: True) -> dict:
+    """A few websites at a time, as long as more() says yes."""
+    limit, n = limits.most(CFG["per_run"]) if limit is None else limit, collections.Counter()
     if limit < 1:
         return {"logos": "off"}
-    rows, n = todo(db, limit), collections.Counter()
     if made := shrink(db):
         n["made small"] = made
-    if not rows:
-        return {"logos": "nothing left to look for", **n}
-    web, run_id = web or Web(), store.start(db, "logos")
-    with cf.ThreadPoolExecutor(workers) as ex:
-        jobs = {ex.submit(find, web, site): (a, site) for a, site in rows}
-        for f in cf.as_completed(jobs):
-            keep(db, *jobs[f], f.result())
-            n["websites opened"] += 1
-            n[f.result()[0]] += 1
-    store.finish(db, run_id, dict(n))
+    while n["websites opened"] < limit and more() and (rows := todo(db, min(CFG["group"], limit - n["websites opened"]))):
+        door = web or Web()                                                              # a new one each time: it remembers the rules of every website
+        with cf.ThreadPoolExecutor(CFG["at_once"]) as ex:
+            jobs = {ex.submit(find, door, site): (a, site) for a, site in rows}
+            for f in cf.as_completed(jobs):
+                keep(db, *jobs[f], f.result())
+                n["websites opened"] += 1
+                n[f.result()[0]] += 1
+    if not n["websites opened"]:
+        return {"logos": "nothing left to look for", **{k: v for k, v in n.items() if v}}
+    store.finish(db, store.start(db, "logos"), dict(n))                                  # written down at its end, because it may take hours
     return dict(n)

@@ -11,7 +11,7 @@ from unittest import mock
 import requests
 from PIL import Image
 
-from agents import faces, finder, logos, profiles, store
+from agents import beside, faces, finder, logos, profiles, store
 from agents.readers import Refused
 from engine import company, example
 from engine.text import slug
@@ -121,9 +121,10 @@ class Photos(unittest.TestCase):
 
     def test_the_others_come_beside_the_run_and_end_with_it(self):
         where = str(pathlib.Path(tempfile.mkdtemp()) / "a.db"); d = store.connect(where); self.addCleanup(d.close); example.fill(d, DAY)
-        b = faces.Beside(where, People(), Server()); b.finish(time.monotonic() + 30); self.assertFalse(b.work.is_alive()); self.assertEqual({r[0] for r in d.execute("select slug from faces where state = 'found'")}, set(company.reachable(d)))
-        b = faces.Beside(where, People(error=RuntimeError("429")), Server()); b.finish(0); self.assertFalse(b.work.is_alive())
-        with mock.patch.dict(faces.CFG, everyone=False): faces.Beside(where).finish(0)
+        go = lambda api: beside.Beside('Faces', where, lambda db, more: faces.run(db, api, Server(), more=more)); b = go(People()); b.finish(time.monotonic() + 30); self.assertFalse(b.thread.is_alive()); self.assertEqual({r[0] for r in d.execute("select slug from faces where state = 'found'")}, set(company.reachable(d)))
+        b = go(People(error=RuntimeError("429"))); b.finish(0); self.assertFalse(b.thread.is_alive())
+        with mock.patch.dict(faces.CFG, everyone=False): self.assertEqual(faces.run(d, People(), Server(), more=lambda: True), {"faces": "off"})
+        beside.Beside('Broken', where, lambda db, more: 1 / 0).finish(time.monotonic() + 9)
 
     def test_a_photo_is_kept_small(self):
         big = io.BytesIO(); Image.effect_noise((400, 300), 90).convert("RGB").save(big, "JPEG", quality=95); got = faces.small(big.getvalue()); self.assertLess(len(got), 4000)

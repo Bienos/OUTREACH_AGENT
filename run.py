@@ -1,7 +1,7 @@
 """python3 run.py once      search what is due, match it, read the unclear ones, match again, check links, once a day look in Pipedrive and lemlist, then write one line per company (close)
 python3 run.py search|match|check|guard|close|status
 python3 run.py lemlist   counts what was sent, fetches the answers, adds approved people to the campaign of their signal (on or off in config/lemlist.json)
-python3 run.py logos     gets the logos of companies from their own websites, a few in each run (config/logos.json)
+python3 run.py logos     gets the logos of companies from their own websites (config/logos.json)
 python3 run.py faces     gets the photos of everyone on Leads, Campaigns and the buying committees first, and deletes the ones that are not needed (config/faces.json)
 python3 run.py watch     looks for the job lists and news feeds of companies that fit and puts them on the source list (config/watch.json). Free
 python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
@@ -28,7 +28,7 @@ import sqlite3
 import sys
 import time
 
-from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, treg, watcher, writer
+from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -161,7 +161,11 @@ if __name__ == "__main__":
             print("Campaign", name, n, flush=True)
     if what in ("letters", "once"):                                   # what our emails said, for Contact so far
         print("Letters ", letters.run(db), flush=True)
-    beside = faces.Beside(server) if server and what in ("faces", "once") else None                     # everyone else on Leads takes hours, so it goes on beside the other steps
+    long = []                                                         # what takes hours goes on beside the other steps: everyone else on Leads, and the logos of all companies
+    if server and what in ("faces", "once"):
+        long.append(beside.Beside("Faces", server, lambda db, more: faces.run(db, more=more)))
+    if server and what in ("logos", "once"):
+        long.append(beside.Beside("Logos", server, lambda db, more: logos.run(db, more=more)))
     if what in ("write", "once"):
         print("Writer  ", writer.run(db, writer.most()), dict(writer.USED), flush=True)
         print("Approver", approver.texts(db), flush=True)
@@ -173,7 +177,7 @@ if __name__ == "__main__":
         helper("Now", lambda: sheet_now.safely(sheet_now.write, db))
     if what in ("clay", "once"):                                      # after the sheet, so that new people have their row
         print("Clay    ", "sent", clay.send(db), flush=True)
-    if what in ("logos", "once"):                                     # last, because nothing waits for it
+    if what in ("logos", "once") and not server:                      # last, because nothing waits for it
         print("Logos   ", logos.run(db), flush=True)
     if what == "try" or (what == "once" and int(os.environ.get("READER_TRY") or 0)):
         for a in reader_ai.trial(db, int(os.environ.get("READER_TRY") or 50)):
@@ -183,8 +187,8 @@ if __name__ == "__main__":
     if what in ("search", "match", "once"):                             # proof that the run was kept
         n = lambda q: db.execute(q).fetchone()[0]
         print("Saved in the database:", n("select count(*) from signals where source_id is not null"), "signals found by the engine,", n("select count(*) from finds"), "finds,", n("select count(*) from finds where state = 'needs reader'"), "waiting for the Reader,", n("select count(*) from seen"), "items seen,", n("select count(*) from accounts"), "companies")
-    if beside:
-        beside.finish(BEGAN + faces.CFG["busy_minutes"] * 60)
+    for x in long:
+        x.finish(BEGAN + faces.CFG["busy_minutes"] * 60)
     if what == "once":                                                # the very last step: everything is saved, now say what is broken
         problems, new = alarm.after_run(db, began)
         for p in problems:

@@ -5,8 +5,6 @@ import base64
 import collections
 import datetime as dt
 import json
-import threading
-import time
 import urllib.parse as up
 
 import requests
@@ -128,7 +126,7 @@ def run(db, api=None, web=None, today=None, now=None, more=None) -> dict:
         n["taken away"] = gone
     if not more and CFG["on"] and (made := shrink(db)):
         n["made small"] = made
-    if not CFG["on"]:
+    if not CFG["on"] or more and not CFG["everyone"]:
         return {"faces": "off", **n}
     api = Counted(api) if api else (d := finder.door()) and Counted(d)
     if not api:
@@ -169,29 +167,3 @@ def run(db, api=None, web=None, today=None, now=None, more=None) -> dict:
         print("Faces   ", type(e).__name__, str(e)[:120], flush=True)
     store.finish(db, run_id or store.start(db, "faces"), dict(n))
     return dict(n)
-
-
-class Beside:
-    """Everyone else on Leads, while the engine does its other steps. It has its own line to the database. When it breaks, the run goes on."""
-    def __init__(self, where: str, api=None, web=None):
-        self.over = threading.Event()
-        self.work = threading.Thread(target=self._go, args=(where, api, web), daemon=True)
-        if CFG["on"] and CFG["everyone"]:
-            self.work.start()
-
-    def _go(self, where, api, web):
-        try:
-            db = store.connect(where)
-            try:
-                print("Faces   ", "Leads", run(db, api, web, more=lambda: not self.over.is_set()), flush=True)
-            finally:
-                db.close()
-        except Exception as e:
-            print("Faces   ", "Leads failed:", type(e).__name__, str(e)[:200], flush=True)
-
-    def finish(self, until: float):
-        """until: a moment of time.monotonic(). Then it ends with the group of people that it has in hand."""
-        if self.work.ident:
-            self.work.join(max(0, until - time.monotonic()))
-            self.over.set()
-            self.work.join()
