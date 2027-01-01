@@ -61,6 +61,37 @@ class Search(unittest.TestCase):
         self.go(Lemlist([firm("9")], [])); self.d.execute("update lookups set numbers = '{}'"); self.assertIsNone(finder._firm(self.d, "E03", "", True)); self.assertEqual(finder._firm(self.d, "E03", "")["id"], "9")
 
 
+class Sites(unittest.TestCase):
+    """A company that we found in lemlist gets the website that stands there, so that its jobs and news are read."""
+    class Web:
+        def __init__(self, text="<p>Brunnwald Versicherung is an insurer.</p>", fail=False): self.text, self.fail, self.seen = text, fail, []
+        def allowed(self, url): return True
+        def get(self, url):
+            self.seen.append(url)
+            if self.fail: raise TimeoutError
+            return self.text.encode(), type("R", (), {"headers": {"Content-Type": "text/html"}, "encoding": "utf8", "url": url})()
+
+    def setUp(self):
+        self.d = empty(); self.addCleanup(self.d.close); example.fill(self.d, DAY); self.d.execute("update accounts set website = '' where id = 'E03'"); self.d.commit()
+    def found(self, site): finder.run(self.d, "E03", "people", api=Lemlist([firm(site=site)]), env=KEYS, now=NOW)
+    def site(self): return self.d.execute("select website from accounts where id = 'E03'").fetchone()[0]
+
+    def test_it_is_saved_with_its_proof(self):
+        self.found("https://careers.brunnwald.example"); self.assertEqual(finder.sites(self.d, self.Web(), NOW), {"websites saved": 1}); self.assertEqual(self.site(), "brunnwald.example")
+        self.assertEqual(self.d.execute("select link from facts where account_id = 'E03' and field = 'website'").fetchone()[0], "https://brunnwald.example/"); self.assertEqual(finder.sites(self.d, self.Web(), NOW), {"websites": "nothing new"})
+
+    def test_a_page_that_does_not_name_the_company_is_not_its_website(self):
+        self.found("https://brunnwald.example"); web = self.Web("<p>Jobs in the north.</p>"); self.assertEqual(finder.sites(self.d, web, NOW), {"not named": 1}); self.assertEqual(self.site(), ""); web.seen.clear(); finder.sites(self.d, web, NOW); self.assertEqual(web.seen, [])
+
+    def test_a_job_portal_is_never_asked(self): self.found("https://brunnwald-careers.example"); web = self.Web(); finder.sites(self.d, web, NOW); self.assertEqual((web.seen, self.site()), ([], ""))
+
+    def test_no_answer_is_tried_again_after_a_week(self):
+        self.found("https://brunnwald.example"); self.assertEqual(finder.sites(self.d, self.Web(fail=True), NOW), {"no answer": 1}); self.d.execute("update settings set at = '2026-12-29 09:00:00' where name = 'site E03'"); self.assertEqual(finder.sites(self.d, self.Web(), NOW), {"websites": "nothing new"})
+        self.assertEqual(finder.sites(self.d, self.Web(), NOW.replace(year=2027, month=1, day=9)), {"websites saved": 1})
+
+    def test_a_website_that_we_know_is_never_changed(self): self.found("https://brunnwald.example"); self.d.execute("update accounts set website = 'ours.example' where id = 'E03'"); finder.sites(self.d, self.Web(), NOW); self.assertEqual(self.site(), "ours.example")
+
+
 class ShortNames(unittest.TestCase):
     def test_the_short_name_of_our_own_words(self):
         for name, fact, want in (("Grupa Tarnhelm", "Tarnhelm is building a new system.", ["Tarnhelm"]), ("QUILL FEATHER Group", "The chief of Quill Feather leaves.", ["Quill Feather"]), ("Directorate of Lanterns (DLX)", "DLX renews its IT.", ["DLX"]), ("Amber Quill Feather", "He moves to Amber Quill.", ["Amber Quill"])):

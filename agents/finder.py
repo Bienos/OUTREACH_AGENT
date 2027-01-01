@@ -4,6 +4,7 @@
 It also brings the website of a company that the free search did not know by its name. With the website the free search can find it, and then everyone who works there.
 It finds no email addresses. Who asked us to stop is not saved again."""
 import collections
+import concurrent.futures as cf
 import datetime as dt
 import json
 import os
@@ -12,7 +13,7 @@ import urllib.parse as up
 
 import requests
 
-from engine import committee, company, limits, lookup, people
+from engine import committee, company, facts, limits, lookup, people
 from engine.text import at_home, domain, key, names, slug, spellings
 
 from . import checker, guard, logos, profiles, scout, store
@@ -523,3 +524,37 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
     n["still waiting"] = len(alone(db, now))
     store.finish(db, run_id, dict(n))
     return dict(n)
+
+
+# ---- the website that lemlist knows ----
+
+def sites(db, web=None, now: dt.datetime | None = None) -> dict:
+    """A company that was found in lemlist and whose website we don't know gets the one that stands there, when its start page names the company. Then the Watcher looks there for its jobs and news, and the Checker can prove its signals. A value that is there already is never touched."""
+    now, c, n, todo = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), CFG["sites"], collections.Counter(), []
+    tried = {r[0].removeprefix("site "): (r[1], str(r[2])[:19]) for r in db.execute("select name, value, at from settings where name like 'site %'")}
+    again = (now - dt.timedelta(days=c["again_days"])).strftime("%Y-%m-%d %H:%M:%S")
+    rows = {r["account_id"]: dict(r) for r in db.execute("select k.account_id, k.note, a.name, a.aliases, a.people from lookups k join accounts a on a.id = k.account_id where k.company_id <> '' and k.state = 'done' and coalesce(a.website, '') = '' order by k.id")}          # the newest one counts
+    for i, r in rows.items():
+        firm = json.loads(r["note"]).get("firm") or {}
+        site = re.sub(c["part"], "", firm.get("site") or "")
+        said, at = tried.get(i, ("", ""))
+        if small({"many": firm.get("many") or 0}, {"people": r["people"]}):                # a branch has another website
+            continue
+        if site and not re.search(c["not_it"], site, re.I) and (not said or said == "no answer" and at < again):
+            todo.append((i, site, list(dict.fromkeys(s for x in (r["name"], *json.loads(r["aliases"] or "[]"), firm.get("name") or "") for s in spellings(x)))))
+    todo, web = todo[:limits.most(c["per_run"])], web or Web()
+
+    def look(x) -> str:
+        for start in (f"https://{x[1]}/", f"https://www.{x[1]}/"):
+            state = checker.look(web, start, x[2])[0]
+            if state != "no answer":
+                return state
+        return state
+    with cf.ThreadPoolExecutor(c["at_once"]) as pool:                                      # only the websites are asked side by side, the database stays with one
+        for (i, site, _), state in zip(todo, pool.map(look, todo)):
+            if state == "named":
+                facts.save(db, i, {"website": (site, "It stands at this company in lemlist, and its start page names the company", f"https://{site}/")})
+            with db:
+                db.execute("insert into settings(name, value) values (?, ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (f"site {i}", state))
+            n["websites saved" if state == "named" else state] += 1
+    return dict(n) or {"websites": "nothing new"}

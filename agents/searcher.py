@@ -6,13 +6,14 @@ import datetime as dt
 import itertools
 import json
 import re
+import threading
 import zlib
 
 from engine import facts
 from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
-from . import store
+from . import careers, store
 from .readers import JOB_READERS, OWN_WORDS, READERS, Refused, Web, near
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
@@ -102,6 +103,18 @@ def jobs(items: list[dict], today, home: str = "") -> list[dict]:
             say = {"outside": "A job advert says the team works with outside suppliers", "old_system": "A job advert names an old system or a move", "contract": "Looks for people on a contract or for a fixed time", "leader": "Looks for a technology leader"}[key]
             add(signal, [x for x, _ in g], f"{say}: {names([x for x, _ in g])}.", sentence(i[where], [m.start(), m.end()]) if where == "body" else i["title"])
     return out
+
+
+FEW = threading.Semaphore(4)                           # the lists of large employers are big files, and the server is small
+
+
+def own_jobs(web, s: dict) -> list[dict]:
+    """The career page of a company, whatever system is behind it (agents/careers.py). have: the adverts that we opened before, so each one is opened once."""
+    with FEW:
+        return careers.read(web, s["address"], is_tech, lambda text: bool(J["place"].search(text)), s.get("have") or {}, CFG["career_pages"])[0]
+
+
+READERS["careers"] = own_jobs
 
 
 def employers(items: list[dict], today) -> list[dict]:
@@ -267,6 +280,10 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
     known = {s["id"]: {r[0]: str(r[1]) for r in db.execute("select item, first_at from seen where source_id = ?", (s["id"],))} for s in todo}
     long_ago = (today - dt.timedelta(days=CFG["forget_days"])).isoformat()
 
+    for s in todo:
+        if s["reader"] == "careers":
+            s["have"] = {r[0]: json.loads(r[1]) for r in db.execute("select item, data from adverts where source_id = ?", (s["id"],))}
+
     def one(s):
         return READERS[s["reader"]](web, s)
 
@@ -295,6 +312,9 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                     old = [(s["id"], i) for i, first in known[s["id"]].items() if first < long_ago and i not in here]
                     db.executemany("delete from seen where source_id = ? and item = ?", old)
                     n["old items forgotten"] += len(old)
+                if s["reader"] == "careers" and ok:                                                    # only what stands there today
+                    db.execute("delete from adverts where source_id = ?", (s["id"],))
+                    db.executemany("insert or ignore into adverts(source_id, item, data) values (?,?,?)", [(s["id"], i["item"], json.dumps(i, ensure_ascii=False)) for i in items])
                 saved = 0
                 for x in left_out(s, items, finds, new, today):
                     if n["rejected, kept to look at"] < CFG["near"]["per_run"]:
