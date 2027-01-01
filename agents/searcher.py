@@ -6,6 +6,7 @@ import datetime as dt
 import itertools
 import json
 import re
+import threading
 import zlib
 
 from engine import facts
@@ -104,9 +105,13 @@ def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     return out
 
 
+FEW = threading.Semaphore(4)                           # the lists of large employers are big files, and the server is small
+
+
 def own_jobs(web, s: dict) -> list[dict]:
     """The career page of a company, whatever system is behind it (agents/careers.py). have: the adverts that we opened before, so each one is opened once."""
-    return careers.read(web, s["address"], is_tech, lambda text: bool(J["place"].search(text)), s.get("have") or {}, CFG["career_pages"])[0]
+    with FEW:
+        return careers.read(web, s["address"], is_tech, lambda text: bool(J["place"].search(text)), s.get("have") or {}, CFG["career_pages"])[0]
 
 
 READERS["careers"] = own_jobs
