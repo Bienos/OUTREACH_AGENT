@@ -368,7 +368,9 @@ def taken(db, today: dt.date, ours: set) -> int:
     for r in db.execute("select p.campaign_id, p.lead_id, lower(p.email) as email, p.linkedin, c.created_at from campaign_people p join campaigns c on c.id = p.campaign_id").fetchall():
         for k in {r["email"], slug(r["linkedin"]) or ""} - {""}:
             inside[k].append(r)
-    for m in db.execute("select m.id, m.account_id, m.made_at, p.email, p.linkedin from messages m join people p on p.id = m.person where m.state = 'approved' and m.sent_at = ''").fetchall():
+    for m in db.execute("select m.id, m.account_id, m.made_at, m.route, m.note, p.email, p.linkedin from messages m join people p on p.id = m.person where m.state = 'approved' and m.sent_at = ''").fetchall():
+        if m["route"] == "email" and m["note"] != WAITS and not CFG["by_hand"]:            # he pressed Send, so 'add' looks after this person
+            continue
         there = [r for k in ((m["email"] or "").lower(), slug(m["linkedin"]) or "") if k for r in inside.get(k, [])]
         if r := next((r for r in there if r["campaign_id"] in ours or r["created_at"][:10] >= str(m["made_at"])[:10]), None):
             with db:
@@ -628,7 +630,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
         if people or not db.execute("select 1 from settings where name = 'signature'").fetchone():
             signed(db, api)
         from . import pusher
-        if CFG["by_hand"] and (n := taken(db, today, set(numbers(env.get("LEMLIST_CAMPAIGNS", "")).values()))):
+        if (n := taken(db, today, set(numbers(env.get("LEMLIST_CAMPAIGNS", "")).values()))):
             out["imported by hand"] = n
         if made := pusher.work(db, pusher.door(key), today) if key and not CFG["by_hand"] else {}:
             out["put into lemlist"] = made

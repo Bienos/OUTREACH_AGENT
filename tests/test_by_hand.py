@@ -1,4 +1,4 @@
-"""Nothing goes into lemlist from here. Pat downloads a file, imports it there, and the engine sees who was imported. And a source that lets no program in is no reason to drop a signal. All names are invented."""
+"""The file with the people for lemlist, the engine that sees who was imported there, and the switch by_hand that takes the buttons away. And a source that lets no program in is no reason to drop a signal. All names are invented."""
 import csv
 import datetime as dt
 import io
@@ -20,7 +20,11 @@ class ByHand(test_messages.Base):
     def rows(self, **k): return list(csv.DictReader(io.StringIO(lemlist.file(self.d, today=DAY, **k).lstrip("\ufeff"))))
     def go(self): self.api = test_messages.Fake(); return lemlist.run(self.d, DAY, self.api, test_messages.Adding.ENV)
 
-    def test_it_is_on(self): self.assertTrue(json.loads((store.ROOT / "config" / "lemlist.json").read_text())["by_hand"])
+    def test_today_send_works_and_only_his_press_sends(self):
+        c = json.loads((store.ROOT / "config" / "lemlist.json").read_text()); self.assertEqual((c["by_hand"], c["wait_for_click"]), (False, True))
+        with mock.patch.dict(lemlist.CFG, by_hand=False):
+            self.d.execute("update messages set note = ?", (lemlist.WAITS,)); self.assertEqual(self.go()["added"], 0); self.assertEqual(len(self.rows()), 1)      # nobody pressed, so nobody goes, and the file is there
+            self.assertEqual(desk.push(self.d, {"id": str(self.m()["id"]), "until": "9999", "made_at": str(self.m()["made_at"]), "state": "approved"}, DAY), ""); self.assertEqual(self.go()["added"], 1); self.assertEqual(self.rows(), [])
 
     def test_nothing_goes_in_and_no_button_works(self):
         self.d.execute("update messages set note = ''"); self.d.execute("insert into launches(message_id, approved_at) select id, approved_at from messages")

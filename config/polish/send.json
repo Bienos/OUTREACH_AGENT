@@ -648,5 +648,7 @@
   "{n} people have a good reason, finished texts and an address. Download them and import the file in lemlist. Nothing goes there by itself.": "{n} osób ma dobry powód, gotowe teksty i adres. Pobierz je i zaimportuj plik w lemlist. Nic nie trafia tam samo.",
   "Nobody of us has opened this source, because the site does not let programs in. Open the link and read it before you send.": "Nikt z nas nie otworzył tego źródła, bo strona nie wpuszcza programów. Otwórz link i przeczytaj, zanim wyślesz.",
   "Source not opened": "Źródło nieotwarte",
-  "The site did not let us read it": "Strona nie pozwoliła nam tego przeczytać"
+  "The site did not let us read it": "Strona nie pozwoliła nam tego przeczytać",
+  "Download the file ({n})": "Pobierz plik ({n})",
+  "Press Send and they go in with the next hourly run. Until then you can still take somebody out. The file is for another tool, or to import them yourself.": "Naciśnij Wyślij, a trafią tam przy następnym przebiegu co godzinę. Do tego czasu możesz jeszcze kogoś wyjąć. Plik jest do innego narzędzia albo do własnego importu."
 }

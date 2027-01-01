@@ -1,8 +1,8 @@
 {
   "about": "How approved people get into lemlist. on: false means nothing is ever added, whatever keys are there. It also needs LEMLIST_API_KEY and LEMLIST_CAMPAIGNS in the server's settings. Pat starts every campaign. The code can add one person, launch one person, and make a new draft when Pat presses Put into lemlist (see push below), and nothing else.",
   "on": true,
-  "about_by_hand": "true: nothing goes into lemlist from here, not by itself and not with a button. Nobody is added or launched and no campaign is made there. The page Send has a file for each campaign instead, which Pat imports in lemlist himself. Answers and numbers are still read. Who was imported is found again in lemlist, see 'taken' in agents/lemlist.py. Pat chose this on 1 January 2027. false: the buttons Send and Put into lemlist are back.",
-  "by_hand": true,
+  "about_by_hand": "false: people go into lemlist only when Pat presses Send, and each campaign has a file beside that button, for people he wants to import himself or look up in another tool. Pat chose both on 1 January 2027. Who was imported is found again in lemlist, see 'taken' in agents/lemlist.py. true: the buttons are gone and there is only the file. Nobody is added or launched then, and no campaign is made there.",
+  "by_hand": false,
   "about_wait": "true: approved texts stop at the last step, on Campaigns and on Messages under Approved, until somebody presses Send. false: all go in with the next run, and nobody is launched.",
   "wait_for_click": true,
   "about_send_launches": "true: the button Send also launches these people in lemlist, so that their emails go out. Pat asked for it on 30 December 2026. Only people whom somebody sent with the button, only in a campaign that runs, and only when the texts in lemlist are the ones that were approved. false: they wait in lemlist under Launch until Pat launches them there.",

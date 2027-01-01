@@ -37,12 +37,12 @@ The Writer checks each set by rule, then a second look by the AI compares each s
 - When a check was wrong, change it and raise `checks` in `config/messages.json`. The next run checks the held sets again, once, and does not write them again (`recheck` in `agents/writer.py`). It leaves alone what a person changed. That costs less than a cent for each set. Raising `rules` writes everything again and costs much more.
 - An email may be 5 words over or under its length (`words_over`). The Writer is told the exact numbers.
 
-## Importing in lemlist by hand
-Since 1 January 2027 nothing goes into lemlist from here (`"by_hand": true` in `config/lemlist.json`). Nobody is added or launched, and no campaign is made there. Pat asked for it.
-- The page Send has one file for everybody and one for each campaign (`/lemlist.csv`, `box` and `way`). In it is who has approved texts and a checked address. People who can only be reached on LinkedIn have a file of their own. The headings are the names of the variables in the lemlist campaigns (`sigSubject`, `sigBody1` and so on), so lemlist fills them by itself.
+## The file beside Send
+People go into lemlist only when Pat presses Send. Beside that button the page Send has a file with the same people, one for everybody and one for each campaign (`/lemlist.csv`, `box` and `way`). It is for another tool, or to import them in lemlist himself. Pat asked for both on 1 January 2027.
+- In it is who has approved texts and a checked address. People who can only be reached on LinkedIn have a file of their own. The headings are the names of the variables in the lemlist campaigns (`sigSubject`, `sigBody1` and so on). Who still needs an address is in the other file, see “Finding email addresses with your own tool”.
 - Each person is looked at once more when the file is made: still approved, same reason, not blocked.
-- The hourly run reads the campaigns as before. Who stands in a campaign of this tool, or in one that is not older than their texts, counts as sent (`taken` in `agents/lemlist.py`) and leaves the file.
-- `false` brings the buttons Send and Put into lemlist back.
+- The hourly run reads the campaigns. Who stands in a campaign of this tool, or in one that is not older than their texts, counts as sent (`taken` in `agents/lemlist.py`) and leaves the file, so nobody is sent twice.
+- `"by_hand": true` in `config/lemlist.json` takes the buttons away and leaves only the file.
 
 ## Linked Helper
 The engine does not ask Linked Helper for anything and does not open LinkedIn. On Messages, LinkedIn, Pat gives people to it and downloads a file (`engine/linkedin.py`). The file goes into the queue of a Linked Helper campaign (`profile_url`) and under its custom variables (`cs_message` and `cs_message2`, this needs its plug-in "Custom template variables"). Only approved texts are in it. Who answered or asked us to stop is left out, but Pat has to stop them in Linked Helper too. Its invitations do not come back by themselves. LinkedIn's rules forbid such tools and it can limit the account.

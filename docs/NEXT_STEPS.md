@@ -69,7 +69,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Under the campaigns stands what holds people back: missing emails, texts held back, LinkedIn by hand. **Done when** one file from Pat's email tool went through it and those people stood under Send.
 - Put into lemlist is built (31 December 2026) and tested with a pretend lemlist, never yet with the real one. To do, in this order: Pat gets the plan with LinkedIn in lemlist and connects his account, press the button for one campaign, look at the draft there, choose the LinkedIn account under Senders, start it, and send one or two people first. **Done when** one person got a LinkedIn step and an email from it on the right days.
 - Not built: adding people who get LinkedIn only to the campaign in lemlist. Their side of the campaign is there already. Do it when the first campaign with LinkedIn works.
-- Pat imports people in lemlist himself since 1 January 2027 (`by_hand` in `config/lemlist.json`, file on the page Send). **Done when** he imported one file and the engine found those people in lemlist by itself.
+- The page Send has a file beside the button since 1 January 2027 (`/lemlist.csv`). **Done when** Pat imported one file and the engine found those people in lemlist by itself.
 - He wants better campaigns. To decide with him: own lemlist campaigns for “Companies join or split” and “Looks for outside help”, which share one today and have 68 and 40 people.
 - To decide with Pat: emails go only to people in the UK and Sweden (`email_first` in `config/target.json`). More than half of the Ready people are in other countries and get LinkedIn only, also when we have their checked address.
 
