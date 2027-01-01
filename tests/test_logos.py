@@ -1,9 +1,12 @@
+import base64
+import io
 import struct
 import types
 import unittest
 from unittest import mock
 
 import requests
+from PIL import Image
 
 from agents import logos, store
 from agents.readers import Refused, Web
@@ -95,6 +98,15 @@ class Kept(unittest.TestCase):
         self.assertEqual(logos.run(self.d, limit=0), {"logos": "off"}); self.assertEqual(logos.run(self.d, limit=2, web=Site({}))["websites opened"], 2)
         self.d.execute("update logos set state = 'none', note = 'No sign that we can show', site = 'quarry.example', tries = 3 where account_id = 'E02'"); self.d.execute("update accounts set website = 'quarry.example' where id = 'E02'"); self.assertIn("E02", dict(logos.todo(self.d, 99)))      # left out by the rule before 30 December 2026
         self.d.execute("update lines set signals = 0"); self.assertEqual(logos.todo(self.d, 99), [])
+
+    def test_logos_are_kept_small_and_old_ones_become_small_once(self):
+        big = lambda form: (b := io.BytesIO(), Image.effect_noise((180, 180), 60).convert("RGBA" if form != "JPEG" else "RGB").save(b, form))[0].getvalue()
+        page = b'<link rel="icon" href="/a.png">'; state, _, got, k = logos.find(Site({HOME: page, HOME + "a.png": big("PNG")}), "northmoor.example"); self.assertEqual((state, k), ("found", "image/webp"))
+        with Image.open(io.BytesIO(got)) as i: self.assertEqual(i.size, (72, 72))
+        for a, data in (("E01", big("PNG")), ("E02", big("ICO")), ("E03", SVG), ("E04", png())): logos.keep(self.d, a, "x.example", ("found", "", data, logos.kind(data)))
+        self.assertEqual(logos.shrink(self.d), 2); self.assertEqual(logos.shrink(self.d), 0)
+        self.assertEqual({r[0]: r[1] for r in self.d.execute("select account_id, kind from logos")}, {"E01": "image/webp", "E02": "image/webp", "E03": "image/svg+xml", "E04": "image/png"}); self.assertEqual(company.logo(self.d, "E03")[0], SVG)
+        self.assertLess(len(company.logo(self.d, "E01")[0]), 4000); self.assertEqual(self.d.execute("select max(tries) from logos").fetchone()[0], self.d.execute("select min(tries) from logos").fetchone()[0])
 
     def test_the_pages_know_who_has_one(self):
         logos.run(self.d, web=Site({HOME: b"", HOME + "favicon.ico": ICO})); rows = {r["account_id"]: r["logo"] for r in company.companies(self.d, {}, DAY)["rows"]}

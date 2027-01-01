@@ -1,6 +1,7 @@
 """The pictures in Pat's own signature, for the last look before a reply goes out. Our pages load nothing from other sites, so the server gets the picture and shows it from here.
 Only a picture that stands in the saved signature can be asked for, by its number. The browser never sends an address."""
 import html
+import io
 import ipaddress
 import re
 import socket
@@ -8,6 +9,7 @@ import time
 import urllib.parse as up
 
 import requests
+from PIL import Image
 
 from engine import letter
 
@@ -24,6 +26,19 @@ def links(sign: str) -> list[str]:
 
 def kind(data: bytes) -> str:
     return next((k for start, k in KINDS if data.startswith(start)), "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else "")
+
+
+def small(data: bytes, side: int, quality: int) -> bytes:
+    """The same picture with as few bytes as possible: at most side points, as WebP. What was clear stays clear. One that can't be read, such as a drawing (SVG), stays as it is."""
+    try:
+        with Image.open(io.BytesIO(data)) as i:
+            out = io.BytesIO()
+            i = i.convert("RGBA" if i.mode in ("RGBA", "LA", "PA") or "transparency" in i.info else "RGB")
+            i.thumbnail((side, side))
+            i.save(out, "WEBP", quality=quality, method=6)
+        return out.getvalue()
+    except Exception:
+        return data
 
 
 def outside(link: str) -> bool:

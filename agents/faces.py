@@ -4,14 +4,12 @@ and what is not needed any more is deleted in each run. The search changes nothi
 import base64
 import collections
 import datetime as dt
-import io
 import json
 import threading
 import time
 import urllib.parse as up
 
 import requests
-from PIL import Image
 
 from engine import company, limits
 from engine.text import slug
@@ -43,16 +41,7 @@ class Counted:
 
 
 def small(data: bytes) -> bytes:
-    """The photo with as few bytes as possible. One that can't be read stays as it is."""
-    try:
-        with Image.open(io.BytesIO(data)) as i:
-            out, side = io.BytesIO(), CFG["side"]
-            i = i.convert("RGB")
-            i.thumbnail((side, side))
-            i.save(out, "WEBP", quality=CFG["quality"], method=6)
-        return out.getvalue()
-    except Exception:
-        return data
+    return picture.small(data, CFG["side"], CFG["quality"])
 
 
 def photo(row: dict) -> str:
