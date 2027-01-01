@@ -197,7 +197,7 @@
   "US dollars. Since 30 December 2026 the Writer and the reply helper use Haiku, the small model, so days before that cost more. The web search has its own monthly limit.": "Dolary amerykańskie. Od 30 grudnia 2026 Writer i pomocnik odpowiedzi używają Haiku, małego modelu, więc wcześniejsze dni kosztowały więcej. Wyszukiwanie w sieci ma własny limit miesięczny.",
   "Writer and replies": "Writer i odpowiedzi",
   "Who uses AI, and for what": "Kto używa AI i do czego",
-  "Tokens are the pieces of text that the model reads and writes. About 750 words are 1,000 tokens.": "Tokeny to kawałki tekstu, które model czyta i pisze. Około 750 słów to 1 000 tokenów.",
+  "Tokens are the pieces of text that the model reads and writes. About 750 words are 1,000 tokens. Model is the one in use now.": "Tokeny to kawałki tekstu, które model czyta i pisze. Około 750 słów to 1 000 tokenów. Model to ten, który działa teraz.",
   "Agent": "Agent",
   "Everything else costs no AI": "Cała reszta nie kosztuje AI",
   "These work by fixed rules, so the same input always gives the same answer.": "Działają według stałych reguł, więc te same dane zawsze dają tę samą odpowiedź.",
