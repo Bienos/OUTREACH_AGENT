@@ -1,6 +1,7 @@
 """Agent helper, the Pusher. It puts a campaign into lemlist exactly as it is built on the page Send: the emails, the LinkedIn steps, their days, and the fork after the invitation. Pat asked for it on 31 December 2026.
 It works only after somebody pressed Put into lemlist. Each press makes one new draft. It never changes, starts, pauses or deletes a campaign, so a draft that broke off halfway stays there and the page says so.
 At the end the draft is read back and compared with the plan, step by step. Only a draft that is the same counts, and people go into it as soon as it has a mailbox and a LinkedIn account to send from."""
+import collections
 import datetime as dt
 import json
 import re
@@ -38,7 +39,7 @@ class Door(guard.Api):
 # 1. the plan as a tree. After a fork in lemlist each side has its own steps until the end
 def _step(kind: str, wait: int, mail: int = 0) -> dict:
     if kind == "sigBody":
-        return {"type": "email", "delay": wait, "subject": "{{sigSubject}}" if mail == 1 else "", "message": CFG["email"].replace("{{text}}", "{{sigBody%d}}" % mail)}
+        return {"type": "email", "delay": wait, "subject": "{{sigSubject}}" if mail == 1 else "", "message": CFG["email"].replace("{{text}}", "{{sigBody%d}}" % mail) + CFG["ending"]}
     return {"type": CFG["types"][kind], "delay": wait, **({"message": "{{" + kind + "}}"} if kind in message.CFG["linkedin_fields"] else {})}
 
 
@@ -76,6 +77,30 @@ def tree(plan: dict) -> list[dict]:
     """The whole campaign. The way of each person decides which side they take: 'signalWay' goes into lemlist with them."""
     way = lambda w, yes, no: _fork({"conditionKey": "customLeadInfo", "customField": CFG["way_field"], "customOperator": "equal", "customValue": w, "delayType": "within", "delay": 0}, yes, no)
     return [way("both", branch(plan["both"]), [way("linkedin", branch(plan["linkedin"]), branch(plan["email"]))])]
+
+
+BELOW = re.compile(r"\{\{\s*sigBody\d+\s*\}\}(?:\s|<br[^>]*>)*Best,(?:\s|<br[^>]*>)*(.+)", re.S)
+
+
+def ending(api, campaigns: list[str]) -> str:
+    """What stands below Best, in the emails of the first of these campaigns that has it: Pat's signature with the link to unsubscribe. So a new campaign ends like the one before, and the signature is never in Git. '' when none has one that every person can get."""
+    lost = None
+    for c in dict.fromkeys(campaigns):
+        try:
+            ends = [m[1].strip() for t in lemlist._texts(api.get(f"campaigns/{c}/sequences")) if (m := BELOW.search(t))]
+        except (RuntimeError, requests.RequestException) as e:
+            lost = e
+            continue
+        if good := [e for e in ends if "unsubscribeUrl" in _words({"message": e}) and not set(_words({"message": e})) - {"unsubscribeUrl", "signature"} and "{%" not in e]:
+            return collections.Counter(good).most_common(1)[0][0]
+    if lost:                                                                            # better no draft than one with another signature
+        raise RuntimeError("lemlist did not show the signature of the campaign before")
+    return ""
+
+
+def signed(steps: list[dict], end: str) -> list[dict]:
+    """The same steps, with this below each email."""
+    return [{**s, **({"message": s["message"].removesuffix(CFG["ending"]) + end} if s["type"] == "email" else {}), **{k: signed(s[k], end) for k in ("yes", "no") if k in s}} for s in steps]
 
 
 def count(steps: list[dict]) -> int:
@@ -215,6 +240,8 @@ def _one(db, api, r: dict, today: dt.date) -> str:
     steps, found = tree(plan), {}
     say = lambda **k: db.execute(f"update pushed set {', '.join(f'{c} = ?' for c in k)} where id = ?", (*k.values(), r["id"]))
     try:
+        if end := ending(api, [ids[g] for g in (r["box"], *ids) if ids.get(g)]):         # its own campaign first, then any other
+            steps = signed(steps, end)
         made = api.make("campaigns", {"name": name, "emoji": CFG["emoji"], "timezone": CFG["timezone"], "autoReview": False})
         with db:                                                                        # written down before anything else, so that a half-built draft can be found
             say(campaign_id=made["_id"], name=name)

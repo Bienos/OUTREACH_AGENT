@@ -48,7 +48,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - The rules for writing were made new on 30 December 2026: one voice, then the reason, the person, the channel and the country. Tried outside the engine only, never yet in a live run. **Done when** Pat read the first 10 sets and 7 go out with light changes.
 - From Pat: 3 to 6 client results that may be told (`proof`), about 10 messages he wrote himself and likes (for `good` in `config/voice.json`), something small he can send (`gifts`), and a look at `us`. Empty lists mean that nothing of that kind is written.
 - Approved client names and results go into `proof` in `config/messages.json`. Empty means that none is named.
-- The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026.
+- The signature stays the one of the lemlist campaigns, Pat chose that on 29 December 2026. Since 1 January 2027 Put into lemlist copies it from the campaign that the new one follows.
 - The two paused 2-WAVE campaigns block nobody since 29 December 2026 (`idle` in `config/guard.json`). When one is started, it blocks its companies again after the next daily check.
 - The draft `BUYING SIGNALS | W1 | READY | 5 emails | Automatic` blocks nobody since 30 December 2026 (`idle_drafts` in `config/guard.json`). Don't start it: people from it can now get into the campaigns of the engine.
 - Compare signals and positions only after 100 companies.
