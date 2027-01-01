@@ -1,25 +1,62 @@
 <style>
-.heads{display:grid}.heads>.hero{grid-area:1/1;visibility:hidden;opacity:0}.heads>.on{visibility:visible;opacity:1}
-.picks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:20px}.picks button{font:700 14px/1.3 var(--body);color:var(--text);background:none;border:0;border-bottom:3px solid var(--line);padding:8px 0 6px;margin:0;cursor:pointer}.picks button:hover{color:var(--navy);border-color:var(--p2)}.picks [aria-pressed=true]{color:var(--navy);border-color:var(--navy)}.picks .turn{border-color:transparent;font-weight:400;text-decoration:underline}
+/* The top of this page is the brand's navy, like the foot of every page. Pink is still only for what can be pressed */
+.top{background:var(--navy);color:var(--on-navy)}.top .waves{display:none}.top>.in{padding-block:16px 0}.top :is(h1,h2){color:var(--white)}
+.sub{justify-content:flex-end}.live{color:var(--on-navy)}.top .live a{color:var(--white)}.live:not(:empty)::before{background:var(--p1)}.live.now::before{background:var(--white)}.live.look::before{background:var(--orange)}.top :focus-visible{outline-color:var(--white)}
+.first{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px 72px;align-items:center;padding-top:18px}.first.alone{grid-template-columns:minmax(0,1fr)}
+/* all headlines lie in the same place, so the page below does not jump when the headline changes */
+.heads{display:grid}.heads>.hero{grid-area:1/1;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start;gap:0;padding:0;visibility:hidden;opacity:0}.heads>.on{visibility:visible;opacity:1}
+.heads :is(h1,h2){font-size:clamp(34px,4vw,56px);line-height:1.06;max-width:20ch}.heads p{margin:16px 0 26px;font-size:18px;line-height:1.5;max-width:60ch}.heads .wrap{margin-top:auto}
+/* what waits: the number, its name, and a line that fills until the next one comes */
+.waits{display:grid}.waits button{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;align-items:baseline;width:100%;min-height:40px;padding:8px 14px 9px 0;font:400 16px/1.3 var(--body);text-align:left;color:var(--on-navy);background:none;border:0;border-bottom:1px solid rgba(255,255,255,.16);cursor:pointer}
+.waits b{font:900 20px/1 var(--display);text-align:right;color:var(--p1)}.waits button:hover{color:var(--white);background:rgba(255,255,255,.06)}.waits [aria-pressed=true]{color:var(--white);font-weight:700}.waits [aria-pressed=true] b{color:var(--white)}
+.waits [aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--white);transform-origin:left}.turns .waits [aria-pressed=true]::after{animation:fill 8s linear both}.rests .waits [aria-pressed=true]::after{animation-play-state:paused}@keyframes fill{from{transform:scaleX(0)}}
+.still{display:block;margin:6px 0 0 auto;padding:6px 0;font:400 14px/1.3 var(--body);color:var(--on-navy);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.still:hover{color:var(--white)}
+/* the stream: each step is one link as tall as the drawing, so the whole drawing can be pointed at and pressed */
+.river{position:relative;margin-top:14px;padding-bottom:72px}.river canvas{position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none}
+.river ol{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0;padding:0;list-style:none;text-align:center}.river li{position:relative}
+.top .river li a{color:var(--on-navy)}.river li a{position:relative;display:block;padding:296px 4px 12px;text-decoration:none;font-size:14px;line-height:1.35}
+.river li a::before{content:"";position:absolute;top:18px;height:266px;left:50%;width:1px;background:linear-gradient(transparent,rgba(255,255,255,.32))}.river li a:is(:hover,:focus-visible)::before{background:linear-gradient(transparent,var(--white))}.river li a:focus-visible{outline-offset:-3px}
+.river .num{display:block;font-size:30px;line-height:1.1;color:var(--white)}.river li b{display:block;margin-top:2px;font-size:16px;color:var(--white)}.river li a:hover b{text-decoration:underline}.river small{display:block;font-size:13.5px}.river .zero .num{color:var(--p1)}
+.river .fact,.river .scale{position:absolute;margin:0;font-size:15px;line-height:1.4;transition:opacity .15s}.river .fact{z-index:1;top:100%;left:50%;width:300px;transform:translateX(-50%);color:var(--white);opacity:0;pointer-events:none}.river li:first-child .fact{left:0;transform:none;text-align:left}.river li:last-child .fact{left:auto;right:0;transform:none;text-align:right}
+.river .scale{inset:auto 0 22px;max-width:none;text-align:center;font-size:14px}.river li:is(:hover,:focus-within) .fact{opacity:1}.river ol:is(:hover,:focus-within)+.scale{opacity:0}
+/* the three steps */
+main>section:first-of-type{background-image:none!important}
+.todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:20px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
+.todo>li{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:0 16px;padding:22px 26px 24px}.todo>li+li{border-left:1px solid var(--line)}
+.todo>li:not(:last-child)::after{content:"";position:absolute;z-index:1;right:-9px;top:28px;width:16px;height:16px;background:var(--white);border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
+.todo>li.next{background:var(--p5);color:var(--on-navy)}.todo>li.next::after{background:var(--p5);border-color:var(--p5)}.todo>li.next :is(h3,.num,b){color:var(--white)}
+.todo h3{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-size:18px}.todo h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font:900 14px/1 var(--display)}
+.todo .num{font-size:52px;line-height:1;margin-top:18px}.todo b{align-self:end;padding-bottom:5px;color:var(--navy);font-size:17px;line-height:1.25}.todo p{grid-column:1/-1;font-size:15px;line-height:1.45;margin:12px 0 18px}.todo .mini{grid-column:1/-1;justify-self:start}
+/* everything right now: one sheet with three parts */
+.whole{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:22px;border-top:2px solid var(--navy)}.whole>div{padding:20px 30px 6px}.whole>div:first-child{padding-left:0}.whole>div:last-child{padding-right:0}.whole>div+div{border-left:1px solid var(--line)}
+.whole p{font-size:15px;margin-top:4px}.whole .bars{margin-top:12px}.whole #links{margin-top:10px}
+.bars a.bar1{grid-template-columns:minmax(0,10fr) minmax(0,10fr) 56px;min-height:34px}.bars a.bar1 i,.bars .bar1 i{height:12px}.bars .bar1{display:grid;grid-template-columns:minmax(0,10fr) minmax(0,10fr) 56px;gap:14px;align-items:center;min-height:34px;font-size:15px;color:var(--navy)}.bars.tall .bar1{grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;padding-block:7px}.bars.tall .bar1 i{grid-area:2/1/auto/-1;height:8px;background:linear-gradient(90deg,var(--p3) var(--w),var(--sky) 0);width:100%}.bars.tall a.bar1:hover i{background:linear-gradient(90deg,var(--p5) var(--w),var(--sky) 0)}
+.facts2{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0;font-size:15px}.facts2>*{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.facts2>:nth-last-child(-n+2){border:0}.facts2 dd{text-align:right;color:var(--navy);font-weight:700}.facts2 dd small{font-weight:400;color:var(--text);font-size:14px}
+/* what came in last: a list to read from top to bottom, the newest first */
+.over{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 30px}.over .more{margin:0}
+.feed{margin:20px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}.feed li{display:grid;grid-template-columns:38px minmax(0,11fr) minmax(0,15fr) minmax(0,22fr) 158px;gap:4px 20px;align-items:center;padding:13px 20px;font-size:15px;line-height:1.35}.feed li+li{border-top:1px solid var(--line)}.feed li:hover{background:var(--sky)}.feed li:hover .ico{background:var(--white)}.feed b{display:block;color:var(--navy)}.feed small{display:block;font-size:14px}.feed h3{font-size:17px}.feed h3 a{text-decoration:none}.feed h3 a:hover{text-decoration:underline}.feed .chip{white-space:normal}
+/* found by day, and by reason */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 64px}.pair>div{display:flex;flex-direction:column}.pair p{font-size:15px}
+.by-day{flex:1;display:flex;align-items:stretch;min-height:230px;margin:18px 0 0;padding:0;list-style:none;border-bottom:1px solid var(--grey)}.by-day li{position:relative;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;padding-top:26px}.by-day .tower{flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;width:100%}.by-day i{display:block;width:min(24px,64%);margin-top:2px}.by-day b{font-size:14px;line-height:22px;color:var(--navy)}.by-day li:hover{background:linear-gradient(transparent,var(--sky))}.dates{display:flex;margin:6px 0 0;font-size:13px}.dates span{flex:1;text-align:center;white-space:nowrap}
+.pair .legend{margin-top:12px;max-width:none}.pair .bars{margin-top:14px}.pair a.bar1{grid-template-columns:minmax(0,10fr) minmax(0,12fr) 44px}
+/* the agents: one line for each, and all of them over the same 24 hours */
+.crew{margin:20px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}.crew li{display:grid;grid-template-columns:minmax(0,12fr) minmax(0,16fr) minmax(0,15fr) 148px;gap:4px 28px;align-items:center;padding:11px 20px;font-size:14px;line-height:1.4}.crew li+li{border-top:1px solid var(--line)}.crew b{display:block;font-size:16px;color:var(--navy)}.crew .chip{justify-self:end}
+.crew .clock{padding-block:8px;background:var(--pink-tint);color:var(--navy)}.crew .clock span{grid-column:2;display:flex;justify-content:space-between}
+.hours{display:flex;align-items:end;height:38px;cursor:crosshair}.hours i{flex:1;height:100%;display:flex;align-items:end;padding-inline:1px}.hours i::before{content:"";flex:1;height:1px;background:var(--grey)}.hours .ran::before{height:var(--h);min-height:3px;background:var(--p3)}.hours .at{background:var(--sky)}.hours .at.ran::before{background:var(--p5)}
+/* the small box beside the pointer */
+.tip{position:fixed;z-index:40;top:0;left:0;min-width:170px;padding:11px 14px 12px;background:var(--white);border:2px solid var(--navy);color:var(--text);font-size:14px;line-height:1.5;pointer-events:none}.tip strong{display:block;margin-bottom:5px;color:var(--navy)}.tip div{display:flex;gap:9px;align-items:center}.tip div>b{margin-left:auto;padding-left:12px}.tip div>b{color:var(--navy);font-variant-numeric:tabular-nums;text-align:right;min-width:3ch}.tip i{width:10px;height:10px;background:var(--c)}
 @media(prefers-reduced-motion:no-preference){.heads>.hero{transition:opacity .35s}}
-.todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:18px 0 0;padding:0;list-style:none;background:var(--white);box-shadow:0 0 0 1px var(--edge)}
-.todo>li{position:relative;display:flex;flex-direction:column;padding:20px 24px 22px}.todo>li+li{border-left:1px solid var(--line)}
-.todo>li:not(:last-child)::after{content:"";position:absolute;z-index:1;right:-9px;top:30px;width:14px;height:14px;background:var(--white);border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
-.todo>li.next{background:var(--p5);color:var(--on-navy)}.todo>li.next::after{background:var(--p5);border-color:var(--p5)}.todo>li.next h3,.todo>li.next .num,.todo>li.next b{color:var(--white)}
-.todo h3{display:flex;align-items:center;gap:8px;font-size:18px}.todo h3 i{display:grid;place-items:center;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font:900 14px/1 var(--display)}
-.todo .num{font-size:46px;line-height:1;margin-top:18px}.todo .num+b{display:block;color:var(--navy);line-height:1.3;margin-top:6px}.todo p{font-size:14px;line-height:1.4;margin:8px 0 14px}.todo .mini{margin-top:auto;align-self:flex-start}
-.river{position:relative;margin-top:34px}.river svg{display:block;width:100%;overflow:visible}.river ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:6px 0 0;padding:0;list-style:none;text-align:center}
-.river li a{display:block;padding:8px 6px;color:var(--text);text-decoration:none;font-size:14px;line-height:1.35}.river .num{display:block;font-size:26px;line-height:1.1}.river li b{display:block;color:var(--navy);font-size:16px}.river li a:hover b{text-decoration:underline}main>section:first-of-type{background-image:none!important}.river .zero .num{color:#77799a}.river small{font-size:13px}.scale{margin-top:14px;font-size:14px;max-width:none;text-align:center}
-@media(prefers-reduced-motion:no-preference){.river .lines{animation:pour 1.3s cubic-bezier(.3,.7,.2,1) both}@keyframes pour{from{clip-path:inset(-20px 100% -20px -9px)}to{clip-path:inset(-20px -20px -20px -9px)}}}
-@media(max-width:700px){.scale{text-align:left}.river{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 16px;margin-top:22px}.river ol{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:64px;margin:0;text-align:left}.river li a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;align-content:center;height:100%;padding:0}.river small{display:none}@keyframes pour{from{clip-path:inset(0 -20px 100% -20px)}to{clip-path:inset(0 -20px -20px -20px)}}}
-.now{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}.now .card>p{font-size:15px;margin-top:6px}.now .bars{margin-top:12px}.now #links{margin-top:14px}
-.facts2{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:12px 0 0;font-size:15px}.facts2>*{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.facts2 dt a{color:var(--navy)}.facts2 dd{text-align:right;color:var(--navy);font-weight:700}.facts2 dd small{font-weight:400;color:var(--text);font-size:14px}
-.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 0;padding:0;list-style:none}.agents li{padding:14px 16px;background:var(--white);font-size:14px;line-height:1.4;box-shadow:0 0 0 1px var(--edge)}.agents .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.agents b{color:var(--navy);font-size:16px}.agents em{display:block;font-style:normal;color:var(--navy)}
-.hours{display:flex;align-items:end;gap:1px;height:26px;margin:8px 0 6px}.hours i{flex:1;height:1px;background:var(--grey)}.hours .ran{height:var(--h);min-height:3px;background:var(--p3)}
-.news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 0;padding:0;list-style:none}.news li{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--white);box-shadow:0 0 0 1px var(--edge);border-top:4px solid var(--p2)}.news .why2{display:flex;gap:12px;align-items:center;margin-bottom:4px}.news small{font-size:14px;display:block}.news .when{margin-top:auto;padding-top:8px}
-@media(max-width:1000px){.now{grid-template-columns:minmax(0,1fr)}.agents,.news{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.todo{grid-template-columns:minmax(0,1fr)}.todo>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px}.todo>li+li{border-left:0}.todo .num{grid-area:1/2;justify-self:end;margin:0;font-size:32px}.todo .num+b{grid-area:2/1;margin:0}.todo .mini{grid-area:2/2;margin:0}.todo p{display:none}}
-@media(max-width:560px){.todo,.agents,.news{grid-template-columns:minmax(0,1fr)}.todo>li+li{border-left:0}}
+@media(max-width:1000px){.first{grid-template-columns:minmax(0,1fr) 230px;gap:30px 40px}.river small{display:none}.river .num{font-size:24px}.whole{grid-template-columns:repeat(2,minmax(0,1fr))}.whole>div:nth-child(2){padding-right:0}.whole>div:last-child{grid-column:1/-1;padding-left:0;border-left:0;border-top:1px solid var(--line)}.feed li{grid-template-columns:38px minmax(0,1fr) minmax(0,1fr)}.feed .what{grid-column:2/-1;grid-row:2}.feed .chip{grid-column:2/-1}.crew li{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.crew .did{grid-row:2;grid-column:1/-1}.crew .chip{position:static;grid-column:1/-1;justify-self:start}.pair{grid-template-columns:minmax(0,1fr)}.todo>li{padding:18px 18px 20px}}
+@media(max-width:700px){
+.top>.in{padding-block:10px 20px}.first{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:6px}.sub{justify-content:flex-start}.heads :is(h1,h2){font-size:36px}.heads p{margin:12px 0 20px;font-size:16px}.heads .wrap,.heads .btn{width:100%}
+/* what waits lies side by side and moves with the thumb */
+.waits{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}.waits button{flex:none;display:flex;gap:8px;width:auto;min-height:44px;padding:0 14px;align-items:center;border:1px solid rgba(255,255,255,.3)}.waits b{font-size:17px}.waits [aria-pressed=true]{background:rgba(255,255,255,.1)}.still{margin:4px 0 0;min-height:44px}
+.river{margin-top:6px;padding-bottom:0}.river canvas{left:0;transform:none}.river ol{grid-template-columns:minmax(0,1fr);grid-auto-rows:72px;margin-left:116px;text-align:left}.river li a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;align-content:center;height:100%;padding:0}.river li a::before{top:50%;left:-116px;width:106px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35))}.river .num{font-size:26px}.river small{display:block;grid-column:1/-1}.river .fact{display:none}.river .scale{position:static;margin-top:12px;text-align:left}.river ol:is(:hover,:focus-within)+.scale{opacity:1}
+.todo,.whole{grid-template-columns:minmax(0,1fr)}.todo>li{padding:16px}.todo>li+li{border-left:0;border-top:1px solid var(--line)}.todo>li:not(:last-child)::after{display:none}.todo .num{font-size:40px;margin-top:12px}.todo b{padding-bottom:3px}.todo p{margin:8px 0 14px}
+.whole>div,.whole>div:last-child{padding:18px 0 12px}.whole>div+div{border-left:0;border-top:1px solid var(--line)}
+.feed li{grid-template-columns:38px minmax(0,1fr);padding:16px;gap:8px 14px}.feed :is(.firm2,.what){grid-column:1/-1;grid-row:auto}.feed .chip{grid-column:1/-1}
+.by-day{min-height:190px}.by-day i{width:72%}.by-day b{font-size:12px}
+.crew li{grid-template-columns:minmax(0,1fr) auto;padding:14px 16px;gap:6px 12px}.crew .clock{display:none}.crew .chip{grid-area:1/2;align-self:start}.crew :is(.hours,.did){grid-column:1/-1;grid-row:auto}}
 </style>
 <section><div class="in">
   <h2>Where things stand</h2>
@@ -29,26 +66,24 @@
 <section><div class="in">
   <h2>Everything right now</h2>
   <p id="now-lead"></p>
-  <div class="now">
-    <div class="card"><h3>Every company with a signal</h3><p>Where each one stands. Press a line to see them.</p><ul class="bars" id="stages"></ul></div>
-    <div class="card"><h3>What the others still miss</h3><p id="lack-lead"></p><ul class="bars" id="lack"></ul><p id="links"></p></div>
-    <div class="card"><h3>Your outreach in lemlist</h3><p id="out-lead"></p><dl class="facts2" id="out"></dl></div>
+  <div class="whole">
+    <div><h3>Every company with a signal</h3><p>Where each one stands. Press a line to see them.</p><ul class="bars" id="stages"></ul></div>
+    <div><h3>What the others still miss</h3><p id="lack-lead"></p><ul class="bars tall" id="lack"></ul><p id="links"></p><h3 style="margin-top:28px">Who we can reach</h3><ul class="bars tall" id="reach"></ul></div>
+    <div><h3>Your outreach in lemlist</h3><p id="out-lead"></p><dl class="facts2" id="out"></dl></div>
   </div>
 </div></section>
 <section><div class="in">
-  <h2>Just found</h2>
-  <p>The newest reasons to write, without tenders.</p>
-  <ul class="news" id="fresh"></ul>
-  <a class="more" href="/signals?group=best&amp;sort=new">See all of them</a>
+  <div class="over"><div><h2>Just found</h2><p>The newest reasons to write, without tenders.</p></div><a class="more" href="/signals?group=best&amp;sort=new">See all of them</a></div>
+  <ul class="feed" id="fresh"></ul>
 </div></section>
-<section><div class="in two" style="margin-top:0;align-items:stretch">
-  <div class="card"><h2>Found in the last 14 days</h2><p style="font-size:15px">New signals that the engine found by itself. Your sheet is not in here.</p><ol class="cols" id="days"></ol><p class="legend"><span style="--c:var(--p4)">Fits us</span><span style="--c:var(--p1)">Does not fit, or size not known yet</span></p></div>
-  <div class="card"><h2>What it found this week</h2><p style="font-size:15px" id="week"></p><ul class="bars" id="kinds"></ul></div>
+<section><div class="in pair">
+  <div><h2>Found in the last 14 days</h2><p>New signals that the engine found by itself. Your sheet is not in here.</p><ol class="by-day" id="days"></ol><div class="dates" id="dates" aria-hidden="true"></div><p class="legend"><span style="--c:var(--p4)">Fits us</span><span style="--c:var(--p1)">Does not fit, or size not known yet</span></p></div>
+  <div><h2>What it found this week</h2><p id="week"></p><ul class="bars" id="kinds"></ul></div>
 </div></section>
 <section><div class="in">
   <h2>The agents at work</h2>
   <p id="ai"></p>
-  <ol class="agents" id="agents"></ol>
+  <ol class="crew" id="agents"></ol>
 </div></section>
 <script>
 {
@@ -66,52 +101,119 @@ const NEWS = [
   N.choose && N.auto && ['find', `${many(N.choose, 'company is', 'companies are')} ready to write to`, 'Nothing to approve. The engine takes the best ones and writes the texts.', '/outreach?state=Ready', 'See the companies', 'Ready'],
 ].filter(Boolean);
 if (!NEWS.length) NEWS.push(['find', 'Nothing waits for you', 'Nobody has to be answered or approved. Have a look at what the engine found.', '/signals?group=best&sort=new', 'See the newest signals', '']);
-const next = NEWS[0][0];
+const next = NEWS[0][0], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 // today in the reader's own time
 const today = when(new Date().toISOString().slice(0, 19).replace('T', ' '))[0], found = D.found_at.filter(x => when(x[0])[0] === today), runs = D.run_at.filter(s => when(s)[0] === today).length, web = found.filter(x => x[2]).length;
-const say = `${many(found.length, 'signal', 'signals')} found today in ${many(runs, 'run', 'runs')}`, more = [`${fmt(found.filter(x => x[1]).length)} fit us`, web ? `${fmt(web)} from the AI web search` : ''].filter(Boolean).join(', ');
-// all of them lie in the same place, so the page below does not jump when the headline changes
-const slides = NEWS.map(([, title, why, href, press], i) => el('div', {class: 'hero'}, el('div', {}, el(i ? 'h2' : 'h1', {}, title), el('p', {}, why)), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press)))), stack = el('div', {class: 'heads'}, ...slides);
-const picks = NEWS.map(([, title, , , , short], i) => el('button', {type: 'button', 'aria-label': title}, short)), turn = el('button', {type: 'button', class: 'turn'}), hero = el('div', {}, stack, NEWS.length > 1 ? el('div', {class: 'picks', role: 'group', 'aria-label': 'What the headline shows'}, ...picks, turn) : '');
-let at = 0, moving = NEWS.length > 1 && !matchMedia('(prefers-reduced-motion:reduce)').matches, rests = false;
+const say = found.length ? `${many(found.length, 'signal', 'signals')} found today in ${many(runs, 'run', 'runs')}. Of these, ${fmt(found.filter(x => x[1]).length)} fit us.${web ? ` ${fmt(web)} came from the AI web search.` : ''}` : 'No new signal so far today.';
+const slides = NEWS.map(([, title, why, href, press], i) => el('div', {class: 'hero'}, el(i ? 'h2' : 'h1', {}, title), el('p', {}, why), el('span', {class: 'wrap'}, el('a', {class: 'btn', href}, press))));
+const picks = NEWS.map(([, title, , , , short]) => el('button', {type: 'button', 'aria-label': title}, el('b', {}, /^[\d,]+/.exec(title)?.[0] || ''), el('span', {}, short)));
+const still = el('button', {type: 'button', class: 'still'}), hero = el('div', {class: 'first' + (NEWS.length > 1 ? '' : ' alone')}, el('div', {class: 'heads'}, ...slides), NEWS.length > 1 ? el('div', {}, el('div', {class: 'waits', role: 'group', 'aria-label': 'What the headline shows'}, ...picks), still) : still);
+// turns: the headline goes on by itself. moves: the stream flows. One button stops both, and the page remembers it when it loads again with new numbers
+let at = 0, moves = !calm && sessionStorage.getItem('still') !== 'yes', turns = moves && NEWS.length > 1;
 const put = i => { at = i; slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.inert = k !== i; }); picks.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); };
-const move = on => { moving = on; turn.textContent = on ? 'Stop' : 'Play'; turn.setAttribute('aria-label', on ? 'Stop changing the headline' : 'Change the headline by itself'); };
-picks.forEach((b, i) => b.addEventListener('click', () => { put(i); move(false); })); turn.addEventListener('click', () => move(!moving));
-// it waits while somebody points at it or is inside with the keyboard, and while the page is not in sight
-for (const [e, v] of [['mouseenter', true], ['mouseleave', false], ['focusin', true], ['focusout', false]]) hero.addEventListener(e, () => { rests = v; });
-put(0); move(moving); if (NEWS.length > 1) setInterval(() => { if (moving && !rests && !document.hidden) put((at + 1) % NEWS.length); }, 8000);
-$('head').append(hero);
+const show = () => { hero.classList.toggle('turns', turns); still.textContent = moves ? 'Stop' : 'Play'; still.setAttribute('aria-label', moves ? 'Stop everything that moves here' : 'Let the headline and the stream move'); };
+picks.forEach((b, i) => { b.addEventListener('click', () => { turns = false; put(i); show(); }); b.addEventListener('animationend', () => { if (turns) put((at + 1) % NEWS.length); }); });
+still.addEventListener('click', () => { moves = !moves; turns = moves && NEWS.length > 1; sessionStorage.setItem('still', moves ? 'no' : 'yes'); show(); wake(); });
+// it waits while somebody points at it or is inside with the keyboard. In a tab that nobody sees the browser stops it
+for (const [e, v] of [['mouseenter', true], ['mouseleave', false], ['focusin', true], ['focusout', false]]) hero.addEventListener(e, () => hero.classList.toggle('rests', v));
+$('head').append(hero); put(0); show();
 const held = N.write ? ` ${many(N.write, 'set of texts is', 'sets of texts are')} held back, because something in them needs a look. They stop nobody else.` : '';
 const TODO = {
   find: [N.find, 'new signals that fit us', `Found since yesterday. ${fmt(C.ready)} ${C.ready === 1 ? 'company is' : 'companies are'} ready to write to. ` + (N.auto ? `The engine takes the best ones and writes the texts by itself, ${fmt(C.approved)} so far.` : `${fmt(N.choose)} wait for your choice on Outreach.`), N.auto || !N.choose ? '/signals' : '/outreach?state=Ready&decision=none', N.auto || !N.choose ? 'Look at them' : 'Choose'],
   send: !N.send && N.hand ? [N.hand, N.hand === 1 ? 'person waits on LinkedIn' : 'people wait on LinkedIn', `Chosen and written by the engine. Give them to Linked Helper, or do it by hand. No email waits for your press.${held}`, '/messages?state=LinkedIn', 'Open']
-    : [N.send, N.send === 1 ? 'person ready to send' : 'people ready to send', `Chosen and written by the engine. Only your press is missing.${held} ${fmt(D.by_hand)} wait for a LinkedIn step.`, '/sequences', 'Open'],
+    : [N.send, N.send === 1 ? 'person ready to send' : 'people ready to send', `Chosen and written by the engine. Only your press is missing.${held}${D.by_hand ? ` ${fmt(D.by_hand)} wait for a LinkedIn step.` : ''}`, '/sequences', 'Open'],
   talk: [N.talk, 'open answers', `${N.due ? `${many(N.due, 'date is', 'dates are')} due. ` : ''}${many(C.answered, 'person', 'people')} answered so far, ${many(C.held, 'meeting', 'meetings')} held.`, '/conversations', 'Open']};
 $('todo').append(...S.map((s, i) => { const [n, what, more, go, press] = TODO[s.id]; return el('li', s.id === next ? {class: 'next'} : {}, el('h3', {}, el('i', {}, String(i + 1)), s.name), el('div', {class: 'num'}, fmt(n)), el('b', {}, what), el('p', {}, more), el('a', {class: 'mini' + (s.id === next ? ' yes' : ''), href: go}, press)); }));
-// everything the engine read runs together into a meeting. One bundle of lines, and it carries the numbers
-const F = [[D.items, 'Items read', '/searches', 'News, adverts, tenders'], [D.total.all, 'Signals', '/signals', 'A reason to talk'], [D.total.companies, 'Companies', '/companies?signal=yes', 'With a signal'], [C.ready, 'Ready now', '/outreach?state=Ready', 'Companies to write to next'], [C.firms_sent, 'Written to', '/campaigns', `Companies, ${many(C.sent, 'person', 'people')}`], [C.answered, 'Answered', '/conversations', 'People, not out of office'], [C.meeting, 'Meetings', '/results', 'Planned or held']];
-const river = el('div', {class: 'river'}, el('div'), el('ol', {}, ...F.map(([n, name, go, small]) => el('li', n ? {} : {class: 'zero'}, el('a', {href: go}, el('span', {class: 'num'}, fmt(n)), el('b', {}, name), el('small', {}, small))))));
-$('head').append(river, el('p', {class: 'scale'}, 'Since the start. Written to counts companies and Answered counts people, in all your lemlist campaigns. The width of the lines is not to scale.'));
-const draw = () => {
-  const box = river.firstElementChild, down = matchMedia('(max-width:700px)').matches, len = down ? 64 * F.length : river.clientWidth, wide = down ? 104 : 210, NS = 'http://www.w3.org/2000/svg', most = Math.log10(Math.max(10, ...F.map(f => f[0])) + 1);
-  const make = (tag, a, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; }, xy = (a, b) => down ? `${b.toFixed(1)} ${a.toFixed(1)}` : `${a.toFixed(1)} ${b.toFixed(1)}`;
-  const at = i => (i + .5) * len / F.length, half = n => n ? 5 + (wide / 2 - 9) * Math.log10(n + 1) / most : 2, end = F.reduce((a, f, i) => f[0] ? i : a, 0), mid = wide / 2, lines = make('g', {class: 'lines', fill: 'none', stroke: 'url(#pour)', 'stroke-width': down ? 1.4 : 1.7}), N = down ? 17 : 27;
-  const P = [[down ? 0 : -Math.max(20, (innerWidth - len) / 2 + 10), F[0][0] ? half(F[0][0]) * 1.02 : 2], ...F.slice(0, end + 1).map((f, i) => [at(i), half(f[0])])];
-  for (let k = 0; k < N; k++) { const t = 2 * k / (N - 1) - 1, pos = P.map(([a, h], i) => [a, mid + h * (t + .07 * Math.sin(4 * t + 1.7 * i))]); let d = 'M' + xy(...pos[0]); for (let i = 1; i < pos.length; i++) { const m = (pos[i][0] + pos[i - 1][0]) / 2; d += `C${xy(m, pos[i - 1][1])} ${xy(m, pos[i][1])} ${xy(...pos[i])}`; } lines.append(make('path', {d})); }
-  const grad = make('linearGradient', {id: 'pour', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: down ? 0 : at(end) || 1, y2: down ? at(end) || 1 : 0}, ...[['0', '--p1'], ['.55', '--p3'], ['1', '--p5']].map(([offset, c]) => make('stop', {offset, style: `stop-color:var(${c})`}))), goal = at(F.length - 1), dot = (a, r, x) => make('circle', {[down ? 'cy' : 'cx']: a, [down ? 'cx' : 'cy']: mid, r, ...x});
-  const s = make('svg', {width: down ? wide : len, height: down ? len : wide, viewBox: `0 0 ${down ? wide : len} ${down ? len : wide}`, role: 'img', 'aria-label': 'From everything read to a meeting: ' + F.map(f => `${fmt(f[0])} ${f[1].toLowerCase()}`).join(', ')}, make('defs', {}, grad), lines);
-  // the goal is always there, also while no meeting is
-  if (end < F.length - 1) s.append(make('path', {d: `M${xy(at(end) + half(F[end][0]) + 12, mid)}L${xy(goal - 24, mid)}`, style: 'stroke:var(--p1)', 'stroke-width': 2, 'stroke-dasharray': '2 8', 'stroke-linecap': 'round'}));
-  s.append(...[22, 15].map(r => dot(goal, r, {fill: 'none', style: 'stroke:var(--p1)', 'stroke-width': 1.7})), dot(goal, 8, {style: `fill:var(${C.meeting ? '--p5' : '--white'});stroke:var(--p5)`, 'stroke-width': 2}));
-  if (end < F.length - 1) s.append(dot(at(end), half(F[end][0]) + 3, {style: 'fill:var(--p5)'}));
-  box.replaceChildren(s);
+// Everything the engine read runs together into a meeting. [how many, name, where, what it is, what more we know about it]. A share is only given where both numbers count the same thing
+const share = (a, b) => a && b ? `${(100 * a / b).toFixed(1)}%` : '', T0 = D.total.companies, F = [
+  [D.items, 'Items read', '/searches', 'News, adverts, tenders', D.from_engine ? `${many(D.from_engine, 'signal', 'signals')} came out of them. The rest was no reason to write.` : 'No signal came out of them yet.'],
+  [D.total.all, 'Signals', '/signals', 'A reason to talk', say],
+  [T0, 'Companies', '/companies?signal=yes', 'With a signal', T0 ? `${(D.total.all / T0).toFixed(1)} signals for each company.` : 'No company has a signal yet.'],
+  [C.ready, 'Ready now', '/outreach?state=Ready', 'Companies to write to next', C.ready && T0 ? `${share(C.ready, T0)} of the companies with a signal. The engine looks again every hour.` : 'No company is complete at the moment. The engine looks again every hour.'],
+  [C.firms_sent, 'Written to', '/campaigns', `Companies, ${many(C.sent, 'person', 'people')}`, C.messages ? `${many(C.messages, 'message', 'messages')} sent. ${many(C.next, 'person waits', 'people wait')} for the first one.` : 'No message went out yet.'],
+  [C.answered, 'Answered', '/conversations', 'People, not out of office', C.answered ? `${share(C.answered, C.sent)} of the people we wrote to. ${many(C.open, 'answer is', 'answers are')} still open.` : 'Nobody wrote back yet.'],
+  [C.meeting, 'Meetings', '/results', 'Planned or held', C.meeting ? `${many(C.held, 'meeting', 'meetings')} held so far.` : 'This is the goal. No meeting is planned yet.']];
+const stops = F.map(([n, name, href, small, fact], i) => el('li', n ? {} : {class: 'zero'}, el('a', {href, 'aria-describedby': 'fact' + i}, el('span', {class: 'num'}, fmt(n)), el('b', {}, name), el('small', {}, small)), el('p', {class: 'fact', id: 'fact' + i}, fact)));
+const sheet = el('canvas', {role: 'img', 'aria-label': 'From everything read to a meeting: ' + F.map(f => `${fmt(f[0])} ${f[1].toLowerCase()}`).join(', ')}), list = el('ol', {}, ...stops), river = el('div', {class: 'river'}, sheet, list, el('p', {class: 'scale'}, 'Since the start. Written to counts companies and Answered counts people, in all your lemlist campaigns. The number of lines is not to scale.'));
+$('head').append(river);
+
+// The drawing. A line that runs on to the next step stands for what was kept, a line that leaves the stream and fades for what was not. Along: the way to the meeting. Across: the other direction. On a phone the stream runs down
+const g = sheet.getContext('2d'), STEP = 6, end = F.reduce((a, f, i) => f[0] ? i : a, 0), top10 = Math.log10(Math.max(10, ...F.map(f => f[0])) + 1), big = n => n ? Math.log10(n + 1) / top10 : 0;
+let down, long, wide, mid, spots, lines, pens, lights = [], time = 0, before = 0, shown = calm ? 1 : 0, near = -1, glow = 0, center = 0, hit = -9, mouse = null, push = 0, asked = 0, seen = true, tail = 0;
+const half = n => n ? 7 + (mid - (down ? 9 : 24)) * big(n) ** 1.15 : 2, smooth = u => u * u * (3 - 2 * u), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rgb = (c, a) => `rgba(${c},${a.toFixed(3)})`;
+const lay = () => {
+  const box = river.getBoundingClientRect(), sharp = Math.min(2, devicePixelRatio || 1);
+  down = matchMedia('(max-width:700px)').matches; long = down ? list.offsetHeight : document.documentElement.clientWidth; wide = down ? 104 : 284; mid = wide / 2;
+  const [w, h] = down ? [wide, long] : [long, wide]; sheet.width = w * sharp; sheet.height = h * sharp; sheet.style.width = w + 'px'; sheet.style.height = h + 'px'; g.setTransform(sharp, 0, 0, sharp, 0, 0);
+  spots = stops.map(s => { const r = s.getBoundingClientRect(); return down ? r.top - box.top + r.height / 2 : r.left + r.width / 2; });                // exactly above its number
+  const all = down ? 30 : 58, want = F.map(f => f[0] ? Math.max(3, Math.round(all * big(f[0]))) : 0), keep = [want.some(Boolean) ? all : 3, ...want.slice(0, end + 1).map((_, i) => Math.max(3, ...want.slice(i, end + 1)))];         // a later step can be bigger than one before it. Then its lines run through both
+  const way = [0, ...spots.slice(0, end + 1)], room = [half(F[0][0]) * 1.03, ...F.slice(0, end + 1).map(f => half(f[0]))];
+  if (end < F.length - 1) { way.push(tail = spots[end] + (spots[1] - spots[0]) * .55); room.push(0); keep.push(keep.at(-1)); }                     // nobody got further yet: what is left runs together, and the dots show the way that is still open
+  const from = keep.map(k => Math.floor((all - k) / 2));
+  lines = Array.from({length: all}, (_, k) => {
+    let last = keep.findIndex((n, i) => k < from[i] || k >= from[i] + n); const gone = last > 0, side = k < all / 2 ? -1 : 1; if (!gone) last = way.length - 1;
+    const place = way.map((_, i) => { const t = keep[i] > 1 ? 2 * (k - from[i]) / (keep[i] - 1) - 1 : 0; return room[i] * (t + .06 * Math.sin(4 * t + 1.7 * i)); });
+    if (gone) place[last] = clamp(place[last - 1] * 1.04 + side * 7, -mid + 3, mid - 3);                                                    // it goes straight on while the others come together
+    const y = new Float32Array(Math.ceil(way[last] / STEP) + 1); let i = 1;
+    for (let s = 0; s < y.length; s++) { const x = Math.min(s * STEP, way[last]); while (i < last && x > way[i]) i++; y[s] = place[i - 1] + (place[i] - place[i - 1]) * smooth((x - way[i - 1]) / Math.max(1, way[i] - way[i - 1])); }
+    return {y, k, gone: gone ? last : 0, stop: way[last], fade: gone ? way[last - 1] + (way[last] - way[last - 1]) * .3 : 0};
+  });
+  // from blue to white, the nearer to a meeting the brighter. One pen for all lines that end at the same step
+  pens = {}; for (const l of lines) if (!pens[l.gone]) { const p = down ? g.createLinearGradient(0, 0, 0, l.stop || 1) : g.createLinearGradient(0, 0, l.stop || 1, 0); for (let i = 0; i <= 20; i++) { const x = l.stop * i / 20, u = clamp(x / (way[way.length - 1] || 1)), c = [101 + 154 * u, 111 + 144 * u, 227 + 28 * u].map(Math.round).join(); p.addColorStop(i / 20, rgb(c, (.64 + .3 * u) * alive(l, x))); } pens[l.gone] = p; }
+  if (!lights.length) lights = Array.from({length: down ? 9 : 26}, () => light(Math.random() * long)); else lights.forEach(o => { if (o.k >= lines.length) Object.assign(o, light(0)); });
 };
-draw(); let last = innerWidth; addEventListener('resize', () => { if (innerWidth !== last) { last = innerWidth; draw(); } });
-columns('days', D.days.map(d => ({day: d.day, parts: [[d.all - d.fits, 'p1', 'other'], [d.fits, 'p4', 'fits']]})));
+const alive = (l, x) => l.gone ? 1 - smooth(clamp((x - l.fade) / (l.stop - l.fade))) : 1, light = x => ({k: Math.floor(Math.random() * lines.length), x, v: (down ? 60 : 120) + Math.random() * 90});
+// where a line is at this moment: its place, a slow swell, and a little room for the pointer
+const across = (l, s) => { const x = s * STEP, calmer = 1 - .85 * clamp(x / (spots[end] || 1)), y = l.y[s] + (down ? .5 : 1) * calmer * (5 * Math.sin(x * .0068 - time * .62 + l.k * .085) + 3.4 * Math.sin(x * .0031 + time * .37 - l.k * .06));
+  if (push < .01) return mid + y; const dx = (x - mouse[0]) / 95, dy = mid + y - mouse[1], near = Math.exp(-dx * dx - dy * dy / 2600); return mid + y + push * near * (dy * .45 + 9 * Math.tanh(dy / 16)); };
+const point = (x, y) => down ? [y, x] : [x, y];
+const ring = (x, y, r, a, c = '255,255,255', fill) => { g.beginPath(); g.arc(...point(x, y), r, 0, 7); if (fill) { g.fillStyle = rgb(c, a); g.fill(); } else { g.strokeStyle = rgb(c, a); g.stroke(); } };
+const paint = () => {
+  g.clearRect(0, 0, down ? wide : long, down ? long : wide); g.lineJoin = g.lineCap = 'round'; g.lineWidth = down ? 1.1 : 1.35;
+  for (const l of lines) { g.beginPath(); for (let s = 0; s < l.y.length; s++) g.lineTo(...point(Math.min(s * STEP, l.stop), across(l, s))); g.strokeStyle = pens[l.gone]; g.stroke(); }
+  // a light is one thing on its way. Most of them leave early, as in the numbers
+  g.lineWidth = down ? 1.7 : 2.2; g.lineCap = 'butt';
+  if (moves || time) for (const o of lights) { const l = lines[o.k], to = Math.floor(o.x / STEP); for (let b = 0; b < 12; b++) { const a = Math.max(0, to - b - 1), z = Math.min(l.y.length - 1, to - b); if (z <= a) continue; g.beginPath(); for (let s = a; s <= z; s++) g.lineTo(...point(s * STEP, across(l, s))); g.strokeStyle = rgb('255,255,255', (1 - b / 12) * alive(l, z * STEP)); g.stroke(); } }
+  // the step that somebody points at stays bright, the others step back. On the way in the stream fills from the start
+  const veil = (...at) => { const m = down ? g.createLinearGradient(0, 0, 0, long) : g.createLinearGradient(0, 0, long, 0); for (const [x, a] of at) m.addColorStop(clamp(x / long), rgb('0,0,0', clamp(a))); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(0, 0, down ? wide : long, down ? long : wide); g.globalCompositeOperation = 'source-over'; };
+  if (glow > .01) { const w = (spots[1] - spots[0]) / 2, a = 1 - .68 * glow; veil([center - w * 1.5, a], [center - w * .5, 1], [center + w * .5, 1], [center + w * 1.5, a]); }
+  if (shown < 1) { const x = (long + 160) * (1 - (1 - shown) ** 3); veil([x - 160, 1], [x, 0]); }
+  // the goal is always there, also while no meeting is
+  const goal = spots[F.length - 1], last = tail; g.lineWidth = 1.5;
+  if (end < F.length - 1) { g.setLineDash([2, 8]); g.strokeStyle = rgb('143,151,239', .9); g.beginPath(); g.moveTo(...point(last + 14, mid)); g.lineTo(...point(goal - 28, mid)); g.stroke(); g.setLineDash([]); ring(last, mid, 4, 1, '255,255,255', true); }
+  const beat = (time - hit) / 1.6; if (beat > 0 && beat < 1) ring(goal, mid, 10 + 26 * beat, .7 * (1 - beat));
+  ring(goal, mid, 23, .35); ring(goal, mid, 16, .65); ring(goal, mid, 9, 1, '13,18,76', true); if (C.meeting) ring(goal, mid, 8, 1, '255,255,255', true); else ring(goal, mid, 8, 1);
+  if (near >= 0 && near < F.length - 1) { ring(spots[near], mid, 10, glow, '13,18,76', true); ring(spots[near], mid, 6, glow, '242,9,110', true); }
+};
+const frame = now => {
+  asked = 0; const dt = before ? Math.min(.05, (now - before) / 1000) : .016, soft = calm ? 1 : 1 - Math.exp(-dt * 9); before = now;
+  if (moves) { time += dt; for (const o of lights) { o.x += o.v * dt; const l = lines[o.k]; if (o.x > l.stop + 12 * STEP) { if (!l.gone && C.meeting) hit = time; Object.assign(o, light(0)); } } }
+  shown = Math.min(1, shown + dt / 1.5); const on = near >= 0 && !down ? 1 : 0, lift = mouse && moves && !down ? 1 : 0; glow += (on - glow) * soft; push += (lift * (inside ? 1 : 0) - push) * soft; if (near >= 0) center += (spots[near] - center) * (glow < .05 ? 1 : soft);
+  paint();
+  if (moves || shown < 1 || Math.abs(on - glow) > .01 || push > .01 || (near >= 0 && Math.abs(spots[near] - center) > .5)) wake(); else before = 0;
+};
+let inside = false;
+const wake = () => { if (!asked && seen && lines) asked = requestAnimationFrame(frame); };
+stops.forEach((s, i) => { for (const e of ['mouseenter', 'focusin']) s.addEventListener(e, () => { near = i; wake(); }); });
+list.addEventListener('mouseleave', () => { near = -1; inside = false; wake(); }); list.addEventListener('focusout', () => { near = -1; wake(); });
+list.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const b = sheet.getBoundingClientRect(); mouse = [e.clientX - b.left, e.clientY - b.top]; inside = mouse[1] < wide; wake(); });
+new ResizeObserver(() => { lay(); wake(); }).observe(list);
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; before = 0; wake(); }).observe(river);
+
+// the small box beside the pointer: what stands at this place. rows: [number, name, colour]
+const tip = el('div', {class: 'tip', 'aria-hidden': 'true', hidden: ''}); document.body.append(tip);
+const beside = (e, title, rows) => { const key = title + rows.join(); if (tip.dataset.key !== key) { tip.dataset.key = key; tip.replaceChildren(el('strong', {}, title), ...rows.map(([n, name, c]) => el('div', {}, c ? el('i', {style: `--c:var(--${c})`}) : '', el('span', {}, name), el('b', {}, n)))); } tip.hidden = false; const x = e.clientX + 18, y = e.clientY + 18; tip.style.transform = `translate(${x + tip.offsetWidth > innerWidth - 8 ? e.clientX - tip.offsetWidth - 14 : x}px,${clamp(y, 8, innerHeight - tip.offsetHeight - 8)}px)`; }, away = () => { tip.hidden = true; };
+addEventListener('scroll', away, {passive: true});
+// found by day. Only the last day and the best one carry their number, the box beside the pointer has the others
+const peak = Math.max(1, ...D.days.map(d => d.all)), best = D.days.findLastIndex(d => d.all === peak);
+$('days').append(...D.days.map((d, i) => { const li = el('li', {'aria-label': `${day(d.day)}: other ${fmt(d.all - d.fits)}, fits ${fmt(d.fits)}`}, el('div', {class: 'tower'}, d.all && (i === best || i === D.days.length - 1) ? el('b', {}, fmt(d.all)) : '', ...[[d.all - d.fits, 'p1'], [d.fits, 'p4']].filter(p => p[0]).map(([n, c]) => el('i', {style: `height:${(88 * n / peak).toFixed(1)}%;min-height:2px;background:var(--${c})`}))));
+  li.addEventListener('pointermove', e => beside(e, day(d.day), [[fmt(d.fits), 'Fits us', 'p4'], [fmt(d.all - d.fits), 'Others', 'p1'], [fmt(d.all), 'Together']])); li.addEventListener('pointerleave', away); return li; }));
+$('dates').append(...D.days.map((d, i) => el('span', {}, (D.days.length - 1 - i) % 3 ? '' : `${+d.day.slice(8)} ${M[+d.day.slice(5, 7) - 1].slice(0, 3)}`)));
 $('week').textContent = D.week ? `${fmt(D.week)} signals in seven days. Choose one to see them.` : 'Nothing in the last seven days.';
 // everything we have, from the same numbers as the other pages
-const B = D.base, share = (a, b) => b ? `${(100 * a / b).toFixed(1)}%` : '', line2 = (n, name, top, href) => el('li', {}, el('a', {class: 'bar1', href}, el('span', {}, name), el('i', {style: `--w:${100 * n / Math.max(1, top)}%`}), el('b', {}, fmt(n)))), T = D.stages.filter(s => s.n), tallest = Math.max(1, ...T.map(s => s.n));
-$('now-lead').textContent = `${fmt(B.accounts)} companies and ${fmt(B.contacts)} people are in the database. ${fmt(B.emails)} of them have an email address, and ${fmt(B.mails)} of those are verified. The engine looks at all ${fmt(B.checked)} companies with a usable signal again in every hourly run, and moves each one that is complete to Ready.`;
+const B = D.base, line2 = (n, name, top, href) => el('li', {}, el(href ? 'a' : 'div', {class: 'bar1', ...(href ? {href} : {})}, el('span', {}, name), el('i', {style: `--w:${100 * n / Math.max(1, top)}%`}), el('b', {}, fmt(n)))), T = D.stages.filter(s => s.n), tallest = Math.max(1, ...T.map(s => s.n));
+$('now-lead').textContent = `${fmt(B.accounts)} companies are in the database. The engine looks at all ${fmt(B.checked)} with a usable signal again in every hourly run, and moves each one that is complete to Ready.`;
+$('reach').append(line2(B.contacts, 'People in the database', B.contacts, '/people'), line2(B.emails, 'With an email address', B.contacts), line2(B.mails, 'With a verified one', B.contacts));
 $('stages').append(...T.map(s => line2(s.n, s.name, tallest, '/signals?stage=' + s.id)));
 $('lack-lead').textContent = D.lack.length ? 'The first thing that is open at the companies with one step missing.' : 'Nothing is missing anywhere.';
 $('lack').append(...D.lack.map(([say, n]) => line2(n, say, D.lack[0][1], '/outreach?state=One+step+missing')));
@@ -120,15 +222,19 @@ $('out-lead').textContent = `${many(C.running, 'campaign runs', 'campaigns run')
 $('out').append(...[['Companies written to', C.firms_sent, '', '/campaigns'], ['People written to', C.sent, ''], ['Messages sent', C.messages, ''], ['Wait for their first message', C.next, 'in running campaigns'], ['People who answered', C.answered, share(C.answered, C.sent), '/conversations'], ['Answers still open', C.open, '', '/conversations'], ['Did not arrive', C.bounced, share(C.bounced, C.sent)], ['Asked us to stop', C.stopped, share(C.stopped, C.sent)], ['Meetings', C.meeting, '', '/results']].flatMap(([name, n, more, href]) => [el('dt', {}, href ? el('a', {href}, name) : name), el('dd', {}, fmt(n), more ? el('small', {}, ` ${more}`) : '')]));
 const most = Math.max(1, ...D.groups.map(g => g.n));
 $('kinds').append(...D.groups.map(g => el('li', {}, el('a', {class: 'bar1', href: `/signals?group=${g.id}&sort=new`}, el('span', {}, g.name), el('i', {style: `--w:${100 * g.n / most}%`}), el('b', {}, fmt(g.n))))));
-$('fresh').append(...D.fresh.map(s => el('li', {}, el('div', {class: 'why2'}, icon(s.group), el('small', {}, el('b', {style: 'color:var(--navy);display:block;font-size:15px'}, s.signal), s.date ? ago(s.date) : 'No date')), el('h3', {}, el('a', {href: '/companies/' + encodeURIComponent(s.account_id), style: 'text-decoration:none'}, s.company)), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : 'size not known'].filter(Boolean).join(', ')), el('div', {class: 'clip', title: s.title}, link(s.link, s.title)), el('small', {class: 'when'}, `${s.by === 'search' ? 'AI web search, added' : 'Added'} ${stamp(s.saved)}`), chip(tone[s.fits], FITS[s.fits]))));
-if (!D.fresh.length) $('fresh').append(el('li', {}, 'Nothing found yet.'));
+$('fresh').append(...D.fresh.map(s => el('li', {}, icon(s.group), el('div', {}, el('b', {}, s.signal), el('small', {}, s.date ? ago(s.date) : 'No date')), el('div', {class: 'firm2'}, el('h3', {}, el('a', {href: '/companies/' + encodeURIComponent(s.account_id)}, s.company)), el('small', {}, [s.country, s.people ? `${fmt(s.people)} people` : 'size not known'].filter(Boolean).join(', '))), el('div', {class: 'what'}, el('div', {class: 'clip', title: s.title}, link(s.link, s.title)), el('small', {}, `${s.by === 'search' ? 'AI web search, added' : 'Added'} ${stamp(s.saved)}`)), chip(tone[s.fits], FITS[s.fits]))));
+if (!D.fresh.length) $('fresh').append(el('li', {style: 'display:block'}, 'Nothing found yet.'));
 const JOB = {searcher: 'Reads the sources whose turn it is', scout: 'AI. Searches the web for more reasons', matcher: 'Decides which company it is', reader: 'AI. Reads what the rules could not', checker: 'Opens the links again', guard: 'Looks who we must leave alone', closer: 'Picks the person and the points', writer: 'AI. Writes the texts', lemlist: 'Fetches answers, adds people'};
-const bars = h => { const top = Math.max(1, ...h.map(x => x || 0)); return el('div', {class: 'hours', 'aria-hidden': 'true'}, ...h.map((x, i) => el('i', x == null ? {} : {class: 'ran', style: `--h:${100 * x / top}%`, title: `${23 - i ? `${23 - i} hours ago` : 'In the last hour'}: ${fmt(x)}`}))); };
+// one line per agent, each with its own scale. The pointer marks the same hour in all of them
+const hour = i => i === 23 ? 'In the last hour' : `${many(23 - i, 'hour', 'hours')} ago`, every = S.flatMap(s => s.agents), bars = h => { const top = Math.max(1, ...h.map(x => x || 0)); return el('div', {class: 'hours', 'aria-hidden': 'true'}, ...h.map(x => el('i', x == null ? {} : {class: 'ran', style: `--h:${100 * x / top}%`}))); };
 // the Guard and the Closer look at everything each time, so their last run says more than a sum
 const agent = ([id, name]) => { const a = A[id], one = ['guard', 'closer'].includes(id), n = one ? a.last?.numbers : a.numbers;
-  return el('li', {}, el('div', {class: 't'}, el('b', {}, name), chip(a.tone, a.tone === 'good' ? when(a.last.ended)[0] === when(D.as_of)[0] ? `Done ${when(a.last.ended)[1]}` : `Done ${short(when(a.last.ended)[0])}` : a.tone === 'off' ? 'Not yet' : a.say)), el('em', {}, JOB[id]), bars(a.hours),
-    n && Object.keys(n).length ? `${did(id, n)}.` : a.runs ? 'Nothing was waiting for it.' : 'No run in the last 24 hours.'); };
+  return el('li', {}, el('div', {}, el('b', {}, name), JOB[id]), bars(a.hours), el('div', {class: 'did'}, n && Object.keys(n).length ? `${did(id, n)}.` : a.runs ? 'Nothing was waiting for it.' : 'No run in the last 24 hours.'),
+    chip(a.tone, a.tone === 'good' ? when(a.last.ended)[0] === when(D.as_of)[0] ? `Done ${when(a.last.ended)[1]}` : `Done ${short(when(a.last.ended)[0])}` : a.tone === 'off' ? 'Not yet' : a.say)); };
 $('ai').append(`They work one after the other, every hour. Each bar is one hour of the last 24. Three of them use AI, about $${D.ai.toFixed(2)} in the last 30 days. `, el('a', {href: '/ai'}, 'See the AI use'));
-$('agents').append(...S.flatMap(s => s.agents.map(agent)));
+$('agents').append(el('li', {class: 'clock', 'aria-hidden': 'true'}, el('span', {}, el('span', {}, '24 hours ago'), el('span', {}, 'Now'))), ...every.map(agent));
+const tracks = [...document.querySelectorAll('.hours')]; let marked = -1;
+const mark = i => { if (i === marked) return; for (const t of tracks) { t.children[marked]?.classList.remove('at'); t.children[i]?.classList.add('at'); } marked = i; };
+for (const t of tracks) { t.addEventListener('pointermove', e => { const b = t.getBoundingClientRect(), i = clamp(Math.floor(24 * (e.clientX - b.left) / b.width), 0, 23); mark(i); beside(e, hour(i), every.map(([id, name]) => [A[id].hours[i] == null ? 'No run' : fmt(A[id].hours[i]), name])); }); t.addEventListener('pointerleave', () => { mark(-1); away(); }); }
 }
 </script>

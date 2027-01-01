@@ -65,6 +65,11 @@ class Page(unittest.TestCase):
         look = (dashboard.HERE / "assets" / "brand.css").read_text()
         self.assertEqual({who.strip() for who, what in re.findall(r"([^{}]*\.ask[^{}]*)\{([^{}]*)\}", look) if "var(--pink)" in what}, {".filters .ask", ".filters .ask:focus-within"})
 
+    def test_no_page_takes_the_word_for_working_now(self):
+        """The line on top says .live.now while an agent works. Start had a grid with the name .now, and the grid pulled that line apart."""
+        for f in dashboard.HERE.glob("*.html"):
+            self.assertNotRegex("".join(re.findall(r"<style>(.*?)</style>", f.read_text(), re.S)), r"(?<![\w.])\.now\b", f.name)
+
     def test_the_search_keeps_its_own_border(self):
         """The outline was a box behind the search, and its white covered the dark border on the right and at the bottom. A shadow is only drawn outside the border."""
         look = (dashboard.HERE / "assets" / "brand.css").read_text()

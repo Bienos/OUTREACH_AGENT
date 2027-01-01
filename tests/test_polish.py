@@ -43,6 +43,11 @@ class Saying(unittest.TestCase):
         self.assertEqual(say(*(f"{n} people" for n in (1, 2, 5, 12, 22, 112, "1,204"))), ["1 osoba", "2 osoby", "5 osób", "12 osób", "22 osoby", "112 osób", "1\u00a0204 osoby"])
         self.assertEqual(say("12.3 points today", "4,200", "0.5"), ["12,3 punktu dziś", "4\u00a0200", "0,5"])
 
+    def test_what_the_stream_on_the_start_page_says(self):
+        """Several sentences stand in one text there. When one of them has no Polish, all of it stays English."""
+        self.assertEqual(say("64 signals found today in 18 runs. Of these, 25 fit us. 16 came from the AI web search.", "6.7% of the companies with a signal. The engine looks again every hour.", "1,290 messages sent. 1 person waits for the first one.", "4.1% of the people we wrote to. 2 answers are still open.", "3.0 signals for each company."),
+                         ["Dziś znaleziono 64 sygnały w 18 przebiegach. Z tego do nas pasuje 25. Z wyszukiwania AI: 16.", "6,7% firm z sygnałem. Silnik sprawdza je co godzinę.", "Wysłano 1\u00a0290 wiadomości. Na pierwszą czeka 1 osoba.", "4,1% osób, do których napisano. 2 odpowiedzi są nadal otwarte.", "3,0 sygnały na firmę."])
+
     def test_dates(self):
         self.assertEqual(say("31 December 2026", "5 Jan 2027, 14:05", "December 2026", "Feb", "Friday 25 December", "31 December 2026, 16:51 UTC"), ["31 grudnia 2026", "5 sty 2027, 14:05", "grudzień 2026", "lut", "piątek, 25 grudnia", "31 grudnia 2026, 16:51 UTC"])
 
