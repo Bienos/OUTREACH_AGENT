@@ -27,7 +27,7 @@ class CleanUp(unittest.TestCase):
 
     def test_the_real_list_holds_only_numbers_and_known_answers(self):
         for s in clean_up.CFG["steps"]:
-            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
+            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off", "join"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
 
 
 if __name__ == "__main__":

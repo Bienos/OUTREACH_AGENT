@@ -4,7 +4,10 @@ import functools
 import re
 import unicodedata
 
-LEGAL = r"\b(plc|ltd|limited|llp|llc|gmbh|ag|se|kgaa|kg|ohg|mbh|ab|publ|asa|as|a s|aps|oyj|oy|sa|spa|s p a|nv|bv|inc|corp|corporation|co|company|sp z o o|holdings?|group|gruppe|gruppen|koncernen|the|abp|international|grupa|konzern)\b"
+LEGAL = r"\b(plc|ltd|limited|llp|llc|gmbh|ag|se|kgaa|kg|ohg|mbh|ab|publ|asa|as|a s|aps|oyj|oy|sa|spa|s p a|nv|bv|inc|corp|corporation|co|company|sp z o o|holdings?|group|gruppe|gruppen|koncernen|the|abp|international|grupa|konzern|aktiebolag(?:et)?)\b"
+LAST = re.compile(r" (?:s a|n v|b v|a b|a g|k g|p l c|s k a|sp k|s r l|srl|s a r l|sarl|sf|hf|sce|eg|e v|a o r|aor|ggmbh|spolka akcyjna|spolka z ograniczona odpowiedzialnoscia|aktiengesellschaft|gesellschaft mit beschrankter haftung|osakeyhtio(?: julkinen)?)$")      # legal forms too, but only as the last words: E.V. Cargo is a name
+HOME = {"Sweden": "sverige|sweden", "Norway": "norge|norway", "Denmark": "danmark|denmark", "Finland": "suomi|finland", "Germany": "deutschland|germany", "Austria": "osterreich|austria", "Switzerland": "schweiz|suisse|switzerland", "Poland": "polska|poland", "United Kingdom": "uk|united kingdom|great britain"}
+BRANCH = re.compile(r" (?:filial i [a-z]+|zweigniederlassung [a-z ]+|niederlassung [a-z ]+|oddzial w [a-z ]+|uk branch|german branch.*)$")
 SHARED_HOSTS = {"linkedin.com", "google.com", "facebook.com", "medium.com", "github.com", "notion.site", "youtube.com", "gmail.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me"}
 
 
@@ -13,9 +16,27 @@ def key(name: str) -> str:
     """'Nordea Bank Abp' and 'nordea bank' give the same key."""
     s = unicodedata.normalize("NFKD", (name or "").replace("ß", "ss").replace("ø", "o").replace("Ø", "O").replace("æ", "ae").replace("ł", "l").replace("Ł", "L"))
     s = "".join(c for c in s if not unicodedata.combining(c)).lower().replace("&", " and ")
-    s = re.sub(r"[^a-z0-9]+", " ", s)
-    short = re.sub(r"\s+", " ", re.sub(LEGAL, " ", s)).strip()
-    return (short or s.strip()).replace(" ", "")
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    short = _bare(s)
+    return (short or s).replace(" ", "")
+
+
+def _bare(s: str) -> str:
+    """Without the legal form. 'hansen gmbh and co kg' -> 'hansen', 'morska s a' -> 'morska'. s: small plain words, as key() makes them"""
+    while (shorter := LAST.sub("", re.sub(r"\s+", " ", re.sub(LEGAL, " ", re.sub(r"\band co\b", " ", s))).strip())) != s:
+        s = shorter
+    return s
+
+
+def at_home(name: str) -> tuple[str, str]:
+    """'Ellevio Sverige AB' -> ('ellevio', 'Sweden'): the name without the country or the branch at its end, and that country. ('', '') when there is none. It is the same company only when we know one with that name in that country."""
+    s = re.sub(r"[^a-z0-9]+", " ", plain(name)).strip()
+    cut = BRANCH.sub("", s)
+    s = _bare(cut)
+    for country, words in HOME.items():
+        if m := re.fullmatch(rf"(.{{3,}}) (?:{words})", s):
+            return _bare(m[1]).replace(" ", ""), country
+    return (s.replace(" ", ""), "") if cut != re.sub(r"[^a-z0-9]+", " ", plain(name)).strip() else ("", "")
 
 
 def plain(text: str) -> str:
