@@ -87,6 +87,7 @@ def find(web, site: str) -> tuple[str, str, bytes, str]:
         except Exception:
             continue
         if len(data) <= CFG["biggest_kb"] * 1000 and kind(data):
+            data = picture.small(data, CFG["side"], CFG["quality"])
             return "found", link[:500], data, kind(data)
     return "none", "No picture that we can show", b"", ""
 
@@ -107,6 +108,17 @@ def keep(db, account: str, site: str, got: tuple) -> None:
           site = excluded.site, state = excluded.state, note = excluded.note, kind = excluded.kind, data = excluded.data, at = current_timestamp""", (account, site, state, why, k, base64.b64encode(data).decode()))
 
 
+def shrink(db) -> int:
+    """Logos from before they were made small. Everything else about them stays."""
+    n = 0
+    for r in db.execute("select account_id, data from logos where state = 'found' and kind not in ('image/webp', 'image/svg+xml')").fetchall():
+        data = picture.small(base64.b64decode(r[1]), CFG["side"], CFG["quality"])
+        if kind(data) == "image/webp":
+            with db:
+                n += db.execute("update logos set kind = 'image/webp', data = ? where account_id = ?", (base64.b64encode(data).decode(), r[0])).rowcount
+    return n
+
+
 def due(db, account: str) -> str:
     """The website to look at when somebody opens the page of a company that has no logo yet, else ''. A site that said no is not asked again, and the others once a day at most."""
     r = db.execute("""select a.website from accounts a left join logos g on g.account_id = a.id where a.id = ? and a.website <> ''
@@ -119,8 +131,10 @@ def run(db, limit=None, web=None, workers=8) -> dict:
     if limit < 1:
         return {"logos": "off"}
     rows, n = todo(db, limit), collections.Counter()
+    if made := shrink(db):
+        n["made small"] = made
     if not rows:
-        return {"logos": "nothing left to look for"}
+        return {"logos": "nothing left to look for", **n}
     web, run_id = web or Web(), store.start(db, "logos")
     with cf.ThreadPoolExecutor(workers) as ex:
         jobs = {ex.submit(find, web, site): (a, site) for a, site in rows}
