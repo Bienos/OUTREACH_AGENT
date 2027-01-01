@@ -62,7 +62,7 @@ People go into lemlist only when Pat presses Send. Beside that button the page S
 - `"by_hand": true` in `config/lemlist.json` takes the buttons away and leaves only the file.
 
 ## Linked Helper
-The engine does not ask Linked Helper for anything and does not open LinkedIn. On Messages, LinkedIn, Pat gives people to it and downloads a file (`engine/linkedin.py`). The file goes into the queue of a Linked Helper campaign (`profile_url`) and under its custom variables (`cs_message` and `cs_message2`, this needs its plug-in "Custom template variables"). Only approved texts are in it. Who answered or asked us to stop is left out, but Pat has to stop them in Linked Helper too. Its invitations do not come back by themselves. LinkedIn's rules forbid such tools and it can limit the account.
+The engine does not ask Linked Helper for anything and does not open LinkedIn. On Messages, LinkedIn, Pat gives people to it and downloads a file (`engine/linkedin.py`). The file goes into the queue of a Linked Helper campaign (`profile_url`) and under its custom variables (`cs_message` and `cs_message2`, this needs its plug-in "Custom template variables"). Only approved texts are in it. Left out are clients, open deals, companies to ask about first, Skip, Later, a rest that Pat chose, Never again, and everybody who answered, unsubscribed or asked us to stop (`_may`). Who is in Linked Helper already has to be stopped there by Pat too. Its invitations do not come back by themselves. LinkedIn's rules forbid such tools and it can limit the account.
 Answers come back by themselves once a campaign is connected (`agents/linkedhelper.py`). Pat's account is in the cloud storage of Linked Helper since 30 December 2026, the other accounts are not.
 - Linked Helper calls `POST /linked-helper/<token>` on the website when somebody answers (its event `messageReplied`). Each campaign needs its own webhook. The website knows only the SHA-256 of the token, `LINKEDHELPER_TOKEN_SHA256`. Without it the door is shut.
 - The answer goes into `replies` and `mails`, next to those from lemlist, and is sorted by the same rules. The call holds the whole profile. Only the name, the company, a business address, the profile and the messages of this conversation are kept.
@@ -101,7 +101,7 @@ Each step works alone. The texts and adding to lemlist are on, the Pipedrive log
 - **Adding to lemlist:** four campaigns, with auto-launch off, that use `{{sigSubject}}`, `{{sigBody1}}`, `{{sigBody2}}`, `{{sigBody3}}`, `{{sigBody4}}`, `{{sigBody5}}` and `{{unsubscribeUrl}}`. Put their numbers into `LEMLIST_CAMPAIGNS` in Render: `modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4`. There are eight boxes: these four and `outside`, `join`, `growth` and `rules`. As long as one of the last four has no number, its people go into the campaign named under `until` in `config/lemlist.json`. `on` in `config/lemlist.json` switches it all off or on. The log of each run says which campaign is ready. A campaign that ended or has errors gets nobody, and neither does a running one that lemlist reports with auto-launch on.
 - **Pipedrive log:** `PIPEDRIVE_API_TOKEN` in Render and `on` in `config/pipedrive.json`. The token is there for the Guard, which only reads. As long as `on` is false, nothing is written.
 
-When nobody answers for 30 days, a second person from another team gets a turn (`next_person` in `config/talks.json`, 2 people per company at most). After that the company rests for 90 days. The second person needs the same approval and the same click as the first.
+When nobody answers for 30 days after the first message really went out (`went_out` in `engine/talks.py`, being in a campaign that is off does not count), a second person from another team gets a turn (`next_person` in `config/talks.json`, 2 people per company at most). After that the company rests for 90 days. The second person needs the same approval and the same click as the first.
 
 An answer stops the company here at once: nobody there is Ready any more. In lemlist the code may not pause anyone, so the page lists who Pat has to pause there.
 
@@ -197,7 +197,7 @@ News feeds, news pages, Greenhouse, Ashby, Lever, SmartRecruiters, Teamtailor, P
 It follows robots.txt, waits between questions, and stops when a site says no. Sites that allow few questions get a small share per run (`per_run`).
 
 ## Change the rules, no code needed
-- `config/look_for.json`: what to look for, in 7 languages, and what to ignore
+- `config/look_for.json`: what to look for, in 7 languages, and what to ignore. `not_so` holds the words that turn a headline into its opposite (no plans to, scraps, stoppt), `not_us` and `none` do the same for job adverts
 - `config/demand.json`: the needs, jobs and technologies on Patterns, and the words for them
 - `config/voice.json`: how Pat sounds. The examples steer the texts more than any rule
 - `config/messages.json`: what each message is for, per reason, person and country, and the words to leave out
