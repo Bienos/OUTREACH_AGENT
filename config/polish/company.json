@@ -454,9 +454,9 @@
   "This person is forgotten.": "Ta osoba została zapomniana.",
   "Nobody will write to them, and no import brings them back. Delete them in lemlist, in Pipedrive and in the Google Sheet too: the engine can’t do that.": "Nikt do niej nie napisze i żaden import jej nie przywróci. Usuń ją też w lemliście, w Pipedrive i w Google Sheecie: silnik tego nie zrobi.",
   "Where we know them from": "Skąd znamy tę osobę",
-  "Until": "Do",
   "Now": "Teraz",
   "Forget this person": "Zapomnij tę osobę",
   "For somebody who asks us to delete their data. Their name, profile, messages and answers leave our database. Only the address and the profile stay on the block list, so that nobody writes to them again.": "Dla kogoś, kto prosi o usunięcie swoich danych. Nazwisko, profil, wiadomości i odpowiedzi znikają z naszej bazy. Zostaje tylko adres i profil na liście blokad, aby nikt więcej do tej osoby nie napisał.",
-  "I know that this can’t be undone": "Wiem, że tego nie da się cofnąć"
+  "I know that this can’t be undone": "Wiem, że tego nie da się cofnąć",
+  "Until {d}": "Do {d}"
 }

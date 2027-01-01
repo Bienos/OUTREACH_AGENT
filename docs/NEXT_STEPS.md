@@ -107,3 +107,4 @@ History, one number for each person, Forget this person, topics, one search, les
 - Read 50 topics on company pages. **Done when** at least 45 are right. Else change `config/topics.json`.
 - Look at the keys marked `check` in `person_keys`. On 1 January 2027 about 12 were expected.
 - From Pat: the tab COMPANIES NOW on or off, the old copies away or not, more disk before the database is full, and how long we keep people whom we never wrote to. Ask a lawyer for the last one.
+- The website still reads all signals into its memory to count them. That fits about four times as many as today into 512 MB. Before that, let the page Signals ask the database for one page at a time, or take a bigger server.
