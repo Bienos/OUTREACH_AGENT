@@ -130,6 +130,23 @@ class Push(Base):
     def test_the_mailboxes_come_from_the_campaign_before(self):
         self.run_(There()); self.press(); (campaign, body), = self.api.senders; self.assertEqual((campaign, body), ("cam_new1", {"senders": [{"userId": "usr_1", "channels": [{"type": "email", "id": "email", "alias": "a"}]}]}))
 
+    def ends(self, api): return {s["message"].split("Best,<br><br>")[1] for x in api.seq.values() for s in x["steps"] if s["type"] == "email"}
+    def before(self, *ends, **k): return There(**k, **{"campaigns/cam_2/sequences": {"seq": {"steps": [{"type": "email", "message": "Hi {{firstName}},<br><br>{{sigBody%d}}<br><br>Best,<br><br>%s" % (n, e)} for n, e in enumerate(ends, 1)]}}})
+    def follow(self, api, **ids):
+        with mock.patch.object(pusher, "numbers", lambda db: {"ids": ids}): return self.press(api)
+
+    def test_the_signature_comes_from_the_campaign_before(self):
+        sign = '<div>Anna Reed</div><div>Reply or <a href="{{unsubscribeUrl}}">unsubscribe here</a>.</div>'
+        api = self.before(sign, sign, "{{unsubscribeUrl}}"); self.assertEqual(self.follow(api, modernise="cam_2"), ""); self.assertEqual((self.ends(api), self.row()["state"]), ({sign}, "done"))
+        api = self.before(sign); self.assertEqual(self.follow(api, modernise="cam_1", ai="cam_2"), ""); self.assertEqual(self.ends(api), {sign})                       # its own has none, so the one of another campaign
+
+    def test_an_ending_that_not_everybody_can_get_is_not_taken(self):
+        for end in ("<div>Anna Reed</div>", "{{unsubscribeUrl}} {{nickname}}", "{{unsubscribeUrl}}{% if x %}a{% endif %}"):
+            api = self.before(end); self.assertEqual(self.follow(api, modernise="cam_2"), ""); self.assertEqual(self.ends(api), {pusher.CFG["ending"]}, end)
+
+    def test_no_draft_when_the_signature_cannot_be_read(self):
+        api = There(**{"campaigns/cam_2/sequences": RuntimeError("answered 500")}); self.assertIn("Nothing is in lemlist", self.follow(api, modernise="cam_2")); self.assertEqual((api.made, self.row()["state"]), ([], "failed")); self.assertIn("signature", self.row()["say"])
+
     def test_people_stay_in_the_old_campaign_until_linkedin_is_connected(self):
         api = There(channels=["email"]); self.press(api); self.assertIn("LinkedIn account", self.row()["say"]); self.assertEqual(self.run_(api)["ids"]["modernise"], "cam_1")
         c = self.box(); self.assertEqual((c["push"]["state"], c["push"]["ready"], c["push"]["live"]), ("done", False, False))
