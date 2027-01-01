@@ -677,8 +677,11 @@
   "Open lemlist": "Otwórz lemlist",
   "The campaigns with the most new people first.": "Najpierw kampanie z największą liczbą nowych osób.",
   "{n} have their last day, their news gets old": "{n} {n:osoba ma|osoby mają|osób ma} ostatni dzień, ich wiadomość się starzeje",
+  "What they do": "Czym się zajmuje",
   "Usual for this job title:": "Typowe dla tego stanowiska:",
   "We know only the job title.": "Znamy tylko stanowisko.",
+  "Press to read what they get": "Kliknij, żeby zobaczyć teksty",
+  "Press to see more": "Kliknij, żeby zobaczyć więcej",
   "Everything about them": "Wszystko o tej osobie",
   "About this person": "O tej osobie"
 }
