@@ -225,6 +225,7 @@ It follows robots.txt, waits between questions, and stops when a site says no. S
 
 ## No limits
 Pat chose on 31 December 2026 that the tool limits nothing: except the web search by itself, which Pat wants cheap (`SCOUT_BUDGET`): not the approvals, the texts, the people who go into lemlist, the searches, the replies or the AI in a day. In `config/` such a setting is `null`, on the server it is `all` (`READER_LIMIT`, `WRITER_LIMIT`). A number puts a limit back (`engine/limits.py`). The bounce line only warns (`stop_blocks` in `config/lemlist.json`). What stays: the pace that other websites ask for, the size of each hourly batch of sources, photos, logos and emails to read back, which only spreads the work, the limits of lemlist itself, and every click that is Pat's.
+One run of the Writer starts nobody new after 30 minutes (`minutes` under `answer` in `config/messages.json`, null is no limit). Pat agreed on 1 January 2027, because a longer one held up the next run. Nobody is left out, the rest waits for the next run.
 
 ## Tests
 `python3 -m unittest discover -s tests -t .`
