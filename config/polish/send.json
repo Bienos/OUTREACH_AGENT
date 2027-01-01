@@ -636,8 +636,6 @@
   "Go on": "Dalej",
   "{n} [person|people] in lemlist [is|are] not launched yet": "Osoby w lemlist, które nie są jeszcze uruchomione: {n}",
   "On the way": "W drodze",
-  "Download for lemlist ({n})": "Pobierz dla lemlist ({n})",
-  "LinkedIn only ({n})": "Tylko LinkedIn ({n})",
   "Download ({n})": "Pobierz ({n})",
   "In the file for lemlist": "W pliku dla lemlist",
   "They are in the file for lemlist. Whose texts get old first stands on top.": "Są w pliku dla lemlist. Na górze stoją ci, których teksty najszybciej się zestarzeją.",
@@ -650,5 +648,16 @@
   "Source not opened": "Źródło nieotwarte",
   "The site did not let us read it": "Strona nie pozwoliła nam tego przeczytać",
   "Download the file ({n})": "Pobierz plik ({n})",
-  "Press Send and they go in with the next hourly run. Until then you can still take somebody out. The file is for another tool, or to import them yourself.": "Naciśnij Wyślij, a trafią tam przy następnym przebiegu co godzinę. Do tego czasu możesz jeszcze kogoś wyjąć. Plik jest do innego narzędzia albo do własnego importu."
+  "Press Send and they go in with the next hourly run. Until then you can still take somebody out. The file is for another tool, or to import them yourself.": "Naciśnij Wyślij, a trafią tam przy następnym przebiegu co godzinę. Do tego czasu możesz jeszcze kogoś wyjąć. Plik jest do innego narzędzia albo do własnego importu.",
+  "Send to lemlist": "Wyślij do lemlist",
+  "Download for lemlist": "Pobierz dla lemlist",
+  "Emails": "E-maile",
+  "LinkedIn only": "Tylko LinkedIn",
+  "Or take them as a file, for another tool:": "Albo weź ich jako plik, do innego narzędzia:",
+  "Take them as a file, for another tool:": "Weź ich jako plik, do innego narzędzia:",
+  "Download these people as a file": "Pobierz te osoby jako plik",
+  "Everybody who is ready, with their address and texts": "Wszyscy gotowi, z adresem i tekstami",
+  "People we may write to only on LinkedIn, with their profile and texts": "Osoby, do których możemy pisać tylko na LinkedIn, z profilem i tekstami",
+  "Download the people of {x} as a file": "Pobierz osoby z kampanii {x} jako plik",
+  "Send the people of {x} to lemlist": "Wyślij osoby z kampanii {x} do lemlist"
 }
