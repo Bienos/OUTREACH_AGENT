@@ -7,8 +7,8 @@
   "wait_for_click": true,
   "about_send_launches": "true: the button Send also launches these people in lemlist, so that their emails go out. Pat asked for it on 30 December 2026. Only people whom somebody sent with the button, only in a campaign that runs, and only when the texts in lemlist are the ones that were approved. false: they wait in lemlist under Launch until Pat launches them there.",
   "send_launches": true,
-  "about_clicked": "Pat said on 30 December 2026 that everyone approved so far goes into lemlist. It counts as the click for people the engine approved until this moment (UTC). Later ones wait for the click again.",
-  "clicked_until": "2026-12-30 00:26:00",
+  "about_clicked": "Empty: everybody waits for the click. A moment (UTC) here counts as the click for people the engine approved until then. Pat gave such a yes once, until 2026-12-30 00:26:00, and took it back on 1 January 2027.",
+  "clicked_until": "",
   "about_campaigns": "The signal chooses the campaign. The words on the right are the kinds in config/scoring.json. LEMLIST_CAMPAIGNS holds the number of each one, like modernise=cam_1,capacity=cam_2,leader=cam_3,ai=cam_4. 'until': as long as a box has no number of its own, its people go into the campaign of that other box. A box without a number and without 'until' gets nobody. 'say' is shown on Signals and on Campaigns: the same categories are used everywhere.",
   "campaigns": {
     "outside": {"name": "Looks for outside help", "kinds": ["outside"], "until": "capacity", "say": "They ask for contractors, work with outside teams or change how they buy."},

@@ -4,10 +4,10 @@ import datetime as dt
 import io
 import json
 
-from . import message
+from . import message, talks
 from .text import day, slug
 
-TALKING = ("Talking", "Meeting set", "After the meeting", "Never again")
+WITH_US = ("client", "open deal", "in talks", "ask first")                              # contacts that stop every cold step at the company
 
 
 def profiles(db) -> dict:
@@ -26,10 +26,34 @@ def second(m: dict, at: str, today: dt.date) -> bool:
     return bool(d and m["fields"].get("liMessage2")) and d + dt.timedelta(days=message.PLAN["steps"]["liMessage2"]["after_days"]) <= today
 
 
+def _may(db, today: dt.date):
+    """-> a function that says whether somebody may still get a cold LinkedIn step. The same questions as before an email: client, deal, talks, Skip, Later, a rest, and who asked us to stop."""
+    from .company import WRONG                                                          # here, because that page needs this one first
+    no = {r[0].lower() for r in db.execute("select value from blocks")}
+    with_us = {r[0] for r in db.execute(f"select distinct account_id from contacts where kind in ({','.join('?' * len(WITH_US))})", WITH_US)}
+    talk = {r["account_id"]: dict(r) for r in db.execute("select * from talks")}
+    chosen = {r["account_id"]: (r["person"], r["decision"]) for r in db.execute("select account_id, person, decision from decisions")}
+    ready = {(r["account_id"], r["person"]) for r in db.execute("select account_id, person from outreach where state = 'Ready'")}
+    wrong = {str(r["signal_id"]) for r in db.execute("select signal_id, answer from signal_reviews") if r["answer"] in WRONG}
+    people = {r["id"]: r for r in db.execute("select id, email, may_write from people p where id in (select person from messages)")}
+
+    def may(m, link: str) -> bool:
+        a, who, p, t, new = m["account_id"], m["person"], people.get(m["person"]), talk.get(m["account_id"]), m["state"] == "approved"
+        if a in with_us or (slug(link) or "-") in no or p and (p["may_write"] == "no" or (p["email"] or "-").lower() in no):
+            return False
+        quiet = t and t["state"] == "Resting" and t["by_who"] != "Pat"                  # nobody answered, so the engine lets the company rest. Who has begun still gets the last step
+        if talks.holds(t, today) and (new or not quiet):
+            return False
+        if chosen.get(a, ("", ""))[0] == who and chosen[a][1] in ("skip", "later"):
+            return False
+        return not new or (a, who) in ready and chosen.get(a) == (who, "approve") and str(m["signal_id"]) not in wrong
+    return may
+
+
 def queue(db, today: dt.date | None = None) -> list[dict]:
-    """Everyone whose LinkedIn step is open. Who got the first message is back in it a week later. Who answered, talks to us or asked us to stop is not in it."""
-    known, no = profiles(db), {r[0] for r in db.execute("select value from blocks")}
-    talking = {r["account_id"] for r in db.execute("select account_id, state from talks") if r["state"] in TALKING}
+    """Everyone whose LinkedIn step is open. Who got the first message is back in it a week later. Who answered, talks to us, is with us already or was skipped is not in it."""
+    known, today = profiles(db), today or dt.date.today()
+    may = _may(db, today)
     answered = {}
     for r in db.execute("select account_id, at from replies where kind <> 'away' and account_id <> ''"):
         answered[r["account_id"]] = max(answered.get(r["account_id"], ""), str(r["at"])[:10])
@@ -39,10 +63,10 @@ def queue(db, today: dt.date | None = None) -> list[dict]:
         if m["id"] in by_lemlist:
             continue
         c, link = json.loads(m["given"]), known.get((m["account_id"], m["person"]), "")
-        if message.way_of(c) == "email" or not link or (slug(link) or "-") in no or m["account_id"] in talking or answered.get(m["account_id"], "") >= str(m["made_at"])[:10]:
+        if message.way_of(c) == "email" or not link or not may(m, link) or answered.get(m["account_id"], "") >= str(m["made_at"])[:10]:
             continue
         m = {**dict(m), "given": c, "fields": json.loads(m["fields"]), "profile": link}
-        if m["linkedin"] != "written" or second(m, wrote.get(m["id"], ""), today or dt.date.today()):
+        if m["linkedin"] != "written" or second(m, wrote.get(m["id"], ""), today):
             out.append(m)
     return out
 

@@ -1,5 +1,5 @@
 {
- "about": "Corrections of what older rules saved wrongly, done once by the next run (engine/clean_up.py). Only numbers of our own rows. The marks are the same as the buttons on the company page, so each one can be taken back there.",
+ "about": "Corrections of what older rules saved wrongly, done once by the next run (engine/clean_up.py). Only numbers of our own rows. The marks are the same as the buttons on the company page, so each one can be taken back there. The step of 1 January 2027 holds what software companies wrote about their own product, two adverts that turn suppliers away or only check the applicant, and a tender offer for shares. The rules drop such finds now.",
  "old_tables": "keep",
  "about_old_tables": "people_old and blocks_old are copies from before 30 December 2026 that nothing reads. 'drop' deletes them for good with the next run. That can not be undone, so only Pat changes this.",
  "steps": [
@@ -16,6 +16,11 @@
    "name": "2026-12-31 news feed",
    "before": "2026-12-31 16:00",
    "sources off": ["news:N01070"]
+  },
+  {
+   "name": "2027-01-01 no real reason",
+   "before": "2027-01-01 17:00",
+   "not a real reason": [9265, 9266, 9275, 9276, 9277, 9279, 9280, 9281, 9283, 9284, 9285, 9286, 9287, 9288, 9289, 9774, 9888, 9893, 9944]
   }
  ]
 }

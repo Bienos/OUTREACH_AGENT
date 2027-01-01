@@ -15,10 +15,11 @@ from . import store
 from .readers import JOB_READERS, OWN_WORDS, READERS, Refused, Web, near
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
-NEVER = re.compile(CFG["never"], re.I)
+NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
 NEWS = [(r["signal"], [re.compile(x, re.I) for x in r["all"]], re.compile(r["not"], re.I) if r.get("not") else None, r.get("title_only", False)) for r in CFG["news"]]
 J = {k: re.compile(v, re.I) if isinstance(v, str) else v for k, v in CFG["jobs"].items()}
 TOPIC, NOT_TENDER = re.compile(CFG["tender_topic"], re.I), re.compile(CFG["tender_never"], re.I)
+STOP = re.compile(r"[.!?:•*\n](?=\s|$)")                                              # the end of a sentence
 OLD_NEWS_DAYS = CFG["news_days"]
 FEED = {k: re.compile(v, re.I) for k, v in CFG["tender_feed"].items()}
 NEAR = re.compile(CFG["near"]["words"], re.I)
@@ -36,8 +37,9 @@ def news(title: str, body: str) -> list[tuple[str, str]]:
     if NEVER.search(title):
         return []
     text, out = f"{title}. {body[:900]}", []
+    opposite = bool(NOT_SO.search(title))                                              # 'has no plans to replace', 'scraps its takeover'
     for name, need, no, title_only in NEWS:
-        if no and no.search(title):
+        if no and no.search(title) or opposite and name not in CFG["even_so"]:
             continue
         hits = [n.search(title if title_only else text) for n in need]
         if all(hits) and any(h.start() < len(title) for h in hits) and max(h.start() for h in hits) - min(h.start() for h in hits) < 320:
@@ -57,8 +59,13 @@ def is_tech(title: str) -> bool:
 
 
 def in_body(rx, body: str):
-    """The first place that describes the work. 'Experience with legacy systems' is a wish for the person, not news about the company."""
-    return next((m for m in rx.finditer(body) if not J["wish"].search(body[max(0, m.start() - 70):m.start()])), None)
+    """The first place that describes the work. 'Experience with legacy systems' is a wish for the person, not news about the company. 'No external agencies, please' and 'no mainframe' say the opposite."""
+    def good(m):
+        before = body[max(0, m.start() - 70):m.start()]
+        a = max((x.end() for x in STOP.finditer(body, max(0, m.start() - 250), m.start())), default=max(0, m.start() - 250))
+        end = STOP.search(body, m.end())
+        return not J["wish"].search(before) and not J["none"].search(before) and not J["not_us"].search(body[a:end.start() if end else m.end() + 200])
+    return next(filter(good, rx.finditer(body)), None)
 
 
 def jobs(items: list[dict], today) -> list[dict]:

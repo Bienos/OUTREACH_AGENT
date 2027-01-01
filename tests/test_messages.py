@@ -389,6 +389,17 @@ class ByItself(Base):
         with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:10:00"): approver.texts(self.d, DAY); self.assertEqual(self.m()["note"], lemlist.WAITS)
         with mock.patch.dict(lemlist.CFG, clicked_until="2026-12-30 00:26:00"): self.assertEqual(approver.texts(self.d, DAY)["clicked for lemlist"], 1); self.assertEqual((self.m()["state"], self.m()["note"]), ("approved", ""))
 
+    def test_no_old_yes_counts_as_the_click(self):
+        """Pat took it back on 1 January 2027: everybody waits for Add to lemlist."""
+        self.assertEqual(json.loads((store.ROOT / "config" / "lemlist.json").read_text())["clicked_until"], "")
+        approver.people(self.d, DAY); self.write(); self.d.execute("update decisions set at = '2026-12-29 10:00:00'")
+        self.assertEqual(approver.texts(self.d, DAY)["clicked for lemlist"], 0); self.assertEqual(self.m()["note"], lemlist.WAITS)
+
+    def test_approved_texts_about_a_reason_that_is_none_do_not_go_out(self):
+        approver.people(self.d, DAY); self.write(); approver.texts(self.d, DAY); self.assertEqual(self.send(), "")
+        self.d.execute("insert into signal_reviews(signal_id, answer) select id, 'not a real reason' from signals"); self.d.commit(); closer.run(self.d, DAY)
+        api = Fake("running"); lemlist.run(self.d, DAY, api, {"LEMLIST_CAMPAIGNS": "modernise=cam_1"}); self.assertEqual((api.added, api.launched, self.m()["state"]), ([], [], "needs pat"))
+
     def test_the_log_says_why_lemlist_refused_and_shows_no_address(self):
         approver.people(self.d, DAY); self.write(); self.d.execute("update messages set state = 'needs pat', problems = ?", (json.dumps(['lemlist said no (400): Lead "bo@example.com" is in another campaign', "Too long"]),))
         self.assertEqual(lemlist.said_no(self.d), {'lemlist said no (400): Lead "(address)" is in another campaign': 1})
@@ -561,7 +572,8 @@ class Adding(Base):
 
     def test_whatever_changed_between_the_press_and_the_launch_stops_it(self):
         later = {"skip": ("update decisions set decision = 'skip'", "said no"), "answer": ("insert into replies(id, account_id, at, kind) values ('r', 'A1', '2099-01-01 09:00:00', 'no')", "answered"), "client": ("insert into contacts(account_id, kind) values ('A1', 'client')", "client"),
-                 "block": ("insert into blocks(kind, value) values ('email', 'c1@northmoor.example')", "must not"), "profile": ("insert into blocks(kind, value) values ('linkedin', 'c1')", "must not"), "never": ("update people set may_write = 'no'", "must not"), "lead": ("update messages set lead_id = ''", "which entry")}
+                 "block": ("insert into blocks(kind, value) values ('email', 'c1@northmoor.example')", "must not"), "profile": ("insert into blocks(kind, value) values ('linkedin', 'c1')", "must not"), "never": ("update people set may_write = 'no'", "must not"), "lead": ("update messages set lead_id = ''", "which entry"),
+                 "ask": ("insert into contacts(account_id, kind, what) values ('A1', 'ask first', 'We worked with them before')", "worked with them"), **{s: (f"update talks set state = '{s}', by_who = 'Pat', next_at = '2099-01-01'", why) for s, why in (("Never again", "stay away"), ("Meeting set", "meeting is set"), ("Talking", "answered us"), ("Resting", "resting until"))}}
         for name, (sql, why) in later.items():
             with self.subTest(name):
                 self.setUp(); api = Fake("draft"); self.go(api); self.assertEqual(self.sent()[0], "asked"); self.d.execute(sql)

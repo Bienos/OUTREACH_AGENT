@@ -129,11 +129,29 @@ def due(talk: dict, today: dt.date) -> str:
     return "due" if talk["by_who"] == "Pat" else "quiet" if talk["state"] == "Talking" else ""
 
 
+def went_out(db, m) -> str:
+    """The day on which the first message really reached this person, '' when nothing did yet. Being in a campaign is not enough: it can be off, or the person waits there for the launch."""
+    if m["state"] == "by hand":
+        return m["sent_at"]
+    p = db.execute("select email from people where id = ?", (m["person"],)).fetchone()
+    days = [r[0] for r in db.execute("select date from contacts where account_id = ? and kind = 'written' and person in (?, ?) and date >= ?", (m["account_id"], m["person"], ((p and p["email"]) or m["person"]).lower(), m["sent_at"]))]
+    days += [str(r[0])[:10] for r in db.execute("select done_at from launches where message_id = ? and state = 'done'", (m["id"],))]
+    for r in db.execute("select events from campaign_people where lead_id = ? and lead_id <> ''", (m["lead_id"],)):
+        days += [str(e["at"])[:10] for e in json.loads(r[0]) if e["what"] in ("sent", "invited")]
+    return min(filter(None, days), default="")
+
+
 def tick(db, today: dt.date) -> int:
-    """No answer until the date: the next person gets a turn, and after that the company rests. -> how many rest now"""
+    """No answer until the date: the next person gets a turn, and after that the company rests. The days count from the message that really went out. -> how many rest now"""
     n = 0
     for r in db.execute("select account_id, state from talks where state in ('In sequence', 'Next person') and next_at < ?", (today.isoformat(),)).fetchall():
         a = r["account_id"]
+        if r["state"] == "In sequence":
+            went = [went_out(db, m) for m in db.execute("select id, account_id, person, state, sent_at, lead_id from messages where account_id = ? and sent_at <> ''", (a,)).fetchall()]
+            from_ = today.isoformat() if "" in went else max(went, default="")
+            if from_ and (until := next_day("In sequence", day(from_))) >= today.isoformat():
+                put(db, a, "In sequence", today, "Nothing went out yet" if "" in went else "Written to", until)
+                continue
         if r["state"] == "In sequence" and 0 < len(written(db, a)) < CFG["next_person"]["people"] and _second(db, a):
             put(db, a, "Next person", today, "No answer from the first person")
         else:
