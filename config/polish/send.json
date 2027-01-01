@@ -663,14 +663,18 @@
   "One line for each campaign. Add all of them with the button on top, or one campaign at a time here.": "Każda kampania ma swój wiersz. Dodaj wszystkich przyciskiem na górze albo tutaj, po jednej kampanii.",
   "{n} [person has|people have] a good reason, finished texts and an address. Nobody goes to lemlist without your click.": "{n} {n:osoba ma|osoby mają|osób ma} dobry powód, gotowe teksty i adres. Nikt nie trafi do lemlist bez Twojego kliknięcia.",
   "Waits for your start": "Czeka na uruchomienie",
-  "Add {n} [person|people]": "Dodaj {n} {n:osobę|osoby|osób}",
   "Turn it on in lemlist": "Włącz w lemlist",
-  "To lemlist": "Do lemlist",
   "Belongs to no campaign": "Bez kampanii",
   "Last day today": "Ostatni dzień: dziś",
   "Last day tomorrow": "Ostatni dzień: jutro",
   "Too old, is written again": "Za stare, powstaną nowe",
   "Campaign is on": "Włączona",
   "Campaign is off": "Wyłączona",
-  "On or off?": "Włączona?"
+  "in it": "w kampanii",
+  "ready to add": "do dodania",
+  "+ {n} without an email": "+ {n} bez e-maila",
+  "+ {n} only LinkedIn": "+ {n} tylko LinkedIn",
+  "In the campaign now": "Już w kampanii",
+  "New people": "Nowe osoby",
+  "{n} by email, {n2} only on LinkedIn": "{n} przez e-mail, {n2} tylko na LinkedIn"
 }
