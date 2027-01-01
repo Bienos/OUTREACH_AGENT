@@ -164,6 +164,9 @@ def follow(db, old: str, new: str) -> None:
     """A person got another id. What was decided and written for them goes along."""
     for t in ("decisions", "ways", "messages", "committee", "meetings", "contacts"):
         db.execute(f"update {t} set person = ? where person = ?", (new, old))
+    db.execute("update history set person = ? where person = ?", (new, old))
+    for t in ("person_keys", "jobs"):
+        db.execute(f"update {t} set person_id = ? where person_id = ?", (new, old))
 
 
 def _same_person(db, rows: list[dict]) -> int:

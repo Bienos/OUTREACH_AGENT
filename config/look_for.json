@@ -1,6 +1,8 @@
 {
   "about_news_days": "News may be this old when a source is read. The points go down with the age, see config/scoring.json.",
   "news_days": 30,
+  "about_forget_days": "An item that a source does not show any more leaves the list of seen items after so many days. Without this the list grows by thousands a day.",
+  "forget_days": 120,
   "about": "What the Searcher looks for. A news item counts when every line of 'all' is found in the title or summary, and nothing from 'never'. Languages: English, German, Swedish, Danish, Norwegian, Finnish, Polish. Names in 'signal' match config/scoring.json.",
   "never": "webinar|white ?paper|podcast episode|\\bawards?\\b|winner of|shortlist|best employer|top employer|share buy-?back|own shares|voting rights|holding\\(s\\)|net asset value|Aktienrückkauf|Stimmrecht|Directors' Dealings|flaggning|återköp|aktietilbagekøb|tilbakekjøp|omien osakkeiden|liputusilmoitus|Form 8\\.|TR-1|horoscope|football|Fußball|Bundesliga|fotboll|fodbold|piłk|\\bbest .{0,40}(?:providers|tools|companies|platforms)|\\bhow to\\b|\\bSchritte\\b|\\bTipps\\b|\\bguide\\b|\\?$|\\bwhy\\b|\\bwarum\\b|explained|vacancy|\\(m/w/|\\(w/m/|all genders|honou?red|horoskop|₹|\\bIndia(?:n|’s|'s)?\\b|\\bPhilippin|\\bPakistan|\\bNigeria|\\bKenya|\\bVietnam|\\bAir Force\\b|\\bstep-by-step\\b",
   "news": [

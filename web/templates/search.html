@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "seek.html" import ask, pager %}
+{% block title %}Search{% endblock %}
+{% block head %}
+<h1>Search</h1>
+<p class="lead">Companies, people, signals, messages and answers, all in one place.</p>
+{% endblock %}
+{% block main %}
+<form class="filters" action="/search">{{ ask(q.get("q", ""), "Name, company, topic or email") }}{% if q.get("kind") %}<input type="hidden" name="kind" value="{{ q.kind }}">{% endif %}</form>
+{% if d.all %}
+<nav class="quick all" aria-label="What to show">
+<a href="{{ to(kind='') }}"{% if not q.get("kind") %} aria-current="true"{% endif %}>All <b>{{ d.all|number }}</b></a>
+{% for k, n in d.kinds.items() %}<a href="{{ to(kind=k) }}"{% if q.get("kind") == k %} aria-current="true"{% endif %}>{{ kinds[k] }} <b>{{ n|number }}</b></a>{% endfor %}
+</nav>
+{% endif %}
+<p class="count" role="status">{% if d.found %}{{ d.found|number }} {{ "hit" if d.found == 1 else "hits" }}{% elif d.short %}Type at least two letters.{% elif q.get("q") %}Nothing found. Every word has to be there, so try fewer words.{% else %}Type a name, a company or a topic.{% endif %}</p>
+{% if d.rows %}
+<ol class="hits">
+{% for r in d.rows %}
+<li><span class="kind">{{ one[r.kind] }}</span><div><a class="row" href="{{ r.link }}">{{ r.title or "Without a name" }}</a>{% for x in r.say %}<span>{{ x }}</span>{% endfor %}</div>{% if r.day %}<time datetime="{{ r.day }}">{{ r.day|date(true) }}</time>{% endif %}</li>
+{% endfor %}
+</ol>
+{{ pager(d, q, to, "/search") }}
+{% endif %}
+{% endblock %}

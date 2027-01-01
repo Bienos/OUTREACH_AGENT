@@ -18,6 +18,10 @@ def _columns(db, table: str) -> set[str]:
 
 def set_aside(db) -> bool:
     """-> True when there is something to bring over"""
+    if not hasattr(db, "pg") and ("suppressed" in _columns(db, "people") or "checked_at" in _columns(db, "blocks")):      # SQLite renames no table while a trigger reads columns that the old one does not have. They are made again at the end
+        for r in db.execute("select name from sqlite_master where type = 'trigger'").fetchall():
+            db.execute(f"drop trigger {r[0]}")
+        db.execute("pragma user_version = 0")
     if "suppressed" in _columns(db, "people"):
         db.execute("drop index if exists people_account")
         db.execute("alter table people rename to people_moving")

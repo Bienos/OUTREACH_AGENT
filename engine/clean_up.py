@@ -5,8 +5,20 @@ import pathlib
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "clean_up.json").read_text())
 
 
+def old_tables(db) -> int:
+    """Deletes the copies of the first tables, when Pat said so in the config. -> how many rows went away"""
+    gone = 0
+    for t in ("people_old", "blocks_old") if CFG["old_tables"] == "drop" else ():
+        there = db.execute("select to_regclass(?)", (t,)).fetchone()[0] if hasattr(db, "pg") else db.execute("select 1 from sqlite_master where name = ?", (t,)).fetchone()
+        if there:
+            with db:
+                gone += db.execute(f"select count(*) from {t}").fetchone()[0]
+                db.execute(f"drop table {t}")
+    return gone
+
+
 def run(db) -> dict:
-    n = {}
+    n = {"rows of old copies deleted": gone} if (gone := old_tables(db)) else {}
     for step in CFG["steps"]:
         name = f"clean up {step['name']}"
         if db.execute("select 1 from settings where name = ?", (name,)).fetchone():

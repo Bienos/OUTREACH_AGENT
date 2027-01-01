@@ -138,8 +138,8 @@ class Tab:
 def wanted(db, today: dt.date) -> list[dict]:
     """Every company with a signal that the sheet does not have from us yet, or with somebody new, the best score first. What was marked as wrong is not in it."""
     have = {(r["tab"], r["ours"]) for r in db.execute("select tab, ours from sheet_rows")}
-    d, out, who_goes = company.load(db), [], CFG["people"]
-    for i in sorted(d["signals"].keys() & d["accounts"].keys()):
+    out, who_goes = [], CFG["people"]
+    for i, d in ((i, d) for ids, d in company.parts(db) for i in ids if i in d["signals"]):
         new = lambda s: ("signals", s["id"]) not in have and s["link"] and s["answer"] not in company.WRONG
         if not any(map(new, d["signals"][i])) and not any(p["id"].startswith("found:") and ("leads", p["id"]) not in have for p in d["people"].get(i, [])):
             continue                                                                              # most companies, so nothing is worked out for them

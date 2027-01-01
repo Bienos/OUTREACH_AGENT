@@ -12,13 +12,13 @@ from . import store
 
 def run(db, today=None) -> dict:
     run_id = store.start(db, "closer")
-    changed = company.refresh(db, today=today or dt.date.today())
+    changed = company.update(db, today or dt.date.today())
     n = collections.Counter()
     for r in db.execute("select state, person from outreach"):
         n["lines"] += 1
         n[r["state"]] += 1
         n["with a person"] += bool(r["person"])
-    out = {**n, "changed": changed}
+    out = {**n, **changed}
     store.finish(db, run_id, out)
     return out
 

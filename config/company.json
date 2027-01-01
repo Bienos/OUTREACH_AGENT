@@ -18,5 +18,9 @@
   "steps": [
     ["Find the person", "Find the person", "find"], ["Find someone in", "Find the person", "find"], ["Find an email", "Find the profile", "profile"], ["Check that this person", "Check the person", "person"],
     ["Check that the advert", "Check the advert", "source"], ["Open the link", "Open the source", "source"], ["Check that this is the right company", "Check the company", "source"], ["Look for a newer", "Look for news", "news"], ["Check the company size", "Look up the company", "company"], ["Fill in", "Look up the company", "company"]
-  ]
+  ],
+  "part": 1500,
+  "about_part": "So many companies are in the memory at once when all of them are worked out.",
+  "touched_most": 400,
+  "about_touched_most": "When more companies changed since the last run, all of them are worked out. That is quicker then."
 }

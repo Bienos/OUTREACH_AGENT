@@ -6,12 +6,14 @@ import datetime as dt
 import gzip
 import hashlib
 import html
+import io
 import itertools
 import json
 import os
 import pathlib
 import re
 import statistics
+import sys
 import urllib.parse as up
 
 from . import activity, alarm, demand, enrich, ideas, letter, linkedin, message, outreach, plans, polish, score, talks
@@ -66,7 +68,7 @@ def menu(path: str) -> str:
     return f'<a href="/"{" aria-current=page" if path == "/" else ""}>{icon('<path d="M2 9l7-6 7 6M4 8v7h10V8"/>')}Start</a><ol>{steps}</ol>{books}{link(FLOW["room"], icon('<path d="M2 5h14M2 13h14"/><circle cx="6" cy="5" r="2"/><circle cx="12" cy="13" r="2"/>') + f'<span>{first}<span class="long"> {rest}</span></span>', ' class="room"')}'
 
 
-FIND = '''<form class="find" action="/companies" role="search"><input type="search" name="q" placeholder="Company or person" aria-label="Find a company or person" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form>'''
+FIND = '''<form class="find" action="/search" role="search"><input type="search" name="q" placeholder="Search everything" aria-label="Find a company, a person, a signal or a message" autocomplete="off"><button aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button></form>'''
 
 
 def bar(path: str) -> str:
@@ -224,7 +226,7 @@ def imports(rows: list[dict], lines: list[dict]) -> dict:
             "new": len(new), "size": sum(bool(r["people"]) for r in new.values()), "sector": sum(bool(r["sector"]) for r in new.values()), "website": sum(bool(r["website"]) for r in new.values()), "person": sum(a in person for a in new)}
 
 
-NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched")                                              # these tables change without a new number on these pages
+NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history", "searchable", "person_keys", "jobs", "topics", "signal_topics", "sheet_now", "touched")                                              # these tables change without a new number on these pages
 
 
 def mark(db, today: dt.date | None = None) -> str:
@@ -244,7 +246,18 @@ def program() -> str:
 
 
 def keep(db, d: dict) -> None:
-    text = base64.b64encode(gzip.compress(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode(), 3)).decode()
+    packed, say = io.BytesIO(), lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    with gzip.GzipFile(fileobj=packed, mode="wb", compresslevel=3) as f:                 # piece by piece: the whole text at once takes as much memory as the numbers themselves
+        for i, (k, v) in enumerate(d.items()):
+            f.write(f"{',' if i else '{'}{say(str(k))}:".encode())
+            if isinstance(v, list) and len(v) > 1000:
+                for n in range(0, len(v), 1000):
+                    f.write(f"{',' if n else '['}{say(v[n:n + 1000])[1:-1]}".encode())
+                f.write(b"]")
+            else:
+                f.write(say(v).encode())
+        f.write(b"}" if d else b"{}")
+    text = base64.b64encode(packed.getbuffer()).decode()
     with db:
         db.execute("insert into counted(name, program, data) values ('site', ?, ?) on conflict (name) do update set program = excluded.program, data = excluded.data, at = current_timestamp", (program(), text))
 
@@ -456,6 +469,30 @@ def results(texts: list[dict], replies: list[dict], meetings: list[dict], firms:
     return {"groups": out, "total": {x: sum(r[x] for r in row.values()) for x in ("sent", "answered", "open door", "meeting", "held")}, "written": len(texts), "approved": len(done), "as_written": sum(m["fields"] == m["first"] for m in done)}
 
 
+NONE = []                                                                              # one empty list for all of them. Nobody writes into it
+
+
+def _once(d: dict) -> dict:
+    """The same short text stands in thousands of rows: a country, a kind, the name of a company. It is kept once, and new numbers share it with the old ones that are shown while it counts. With ten times as many signals that decides if the website still fits into its memory."""
+    for k, v in d.items():
+        if type(v) is str and len(v) < 120:
+            d[k] = sys.intern(v)
+    return d
+
+
+def _pairs(pairs: list) -> dict: return _once({sys.intern(k): v for k, v in pairs})
+
+
+def _some(db, sql: str, key: str, first=0, size: int = 4000):
+    """The rows of a long table, some at a time in the order of 'key', so that they never stand in the memory all at once."""
+    while True:
+        got = db.execute(f"{sql} where {key} > ? order by {key} limit {size}", (first,)).fetchall()
+        yield from got
+        if len(got) < size:
+            return
+        first = got[-1][0]
+
+
 def collect(db, today=None, env=os.environ, now=None) -> dict:
     from agents import leads, searcher
     date = today or dt.date.today()
@@ -465,20 +502,19 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     stand = mark(db, date)                                                              # first, so that a change while it counts is seen afterwards
 
     second = {r[0] for r in db.execute("select distinct signal_id from proofs")}
-    seen = {r["signal_id"]: r for r in db.execute("select signal_id, state, note, words, at from checks")}
     rows, by_source, reviewed = [], collections.Counter(), one("select count(*) from signal_reviews")
-    for r in db.execute("select s.id, s.account_id, a.name, a.country, a.sector, a.people, a.website, a.origin, substr(s.body, 1, 1500) as body, s.signal, s.title, s.proof, s.link, s.published, s.sure, s.how, s.fits, s.fits_why, s.points, s.state, s.source_id, s.saved_at from signals s join accounts a on a.id = s.account_id"):
-        own, c = r["source_id"] is not None, seen.get(r["id"])
+    for r in _some(db, "select s.id, s.account_id, a.name, a.country, a.sector, a.people, a.website, a.origin, substr(s.body, 1, 1500) as body, s.signal, s.title, s.proof, s.link, s.published, s.sure, s.how, s.fits, s.fits_why, s.points, s.state, s.source_id, s.saved_at, c.state as page, c.note as page_note, c.words as page_words from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id", "s.id"):
+        own, c = r["source_id"] is not None, {"state": r["page"], "note": r["page_note"], "words": r["page_words"]} if r["page"] else None
         p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened" if c and c["state"] == "named" else ""}, date)
         fits, why = (r["fits"] or "unknown", r["fits_why"] or "") if own else enrich.target({"country": r["country"], "sector": r["sector"], "people": r["people"]}, p["base"])
         link = r["link"] or ""
         link = link if link.startswith("http") and " " not in link else first_link(link)
         by_source[r["source_id"]] += own
         body, title, new = r["body"] or "", tender_name(r["title"]), demand.fresh(r["published"] or "", date)
-        tags = demand.tag(r["name"], r["signal"], title, body if own else "") if new else {k: [] for k in demand.FIELDS}
-        rows.append({**tags, "tagged": new, "account_id": r["account_id"], "website": r["website"] or "", "new": r["origin"] == "found by the Searcher", "long": len(body) >= 200, "body": body if own else "", "group": group_of(p["kind"], r["signal"]), "company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": title, "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
+        tags = demand.tag(r["name"], r["signal"], title, body if own else "") if new else {k: NONE for k in demand.FIELDS}
+        rows.append(_once({**tags, "tagged": new, "account_id": r["account_id"], "website": r["website"] or "", "new": r["origin"] == "found by the Searcher", "long": len(body) >= 200, "body": body if own else "", "group": group_of(p["kind"], r["signal"]), "company": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "signal": r["signal"], "title": title, "words": r["proof"] or (c["words"] if c else ""), "link": link, "date": r["published"] or "",
                      "sure": r["sure"], "how": r["how"], "fits": fits, "why": why, "points": round((r["points"] if own else p["points"]) or 0), "kind": p["kind"], "second": r["id"] in second, "from": "engine" if own else "sheet", "by": "search" if r["source_id"] == FOUND_BY else "sources" if own else "sheet",
-                     "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]})
+                     "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]}))
     rows.sort(key=lambda r: (-r["points"], r["future"], r["date"] == "", [-ord(x) for x in r["date"]], r["id"]))
 
     sources, states, why = [], collections.Counter(), collections.Counter()
@@ -503,7 +539,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     last = {a: next(iter(runs_of(db, a, 1)), None) for a in MAIN}
     clock, newest, today_runs = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), max((r["id"] for r in runs), default=0), runs_of(db, "", 300)
     checked, known = one("select max(checked_at) from company_checks") or "", leads.about(db)
-    lines = outreach.sort([json.loads(r["line"]) for r in db.execute("select line from outreach")])
+    lines = outreach.sort([json.loads(r["line"], object_pairs_hook=_pairs) for r in _some(db, "select account_id, line from outreach", "account_id", "")])
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
         "run_at": [str(r[0])[:19] for r in db.execute("select started from runs where agent = 'searcher' order by id desc limit 80")],

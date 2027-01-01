@@ -86,7 +86,7 @@ class Closing(unittest.TestCase):
     def test_a_link_that_proved_nothing_for_two_weeks_is_no_reason_any_more(self):
         self.d.execute("delete from signals"); self.person(); self.block()
         i = self.d.execute("insert into signals(account_id, signal, title, link, published) values ('A1', 'Replacing an old system', 'x', ?, '2026-12-20') returning id", (LINK,)).fetchone()[0]
-        lines = lambda: closer.run(self.d, DAY) and self.d.execute("select count(*) from outreach").fetchone()[0]
+        lines = lambda: (company.refresh(self.d, today=DAY), self.d.execute("select count(*) from outreach").fetchone()[0])[1]          # all of them: the rules change here without their file
         for state, tries, days, left in (("said no", 1, 10, 1), ("said no", 1, 20, 0), ("no answer", 2, 20, 1), ("no answer", 3, 20, 0), ("not named", 1, 20, 0), ("named", 1, 20, 1)):
             self.d.execute("delete from checks"); self.d.execute("insert into checks(signal_id, state, tries, at) values (?, ?, ?, ?)", (i, state, tries, f"{dt.date.today() - dt.timedelta(days=days)} 10:00:00"))
             with unittest.mock.patch.dict(score.CFG, unseen_days=0): self.assertEqual(lines(), left, (state, tries, days))

@@ -17,11 +17,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agents import faces, finder, letters, logos, profiles, store
 from agents.readers import Web
-from engine import company, dashboard
+from engine import company, dashboard, persons, search, timeline
 
 HERE = pathlib.Path(__file__).parent
 FILTERS = ["q", "signal", "state", "country", "sector", "fits", "kind", "committee", "new", "sort", "page", "rows"]
 LEADS = ["q", "at", "email", "level", "team", "country", "state", "sort", "page", "rows"]
+KIND = {"company": "Company", "person": "Person", "answer": "Answer", "signal": "Signal", "text": "Our text", "sent": "Message sent"}
 FITS = {"yes": "Fits", "check": "Check first", "low": "Lead, not our main group", "unknown": "Not known yet", "no": "Does not fit"}
 LOGOS = 300                                                                        # how many logos stay in memory
 TONE = {"Ready": "good", "Tender": "look", "One step missing": "look", "Ask first": "look"}
@@ -185,11 +186,18 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
             return address("/people", q, **{"page": "", **change})
         return show("people.html", d=d, q=q, to=to, filtered=any(f in q for f in LEADS[:-3]), here="/people")
 
+    @app.get("/search")
+    def everything(request: Request):
+        q = given(request, ["q", "kind", "page"])
+        with opened() as db:
+            d = search.find(db, q)
+        return show("search.html", d=d, q=q, to=lambda **change: address("/search", q, **{"page": "", **change}), kinds=search.CFG["kinds"], one=KIND, here="/search")
+
     @app.get("/companies/{account_id}")
-    def one(account_id: str):
+    def one(account_id: str, forgotten: str = ""):
         with opened() as db:
             c = company.one(db, account_id, today())
-        return show("company.html", c=c, coming=texts(c["reading"]), tab="") if c else show("missing.html", 404)
+        return show("company.html", c=c, coming=texts(c["reading"]), tab="", forgotten=forgotten == "1") if c else show("missing.html", 404)
 
     @app.get("/companies/{account_id}/logo")
     def logo(account_id: str, v: str = ""):
@@ -261,6 +269,20 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
                     print("profile failed:", type(e).__name__, str(e)[:200], flush=True)
         return RedirectResponse(f"/companies/{up.quote(account_id, safe='')}/people/{up.quote(person_id, safe='')}", 303)
 
+    @app.post("/companies/{account_id}/people/{person_id}/forget")
+    def forget(account_id: str, person_id: str, request: Request, sure: str = Form("", max_length=3)):
+        """Takes one person out of every table. It can't be undone, so the page asks for a tick first."""
+        if not ours(request):
+            return Response("Not from this page", 403)
+        back = f"/companies/{up.quote(account_id, safe='')}"
+        if sure != "yes":
+            return RedirectResponse(f"{back}/people/{up.quote(person_id, safe='')}#forget", 303)
+        with opened() as db:
+            done = persons.forget(db, person_id, account_id)
+            for a in done["accounts"] if done else []:
+                company.refresh(db, a, today())
+        return RedirectResponse(back + "?forgotten=1", 303) if done else show("missing.html", 404)
+
     @app.get("/companies/{account_id}/signals")
     def signals(account_id: str, request: Request):
         q = given(request, ["kind", "useful", "new"])
@@ -268,6 +290,13 @@ def make(where: str, today=dt.date.today, online: bool = False, fetch: bool = Fa
             c = company.history(db, account_id, q, today())
         here = f"/companies/{up.quote(account_id, safe='')}/signals"
         return show("signals.html", c=c, q=q, here=here, query=address("", q), tab="signals") if c else show("missing.html", 404)
+
+    @app.get("/companies/{account_id}/history")
+    def history(account_id: str, request: Request):
+        q = given(request, ["show"])
+        with opened() as db:
+            c = timeline.build(db, account_id, q, today())
+        return show("timeline.html", c=c, q=q, here=f"/companies/{up.quote(account_id, safe='')}/history", tab="history") if c else show("missing.html", 404)
 
     @app.post("/companies/{account_id}/signals/{signal_id}")
     def review(account_id: str, signal_id: str, request: Request, answer: str = Form("", max_length=30)):
@@ -307,7 +336,7 @@ def serve(where: str, port: int = 8000) -> None:
     import uvicorn
     app = make(where)
     with app.state.opened() as db:
-        at = db.execute("select min(at) from lines").fetchone()[0]
+        at = company.worked_out(db)
         lines, accounts = (db.execute(f"select count(*) from {t}").fetchone()[0] for t in ("lines", "accounts"))
     if lines < accounts or (at and app.state.old(at)):
         print("Working out the list of companies", flush=True)

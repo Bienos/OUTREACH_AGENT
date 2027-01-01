@@ -65,6 +65,12 @@
   <ol class="jobs">{% for j in me.jobs %}<li><b>{{ j.title }}</b><span>{{ j.company }}</span>{% if j.from or j.to %}<span class="meta">{{ j.from or "Start not known" }} to {{ j.to or "today" }}</span>{% endif %}{% if j.text and j != c.now %}<details><summary>What they write about it</summary><p>{{ j.text }}</p></details>{% endif %}</li>{% endfor %}</ol>
 </section>
 {% endif %}
+{% if c.jobs %}
+<section>
+  <h2>Where we know them from</h2>
+  <ol class="jobs">{% for j in c.jobs %}<li><b>{{ j.title or "Job title not known yet" }}</b><span><a href="/companies/{{ j.account_id|urlencode }}">{{ j.company }}</a></span><span class="meta">{% if j.until %}Until {{ j.until|date }}{% else %}Now{% endif %}</span></li>{% endfor %}</ol>
+</section>
+{% endif %}
 {% if me and me.skills %}
 <section>
   <h2>Skills on the profile</h2>
@@ -97,6 +103,13 @@
 </section>
 {% endif %}
 {% if c.guide and me %}{{ guide() }}{% endif %}
+<details class="forget" id="forget"><summary>Forget this person</summary>
+  <form method="post" action="/companies/{{ c.id|urlencode }}/people/{{ p.id|urlencode }}/forget">
+    <p>For somebody who asks us to delete their data. Their name, profile, messages and answers leave our database. Only the address and the profile stay on the block list, so that nobody writes to them again.</p>
+    <label class="tick"><input type="checkbox" name="sure" value="yes" required> I know that this can’t be undone</label>
+    <button class="plain">Forget this person</button>
+  </form>
+</details>
 </div>
 </div>
 <script src="/static/list.js?{{ look }}" defer></script>

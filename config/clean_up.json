@@ -1,5 +1,7 @@
 {
  "about": "Corrections of what older rules saved wrongly, done once by the next run (engine/clean_up.py). Only numbers of our own rows. The marks are the same as the buttons on the company page, so each one can be taken back there.",
+ "old_tables": "keep",
+ "about_old_tables": "people_old and blocks_old are copies from before 30 December 2026 that nothing reads. 'drop' deletes them for good with the next run. That can not be undone, so only Pat changes this.",
  "steps": [
   {
    "name": "2026-12-31",

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}History, {{ c.name }}{% endblock %}
+{% block head %}{% include "head.html" %}{% endblock %}
+{% block main %}
+{% include "tabs.html" %}
+<section>
+<h2 class="first">Everything that happened</h2>
+<p>The newest first. {% if c.began %}States and points are kept since {{ c.began|date }}.{% endif %}</p>
+<nav class="quick all" aria-label="What to show">
+<a href="{{ here }}"{% if not q.get("show") %} aria-current="true"{% endif %}>All <b>{{ c.all|number }}</b></a>
+{% for g, words, n in c.groups %}<a href="{{ here }}?show={{ g }}"{% if q.get("show") == g %} aria-current="true"{% endif %}>{{ words }} <b>{{ n|number }}</b></a>{% endfor %}
+</nav>
+{% if c.topics %}
+<h3 class="month">Topics</h3>
+<p>Signals about the same matter, in the order they happened.</p>
+<ul class="topics">
+{% for t in c.topics %}<li><b>{{ t.name }}</b><ol>{% for s in t.steps %}<li><a href="/companies/{{ c.id|urlencode }}/signals#s{{ s.id }}">{{ s.short }}</a>{% if s.date %} <time datetime="{{ s.date }}">{{ s.date|date(true) }}</time>{% endif %}</li>{% endfor %}</ol></li>{% endfor %}
+</ul>
+{% endif %}
+{% for m in c.months %}
+<h3 class="month">{{ m.name|month }}</h3>
+<ol class="time">
+{% for e in m.events %}
+<li class="{{ e.group }}">
+  <time datetime="{{ e.at }}">{{ e.at|date(true) }}</time>
+  <div><b>{% if e.link %}<a href="/companies/{{ c.id|urlencode }}/{{ e.link }}">{{ e.say }}</a>{% else %}{{ e.say }}{% endif %}</b>
+    {% if e.was or e.now %}<p class="turn">{% if e.was %}<span>{{ e.was }}</span> <i aria-label="to">→</i> {% endif %}<strong>{{ e.now or "nothing" }}</strong></p>{% endif %}
+    {% if e.name %}<p>{% if e.person %}<a href="/companies/{{ c.id|urlencode }}/people/{{ e.person|urlencode }}">{{ e.name }}</a>{% else %}{{ e.name }}{% endif %}</p>{% endif %}
+    {% if e.text %}<p>{{ e.text }}</p>{% endif %}
+    {% if e.topic %}<p class="topic">{{ e.topic }}</p>{% endif %}
+    {% if e.who %}<p class="meta">{{ e.who }}</p>{% endif %}</div>
+</li>
+{% endfor %}
+</ol>
+{% else %}<p>Nothing happened here yet.</p>{% endfor %}
+</section>
+{% endblock %}

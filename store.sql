@@ -38,8 +38,14 @@ create table if not exists people (
   level text not null default '', country text not null default '', linkedin text not null default '', email text not null default '', email_state text not null default '', since text not null default '',
   may_write text not null default 'yes', why_not text not null default '', search text not null default '', added_at text not null default current_timestamp);   -- may_write = no: never write to this person
 create index if not exists people_account on people(account_id);
--- emails and profiles that must never be contacted, also when the person is not in 'people'
-create table if not exists blocks (kind text not null, value text not null, note text not null default '', source text not null default '', added_at text not null default current_timestamp, primary key (kind, value));   -- kind: email | linkedin
+-- which profiles, addresses and ids belong to one human (engine/persons.py). person_id: the id of their first row in 'people'. kind: id | linkedin | email. sure: yes | check (two keys lead to different people, a person has to look)
+create table if not exists person_keys (kind text not null, value text not null, person_id text not null, source text not null default '', sure text not null default 'yes', at text not null default current_timestamp, primary key (kind, value));
+create index if not exists person_keys_person on person_keys(person_id);
+-- where somebody works and worked, as far as our own rows say. row_id: their row in 'people'. until: '' as long as it is so
+create table if not exists jobs (row_id text not null, person_id text not null, account_id text not null references accounts(id), title text not null default '', since text not null default '', until text not null default '', seen_at text not null, primary key (row_id, account_id, title, seen_at));
+create index if not exists jobs_person on jobs(person_id);
+-- emails and profiles that must never be contacted, also when the person is not in 'people'. Who was forgotten (engine/persons.py) has the note 'Forgotten on request'
+create table if not exists blocks (kind text not null, value text not null, note text not null default '', source text not null default '', added_at text not null default current_timestamp, primary key (kind, value));   -- kind: email | linkedin | contact (their number in lemlist, only for who was forgotten)
 create table if not exists contacts (
   id integer primary key, account_id text not null references accounts(id), person text not null default '', kind text not null, date text not null default '', what text not null default '', source text not null default '',
   unique (account_id, person, kind, date, what));                                   -- kind: written | campaign | open deal | client | in talks | colleague
@@ -157,3 +163,22 @@ create table if not exists sheet_rows (tab text not null, ours text not null, th
 create table if not exists profiles (slug text primary key, headline text not null default '', about text not null default '', place text not null default '', skills text not null default '[]', jobs text not null default '[]', at text not null default current_timestamp);
 -- everything the website counted last, packed, so that it does not count again when it wakes up. It can always be counted again
 create table if not exists counted (name text primary key, program text not null, data text not null, at text not null default current_timestamp);
+-- what changed, when and by whom (engine/history.py). Written by triggers, only added to. Numbers of our rows, no names and no addresses. what: the table. who: the agent, website, or sheet
+create table if not exists history (id integer primary key, at text not null default current_timestamp, account_id text not null default '', person text not null default '', what text not null, row_id text not null, field text not null, was text not null default '', now text not null default '', who text not null default '');
+create index if not exists history_account on history(account_id, id);
+create index if not exists history_row on history(what, row_id);
+create index if not exists history_day on history(what, field, at);
+create index if not exists history_person on history(person) where person <> '';
+create index if not exists places_source on places(source_id) where source_id <> '';
+create index if not exists signals_source on signals(source_id) where source_id is not null;
+-- one row for everything that can be found with the search (engine/search.py). It is worked out from the other tables and can always be made again. kind: company | person | answer | signal | text | sent. ref: the id there. words: small letters without marks. mark: changes when the row has to be written again
+create table if not exists searchable (kind text not null, ref text not null, account_id text not null default '', person text not null default '', title text not null default '', say text not null default '', day text not null default '', words text not null default '', mark text not null default '', primary key (kind, ref));
+-- the rows of the tab COMPANIES NOW in the global Google Sheet (agents/sheet_now.py). person: whom the row shows. choice: what Pat wrote there, as we read it last. said: what the engine did with it
+create table if not exists sheet_now (account_id text primary key references accounts(id), person text not null default '', choice text not null default '', said text not null default '', at text not null default current_timestamp);
+-- signals of one company that are about the same matter (engine/topics.py). Worked out by rules, it can always be made again. id: the signal with the lowest number in it
+create table if not exists topics (id integer primary key, account_id text not null references accounts(id), name text not null, first_day text not null default '', last_day text not null default '');
+create index if not exists topics_account on topics(account_id);
+create table if not exists signal_topics (signal_id integer primary key references signals(id), topic_id integer not null);
+create index if not exists signal_topics_topic on signal_topics(topic_id);
+-- companies whose line has to be worked out again, noted by triggers (engine/touched.py). '*': all of them. n: how often, so that a change in the meantime is not lost
+create table if not exists touched (account_id text primary key, n integer not null default 1);

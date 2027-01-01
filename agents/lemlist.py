@@ -645,7 +645,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
             out["runs"] = {g: s for g, c in campaigns.items() if (s := _status(api, c))}
             if shared:
                 out["shared"] = shared
-            company.refresh(db, today=today)                                           # an answer from a minute ago counts
+            company.update(db, today)                                           # an answer from a minute ago counts
             if CFG["by_hand"]:
                 out["adding people"] = "off, Pat imports them himself"
             else:

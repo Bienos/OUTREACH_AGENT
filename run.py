@@ -7,6 +7,7 @@ python3 run.py watch     looks for the job lists and news feeds of companies tha
 python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
 python3 run.py clay      reads the email addresses that Clay found in the global Google Sheet, and sends it people who are Ready, a few each day (config/clay.json). It costs Clay credits
+python3 run.py order     finds out who is who, keeps what lemlist will forget and updates the search. Part of each run (engine/persons.py, engine/history.py)
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off, all is no limit. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py seed      puts the general sources from config/sources.json into the database
@@ -25,8 +26,20 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, watcher, writer
-from engine import alarm, clean_up, company, dashboard, example, facts, import_people, lead_sheet, limits
+from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, watcher, writer
+from engine import alarm, clean_up, company, dashboard, example, facts, history, import_people, lead_sheet, limits, persons, search, topics
+
+BROKE = []                                                            # helpers of the database that did not finish
+
+
+def helper(name: str, work) -> None:
+    """Keeps the database in order: who is who, the history, the search. The run goes on without it, and ends as failed so that somebody looks."""
+    try:
+        print(f"{name:<8}", work(), flush=True)
+    except Exception as e:
+        BROKE.append(name)
+        print(f"{name:<8}", "failed:", type(e).__name__, str(e)[:300], flush=True)
+
 
 if __name__ == "__main__":
     file, server = pathlib.Path(os.environ.get("SIGNAL_DB", "data/signals.db")), os.environ.get("DATABASE_URL", "")
@@ -45,7 +58,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "once", "move", "people") and not db.only_run():
+    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "once", "move", "order", "people") and not db.only_run():
         raise SystemExit("Another run is still busy. This one stops here.")
     if what == "move":
         store.connect(str(file)).close()                              # a file from the first Closer gets the tables of today
@@ -114,6 +127,13 @@ if __name__ == "__main__":
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
         print("Finder  ", finder.auto(db), flush=True)
         print("Nobody  ", finder.nobody(db), flush=True)
+    if what in ("order", "once"):                                     # after everybody who brings people
+        helper("Persons", lambda: persons.refresh(db))
+        helper("Sent", lambda: history.keep_sent(db))
+        helper("Topics", lambda: topics.refresh(db))
+        helper("Search", lambda: search.refresh(db))
+    if what in ("sheet", "once"):                                     # what Pat wrote in the tab COMPANIES NOW, before the Approver looks
+        helper("Choices", lambda: sheet_now.safely(sheet_now.take, db))
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):
@@ -135,6 +155,7 @@ if __name__ == "__main__":
     if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company
         print("Sheet   ", sheet.run(db), flush=True)
         print("Sheet   ", "tab SOURCES", sheet.sources(db), flush=True)
+        helper("Now", lambda: sheet_now.safely(sheet_now.write, db))
     if what in ("clay", "once"):                                      # after the sheet, so that new people have their row
         print("Clay    ", "sent", clay.send(db), flush=True)
     if what in ("logos", "once"):                                     # last, because nothing waits for it
@@ -153,6 +174,8 @@ if __name__ == "__main__":
         problems, new = alarm.after_run(db, began)
         for p in problems:
             print("Problem ", p, flush=True)
+        if BROKE:
+            raise SystemExit(f"These helpers of the database failed: {', '.join(BROKE)}. Everything else is saved.")
         if new:
             raise SystemExit("Something new is broken, see the lines above. The run ends as failed so that Render sends a mail. What was found is saved.")
     if what == "status":

@@ -1,0 +1,17 @@
+{
+ "about": "The words of the search page (engine/search.py) and of the page History of a company (engine/timeline.py).",
+ "kinds": {"company": "Companies", "person": "People", "answer": "Answers", "signal": "Signals", "text": "Texts we wrote", "sent": "Messages we sent"},
+ "about_kinds": "Where the search looks. The order is the order of the hits.",
+ "per_page": 50,
+ "batch": 2000,
+ "about_batch": "So many rows are written in one step when the search is brought up to date.",
+ "text_most": 4000,
+ "about_text_most": "The search reads so many letters of a long text.",
+ "points_step": 5,
+ "about_points_step": "Points go down a little with every day. The page History shows them only when they moved this much, or when something else happened on that day.",
+ "groups": {"signals": "Signals", "contact": "Contact", "changes": "What the engine and you decided", "people": "People"},
+ "messages": {"draft": "Texts are written", "needs pat": "Texts wait for a look", "approved": "Texts are approved", "in lemlist": "Added to lemlist", "by hand": "Written to on LinkedIn"},
+ "decisions": {"approve": "Approved", "later": "Later", "skip": "Skip", "": "Decision taken back"},
+ "fields": {"country": "New country", "sector": "New sector", "people": "New number of people", "title": "New job title", "account_id": "Moved to another company"},
+ "who": {"website": "You, on the website", "sheet": "You, in the Google Sheet", "the first day": "Where it stood when the history began"}
+}

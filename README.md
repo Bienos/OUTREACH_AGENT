@@ -23,6 +23,23 @@ Finds companies that are about to buy software work, and turns each one into a l
 12. **Desk** (`agents/desk.py`): what the buttons on Messages and Conversations do, only in our own database.
 13. **Pipedrive log** (`agents/crm.py`, `config/pipedrive.json`): one lead with one note for a meeting where someone pressed the button. Off.
 
+## How the database is kept
+Everything hangs on the company (`accounts`). These parts keep it in order, in each run after the Finder (`python3 run.py order`). When one of them fails, the run goes on and ends as failed.
+- **History** (`engine/history.py`, table `history`): the database writes down by itself, with triggers, when a state, points, a decision, texts, a talk, a meeting, a job title or an address changes: what it was, what it is, when, and who did it (an agent, the website, the sheet). Lines are only added. No name and no address stands in it. What we sent is noted there too, because lemlist shows only the last 90 days.
+- **People** (`engine/persons.py`, tables `person_keys` and `jobs`): one number for one human. The LinkedIn profile and the email address lead to it, also from signals, campaigns and answers. Nothing is merged. Two keys that lead to different people are marked `check` and count for nobody. `jobs` keeps the job that somebody had before.
+- **Forget this person**, at the end of the page of a person: takes them out of every table and leaves only the address and the profile on the block list. The database refuses them when lemlist or a file brings them again. In lemlist, Pipedrive and the Google Sheet somebody has to delete them by hand.
+- **Topics** (`engine/topics.py`, `config/topics.json`): signals of one company about the same matter. A name that stands at almost no other company joins them, the same page, or job adverts one after the other. Rules only, and only for reading: no point and no text depends on it.
+- **Search** (`engine/search.py`, table `searchable`): the box on top of every page looks through companies, people, signals, our texts, sent messages and answers. Only changed rows are written. On Postgres it uses the extension `pg_trgm`.
+- **The page History** of a company (`engine/timeline.py`) shows all of it on one line of time.
+- **Only what changed is worked out** (`engine/touched.py`, `update` in `engine/company.py`): triggers note which companies changed. All of them are worked out once a day, with new rules, with a new company, or when more than `touched_most` changed (`config/company.json`), and then in parts, so that the memory does not grow with the database.
+- Items that a source does not show any more leave `seen` after `forget_days` (`config/look_for.json`).
+- A change of `store.sql` or of a trigger reaches the database by itself with the next start. It adds tables, indexes and triggers. It does not change columns of a table that is there.
+- `people_old` and `blocks_old` are copies from before 30 December 2026. `"old_tables": "drop"` in `config/clean_up.json` deletes them for good.
+- Backups: Render can take the database back to any minute of the last days (3 or 7, it depends on the plan). For a longer time somebody has to press Create export there (Recovery) and keep the file.
+
+## The tab COMPANIES NOW
+Off until Pat says yes (`now` in `config/sheet.json`, `agents/sheet_now.py`). One row for each company we work on, as it stands today, in a tab of its own in the global Google Sheet. The engine changes the rows of this tab, which it does in no other tab. In Your decision Pat writes yes, later or skip, and the next run takes it like a press on the website. Only a cell that changed counts, and only for the person that the row showed. Nothing is sent from there.
+
 ## When something breaks
 Rules in `config/alarm.json`, work in `engine/alarm.py`. The dashboard shows every open problem on top of each page: a part of the engine that did not finish, a source that gave signals before and failed twice in a row, and no sign of the engine for 3 hours. A new problem also ends the run on Render as failed, after everything is saved. Render then sends a mail, if its notifications are on for failures (Render, Integrations, Notifications). The same problem fails only one run. If the engine never starts, only the website can show it.
 A source that can be read but gives nothing any more, for example after a redesign, is not seen yet.

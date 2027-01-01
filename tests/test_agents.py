@@ -84,6 +84,12 @@ class Searching(unittest.TestCase):
         old = {str(n) for n in range(20)}
         self.assertEqual([see(page(0, 21), old), see(page(100, 120), old), see(page(0, 20), set())], [1, 0, 0])
 
+    def test_what_a_source_does_not_show_any_more_is_forgotten_after_a_while(self):
+        d = db(); self.addCleanup(d.close); go(d, feed("Northmoor opens a door")); src = d.execute("select source_id from seen").fetchone()[0]; put = lambda i, at: d.execute("insert into seen(source_id, item, first_at) values (?, ?, ?)", (src, i, at))
+        put("gone long ago", "2026-01-01 00:00:00"); put("gone last month", "2026-12-01 00:00:00"); d.execute("update seen set first_at = '2026-01-01 00:00:00' where item = 'Northmoor opens a door'"); have = lambda: {r[0] for r in d.execute("select item from seen where source_id = ?", (src,))}
+        again = lambda text: (d.execute("update sources set next_at = '1970-01-01'"), go(d, text)); again("<rss><channel></channel></rss>"); self.assertEqual(len(have()), 3)          # an empty page says nothing
+        again(feed("Northmoor opens a door")); self.assertEqual(have(), {"Northmoor opens a door", "gone last month"})
+
     def test_what_the_rules_left_out_is_kept_to_look_at(self):
         d = db(); go(d); d.execute("update sources set next_at = ''"); go(d, feed("Nordbank and its CTO talk about the year", "Football club wins again"))
         self.assertEqual([tuple(r) for r in d.execute("select title, source from left_out")], [("Nordbank and its CTO talk about the year", "Paper")])
@@ -244,7 +250,7 @@ class Storing(unittest.TestCase):
         new = db(); new.execute("truncate " + ", ".join(store.TABLES) + " restart identity"); old = store.connect(":memory:")
         old.execute("insert into accounts(id, name) values ('A1', ?)", ("Northmoor\x00 Bank",)); old.execute("insert into sources(id, name, reader, address) values ('s', 'Paper', 'rss', 'x')")
         old.execute("insert into finds(id, source_id, item, title, signal) values (7, 's', 'i', 't', 'Open tender')"); old.commit()
-        self.assertEqual({k: v for k, v in store.move(old, new).items() if v}, {"accounts": 1, "sources": 1, "finds": 1})
+        self.assertEqual({k: v for k, v in store.move(old, new).items() if v}, {"accounts": 1, "sources": 1, "finds": 1, "touched": 1})
         self.assertEqual(new.execute("insert into finds(source_id, item, title, signal) values ('s', 'j', 't', 'Open tender') returning id").fetchone()["id"], 8)
         with self.assertRaises(SystemExit): store.move(old, new)
 
