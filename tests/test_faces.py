@@ -119,11 +119,17 @@ class Photos(unittest.TestCase):
             self.assertEqual(self.go(web=Server(no(429)), more=lambda: True)["waits: the picture server wants a break"], 1); self.assertEqual(len(self.web.asked), 1)
         self.go(more=lambda: True); self.assertEqual(set(self.rows()), set(all_)); self.assertNotIn("taken away", self.go()); self.assertEqual(self.d.execute("select count(*) from runs where ended is null").fetchone()[0], 0)
 
+    def test_only_campaigns_holds_up_the_run_and_the_committees_follow(self):
+        r = next(r for r in self.d.execute("select id, account_id, linkedin from people where linkedin like '%/in/%' and may_write = 'yes' order by id desc") if slug(r["linkedin"]) not in self.who); one = slug(r["linkedin"])
+        self.d.execute("insert into messages(account_id, person, state) values (?,?,'approved')", (r["account_id"], r["id"])); self.d.commit()
+        self.go(first=True); self.assertEqual(set(self.rows()), {one})
+        with mock.patch.dict(faces.CFG, per_search=1): self.go(more=lambda: len(self.rows()) < 3); self.assertEqual(set(self.rows()), {one, *self.who[:2]}); self.assertNotIn("taken away", self.go(first=True))
+
     def test_the_others_come_beside_the_run_and_end_with_it(self):
         where = str(pathlib.Path(tempfile.mkdtemp()) / "a.db"); d = store.connect(where); self.addCleanup(d.close); example.fill(d, DAY)
         go = lambda api: beside.Beside('Faces', where, lambda db, more: faces.run(db, api, Server(), more=more)); b = go(People()); b.finish(time.monotonic() + 30); self.assertFalse(b.thread.is_alive()); self.assertEqual({r[0] for r in d.execute("select slug from faces where state = 'found'")}, set(company.reachable(d)))
         b = go(People(error=RuntimeError("429"))); b.finish(0); self.assertFalse(b.thread.is_alive())
-        with mock.patch.dict(faces.CFG, everyone=False): self.assertEqual(faces.run(d, People(), Server(), more=lambda: True), {"faces": "off"})
+        with mock.patch.dict(faces.CFG, everyone=False): self.assertEqual(faces.run(d, People(), Server(), more=lambda: True), {"faces": "nobody left to look for"})
         beside.Beside('Broken', where, lambda db, more: 1 / 0).finish(time.monotonic() + 9)
 
     def test_a_photo_is_kept_small(self):

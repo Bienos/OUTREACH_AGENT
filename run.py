@@ -138,7 +138,7 @@ if __name__ == "__main__":
         print("Finder  ", finder.auto(db), flush=True)
         print("Nobody  ", finder.nobody(db), flush=True)
     if what in ("faces", "once"):                                     # before the Writer: with many new people it takes hours, and Pat does not want to wait so long for the photos
-        helper("Faces", lambda: faces.run(db))
+        helper("Faces", lambda: faces.run(db, first=bool(server)))        # the committees and Leads follow beside the other steps
     if what in ("order", "once"):                                     # after everybody who brings people
         helper("Persons", lambda: persons.refresh(db))
         helper("Sent", lambda: history.keep_sent(db))
