@@ -86,7 +86,8 @@ def _message(kind: str, x: dict) -> dict:
             "contact": x.get("contactId") or "", "campaign_id": x.get("campaignId") or "", "lead": x.get("leadId") or "", "step": x.get("stepId") or "", "paused": int(bool((x.get("lead") or {}).get("isPaused")))}
 
 
-def lemlist(api, today: dt.date) -> dict:
+def lemlist(api, today: dt.date, ours: set[str] = frozenset()) -> dict:
+    """ours: campaigns into which the engine puts people. They count at any age, also as a draft."""
     def every(path, **k):
         out, seen = [], set()
         while True:
@@ -102,7 +103,7 @@ def lemlist(api, today: dt.date) -> dict:
     campaigns = every("campaigns")
     if not campaigns:
         raise RuntimeError("lemlist shows no campaigns. The key may not see them.")
-    live = [c for c in campaigns if not idle(c) and (c.get("status") in CFG["live"] or (c.get("status") == "draft" and c["createdAt"][:10] >= keep))]
+    live = [c for c in campaigns if not idle(c) and (c.get("status") in CFG["live"] or (c.get("status") == "draft" and (c["createdAt"][:10] >= keep or c["_id"] in ours)))]
     leads = [{**{k: x.get(k) or "" for k in ("email", "linkedinUrl", "companyName", "companyDomain", "state")}, "campaign": c["name"]} for c in live for x in api.get(f"v2/campaigns/{c['_id']}/export/leads", state="all", format="json")]
     since = (today - dt.timedelta(days=score.CFG["contacted_wait_days"])).isoformat() + "T00:00:00Z"
     sent = [_message(kind, x) for kind in CFG["written"] for x in every("activities", type=kind, minDate=since)]
@@ -205,7 +206,8 @@ def run(db, force=False, today=None, p=None, l=None, env=os.environ) -> dict:
     today, run_id = today or dt.date.today(), store.start(db, "guard")
     try:
         crm = pipedrive(p or Api(PIPEDRIVE, {"x-api-token": token})) if both else {"orgs": [], "deals": [], "people": {}}
-        mail = lemlist(l or Api(LEMLIST, auth=("", secret)), today)
+        ours = {r[0] for r in db.execute("select campaign_id from pushed where campaign_id <> '' union select campaign_id from placed")}
+        mail = lemlist(l or Api(LEMLIST, auth=("", secret)), today, ours)
     except Exception as e:                                                                        # the run stays open, so the next one tries again and the website shows it
         return {"guard": f"failed, the old check stays: {str(e)[:160] if isinstance(e, RuntimeError) else type(e).__name__}"}
     find = Finder(db)

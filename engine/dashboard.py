@@ -358,12 +358,13 @@ def work(db, today: dt.date) -> dict:
     inside = collections.defaultdict(list)
     for r in db.execute("select account_id, person, what from contacts where kind = 'campaign' and account_id in (select account_id from replies where state = 'open') order by person"):
         inside[r["account_id"]].append(f"{r['person'] or 'Somebody'} in “{r['what']}”")
+    hold = message.on_hold(db)
     show, have, sent = [], message.addresses(db), {(r["message_id"], str(r["approved_at"])): r for r in db.execute("select * from launches")}
     for m in texts:
         c, go = json.loads(m["given"]), sent.get((m["id"], str(m["approved_at"])))        # a press counts only for the texts that were approved then
         no_mail = m["state"] == "approved" and m["route"] == "email" and m["person"] not in have
         show.append({**{k: m[k] for k in ("id", "account_id", "state", "route", "note", "sent_at", "linkedin", "team", "country", "lead_id")}, "made_at": str(m["made_at"]), "campaign": lemlist.CFG["campaigns"].get(lemlist.GROUP.get(m["kind"], ""), {}).get("name", ""), "company": firms.get(m["account_id"], ""), "who": f"{c['person']['first']} {c['person']['last']}".strip(), "title": c["person"]["title"],
-                     "waits": (m["note"] == lemlist.WAITS or lemlist.CFG["by_hand"] and m["state"] == "approved") and not no_mail, "no_mail": no_mail, "address": m["person"] in have, "found": have.get(m["person"], ""), "kind": m["kind"], "profile": links.get((m["account_id"], m["person"]), ""), "way": message.way_of(c), "ways": _can(c, links.get((m["account_id"], m["person"]), "")), "slug": (who := slug(links.get((m["account_id"], m["person"]), "")) or ""), "face": photos.get(who, "") if m["state"] != "old" else "", "told": who_.told(says[who], firms.get(m["account_id"], ""), c["person"]["title"]) if who in says and m["state"] != "old" else {}, "open_step": m["id"] in open_steps, "approved_at": str(m["approved_at"])[:10], "seen": max(str(m["approved_at"]), have.get(m["person"], "")), "person": m["person"], "changed": m["fields"] != m["first"], "idea": c.get("idea_id", 0), "own": (c.get("campaign") or {}).get("name", ""), "launch": go["state"] if go else "", "launch_say": go["say"] if go else "", "marks": [u["sentence"] for u in json.loads(m["uses"]) if u.get("sentence")] if m["state"] != "old" else [], "facts": c["facts"], "position": c.get("position", ""), "careful": c.get("careful", ""), "fields": json.loads(m["fields"]), "problems": (p := json.loads(m["problems"])), "small": m["state"] == "needs pat" and not m["sent_at"] and message.only_style(json.loads(m["fields"]), c, p)})
+                     "hold": m["id"] in hold, **({"note": message.WAITS_FOR_LINE} if m["id"] in hold else {}), "waits": (m["note"] == lemlist.WAITS or lemlist.CFG["by_hand"] and m["state"] == "approved") and not no_mail and m["id"] not in hold, "no_mail": no_mail, "address": m["person"] in have, "found": have.get(m["person"], ""), "kind": m["kind"], "profile": links.get((m["account_id"], m["person"]), ""), "way": message.way_of(c), "ways": _can(c, links.get((m["account_id"], m["person"]), "")), "slug": (who := slug(links.get((m["account_id"], m["person"]), "")) or ""), "face": photos.get(who, "") if m["state"] != "old" else "", "told": who_.told(says[who], firms.get(m["account_id"], ""), c["person"]["title"]) if who in says and m["state"] != "old" else {}, "open_step": m["id"] in open_steps, "approved_at": str(m["approved_at"])[:10], "seen": max(str(m["approved_at"]), have.get(m["person"], "")), "person": m["person"], "changed": m["fields"] != m["first"], "idea": c.get("idea_id", 0), "own": (c.get("campaign") or {}).get("name", ""), "launch": go["state"] if go else "", "launch_say": go["say"] if go else "", "marks": [u["sentence"] for u in json.loads(m["uses"]) if u.get("sentence")] if m["state"] != "old" else [], "facts": c["facts"], "position": c.get("position", ""), "careful": c.get("careful", ""), "fields": json.loads(m["fields"]), "problems": (p := json.loads(m["problems"])), "small": m["state"] == "needs pat" and not m["sent_at"] and message.only_style(json.loads(m["fields"]), c, p)})
     wrote_to = collections.defaultdict(list)
     for m in reversed(texts):
         if m["sent_at"]:
@@ -543,7 +544,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
         "run_at": [str(r[0])[:19] for r in db.execute("select started from runs where agent = 'searcher' order by id desc limit 80")],
-        "mark": stand, "alarms": [*alarm.agents(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "mark": stand, "alarms": [*alarm.agents(db), *alarm.quiet(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
@@ -662,7 +663,7 @@ def sequences(d: dict) -> list[dict]:
         if r["kind"] != "away":
             answered.setdefault(r["account_id"], r["at"][:10])                          # newest first
     for m in d["messages"]:
-        if m["state"] == "old" and not m["sent_at"]:
+        if m["state"] == "old" and not m["sent_at"] or m.get("hold"):
             continue
         out, back, lead = bool(m["sent_at"]), answered.get(m["account_id"], ""), leads.get(m.get("lead_id") or "-")
         back = back if out and back >= m["sent_at"][:10] else ""
@@ -780,7 +781,7 @@ def view(name: str, d: dict, q: dict) -> dict:
         mine, fit = (collections.Counter(r["saved"][:10] for r in d["rows"] if r["from"] == "engine" and (r["fits"] == "yes" or all_)) for all_ in (True, False))
         week = [r for r in d["rows"] if r["from"] == "engine" and r["saved"][:10] >= days[7]]
         out.update(days=[{"day": x, "all": mine[x], "fits": fit[x]} for x in days], groups=[{"id": k, "name": GROUPS[k][0], "n": n} for k, n in collections.Counter(r["group"] for r in week).most_common()], week=len(week), run_at=d["run_at"], found_at=[[r["saved"], r["fits"] == "yes", r["by"] == "search"] for r in d["rows"] if r["from"] == "engine" and r["saved"][:10] >= days[-3]],
-                   from_engine=sum(r["from"] == "engine" for r in d["rows"]), waits=sum(m["state"] == "approved" and m.get("route") == "email" and not m.get("no_mail") for m in d["messages"]), by_hand=sum(bool(m.get("open_step")) for m in d["messages"]), ai=round(sum(a["cost"] for a in d["ai"]["agents"]), 2))
+                   from_engine=sum(r["from"] == "engine" for r in d["rows"]), waits=sum(m["state"] == "approved" and m.get("route") == "email" and not m.get("no_mail") and not m.get("hold") for m in d["messages"]), by_hand=sum(bool(m.get("open_step")) for m in d["messages"]), ai=round(sum(a["cost"] for a in d["ai"]["agents"]), 2))
         new = [r for r in new if r["group"] != "tender"] or new
         return {**out, **has("total", "sources", "items", "agents"), "fresh": [{k: r[k] for k in r if k != "body"} for r in new[:6]], "count": out["counts"], "chain": chain, "base": base, **standing(d, stages(d)), "steps": FLOW["steps"], "next": d["plan"][0]}
     if name == "outreach":

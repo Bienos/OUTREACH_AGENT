@@ -26,7 +26,7 @@ def channel(person: dict | None, country: str) -> tuple[str, str]:
         return "", "Nobody found yet."
     mail = bool(person.get("email")) and person.get("email_state") == "Verified"
     link = bool(person.get("linkedin"))
-    if mail and country in TARGET["email_first"]:
+    if mail and (person.get("country") or "") in TARGET["email_first"]:                # as in route() of engine/message.py, or a person would be Ready and get no texts
         return ("Email and LinkedIn" if link else "Email"), ""
     if link:
         return "LinkedIn", ("Email waits for your sales lead’s OK." if mail else "Email address still to find." if not person.get("email") else "Email address still to check.")

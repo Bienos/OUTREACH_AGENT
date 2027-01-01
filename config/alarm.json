@@ -5,5 +5,10 @@
   "source_fails": 2,
   "about_source_fails": "How often in a row a source that gave signals before must fail before it counts as stopped. The second try comes about two days after the first for a daily source.",
   "names": {"searcher": "The Searcher", "scout": "The Scout", "filler": "The company look-up", "matcher": "The Matcher", "reader": "The AI Reader", "checker": "The Checker", "guard": "The Guard", "closer": "The Closer", "writer": "The Writer", "lemlist": "The lemlist step", "letters": "The step that reads our emails back", "crm": "The Pipedrive log", "sheet": "The step that fills the Google Sheet", "watcher": "The Watcher", "logos": "The logos", "faces": "The photos", "finder": "The Finder"},
+  "about_repeats": "Steps that go on after a failure and only write it down. When one of these words stands in so many runs in a row (repeat_runs), it is no hiccup.",
+  "repeat_runs": 3,
+  "repeats": {"sheet": ["tries again", "stopped"], "writer": ["stopped"]},
+  "about_expected": "Steps that say nothing when their key is missing. The most hours between two runs of each.",
+  "expected": {"guard": 50, "lemlist": 8},
   "show_sources": 5
 }

@@ -27,7 +27,7 @@ import sqlite3
 import sys
 
 from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, watcher, writer
-from engine import alarm, clean_up, company, dashboard, example, facts, history, import_people, lead_sheet, limits, persons, search, topics
+from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BROKE = []                                                            # helpers of the database that did not finish
 
@@ -107,6 +107,8 @@ if __name__ == "__main__":
         print("Checker ", checker.run(db), flush=True)
     if what in ("match", "check", "once"):
         print("Facts   ", facts.run(db), facts.refit(db), "signals fit in another way now", flush=True)
+    if what in ("match", "once"):                                     # the websites are there now, so two entries of one company can be seen
+        helper("Joined", lambda: join.auto(db))
     if what in ("scout", "once"):
         print("Look-up ", scout.fill(db, float(os.environ.get("SCOUT_BUDGET") or 0)), flush=True)
         print("Web cost", f"{scout.spent(db, dt.datetime.now(dt.timezone.utc).date()):.2f} of {float(os.environ.get('SCOUT_BUDGET') or 0):.2f} dollars this month", flush=True)

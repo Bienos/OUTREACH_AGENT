@@ -10,7 +10,7 @@ import urllib.parse as up
 
 from engine import company, outreach, score
 from engine.match import Accounts, match
-from engine.text import domain, key, slug
+from engine.text import alike, domain, key, slug
 
 from . import store, watcher
 
@@ -88,7 +88,7 @@ def number(day: dt.date | None) -> int | None:
 
 class Tab:
     """One tab of the sheet: where its columns are, which rows are there, and where the next one goes."""
-    def __init__(self, api, what: str, sizes: dict):
+    def __init__(self, api, what: str, sizes: dict, given=()):
         self.api, self.c = api, TABS[what]
         self.name = self.c["tab"]
         if self.name not in sizes:
@@ -109,6 +109,7 @@ class Tab:
         ids = [int(m[1]) for r in self.there for m in [re.fullmatch(self.c["letter"] + r"(\d+)", r[self.c["id"]])] if m]
         self.last = max(ids, default=0)
         self.ids, self.new = {r[self.c["id"]] for r in self.there} - {""}, []
+        self.last = max([self.last, *(int(m[1]) for x in given for m in [re.fullmatch(self.c["letter"] + r"(\d+)", x)] if m)])          # a number that we gave away once is never given again, also when somebody deleted its row
 
     def room(self) -> int:
         """How many rows still fit above the end of the formulas"""
@@ -218,6 +219,8 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
     n, unsure, fresh = collections.Counter(), [], set()
     acc, led, sig = tabs["accounts"], tabs["leads"], tabs["signals"]
     idx = Accounts([{"id": r["Account ID"], "name": r["Company"], "country": r["Country"], "website": r["Website / domain"]} for r in acc.there if r["Account ID"] and r["Company"]])
+    called = {r["Account ID"]: r["Company"] for r in acc.there if r["Account ID"] and r["Company"]}
+    ours_kind = {r[0]: r[1] for r in db.execute("select r.theirs, s.signal from sheet_rows r join signals s on cast(s.id as text) = r.ours where r.tab = 'signals' and r.state in ('added', 'writing')")}
     profiles = {slug(r["LinkedIn URL"]): r["Contact ID"] for r in led.there if "/in/" in r["LinkedIn URL"] and r["Contact ID"]}
     names = {(r["Account ID"], key(r["First name"] + r["Last name"])): r["Contact ID"] for r in led.there if r["Contact ID"]}
     links = {(r["Account ID"], r["Source URL"]): r["Signal ID"] for r in sig.there if r["Signal ID"] and r["Source URL"]}
@@ -231,6 +234,9 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
         theirs = known.get(a["id"], "")
         if theirs and theirs not in acc.ids:
             n["companies that are gone from the sheet"] += 1                                          # somebody took the row out or joined it with another one
+            continue
+        if theirs and not any(alike(name, called.get(theirs, name)) for name in [a["name"], *json.loads(a["aliases"] or "[]")]) and theirs not in {y["id"] for y in idx.by_domain.get(domain(a["website"] or ""), [])}:
+            n["companies whose number belongs to another one now"] += 1                                # somebody deleted rows or moved them. Nothing goes under the wrong name
             continue
         if not theirs:
             theirs, maybe = _find(x, idx)
@@ -249,6 +255,8 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
                     row["Research notes"] += " " + " ".join(lost)
                 theirs = acc.add(row)
                 acc.ids.add(theirs)
+                idx.add({"id": theirs, "name": a["name"], "country": a["country"] or "", "website": a["website"] or ""})          # the same company under a second entry finds this row
+                called[theirs] = a["name"]
                 fresh.add(theirs)
                 _remember(db, "accounts", a["id"], theirs, "writing")
                 n["companies added"] += 1
@@ -262,13 +270,15 @@ def _collect(db, todo: list[dict], tabs: dict, lists: dict, today: dt.date) -> t
                 _remember(db, "leads", p["id"], led.add(allowed(lead_row(p, theirs, today), lists)), "writing")
                 n["people added"] += 1
         for s in x["signals"]:
-            if old := links.get((theirs, s["link"])):
+            old = links.get((theirs, s["link"]))
+            if old and ours_kind.get(old, s["short"]) == s["short"]:                                      # another fact from the same page is a row of its own
                 _remember(db, "signals", s["id"], old, "known")
             elif not sig.room():
                 n["rows without room in BUYING SIGNALS"] += 1
             else:
                 i = sig.add(allowed(signal_row(s, x, theirs, today), lists))
                 links[(theirs, s["link"])] = i
+                ours_kind[i] = s["short"]
                 _remember(db, "signals", s["id"], i, "writing")
                 n["signals added"] += 1
         n["companies"] += bool(n["people added"] + n["signals added"] > before or theirs in fresh)
@@ -282,6 +292,8 @@ def in_words(n: dict, unsure: list[str], tabs: dict) -> str:
             out.append(f"{k:,} more wait, because the formulas in {t.name} end at row {t.reach:,}. Make them longer, or open at the end, and they go in.")
     if unsure:
         out.append(f"{len(unsure):,} could be a company that is there under another name, so they were left out: {', '.join(unsure[:5])}{' and more' if len(unsure) > 5 else ''}.")
+    if k := n.get("companies whose number belongs to another one now"):
+        out.append(f"{k:,} wait, because another company stands at their number in the sheet now. Nothing was added to it.")
     if k := n.get("companies that are gone from the sheet"):
         out.append(f"{k:,} were taken out of the sheet and don’t go in again.")
     return " ".join(out)
@@ -305,7 +317,7 @@ def run(db, today: dt.date | None = None, api=None, env=os.environ) -> dict:
     try:
         api = api or Google(book, secret)
         sizes = api.sizes()
-        tabs = {t: Tab(api, t, sizes) for t in TABS}
+        tabs = {t: Tab(api, t, sizes, [r[0] for r in db.execute("select theirs from sheet_rows where tab = ?", (t,))]) for t in TABS}
         words = [*api.get([f"'{CFG['taxonomy']}'!A1:Z"])[0]]
         lists = {h: {str(r[words[0].index(c)]).strip() for r in words[1:] if len(r) > words[0].index(c)} - {""} for h, c in CFG["lists"].items() if words and c in words[0]}
         if lost := [c for h, c in CFG["lists"].items() if h not in lists]:

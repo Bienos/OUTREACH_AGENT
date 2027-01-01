@@ -34,6 +34,7 @@ Everything hangs on the company (`accounts`). These parts keep it in order, in e
 - **Only what changed is worked out** (`engine/touched.py`, `update` in `engine/company.py`): triggers note which companies changed. All of them are worked out once a day, with new rules, with a new company, or when more than `touched_most` changed (`config/company.json`), and then in parts, so that the memory does not grow with the database.
 - Items that a source does not show any more leave `seen` after `forget_days` (`config/look_for.json`).
 - A change of `store.sql` or of a trigger reaches the database by itself with the next start. It adds tables, indexes and triggers. It does not change columns of a table that is there.
+- In every run an entry of the Searcher that turns out to be a company we know goes into it by itself (`auto` in `engine/join.py`, log line `Joined`): the same name without the legal form and the same country, or the same website and a name that begins the same. What is not sure stays apart.
 - Two entries of one company become one with `join` in `config/clean_up.json`, the old number first (`engine/join.py`). Its signals move, its name stays as another name, and only an entry of the Searcher that nobody has worked with can go. What it was stays in `settings` under `joined <number>`.
 - `people_old` and `blocks_old` are copies from before 30 December 2026. `"old_tables": "drop"` in `config/clean_up.json` deletes them for good.
 - Backups: Render can take the database back to any minute of the last days (3 or 7, it depends on the plan). For a longer time somebody has to press Create export there (Recovery) and keep the file.
@@ -87,6 +88,7 @@ Clay works on the tab LEADS of the global Google Sheet. A tick in Send to Clay s
 
 ## The global Google Sheet
 After each run the engine adds what is new to Pat's global lead database (`agents/sheet.py`, `config/sheet.json`): companies to ACCOUNTS, the people it found to LEADS, signals to BUYING SIGNALS. Pat asked for it on 30 December 2026.
+- A number that was given once is never given again, also when somebody deleted the row, and nothing is added when another company stands at the number. Two different facts from one page are two rows.
 - It only adds rows, `per_run` companies in each run at most, the best first. It never changes or deletes a row. Send to Clay is ticked by the Clay step only. An address that is found later is therefore not written into a row that is there.
 - All signals go in, also old ones, tenders, and those of companies that are not for us. Pat asked for it on 1 January 2027. Only what a person or the clean-up marked as wrong stays out. Signals from the list that Pat brought get the status Needs verification, those of the engine New. Research notes says why a company is not in the main group. A country or sector that the lists of the sheet do not have stands there too.
 - Of the people only the buying committee goes in, and only those the engine found: at companies that are Ready, and at leads with a reason of the engine that counts today (`people` in `config/sheet.json`).

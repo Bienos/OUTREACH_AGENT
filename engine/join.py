@@ -1,8 +1,10 @@
 """Makes one company out of two entries. The entry that the Searcher made under another name goes, its signals and everything we found move to the company that we knew, and its name stays there as another name, so it never comes a second time.
 Only an entry that nobody has worked with can go: no people, texts, decisions, answers or meetings. What it was stays in 'settings' under 'joined <id>'."""
+import collections
 import json
 
-from .text import key
+from .match import Accounts, match
+from .text import domain, key, names
 
 WORK = ("people", "jobs", "messages", "decisions", "ways", "committee", "talks", "meetings", "idea_people", "replies")          # one row here, and a person has to look first
 MOVE = ("signals", "signal_details", "sources", "lookups", "campaign_people", "history")
@@ -49,3 +51,30 @@ def one(db, old: str, new: str) -> str:
     db.execute("insert into history(account_id, what, row_id, field, was, now, who) values (?, 'accounts', ?, 'joined', ?, ?, ?)", (new, new, a["name"], b["name"], getattr(db, "who", "")))
     db.execute("insert into settings(name, value) values (?, ?) on conflict (name) do update set value = excluded.value", (f"joined {old}", json.dumps(was, ensure_ascii=False, default=str)))
     return ""
+
+
+def twin(a: dict, idx: Accounts) -> str:
+    """The entry that is the same company for sure, or ''. Sure means: the same name without the legal form, and the same country. Or the same website, which nobody else has, and one name begins with the other: many offices share one address, and half of their words. A name alone, or in another country, is for a person to say."""
+    m = match({"company": a["name"], "country": a["country"] or "", "link": ""}, idx)
+    if m["account"] and m["sure"] == "certain":
+        return m["account"]["id"]
+    same = idx.by_domain.get(domain(a["website"] or ""), []) if a["website"] else []
+    begins = lambda x, y: x == y or min(len(x), len(y)) >= 4 and (x.startswith(y) or y.startswith(x))
+    return same[0]["id"] if len(same) == 1 and any(begins(x, y) for x in names(a["name"]) for y in names(same[0]["name"])) else ""
+
+
+def auto(db) -> dict:
+    """In every run: an entry of the Searcher that turns out to be a company we know goes into it. Of two entries of the Searcher the older one stays. What somebody has worked with is never touched, those pairs share their people (engine/same.py)."""
+    n, all_ = collections.Counter(), [{**dict(r), "aliases": json.loads(r["aliases"] or "[]")} for r in db.execute("select * from accounts order by id").fetchall()]
+    young = [a for a in all_ if a["origin"] == "found by the Searcher"]
+    idx = Accounts([a for a in all_ if a["origin"] != "found by the Searcher"])
+    for a in young:                                                                    # the older ones are in the index already when a younger one is looked at
+        to = twin(a, idx)
+        if to:
+            with db:
+                why = one(db, a["id"], to)
+            n["companies joined" if not why else "left alone, somebody works with it"] += 1
+            if not why:
+                continue
+        idx.add(a)
+    return dict(n)
