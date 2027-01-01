@@ -19,7 +19,8 @@ AI = "Read by AI"                                      # the Reader leaves this 
 WORD = re.compile(r"[^\W_][\w&.'’+/-]*", re.U)
 PUBLIC = re.compile(r"minister|council|kommun|kommune|stadt|gemeinde|landkreis|bundes|landes|kanton|universit|hochschule|NHS|hospital|klinikum|region|agency|amt\b|urząd|miasto|gmina|szpital|police|authority|department|college|sairaala|kaupunki|hyvinvointialue|sykehus|direktorat|verket|styrelsen", re.I)
 EVERYDAY = set("one next blue green smart first star box dash wise tide monday notion slack zoom square stripe circle block chime plaid ramp brex shell boots target gap apple orange three sky virgin king hero spring summer flow pulse signal vision focus atlas apollo orbit nova alpha beta delta omega sigma prime core base cloud data digital global united national express direct active advance bridge compass horizon summit peak pioneer liberty phoenix eagle lion tiger falcon london berlin paris europe europa deutschland polska sverige norge danmark suomi finland germany poland sweden norway denmark austria switzerland munich hamburg wien zurich warsaw january february march april may june july august september october november december january monday tuesday wednesday thursday friday saturday sunday bank banken versicherung insurance group fintech tech software payments media news reuters bloomberg google microsoft amazon openai anthropic linkedin expert experts wind insights blink norwegian swedish danish finnish german polish british zero advent meta union european capital energy power norddeutschland expert:innen customers klient".split())
-TOPICS = set(json.loads((store.ROOT / "config" / "look_for.json").read_text())["vendor_topics"])
+LOOK = json.loads((store.ROOT / "config" / "look_for.json").read_text())
+TOPICS = set(LOOK["vendor_topics"])
 VENDOR = "A software company writes about its own product"
 SOFTWARE = {"Enterprise Software", "SaaS", "Financial Software", "Internet", "IoT", "AdTech", "HRTech", "RegTech", "InsurTech", "Financial Data & Analytics", "Consulting & IT Services"}
 
@@ -30,6 +31,17 @@ def everyday(db) -> set[str]:
     for (t,) in db.execute("select title || ' ' || body from finds"):
         n.update(w for w in WORD.findall(t or "") if w.islower() and len(w) > 2)
     return {w for w, c in n.items() if c >= 2} | EVERYDAY | GENERIC
+
+
+AFTER = re.compile(rf"(?:{LOOK['after_a_name']})$", re.I)
+
+
+def vague(title: str, at: int, text: str) -> bool:
+    """One word that can just as well be a part of a longer name, 'Runway' in 'Rent the Runway' or 'Paramount' in 'Paramount Wires & Cables', or an abbreviation in the middle of a sentence, 'DNA'. The Checker or a person has to see first that it is this company."""
+    if at and len(key(text)) <= 4 and text.isupper():
+        return True
+    after = re.match(r"\s+(?:&\s+)?([^\W\d_][\w’'-]*)", title[at + len(text):])
+    return bool(after) and after[1][0].isupper() and not AFTER.match(after[1])
 
 
 def spans(title: str, accounts: Accounts, plain: set[str]) -> list[tuple[int, str, bool]]:
@@ -90,7 +102,7 @@ class Matcher:
                 return [(m["account"], m["how"], "check")], ""
             return [(self.new_account(f["company"], f["company_country"]), "Named by the source, not in the database yet", "certain")], "new company"
         hits = []
-        for _, text, single in spans(f["title"], self.accounts, self.plain):
+        for at, text, single in spans(f["title"], self.accounts, self.plain):
             m = match({"company": text, "country": country, "link": ""}, self.accounts)
             if m["account"] and self.own_story(f, m["account"]):                                                  # another name in the same headline can be the one with the need
                 continue
@@ -100,7 +112,7 @@ class Matcher:
                 continue
             if m["account"] and m["account"]["id"] not in [a["id"] for a, _, _ in hits]:
                 here = not country or not m["account"].get("country") or m["account"]["country"] == country
-                hits.append((m["account"], "Name in the headline", "likely" if m["sure"] != "check" and (here or not single) else "check"))
+                hits.append((m["account"], "Name in the headline", "likely" if m["sure"] != "check" and (here or not single) and not (single and vague(f["title"], at, text)) else "check"))
         if not hits:
             return [], "needs reader"
         if len(hits) > 1 and f["signal"] not in BOTH:
