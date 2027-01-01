@@ -85,6 +85,24 @@ class Treg(test_messages.Base):
         self.d.executemany("insert into treg(person_id, state, at) values (?, 'no address found', '2026-12-28 08:00:00')", [(f"x{i}",) for i in range(treg.CFG["empty"])]); self.assertTrue(treg.dry(self.d))
         self.d.execute("insert into treg(person_id, state, at) values ('y', 'no address found', '2026-12-29 08:00:00')"); self.assertEqual(self.go(found()), {"wait for tomorrow": 1})
 
+    def crowd(self, n):
+        for i in range(n):
+            self.d.execute("insert into accounts(id, name, website) values (?, ?, ?)", (f"B{i:02}", f"Firm {i}", f"firm{i:02}.example")); self.d.execute("insert into people(id, account_id, first, last, country, email_state) values (?, ?, 'Bo', ?, 'Sweden', 'Missing')", (f"Q{i:02}", f"B{i:02}", f"Lind{i:02}"))
+        return mock.patch.object(treg.emails, "waiting", lambda db: [{"account_id": f"B{i:02}", "person": {"contact_id": f"Q{i:02}"}} for i in range(n)])
+
+    def test_several_at_once_and_everyone_gets_their_own_answer(self):
+        class Each(Pretend):
+            def find(self, who, once): self.asked.append((who, once)); return found(f"{who['full_name'].split()[1]}@{who['domain']}")
+        with self.crowd(12), mock.patch.dict(treg.CFG, per_day=11): a = treg.run(self.d, Each(), {}, NOW, DAY)
+        self.assertEqual(a, {"verified": 11, "wait for tomorrow": 1}); self.assertEqual({tuple(r) for r in self.d.execute("select id, email from people where id like 'Q%' and email <> ''")}, {(f"Q{i:02}", f"lind{i:02}@firm{i:02}.example") for i in range(11)})
+
+    def test_it_stops_in_the_middle_when_nothing_is_found(self):
+        with self.crowd(30):
+            self.assertEqual(self.go(says(404)), {"no address found": treg.CFG["empty"], "nothing found, so it stops": 1}); self.assertTrue(treg.dry(self.d)); self.assertEqual(self.go(found()), {"wait for tomorrow": 20})
+
+    def test_the_money_ends_in_the_middle(self):
+        with self.crowd(30), mock.patch.dict(treg.CFG, month_usd=0.12): a = self.go(found(None, cost=20000)); self.assertEqual(a["the money for this month is used"], 1); self.assertLessEqual(treg.spent(self.d, NOW), 0.12); self.assertEqual(self.d.execute("select count(*) from treg where state = 'asking'").fetchone()[0], 0)
+
     def test_who_is_left_out(self):
         self.d.execute("update people set country = 'Germany'"); closer.run(self.d, DAY); self.assertEqual(self.go(found()), {"treg": "nobody to look for"})                     # no email may go there
         self.d.execute("update people set country = 'United Kingdom'"); closer.run(self.d, DAY)
