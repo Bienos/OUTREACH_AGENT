@@ -1,5 +1,5 @@
-"""Agent helper, the photos and profiles of the people in the buying committees. Pat asked for them on 30 December 2026. It asks lemlist's people database for the link to the photo, by the LinkedIn profile that we already have, and keeps a small copy in the table 'faces'.
-It never opens LinkedIn pages. A photo counts only when lemlist answers with exactly the profile we asked for. A photo is personal data: only people who sit in a committee now have one, nobody who may not be written to,
+"""Agent helper, the photos and profiles of the people in the buying committees and on the page Campaigns. Pat asked for them on 30 December 2026, and for everyone on Campaigns on 1 January 2027. It asks lemlist's people database for the link to the photo, by the LinkedIn profile that we already have, and keeps a small copy in the table 'faces'.
+It never opens LinkedIn pages. A photo counts only when lemlist answers with exactly the profile we asked for. A photo is personal data: only people who sit in a committee now or have texts on Campaigns have one, nobody who may not be written to,
 and what is not needed any more is deleted in each run. The search changes nothing in lemlist and costs no credits. Needs LEMLIST_API_KEY."""
 import base64
 import collections
@@ -42,7 +42,7 @@ def _save(db, who: str, state: str, data: bytes = b"") -> None:
 
 
 def clean(db, needed: list[str]) -> int:
-    """Photos only for people in a committee. Profiles also for others whom we may write to, but not for longer than again_days."""
+    """Photos only for people in a committee or on Campaigns. Profiles also for others whom we may write to, but not for longer than again_days."""
     old = f"datetime('now', '-{int(CFG['again_days']) * 1440} minutes')"
     keep, no = set(needed), {r[0] for r in db.execute("select value from blocks")}
     may = {slug(r[0]) for r in db.execute("select linkedin, lower(email) from people where may_write = 'yes' and linkedin <> ''") if r[1] not in no} - no
@@ -77,7 +77,7 @@ def now(db, slugs: list[str], api=None, web=None) -> int:
 
 
 def run(db, api=None, web=None, today=None, now=None) -> dict:
-    n, needed = collections.Counter(), company.seated(db, today)
+    n, needed = collections.Counter(), list(dict.fromkeys([*company.written(db), *company.seated(db, today)]))             # who stands on Campaigns comes first
     if gone := clean(db, needed):
         n["taken away"] = gone
     if not CFG["on"]:

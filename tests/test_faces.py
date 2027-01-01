@@ -8,6 +8,7 @@ import requests
 from agents import faces, finder, logos, profiles, store
 from agents.readers import Refused
 from engine import company, example
+from engine.text import slug
 
 from web import app
 
@@ -51,6 +52,16 @@ class Photos(unittest.TestCase):
         n = self.go(); self.assertEqual((n["found"], set(self.rows())), (len(self.who), set(self.who))); self.assertEqual(company.face(self.d, self.who[0]), (JPG, "image/jpeg"))
         self.assertEqual(self.go(), {"faces": "nobody left to look for"}); self.assertEqual(self.api.asked, [])
         self.go(now=NOW + dt.timedelta(days=91)); self.assertEqual(sorted(sum(self.api.asked, [])), sorted(self.who))
+
+    def test_everyone_on_campaigns_has_one_too_and_comes_first(self):
+        """Their signal got old, so they sat in no committee any more, and the page Campaigns showed only their first letters."""
+        free = [r for r in self.d.execute("select id, account_id, linkedin, email from people where linkedin like '%/in/%' and may_write = 'yes' order by id") if slug(r["linkedin"]) not in self.who][:3]; self.assertEqual(len(free), 3)
+        for r in free: self.d.execute("insert into messages(account_id, person, state) values (?,?,'approved')", (r["account_id"], r["id"]))
+        self.d.execute("update messages set state = 'old' where person = ?", (free[1]["id"],)); self.d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (slug(free[2]["linkedin"]),)); self.d.commit()
+        one = slug(free[0]["linkedin"]); self.assertEqual(company.written(self.d), [one])
+        with mock.patch.dict(faces.CFG, per_run=1): self.go(); self.assertEqual(list(self.rows()), [one])
+        self.go(); self.assertNotIn(one, sum(self.api.asked, []))
+        self.assertEqual(set(self.rows()), {one, *self.who}); self.d.execute("update messages set state = 'old'"); self.d.commit(); self.go(); self.assertEqual(set(self.rows()), set(self.who))
 
     def test_who_may_not_be_written_to_has_no_photo_and_loses_it(self):
         self.go(); gone = self.who[0]; self.d.execute("insert into blocks(kind, value) values ('linkedin', ?)", (gone,)); self.d.commit()
