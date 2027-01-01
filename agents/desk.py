@@ -70,6 +70,8 @@ def again(db, f, today) -> str:
 def push(db, f, today) -> str:
     """The button Send: one person, one campaign, all campaigns that are ready (boxes), or everyone who waits. They go into lemlist with the next run and are launched there.
     until and n: the newest approval or address and the number of people that the page showed. Somebody who came in after that was not seen, so nobody is sent. Who has no checked address yet stays."""
+    if lemlist.CFG["by_hand"]:
+        return "Nothing goes into lemlist from here now. Download the file and import it in lemlist."
     names = [x for x in (f.get("boxes") or f.get("box", "")).split(",") if x]
     box = [k for g in names for k in lemlist.CFG["campaigns"].get(g, {}).get("kinds", [])]
     if names and not all(g in lemlist.CFG["campaigns"] for g in names):

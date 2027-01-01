@@ -187,7 +187,7 @@ def ask(db, box: str, seen: str) -> str:
     """The button. seen: the steps that the page showed. -> why not"""
     if box not in lemlist.CFG["campaigns"]:
         return "This campaign does not exist."
-    if not CFG["on"]:
+    if not CFG["on"] or lemlist.CFG["by_hand"]:
         return "Putting campaigns into lemlist is switched off."
     plan = plan_of(db, box)
     if seen != mark(plan):

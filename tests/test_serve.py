@@ -84,7 +84,7 @@ class Door(unittest.TestCase):
     def test_news_and_the_file_need_the_password(self):
         self.site.file = lambda: "profile_url\nsecret numbers"
         self.site.emails = lambda: "Contact ID\nsecret addresses"
-        for path in ("/now", "/linked-helper.csv", "/find-emails.csv", "/company-sources.csv"):
+        for path in ("/now", "/linked-helper.csv", "/find-emails.csv", "/company-sources.csv", "/lemlist.csv"):
             code, _, text = self.ask("GET", path); self.assertEqual((code, text), (401, ""))
         code, headers, text = self.ask("GET", "/linked-helper.csv", Cookie=f"ticket={self.site.ticket()}")
         self.assertIn("secret numbers", text); self.assertIn("attachment", headers["Content-Disposition"]); self.assertEqual(headers["Cache-Control"], "no-store")

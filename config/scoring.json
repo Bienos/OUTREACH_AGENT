@@ -2,7 +2,7 @@
   "about": "Starting guesses. Change a number here, not in code. Every score shows its parts on the screen.",
   "max": {"reason": 50, "fit": 20, "person": 30},
   "bands": {"first": 70, "next": 55},
-  "proof": {"Page opened": 1.0, "LinkedIn profile": 0.8, "Not opened yet": 0.65},
+  "proof": {"Page opened": 1.0, "LinkedIn profile": 0.8, "Source not opened": 0.8, "Not opened yet": 0.65},
   "more_signals": {"second_kind": 6, "third_kind": 4},
   "kinds": {
     "outside": {"name": "Looks for outside help", "half_life_days": 45, "offer": "One defined piece of work", "ask": "Which piece would you hand over first?"},
@@ -38,6 +38,8 @@
   "quiet_hours": 72,
   "min_reason_points": 18,
   "about_link_days": "When no page could prove a signal for so many days, it is no reason any more. A person can still press Right on it.",
+  "unseen_days": 90,
+  "about_unseen_days": "A source that did not let us in, or did not answer, is no reason to drop a signal: news sites and blogs often forbid programs. So long after its date the signal counts all the same, with fewer points, and Messages says that nobody opened the page. A page that we did open and that does not name the company still holds it back, and so does one that is gone. Pat chose this on 1 January 2027.",
   "link_days": 14,
   "advert_recheck_days": 14,
   "contacted_wait_days": 90,

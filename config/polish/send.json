@@ -635,5 +635,18 @@
   "{n}: {t}": "{n}: {t}",
   "Go on": "Dalej",
   "{n} [person|people] in lemlist [is|are] not launched yet": "Osoby w lemlist, które nie są jeszcze uruchomione: {n}",
-  "On the way": "W drodze"
+  "On the way": "W drodze",
+  "Download for lemlist ({n})": "Pobierz dla lemlist ({n})",
+  "LinkedIn only ({n})": "Tylko LinkedIn ({n})",
+  "Download ({n})": "Pobierz ({n})",
+  "In the file for lemlist": "W pliku dla lemlist",
+  "They are in the file for lemlist. Whose texts get old first stands on top.": "Są w pliku dla lemlist. Na górze stoją ci, których teksty najszybciej się zestarzeją.",
+  "Download the file of a campaign and import it in lemlist. The engine sees there who was imported, and takes them off this list.": "Pobierz plik kampanii i zaimportuj go w lemlist. Silnik zobaczy tam, kto został zaimportowany, i zdejmie te osoby z listy.",
+  "The engine finds people and writes their texts by itself. You import them in lemlist, nothing goes there by itself.": "Silnik sam znajduje ludzi i pisze dla nich teksty. Do lemlist importujesz ich Ty, nic nie trafia tam samo.",
+  "The texts are written and approved. Bring the address in with the file on the first page, then they are ready.": "Teksty są napisane i zatwierdzone. Dodaj adres przez plik na pierwszej stronie, wtedy będą gotowi.",
+  "Nothing goes into lemlist by itself. Download the file on Send and import it in lemlist. The engine sees there who was imported.": "Nic nie trafia do lemlist samo. Pobierz plik na stronie Wyślij i zaimportuj go w lemlist. Silnik zobaczy tam, kto został zaimportowany.",
+  "{n} people have a good reason, finished texts and an address. Download them and import the file in lemlist. Nothing goes there by itself.": "{n} osób ma dobry powód, gotowe teksty i adres. Pobierz je i zaimportuj plik w lemlist. Nic nie trafia tam samo.",
+  "Nobody of us has opened this source, because the site does not let programs in. Open the link and read it before you send.": "Nikt z nas nie otworzył tego źródła, bo strona nie wpuszcza programów. Otwórz link i przeczytaj, zanim wyślesz.",
+  "Source not opened": "Źródło nieotwarte",
+  "The site did not let us read it": "Strona nie pozwoliła nam tego przeczytać"
 }
