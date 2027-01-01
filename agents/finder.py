@@ -194,14 +194,14 @@ def fits(p: dict, w: dict) -> dict[str, tuple]:
     return out
 
 
-def best(found: list[dict], w: dict) -> list[dict]:
+def best(found: list[dict], w: dict, keep: int | None = None) -> list[dict]:
     """The best few for each role. Everyone else is left out."""
     seats = collections.defaultdict(list)
     for p in {slug(p["linkedin"]) or key(p["first"] + p["last"]): p for p in found if p["first"] and p["last"]}.values():
         for r, n in fits(p, w).items():
             seats[r].append((n, p["title"], p["linkedin"], p))
-    keep = {id(x[-1]): x[-1] for rows in seats.values() for x in sorted(rows, key=lambda x: x[:-1])[:CFG["keep"]]}
-    return list(keep.values())
+    good = {id(x[-1]): x[-1] for rows in seats.values() for x in sorted(rows, key=lambda x: x[:-1])[:keep or CFG["keep"]]}
+    return list(good.values())
 
 
 def ask_lemlist(w: dict, firm: dict, api) -> list[dict]:
@@ -370,7 +370,7 @@ def fresh(db, account_id: str, now: dt.datetime) -> bool:
     return any(r["what"] == "people" or json.loads(r["numbers"]).get("lemlist") for r in db.execute("select what, numbers from lookups where account_id = ? and state = 'done' and at > ?", (account_id, since)))
 
 
-def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.ask, web=None, env=os.environ, now: dt.datetime | None = None, by_itself: bool = False) -> bool:
+def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.ask, web=None, env=os.environ, now: dt.datetime | None = None, by_itself: bool = False, keep: int | None = None) -> bool:
     """One click, or one company of the hourly run. What came out stands in 'lookups', where the page reads it. -> False when there is no such company or button"""
     now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     today, ok, w = now.date(), can(db, env, now.date()), company.wanted(db, account_id, now.date())
@@ -399,7 +399,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
 
             def everyone(w: dict) -> tuple[int, dict]:
                 """The free search for everyone at this company -> (how many it brought, what we know now)"""
-                n = sum(save(db, w, best(ask_lemlist(w, firm, api), w)))
+                n = sum(save(db, w, best(ask_lemlist(w, firm, api), w, keep)))
                 if n:
                     for i in dict.fromkeys((account_id, w["home"])):
                         company.refresh(db, i, today)
@@ -419,7 +419,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
                     except (RuntimeError, requests.RequestException):                      # the web can be searched without lemlist too
                         pass
                 if what == "people":
-                    found = best(ask_lemlist(w, firm, api), w)
+                    found = best(ask_lemlist(w, firm, api), w, keep)
                 elif not w["empty"]:
                     found = []
                 else:
@@ -471,6 +471,16 @@ def alone(db, now: dt.datetime) -> list[str]:
     return [i for i in waiting(db) if due(i)]
 
 
+def thin(db) -> list[str]:
+    """Every company with a signal that can be one for us, when a role of its buying committee is empty and nobody was ever looked for in lemlist. Those we can write to first, then the best score. Whoever has texts already stays the one we write to (ranked in engine/people.py)."""
+    c, out = CFG["auto"]["thin"], []
+    asked = {r[0] for r in db.execute("select account_id from lookups where what = 'people' and state <> 'failed'")}
+    for r in db.execute("select account_id, state, seats, score, fits from lines").fetchall():
+        if r["state"] in c["states"] and r["fits"] != "no" and (r["seats"] or "").count("0") >= c["empty"] and r["account_id"] not in asked:
+            out.append((c["states"].index(r["state"]), -(r["score"] or 0), r["account_id"]))
+    return [i for *_, i in sorted(out)]
+
+
 def settled(db, now: dt.datetime) -> list[tuple[str, str]]:
     """Companies that waited for Pat to say which one it is, and our own data says it: [(company, the entry in lemlist)]"""
     out, no = [], {r[0] for r in db.execute("select account_id from lookups where state = 'wrong'")}      # where Pat said no once, he chooses himself
@@ -501,19 +511,25 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
         return {"finder": "no key for lemlist"}
     n, chosen = collections.Counter(), dict(settled(db, now))
     ones = [*chosen, *(i for i in alone(db, now) if i not in chosen)]                  # first those where only the right entry was missing: they need the fewest searches
+    need, more = len(ones), [i for i in thin(db) if i not in ones] if CFG["auto"]["thin"]["on"] else []
+    ones += more
     if not ones:
         return {"finder": "nobody waits for a person"}
     today = lambda: sum(json.loads(r[0]).get("searches", 0) for r in db.execute("select numbers from lookups where at >= ? and numbers like '%\"auto\": 1%'", (now.date().isoformat(),)))
     run_id = store.start(db, "finder")
-    for i in ones[:most]:
+    for k, i in enumerate(ones[:most]):
+        if k >= need and n.get("left today, says lemlist", 10**9) < CFG["auto"]["thin"]["leave_free"]:
+            n["the rest of today is for the button and the photos"] = 1
+            break
         if today() >= limits.most(CFG["auto"]["searches_per_day"]):
             n["the searches for today are used"] = 1
             break
         n["settled by our own data"] += i in chosen
-        run(db, i, "people", chosen.get(i, ""), api=api, env=env, now=now, by_itself=True)
+        run(db, i, "people", chosen.get(i, ""), api=api, env=env, now=now, by_itself=True, keep=CFG["auto"]["thin"]["keep"] if k >= need else None)
         l = last(db, i)
         n["companies"] += 1
         n["people found"] += l["note"].get("new", 0)
+        n["of them only to fill the committee"] += k >= need
         n[{"done": "with somebody new" if l["note"].get("new") else "nobody fits", "choose": "Pat has to say which company", "no company": "not in lemlist"}.get(l["state"], "did not work")] += 1
         free = json.loads(db.execute("select numbers from lookups where account_id = ? order by id desc limit 1", (i,)).fetchone()[0]).get("free")
         if free is not None:
@@ -522,6 +538,7 @@ def auto(db, api=None, env=os.environ, now: dt.datetime | None = None, limit: in
             break
     n["searches"] = today()
     n["still waiting"] = len(alone(db, now))
+    n["committees to fill"] = len(thin(db)) if CFG["auto"]["thin"]["on"] else 0
     store.finish(db, run_id, dict(n))
     return dict(n)
 

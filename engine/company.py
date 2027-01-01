@@ -81,6 +81,7 @@ def load(db, account_id: str | None = None, some: list[str] | None = None, twins
             "blocked": {r[0] for r in db.execute("select value from blocks")},
             "talks": {r["account_id"]: dict(r) for r in db.execute("select * from talks" + where.format(""), args)},
             "written": _by_account(db.execute("select m.account_id, m.person, p.email, p.linkedin from messages m left join people p on p.id = m.person" + where.format("m.") + (" and" if where else " where") + " m.sent_at <> ''", args)),
+            "texts": _by_account(db.execute("select account_id, person, signal_id from messages" + (where.format("") + " and" if where else " where") + " sent_at = '' and state in ('draft', 'needs pat', 'approved', 'sending')", args)),
             "ways": {(r[0], r[1]): r[2] for r in db.execute("select account_id, person, way from ways" + where.format(""), args)},
             "checks": {r[0]: r[1] for r in db.execute("select account_id, checked_at from company_checks" + where.format(""), args)},
             "groups": {b: r[0] for r in db.execute("select a.name from contacts c join accounts a on a.id = c.account_id where c.kind in ('open deal', 'in talks') order by a.name desc") for b in [brand(r[0])] if b}}
@@ -195,6 +196,8 @@ def work_out(account: dict, d: dict, today: dt.date) -> dict:
     gone = {p["person"] for p in picks if p["state"] == "left"} | {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "out"}
     mine = {p["person"] for p in picks if p["role"] == "problem" and p["state"] == "in"}
     may = [{**p, "by_pat": True} if p["id"] in mine else p for p in who if not p["stop"] and p["id"] not in gone]        # who has the problem is the one we write to, so Pat's choice counts here too
+    ready = {(t["person"], str(t["signal_id"])) for t in d["texts"].get(i, [])}                                          # whoever has texts about this reason stays, also when somebody better comes in
+    may = [{**p, "kept": k} if (k := {s for who_, s in ready if who_ == p["id"]}) else p for p in may]
     if (d["talks"].get(i) or {}).get("state") == "Next person":                                                        # the first one did not answer: their messages no longer hold the company back, and they are not picked again
         had = {x.lower() for r in d["written"].get(i, []) for x in (r["person"], r["email"] or "") if x}
         may = [p for p in may if p["id"].lower() not in had]

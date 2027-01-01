@@ -113,8 +113,8 @@ def ranked(candidates: list[dict], kind: str, signal_country: str, company_peopl
             ok, extra = fits_topic(r["title"], r["team"], sector, text, kind)
             r = {**r, "points": max(0, r["points"] + extra)} if ok else None
         if r and k:
-            rated.append((k, r))
-    rated.sort(key=lambda kr: (not kr[1].get("by_pat"), -kr[1]["points"], kr[1].get("title", "")))
+            rated.append((k, {**r, "stays": str(signal_id) in c.get("kept", ()) and r["points"] >= CFG["min_points_first"]}))
+    rated.sort(key=lambda kr: (not kr[1].get("by_pat"), not kr[1]["stays"], -kr[1]["points"], kr[1].get("title", "")))
     return [r for k, r in rated if not (k in seen or seen.add(k))]
 
 
