@@ -132,6 +132,11 @@ if __name__ == "__main__":
         step("Sent", lambda: history.keep_sent(db), most=order)
         step("Topics", lambda: topics.refresh(db), most=order)
         step("Search", lambda: search.refresh(db), most=order)
+    long = []                                                         # what takes hours goes on beside the other steps: everyone else on Leads, and the logos of all companies. Before treg and the Writer, which take long too
+    if server and what in ("faces", "once"):
+        long.append(beside.Beside("Faces", server, lambda db, more: faces.run(db, more=more)))
+    if server and what in ("logos", "once"):
+        long.append(beside.Beside("Logos", server, lambda db, more: logos.run(db, more=more)))
     if what in ("treg", "once"):                                      # before lemlist and the Writer, so that an address counts in this run already
         step("Treg", lambda: treg.run(db), most=order)
     if what in ("sheet", "once"):                                     # what Pat wrote in the tab COMPANIES NOW, before the Approver looks
@@ -150,11 +155,6 @@ if __name__ == "__main__":
             print("Campaign", name, n, flush=True)
     if what in ("letters", "once"):                                   # what our emails said, for Contact so far
         step("Letters", lambda: letters.run(db))
-    long = []                                                         # what takes hours goes on beside the other steps: everyone else on Leads, and the logos of all companies
-    if server and what in ("faces", "once"):
-        long.append(beside.Beside("Faces", server, lambda db, more: faces.run(db, more=more)))
-    if server and what in ("logos", "once"):
-        long.append(beside.Beside("Logos", server, lambda db, more: logos.run(db, more=more)))
     if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company, and before the Writer, which takes long
         step("Sheet", lambda: sheet.run(db))
         step("Sheet sources", lambda: ("tab SOURCES", sheet.sources(db)), "Sheet")
