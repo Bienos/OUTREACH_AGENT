@@ -115,7 +115,8 @@ History, one number for each person, Forget this person, topics, one search, les
 Repaired the same day, each with a test: LinkedIn steps and launches did not ask about clients, deals, Skip or Never again; product stories of software companies from before the rule counted as needs; headlines and adverts that say the opposite; the old yes for lemlist (`clicked_until`); the second person got a turn although the first got nothing.
 **Done when** the first run after the deploy says `marked: 19` under the clean-up.
 Still to do, in this order:
-- Names: Aktiebolag, GmbH & Co. KG, S.A. and a country at the end of a name are not understood (`LEGAL` in `engine/text.py`), so companies that we know come in a second time without people. Then join the double ones, after Pat saw the list. One word of a headline is not enough for a company (`spans` in `agents/matcher.py`).
+- Double companies: done on 1 January 2027. Legal forms and a country or a branch at the end of a name are understood (`LAST` and `at_home` in `engine/text.py`), and `join` in `config/clean_up.json` makes one of each of 28 double entries (`engine/join.py`). **Done when** the first run says `companies joined: 28`. The rows that those entries have in the Google Sheet stay: nobody should delete them before the number of a deleted row is no longer given out again.
+- One word of a headline is not enough for a company (`spans` in `agents/matcher.py`).
 - New companies: 1 of 324 was Ready. The Checker looks for the website before anybody knows it, and never again (`sure_of`). The look-up sorts by old points. Jobs open for a long time are always too old to count.
 - Words for jobs and places: many towns and job titles are missing, and summer jobs count.
 - Google Sheet: a number is given out again after the last row was deleted. Until then nobody should delete the last rows.
