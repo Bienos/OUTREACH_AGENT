@@ -78,15 +78,32 @@ class Sheet(unittest.TestCase):
         self.b.t["ACCOUNTS"].append(["A00005", "Another name", "https://www.tarnhelm.example/", "Norway"])
         self.assertEqual(self.run_it(), {"companies not sure": 1}); self.assertEqual((self.b.puts, self.state()), ([], {})); self.assertIn("Tarnhelm Pay Ltd", leads.about(self.d)["sheet"]["say"])
 
-    def test_companies_that_do_not_fit_or_have_no_reason_stay_out(self):
-        self.d.execute("update accounts set people = 40 where id = 'N00001'"); self.assertEqual(self.run_it(), {"sheet": "nothing new"})
-        self.d.execute("update accounts set people = 6000 where id = 'N00001'"); self.d.execute("insert into signal_reviews(signal_id, answer) select id, 'wrong company' from signals"); self.assertEqual(self.run_it(), {"sheet": "nothing new"})
+    def test_only_what_is_marked_as_wrong_stays_out(self):
+        self.d.execute("insert into signal_reviews(signal_id, answer) select id, 'wrong company' from signals"); self.assertEqual(self.run_it(), {"sheet": "nothing new"}); self.assertEqual(self.b.puts, [])
 
-    def test_a_lead_outside_the_main_group_goes_in_with_the_reason_and_no_buyer_of_tenders(self):
-        self.d.execute("update accounts set country = 'France' where id = 'N00001'"); self.assertEqual(self.run_it()["companies added"], 1); a = self.b.found("ACCOUNTS", 2)[0]
+    def test_all_signals_go_in_but_people_only_where_we_may_write_soon(self):
+        for change in ("update accounts set people = 40 where id = 'N00001'", "update signals set signal = 'Open tender'", "update signals set published = '2026-01-05'", "update accounts set country = 'France' where id = 'N00001'; update signals set signal = 'Open tender'"):
+            self.setUp()
+            for c in change.split("; "): self.d.execute(c)
+            self.assertEqual(self.run_it(), {"companies added": 1, "signals added": 1}, change)
+        self.setUp(); self.d.execute("update accounts set people = 40 where id = 'N00001'"); self.run_it(); self.assertIn("Not for us today: ", self.b.found("ACCOUNTS", 2)[0]["Research notes"])
+        for i in range(8): self.signal("N00001", f"Tarnhelm Pay replaces system {i}", f"https://paper.example/more{i}")
+        self.assertEqual(self.run_it(), {"signals added": 8})                                       # no limit for one company
+
+    def test_a_lead_outside_the_main_group_goes_in_with_the_reason(self):
+        self.d.execute("update accounts set country = 'France' where id = 'N00001'"); self.assertEqual(self.run_it(), {"companies added": 1, "people added": 1, "signals added": 1}); a = self.b.found("ACCOUNTS", 2)[0]
         self.assertIn(a["Country"], (None, "")); self.assertIn("outside the main group: France is not one of our main countries.", a["Research notes"]); self.assertIn("Country: France.", a["Research notes"])      # the list of the sheet has no France
-        for change in ("update signals set signal = 'Open tender'", "update signals set published = '2026-01-05'"):
-            self.setUp(); self.d.execute("update accounts set country = 'France' where id = 'N00001'"); self.d.execute(change); self.assertEqual(self.run_it(), {"sheet": "nothing new"}, change)
+
+    def test_signals_from_the_list_that_pat_brought(self):
+        self.d.execute("update signals set source_id = null, how = 'Your sheet'"); self.d.execute("update accounts set origin = 'signal sheet' where id = 'N00001'"); self.assertEqual(self.run_it()["signals added"], 1); self.assertEqual(self.b.found("BUYING SIGNALS", 2)[0]["Status"], "Needs verification")
+        self.setUp(); self.d.execute("update signals set source_id = null"); self.d.execute("update accounts set origin = 'lead database' where id = 'N00001'"); self.assertEqual(self.run_it(), {"companies not sure": 1}); self.assertEqual(self.b.puts, [])      # somebody took this company out of the sheet
+
+    def test_people_at_a_ready_company_go_in_wherever_the_reason_came_from(self):
+        self.b.t["ACCOUNTS"].append(["N00001", "Tarnhelm Pay Ltd", "https://tarnhelm.example", "United Kingdom"]); self.d.execute("update signals set source_id = null"); self.d.execute("update accounts set origin = 'lead database' where id = 'N00001'"); closer.run(self.d, DAY)
+        for state, people in (("Not now", 0), ("Ready", 1)):
+            real = company.work_out
+            with mock.patch.object(company, "work_out", lambda *a: (lambda w: {**w, "line": {**w["line"], "state": state}})(real(*a))): x = sheet.wanted(self.d, DAY)
+            self.assertEqual([len(c["people"]) for c in x], [people], state)
 
     def test_the_main_group_has_no_such_note(self):
         self.run_it(); self.assertNotIn("main group", self.b.found("ACCOUNTS", 2)[0]["Research notes"])

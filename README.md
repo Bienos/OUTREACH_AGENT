@@ -62,8 +62,9 @@ Clay works on the tab LEADS of the global Google Sheet. A tick in Send to Clay s
 
 ## The global Google Sheet
 After each run the engine adds what is new to Pat's global lead database (`agents/sheet.py`, `config/sheet.json`): companies to ACCOUNTS, the people it found to LEADS, signals to BUYING SIGNALS. Pat asked for it on 30 December 2026.
-- It only adds rows, 10 companies in each run at most, the best first. It never changes or deletes a row. Send to Clay is ticked by the Clay step only. An address that is found later is therefore not written into a row that is there.
-- Companies of the main group that have a reason that counts today, with the people of their buying committee, and since 31 December 2026 also leads outside the main group (`lower` in `config/sheet.json`). Those say in Research notes why they are not in it. Buyers of tenders stay out. A country or sector that the lists of the sheet do not have stands in Research notes.
+- It only adds rows, `per_run` companies in each run at most, the best first. It never changes or deletes a row. Send to Clay is ticked by the Clay step only. An address that is found later is therefore not written into a row that is there.
+- All signals go in, also old ones, tenders, and those of companies that are not for us. Pat asked for it on 1 January 2027. Only what a person or the clean-up marked as wrong stays out. Signals from the list that Pat brought get the status Needs verification, those of the engine New. Research notes says why a company is not in the main group. A country or sector that the lists of the sheet do not have stands there too.
+- Of the people only the buying committee goes in, and only those the engine found: at companies that are Ready, and at leads with a reason of the engine that counts today (`people` in `config/sheet.json`).
 - A company or person that is there already is not added again. When it could be one that is there under another name, it is left out, and the page Lead database names it.
 - The table `sheet_rows` holds which row is which of ours (our `N00012` can be `A15047` there). With it the people come back to the right company when LEADS is loaded again. Emails that Clay found come back this way too.
 - The sheet fills some columns by formulas that end at a row. Nothing is added below that row, and the page says so.
