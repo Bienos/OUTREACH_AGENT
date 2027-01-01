@@ -26,7 +26,7 @@ import pathlib
 import sqlite3
 import sys
 
-from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, store, watcher, writer
+from agents import approver, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, store, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, import_people, lead_sheet, limits, persons, search
 
 BROKE = []                                                            # helpers of the database that did not finish
@@ -131,6 +131,8 @@ if __name__ == "__main__":
         helper("Persons", lambda: persons.refresh(db))
         helper("Sent", lambda: history.keep_sent(db))
         helper("Search", lambda: search.refresh(db))
+    if what in ("sheet", "once"):                                     # what Pat wrote in the tab COMPANIES NOW, before the Approver looks
+        helper("Choices", lambda: sheet_now.safely(sheet_now.take, db))
     if what == "once":
         print("Approver", approver.people(db), flush=True)
         if writer.most() and os.environ.get("ANTHROPIC_API_KEY"):
@@ -152,6 +154,7 @@ if __name__ == "__main__":
     if what in ("sheet", "once"):                                     # after the Finder, so that new people go in with their company
         print("Sheet   ", sheet.run(db), flush=True)
         print("Sheet   ", "tab SOURCES", sheet.sources(db), flush=True)
+        helper("Now", lambda: sheet_now.safely(sheet_now.write, db))
     if what in ("clay", "once"):                                      # after the sheet, so that new people have their row
         print("Clay    ", "sent", clay.send(db), flush=True)
     if what in ("logos", "once"):                                     # last, because nothing waits for it

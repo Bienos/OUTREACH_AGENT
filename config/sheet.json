@@ -28,5 +28,20 @@
   "about_signal_types": "Our kinds of reason (config/scoring.json) in the words of the sheet. What is not here becomes Other, and our own name always stands in the text.",
   "more_rows": 500,
   "sources": {"tab": "SOURCES", "per_run": 500, "columns": ["Account ID", "Company", "Country", "Website", "What it is", "Address", "Read by the engine", "Added on"]},
-  "about_sources": "The tab with the pages of each company: job lists, news feeds and profiles (agents/watcher.py). The engine makes the tab when it is not there, and only adds rows. Columns to the right of these are yours."
+  "about_sources": "The tab with the pages of each company: job lists, news feeds and profiles (agents/watcher.py). The engine makes the tab when it is not there, and only adds rows. Columns to the right of these are yours.",
+  "now": {
+    "on": false,
+    "about": "The tab COMPANIES NOW (agents/sheet_now.py): one row for each company we work on, as it stands today. The engine owns this tab and changes its rows. That is another rule than for all other tabs, where it only adds, so it stays off until Pat says yes.",
+    "tab": "COMPANIES NOW",
+    "columns": ["Account ID", "Your decision", "What the engine did", "Company", "Country", "Sector", "Employees", "State", "Why", "Points", "Reason", "Reason date", "Person", "Job title", "LinkedIn", "Last contact", "Last answer", "Conversation"],
+    "yours": "Your decision",
+    "said": "What the engine did",
+    "states": ["Ready", "One step missing", "Ask first", "In lemlist", "Tender"],
+    "about_states": "A company comes in when it stands under one of these. It stays in the tab when its state changes later.",
+    "most": 5000,
+    "choices": ["yes", "later", "skip"],
+    "hint": "yes, later or skip. The engine reads it once an hour. Nothing is sent before you press Send on the website.",
+    "words": {"approve": ["yes", "tak", "ok", "approve"], "later": ["later", "później", "pozniej"], "skip": ["skip", "pomiń", "pomin", "no", "nie"]},
+    "says": {"saved": "Saved", "taken back": "Taken back", "unknown": "Not saved: write yes, later or skip", "changed": "Not saved: the person has changed. Look at the row and write it again", "not ready": "Not saved: this company is not Ready yet", "gone": "No good reason any more"}
+  }
 }

@@ -153,7 +153,8 @@ def forget(db, id: str, account: str = "") -> dict | None:
         out("sheet_rows", "ours", t["id"], " and tab = 'leads'")
         ids, args = _in(t["id"])
         db.execute(f"update meetings set person = '', name = '', notes = '' where person in {ids}", args)
-        db.execute(f"update history set person = '' where person in {ids}", args)
+        for table in ("history", "sheet_now"):
+            db.execute(f"update {table} set person = '' where person in {ids}", args)
         db.execute(f"update history set row_id = '' where what = 'people' and row_id in {ids}", args)
         marks, args = _in(numbers("signal_details") or {-1})
         db.execute(f"update signal_details set person = '', title = '', sure = '', why = '', linkedin = '', email = '' where signal_id in {marks}", args)
