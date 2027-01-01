@@ -1,7 +1,7 @@
 """Which account does a signal belong to? An ID is only trusted when the names agree. When nothing fits, the company is new."""
 from collections import defaultdict
 
-from .text import alike, domain, first_link, key, names
+from .text import alike, at_home, domain, first_link, key, names
 
 
 class Accounts:
@@ -33,6 +33,10 @@ def match(signal: dict, accounts: Accounts) -> dict:
     wrong = f"The sheet says {given['id']}, but that is {given['name']}." if given else ""
 
     full = [a for a in accounts.by_name.get(key(name), [])]
+    bare, home = at_home(name) if not full else ("", "")                                 # 'Ellevio Sverige AB' is Ellevio in Sweden. A branch says nothing about the home of the company
+    own = [a for a in accounts.by_name.get(bare, []) if bare and (not home or a.get("country") == home)]
+    if len(own) == 1:
+        return {"account": own[0], "how": "Name without the country", "sure": "certain", "note": wrong}
     found = full or [a for k in names(name) for a in accounts.by_name.get(k, []) if len(k) >= 4]
     found = list({a["id"]: a for a in found}.values())
     here = [a for a in found if country and a.get("country") == country]

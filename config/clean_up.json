@@ -1,5 +1,5 @@
 {
- "about": "Corrections of what older rules saved wrongly, done once by the next run (engine/clean_up.py). Only numbers of our own rows. The marks are the same as the buttons on the company page, so each one can be taken back there. The step of 1 January 2027 holds what software companies wrote about their own product, two adverts that turn suppliers away or only check the applicant, and a tender offer for shares. The rules drop such finds now.",
+ "about": "Corrections of what older rules saved wrongly, done once by the next run (engine/clean_up.py). Only numbers of our own rows. The marks are the same as the buttons on the company page, so each one can be taken back there. join: the entry on the left goes, and its signals move to the one on the right (engine/join.py). The step about no real reason holds what software companies wrote about their own product, two adverts that turn suppliers away or only check the applicant, and a tender offer for shares. The rules drop such finds now.",
  "old_tables": "keep",
  "about_old_tables": "people_old and blocks_old are copies from before 30 December 2026 that nothing reads. 'drop' deletes them for good with the next run. That can not be undone, so only Pat changes this.",
  "steps": [
@@ -21,6 +21,11 @@
    "name": "2027-01-01 no real reason",
    "before": "2027-01-01 17:00",
    "not a real reason": [9265, 9266, 9275, 9276, 9277, 9279, 9280, 9281, 9283, 9284, 9285, 9286, 9287, 9288, 9289, 9774, 9888, 9893, 9944]
+  },
+  {
+   "name": "2027-01-01 double companies",
+   "before": "2027-01-01 18:00",
+   "join": {"N01308": "A05914", "N01310": "A06025", "N01316": "A07669", "N01305": "A01100", "N01247": "A00587", "N01256": "A12659", "N01311": "A00007", "N01101": "N00368", "N01032": "N00362", "N01184": "N00100", "N01233": "N00670", "N01298": "N00670", "N01322": "N01084", "N01165": "A11349", "N01244": "A04595", "N01309": "A04557", "N01114": "A04827", "N01250": "N00498", "N01127": "N01125", "N01327": "N01098", "N01279": "A14057", "N01282": "A14057", "N01283": "A14057", "N01220": "N01192", "N01221": "N01192", "N01306": "N01328", "N01216": "A02742", "N01177": "A06930"}
   }
  ]
 }

@@ -2,6 +2,8 @@
 import json
 import pathlib
 
+from . import join
+
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "clean_up.json").read_text())
 
 
@@ -35,5 +37,11 @@ def run(db) -> dict:
                 db.execute("delete from facts where account_id = ? and field = 'people' and value = ?", (a, str(wrong)))
             for i in step.get("sources off", []):
                 n["sources off"] = n.get("sources off", 0) + db.execute("update sources set active = 0, last_state = 'retired' where id = ? and active = 1", (i,)).rowcount
+            for old, new in step.get("join", {}).items():                                                       # the same company under two names
+                there = db.execute("select 1 from accounts where id = ? and added_at < ?", (old, step["before"])).fetchone()
+                why = join.one(db, old, new) if there else ""
+                n["companies joined"] = n.get("companies joined", 0) + bool(there and not why)
+                if why:
+                    n.setdefault("not joined", []).append(f"{old}: {why}")
             db.execute("insert into settings(name, value) values (?, ?)", (name, json.dumps(n)))
     return n
