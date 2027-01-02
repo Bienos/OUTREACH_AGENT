@@ -18,7 +18,7 @@ from engine.devsites import slugs
 from engine.text import domain
 
 from . import careers, checker, store
-from .readers import JOB_READERS, READERS, Refused, Web, parse_feed, plain
+from .readers import JOB_READERS, READERS, Refused, Web, letters, parse_feed, plain
 from .searcher import J
 
 CFG = json.loads((store.ROOT / "config" / "watch.json").read_text())
@@ -50,7 +50,7 @@ class Visit:
         if not self.web.allowed(url):
             raise Refused("robots.txt says no")
         data, r = self.web.get(url)
-        return data.decode(r.encoding or "utf8", "replace"), getattr(r, "url", "") or url
+        return letters(data, r), getattr(r, "url", "") or url
 
 
 def anchors(page: str, base: str) -> list[tuple[str, str]]:
@@ -156,6 +156,12 @@ def job_list(web, visit: Visit, links: list[tuple[str, str]], name: str, site: s
     return out
 
 
+def deep(u: str) -> tuple[int, int]:
+    """How far down a page stands. The list of all news stands above its articles: /news comes before /news/2026/we-grow."""
+    path = up.urlparse(u).path.strip("/")
+    return len([x for x in path.split("/") if x and not careers.LOCALE.match(x)]), path.count("-")
+
+
 def look(web, a: dict) -> tuple[str, list[dict]]:
     """One company -> (read | said no | no answer, what we found: kind, address, and the reader when the engine can read it)"""
     site, visit, state, page = domain(a["website"]), Visit(web), "no answer", ""
@@ -175,7 +181,7 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
     for kind, rx in PROFILES.items():
         if m := next((m for u, _ in links if (m := rx.match(u))), None):
             out.append({"kind": kind, "address": m[0]})
-    news = next((u for u, words in links if domain(u).endswith(site) and not wrong("news", u) and (R["news_words"].search(up.urlparse(u).path) or len(words) < 30 and R["news_words"].search(words))), "")
+    news = min((u for u, words in links if domain(u).endswith(site) and not wrong("news", u) and (R["news_words"].search(up.urlparse(u).path) or len(words) < 30 and R["news_words"].search(words))), key=deep, default="")
     sites = {site, domain(url)}                                                                # a website can send us on to the one it uses today
     feed = feed_of(page, url, sites)
     if news:

@@ -18,7 +18,7 @@ from engine.text import GENERIC, LEGAL, domain, first_link, key, like, names
 from engine.text import plain as bare
 
 from . import inbox, store
-from .readers import Refused, Web, plain
+from .readers import Refused, Web, letters, plain
 from .searcher import CFG, sentence
 
 C = CFG["checker"]
@@ -81,7 +81,7 @@ def story(web, link: str, title: str, most: int = 0, whole: bool = False) -> tup
         return "no answer", type(e).__name__, "", ""
     if "html" not in (r.headers.get("Content-Type") or "text/html").lower():
         return "no answer", "Not a page that we can read", "", ""
-    t = data.decode(r.encoding or "utf8", "replace")
+    t = letters(data, r)
     parts, day = list(dict.fromkeys(p for p in map(plain, PARAGRAPH.findall(t)) if len(p) >= 60 and not (len(p) < 900 and BANNER.search(p)))), DATE.search(t)
     if whole:
         parts = [x for x in [plain(re.sub(r"<(nav|header|footer|script|style)\b.*?</\1>|<[^>]+>", " ", t, flags=re.S | re.I))] if len(x) >= 60]
@@ -136,7 +136,7 @@ def look(web, link: str, names: list[str], site: str = "", fact: str = "") -> tu
     kind = (r.headers.get("Content-Type") or "text/html").lower()
     if not any(k in kind for k in ("html", "text", "xml", "json")):
         return "no answer", "Not a page that we can read: " + kind[:40], ""
-    page = data.decode(r.encoding or "utf8", "replace")
+    page = letters(data, r)
     text = plain(page)
     about = described(page)
     for part, where in ((text, ""), (about, "Named in the description of the page")):
@@ -166,7 +166,7 @@ def sure_of(web, link: str, name: str, site: str, found: list | None = None) -> 
         @staticmethod
         def get(url):
             data, r = web.get(url)
-            pages.append((data.decode(r.encoding or "utf8", "replace"), getattr(r, "url", "") or url))
+            pages.append((letters(data, r), getattr(r, "url", "") or url))
             return data, r
     state, why, words = look(Keep, link, [name])
     if state != "named" or why:                                                        # only the text counts here, not what the page says about itself

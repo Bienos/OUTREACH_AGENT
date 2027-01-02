@@ -145,12 +145,19 @@ LINKS = READERS["page"]
 
 
 def news_page(web, s: dict) -> list[dict]:
-    """A news page by its links. When it holds none, because a script builds it, the newest articles come from the site's list for search engines (agents/articles.py)."""
+    """A news page by its links. When it holds no link, or none with a day, the links are mostly the menu, and the newest articles come from the site's list for search engines (agents/articles.py)."""
     items = LINKS(web, s)
-    if items or s.get("have") is None:
+    if s.get("have") is None or any(i["published"] for i in items) or items and s.get("kind") not in CFG["articles"]["kinds"]:
         return items
-    with FEW:
-        return articles.read(web, s["address"], s["have"], dt.date.today(), CFG["articles"])
+    try:
+        with FEW:
+            more = articles.read(web, s["address"], s["have"], dt.date.today(), CFG["articles"])
+    except Exception:                                                                              # the page itself was open, and what it shows still counts
+        if not items:
+            raise
+        more = []
+    there = {i["item"] for i in more}
+    return more + [i for i in items if i["item"] not in there]
 
 
 READERS["page"] = news_page
