@@ -68,11 +68,13 @@ if __name__ == "__main__":
             if n > 0 or what == "seed":
                 print(n, "sources added")
             with db:
-                n, off = searcher.rhythm(db, rows), searcher.retire(db, gone)
+                n, off, new = searcher.rhythm(db, rows), searcher.retire(db, gone), searcher.moved(db, rows)
             if n:
                 print(n, "sources got the rhythm of config/sources.json")
             if off:
                 print(off, "sources are retired")
+            if new:
+                print(new, "sources have a new address")
         step("Sources in", general_sources)
     if what == "once":
         step("Clean up", lambda: clean_up.run(db) or None)

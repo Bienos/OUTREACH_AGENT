@@ -128,6 +128,12 @@ class Searching(unittest.TestCase):
         ads = [dict(item=str(n), title="Software Engineer", body="", link="l", published="2026-09-01", company="", country="", place="São Paulo, Brazil") for n in range(4)]
         self.assertEqual(searcher.jobs(ads, DAY), [])
 
+    def test_a_new_address_reaches_sources_that_are_there_already(self):
+        d = db(); d.execute("insert into sources(id, name, reader, address, last_at, last_state, next_at, read_count) values ('s', 'S', 'rss', 'https://old.example', '2026-12-29', 'read', '2027-01-05', 4)"); d.commit()
+        rows = [["s", "S", "rss", "https://new.example", "", "", 24], ["nobody", "N", "rss", "https://n.example", "", "", 24]]
+        self.assertEqual((searcher.moved(d, rows), searcher.moved(d, rows)), (1, 0))
+        self.assertEqual(tuple(d.execute("select address, last_at, next_at, read_count from sources where id = 's'").fetchone()), ("https://new.example", None, "1970-01-01", 4))
+
     def test_a_new_rhythm_reaches_sources_that_are_there_already(self):
         d = db()
         d.execute("update sources set every_hours = 24, last_at = '2026-12-29T12:00:00', next_at = '2026-12-30T12:00:00', last_state = 'read'")

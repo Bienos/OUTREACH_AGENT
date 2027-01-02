@@ -322,6 +322,14 @@ def rhythm(db, rows) -> int:
     return n
 
 
+def moved(db, rows) -> int:
+    """A source that got another address in config/sources.json is read there from the next run on. What was seen before stays known."""
+    want = {r[0]: r[3] for r in rows}
+    new = [(want[r[0]], r[0]) for r in db.execute("select id, address from sources where account_id is null").fetchall() if r[0] in want and want[r[0]] != r[1]]
+    db.executemany("update sources set address = ?, last_state = '', last_at = null, fails = 0, next_at = '1970-01-01' where id = ?", new)
+    return len(new)
+
+
 def home(source: dict) -> str:
     """The country of a find when the item says none. A paper or a news search writes about companies from everywhere, so there it stays open: its own country says nothing about them. A list of jobs or purchases is about its own country."""
     news = source["reader"] in OWN_WORDS and not source["account_id"] and source["kind"] not in ("Job adverts", "Tenders")
