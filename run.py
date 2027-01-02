@@ -31,7 +31,7 @@ import sys
 import time
 
 from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, recall, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
-from engine import alarm, clean_up, company, dashboard, example, facts, grades, history, join, import_people, lead_sheet, limits, persons, search, topics
+from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
 
@@ -197,6 +197,7 @@ if __name__ == "__main__":
         if new:
             raise SystemExit("Something new is broken, see the lines above. The run ends as failed so that Render sends a mail. What was found is saved.")
     if what == "grades":
+        from engine import grades
         print(*grades.show(db), sep="\n")
     if what == "status":
         for q in ("select reader, count(*) n, sum(case when last_state = 'read' then 1 else 0 end) works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
