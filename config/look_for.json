@@ -75,11 +75,81 @@
   "about_after_a_name": "What may follow the name of a company in an English headline where each word is big. Another big word after one single word means a longer name, so the Checker has to see the company on the page first.",
   "after_a_name": "(?:appoint|name|hire|acquir|buy|sell|launch|select|choos|pick|complet|replac|migrat|moderni[sz]|upgrad|mov|open|clos|rais|secur|sign|agree|plan|invest|deploy|roll|introduc|announc|report|warn|face|cut|join|merg|promot|tap|unveil|expand|build|start|stop|end|win|get|take|make|set|put|accelerat|partner|support|adopt|lead|strengthen|deliver|extend|switch|ditch|drop|bet|turn|tackl|boost|creat|return|look|seek|eye|want|need|go|transform|add|shift|swap|sue|settle|award|embark|near|consider|explor|confirm|finali[sz]|outsourc|overhaul|scrap|delay|suffer|hit|see|us)(?:s|es|ies|ed|d|ing|e|ment)?|supplies|relies|applies|to|and|in|on|at|for|with|from|of|as|is|are|was|has|have|will|by|after|amid|over|into|its|new|says?|chief|ceo|cto|cio|cdo|cfo|ag|se|ab|as|asa|oyj|plc|ltd|n|gmbh|group|gruppe|holding",
   "vendor_topics": ["AI project", "Move to the cloud", "Replacing an old system", "Rule with a date"],
+  "about_boards": "Job boards with adverts of many employers, read employer by employer as the Swedish feed is. lands: two letters and the country. eures: the job portal of the EU. jobs: the codes for IT jobs, pages: 50 adverts each and ten seconds apart, words: Germany has 18,000 open IT adverts, so only those with a word of a need are asked for. cut: what goes away behind the name of an employer. smartsearch and workable_jobs: what is asked for. Measured on 2 January 2027, see docs/NEXT_STEPS.md.",
+  "boards": {
+    "lands": {
+      "gb": "United Kingdom",
+      "uk": "United Kingdom",
+      "se": "Sweden",
+      "dk": "Denmark",
+      "no": "Norway",
+      "fi": "Finland",
+      "is": "Iceland",
+      "de": "Germany",
+      "at": "Austria",
+      "ch": "Switzerland",
+      "li": "Liechtenstein",
+      "pl": "Poland",
+      "fr": "France",
+      "nl": "Netherlands",
+      "be": "Belgium",
+      "lu": "Luxembourg",
+      "ie": "Ireland",
+      "it": "Italy",
+      "es": "Spain",
+      "pt": "Portugal",
+      "cz": "Czechia",
+      "sk": "Slovakia",
+      "hu": "Hungary",
+      "ro": "Romania",
+      "bg": "Bulgaria",
+      "gr": "Greece",
+      "el": "Greece",
+      "hr": "Croatia",
+      "si": "Slovenia",
+      "ee": "Estonia",
+      "lv": "Latvia",
+      "lt": "Lithuania",
+      "cy": "Cyprus",
+      "mt": "Malta"
+    },
+    "eures": {
+      "jobs": ["C25",   "C133"],
+      "pages": 20,
+      "word_pages": 1,
+      "cut": "\\s+(?:Standort|Filiale|Niederlassung|Zweigniederlassung|NL|Geschäftsstelle|AVD|avd\\.?|Abt\\.?|Verwaltung|Hauptverwaltung|Betrieb)\\b.*$|\\s+(?:Süd|Nord|Ost|West)\\w* Verwaltung$",
+      "words": {
+        "de": ["Altsysteme","Legacy","Ablösung","Systemablösung","Dienstleistersteuerung","externe Dienstleister","S/4HANA Einführung","ERP Einführung","Modernisierung Softwarelandschaft","IT-Leiter","Leiter Softwareentwicklung"]
+      }
+    },
+    "smartsearch": {
+      "titles": ["software engineer",   "senior software engineer",   "software developer",   "backend engineer",   "backend developer",   "frontend developer",   "full stack developer",   "java developer",   "python developer",   ".net developer",   "data engineer",   "data scientist",   "devops engineer",   "cloud engineer",   "platform engineer",   "solution architect",   "enterprise architect",   "it project manager",   "product owner",   "engineering manager",   "head of engineering",   "head of it",   "it manager",   "qa engineer",   "test automation engineer",   "sap consultant",   "mobile developer",   "softwareentwickler",   "utvecklare",   "programista"]
+    },
+    "workable_jobs": {
+      "ask": {
+        "united-kingdom": ["software-engineer","software-developer","java-developer","backend-developer","frontend-developer","full-stack-developer","data-engineer","devops-engineer","cloud-engineer","it-manager","it-project-manager","solutions-architect","product-owner","engineering-manager","cto","qa-engineer"],
+        "germany": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "netherlands": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "ireland": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "france": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "spain": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "poland": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "sweden": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "denmark": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "norway": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "finland": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "belgium": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "switzerland": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "austria": ["software-engineer","data-engineer","it-project-manager","product-owner"],
+        "italy": ["software-engineer","data-engineer","it-project-manager","product-owner"]
+      }
+    }
+  },
   "about_employers": "board_pages: how many pages of a board that gives its adverts page by page are read on one visit. The job feed of a whole country holds every employer. Left out: firms that rent out or look for people (not), public offices (public), and everybody whose adverts mostly speak of work at a customer (client, client_share). open_pages: the most pages of 100 adverts that the Swedish feed gives for one question. parts: how many such questions, each one about older adverts. list_pages: the most pages of 100 adverts at SmartRecruiters.",
   "employers": {"client_share": 0.5, "board_pages": 8, "open_pages": 21, "parts": 4, "list_pages": 50,
-    "not": "bemann|rekryt|recruit|consult|konsult|staffing|interim|professionals|personal\\b|talent|academic work|experis|poolia|\\bTNG\\b|veritaz|agile resources|hykmann|humanit|qrios|deploja|lynqa|jobnet|jobbusters|adecco|randstad|manpower|capgemini|accenture|\\bcgi\\b|tietoevry|nexer|knowit|\\bafry\\b|\\balten\\b|combitech|\\bsigma\\b|\\bhr\\b|agencja|outsourc|software ?house|devire|mindbox|scalo\\b|verita|\\bantal\\b|square one|\\bx1f\\b|\\bework\\b|\\bastek\\b|b2b ?net|\\bdcg\\b|\\bsii\\b|connectis|\\b1dea\\b|\\bitfs\\b|itconnect|j-labs|link group|avenga|sopra steria|virtusa|\\bgft\\b|\\breply\\b|spyrosoft|codilime|upvanta|moondigo|ideamotive|diverse cg|sorigo|darize|leverx|future processing|jit team|teamquest|power media|apreel|andersen|cyclad|soflab|itelence|dev4hire|idego|lingaro|addepto|acaisoft|edge one|makeitright|neontri|people trust|arche solutions|braver it|fibertide|\\bsquad\\b|webellian|ds stream|rits center|blackbird|devapo|lumicode|infolet|unique people|yard corporate|bechtle|computacenter|datagroup|adesso|expertum|instaffo|salt and pepper|\\bppi ag|senacor|xitaso|netconomy|operational services|uniorg|deloitte|\\bey\\b|\\bacp\\b|\\bumb ag|oepfelbaum|innovation process|personalberatung|humancapital|headhunt|\\bengineer\\b|\\bdeveloper\\b|two\\.jobs",
-    "public": "verk(?:et)?\\b|myndighet|styrelsen\\b|\\bregion|regionen\\b|kommun\\b|universitet|högskola|försvar|polis|kassan\\b|arkivet|länsstyr|landsting|förmedlingen|räddningstj|ombudsman|\\bsida\\b|kraftnät|institut|vården\\b|\\bdomstol|bundesanstalt|bundesbank|landeshauptstadt|landesbetrieb|universität|hochschule|klinikum|föderale|forschungszentrum|literaturarchiv|ordinariat|kassenärztliche|psychiatrisch|uniwersytet|\\burząd|ministerstwo|ministerium",
-    "client": "\\b(?:vår|en av våra) (?:kund|uppdragsgivare|klient)\\b|\\b(?:hos|till|åt|för) (?:vår |en |olika )?kund\\b|\\bhos (?:våra |olika )?(?:kunder|uppdragsgivare)\\b|kundens räkning|konsultuppdrag|som konsult (?:hos|på|via|kommer)|konsult(?:bolag|företag|hus)|\\bconsultancy\\b|\\bour client\\b|client assignment|as a consultant|personaluthyrning"},
+    "not": "bemann|rekryt|recruit|consult|konsult|staffing|interim|professionals|personal\\b|talent|academic work|experis|poolia|\\bTNG\\b|veritaz|agile resources|hykmann|humanit|qrios|deploja|lynqa|jobnet|jobbusters|adecco|randstad|manpower|capgemini|accenture|\\bcgi\\b|tietoevry|nexer|knowit|\\bafry\\b|\\balten\\b|combitech|\\bsigma\\b|\\bhr\\b|agencja|outsourc|software ?house|devire|mindbox|scalo\\b|verita|\\bantal\\b|square one|\\bx1f\\b|\\bework\\b|\\bastek\\b|b2b ?net|\\bdcg\\b|\\bsii\\b|connectis|\\b1dea\\b|\\bitfs\\b|itconnect|j-labs|link group|avenga|sopra steria|virtusa|\\bgft\\b|\\breply\\b|spyrosoft|codilime|upvanta|moondigo|ideamotive|diverse cg|sorigo|darize|leverx|future processing|jit team|teamquest|power media|apreel|andersen|cyclad|soflab|itelence|dev4hire|idego|lingaro|addepto|acaisoft|edge one|makeitright|neontri|people trust|arche solutions|braver it|fibertide|\\bsquad\\b|webellian|ds stream|rits center|blackbird|devapo|lumicode|infolet|unique people|yard corporate|bechtle|computacenter|datagroup|adesso|expertum|instaffo|salt and pepper|\\bppi ag|senacor|xitaso|netconomy|operational services|uniorg|deloitte|\\bey\\b|\\bacp\\b|\\bumb ag|oepfelbaum|innovation process|personalberatung|humancapital|headhunt|\\bengineer\\b|\\bdeveloper\\b|two\\.jobs|ferchau|brunel|iperdi|schmieder|\\bactief|piening|perzukunft|akkodis|\\bhays\\b|\\bdis ag\\b|\\barmon\\b|personal(?:dienst|vermittl|berat|leasing|service|lösung|management)|zeitarbeit|unternehmensberatung|\\bjlink\\b|\\bsmals\\b|\\bcronos\\b|collective\\.work|siehe beschreibung|michael page|robert half|robert walters|\\bharvey nash\\b|progressive\\b|computer futures|\\bexpleo\\b|\\bcapgemini|\\bepam\\b|\\bluxoft\\b|\\bsoftserve\\b|\\bglobant\\b|endava|talan\\b|\\bdevoteam|\\bntt data\\b|\\bcognizant|\\binfosys|\\bwipro\\b|\\btata consultancy|\\bubisoft consulting",
+    "public": "verk(?:et)?\\b|myndighet|styrelsen\\b|\\bregion|regionen\\b|kommun\\b|universitet|högskola|försvar|polis|kassan\\b|arkivet|länsstyr|landsting|förmedlingen|räddningstj|ombudsman|\\bsida\\b|kraftnät|institut|vården\\b|\\bdomstol|bundesanstalt|bundesbank|landeshauptstadt|landesbetrieb|universität|hochschule|klinikum|föderale|forschungszentrum|literaturarchiv|ordinariat|kassenärztliche|psychiatrisch|uniwersytet|\\burząd|ministerstwo|ministerium|gemeinde\\b|\\bamt\\b|studierendenwerk|studentenwerk|\\ba\\.?ö\\.?r\\b|landkreis|\\bstadt\\b|\\bkreis\\b|krankenhaus|\\bklinik|\\bfylkeskommune|\\betaten\\b|direktorat|departement|\\bsykehus|helse \\w+ hf|magistrat\\b|\\bministère|\\bministry",
+    "client": "\\b(?:vår|en av våra) (?:kund|uppdragsgivare|klient)\\b|\\b(?:hos|till|åt|för) (?:vår |en |olika )?kund\\b|\\bhos (?:våra |olika )?(?:kunder|uppdragsgivare)\\b|kundens räkning|konsultuppdrag|som konsult (?:hos|på|via|kommer)|konsult(?:bolag|företag|hus)|\\bconsultancy\\b|\\bour client\\b|client assignment|as a consultant|personaluthyrning|(?:für|bei) (?:unsere[nmr]?|eine[nmr]?|namhafte\\w*) (?:langjährige\\w* |namhafte\\w* |renommierte\\w* )?(?:Kunden?|Mandant\\w*|Auftraggeber\\w*)\\b|\\bwe are partnered with\\b|on behalf of (?:our|a) client|for vår (?:kunde|oppdragsgiver)"},
   "about_near": "Rejected titles with one of these words are kept for 30 days, a few from each run, so that a person can see on Checks what the rules left out.",
   "near": {"words": "\\b(?:CTO|CIO|CDO|ERP|SAP|S/4HANA)\\b|core bank|Kernbank|kernesystem|kärnsystem|\\bIT[- ](?:direk|chef|sjef|leiter|vorstand|system|proje|prosje|outsourc|partner|dienst|lever)|tietohallinto|teknologi(?:direk|ajoht)|dyrektor\\w* IT|legacy|digital transformation|Digitalisierung|cyfryzacj|\\bacquir|übernimmt|przejmuje|opkøb|oppkjøp|förvärv", "per_run": 15, "days": 30},
   "tender_never": "gigabit|breitband|broadband|bredbånd|bredband|fibre|glasfaser|hydraulik|licen[csçzțţ](?!iam)|licenciam\\w+ (?:de )?(?:software|microsoft)|li[sz]en[sz]|litsents|лиценз|hardware|printer|drucker|laptop|video ?surveillance|telefon|subskrypcj|suscripci|subscri(?:ption|ç)|předplatn|abb?onament|serwer(?:ów|y|a)?\\b|drukar|(?:zestaw|sprzęt)\\w* komputer|komputer(?:ów|y)\\b|abonnement|wartungsverlängerung|renouvellement",
@@ -109,5 +179,5 @@
   "careers_at_once": 8,
   "career_pages": 20,
   "about_career_pages": "The most adverts that are opened on one visit to the career page of a company. The next visit goes on with the rest.",
-  "per_run": {"news.google.com": 30, "workable": 40, "myworkdayjobs.com": 3, "careers": 120}
+  "per_run": {"news.google.com": 30, "workable": 40, "myworkdayjobs.com": 3, "careers": 120, "eures": 1}
 }

@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 import requests
 
 AGENT = "codest-signal-engine/0.1"
-PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2, "myworkdayjobs.com": 0.1}
+PER_SECOND = {"boards-api.greenhouse.io": 4, "api.ashbyhq.com": 4, "api.smartrecruiters.com": 3, "api.lever.co": 3, "api.eu.lever.co": 3, "apply.workable.com": 0.3, "news.google.com": 1, "jobsearch.api.jobtechdev.se": 2, "myworkdayjobs.com": 0.1, "europa.eu": 0.1}
 SHARED = ("myworkdayjobs.com",)                        # many employers on one server: together they get one slow line
 BIGGEST = 60_000_000
 LOOK = json.loads((pathlib.Path(__file__).parent.parent / "config" / "look_for.json").read_text())
@@ -320,6 +320,83 @@ def arbeitnow(web, s):
     return list(out.values())
 
 
+BOARDS = LOOK["boards"]
+LAND = BOARDS["lands"]                                                                         # two letters -> the country
+
+
+def eures(web, s):
+    """EURES, the job portal of the EU: the adverts of the public job offices, with employer and full text. Re-use is allowed when the source is named, and robots.txt asks for ten seconds between two questions (PER_SECOND).
+    The address says the country, and #words that only adverts with a word of a need are asked for, where a country has too many to read them all."""
+    land, url, cut, c = re.search(r"loc=(\w\w)", s["address"])[1], "https://europa.eu/eures/api/jv-searchengine/public/jv-search/search", re.compile(BOARDS["eures"]["cut"], re.I), BOARDS["eures"]
+    asks = c["words"][land] if s["address"].endswith("#words") else [""]
+    follow_rules(web, url)
+    out = {}
+    for words in asks:
+        for n in range(1, (c["word_pages"] if words else c["pages"]) + 1):
+            body = {"resultsPerPage": 50, "page": n, "sortSearch": "MOST_RECENT", "keywords": [{"keyword": words, "specificSearchCode": "EVERYWHERE"}] if words else [], "occupationUris": [f"http://data.europa.eu/esco/isco/{x}" for x in c["jobs"]], "locationCodes": [land], "sessionId": "1", "requestLanguage": "en", "publicationPeriod": None, "minNumberPost": None,
+                    **{k: [] for k in ("skillUris", "requiredExperienceCodes", "positionScheduleCodes", "sectorCodes", "educationAndQualificationLevelCodes", "positionOfferingCodes", "euresFlagCodes", "otherBenefitsCodes", "requiredLanguages")}}
+            try:
+                d = json.loads(web.get(url, method="POST", json=body)[0])
+            except Refused:
+                if not out:
+                    raise
+                return list(out.values())
+            for j in d["jvs"]:
+                boss, lands = j.get("employer") or {}, [LAND[x.lower()] for x in j.get("locationMap") or {} if x.lower() in LAND]
+                if (name := cut.sub("", plain(boss.get("name") or "")).strip(" ,-")) and lands:
+                    out[j["id"]] = {**item(j["id"], j["title"], j.get("description") or "", f"https://europa.eu/eures/portal/jv-se/jv-details/{j['id']}?lang=en", j.get("creationDate"), name, LAND[land], ", ".join(lands)), "site": boss.get("website") or "", "tech": True}
+            if n * 50 >= (d.get("numberRecords") or 0) or not d["jvs"]:
+                break
+    return list(out.values())
+
+
+def smartsearch(web, s):
+    """The newest adverts of all employers that use SmartRecruiters, one question for each job title. The list has no texts."""
+    out = {}
+    for words in BOARDS["smartsearch"]["titles"]:
+        url = f"{s['address']}?limit=100&keyword={up.quote(chr(34) + words + chr(34))}"
+        follow_rules(web, url)
+        try:
+            rows = json.loads(web.get(url)[0])["content"]
+        except Refused:
+            if not out:
+                raise
+            break
+        for j in rows:
+            boss, at = j.get("company") or {}, j.get("location") or {}
+            if (land := LAND.get((at.get("country") or "").lower())) and boss.get("name"):
+                out[j["id"]] = item(j["id"], j["name"], "", j.get("applyUrl") or "", j.get("releasedDate"), boss["name"], land, f"{at.get('city') or ''}, {land}")
+    return list(out.values())
+
+
+def workable_jobs(web, s):
+    """Adverts of all employers that use Workable, from the first page for each country and job title. robots.txt allows /search/ without a question mark. Each advert has the employer, its website and the whole text."""
+    out = {}
+    for land, titles in BOARDS["workable_jobs"]["ask"].items():
+        for title in titles:
+            url = f"{s['address'].rstrip('/')}/{land}/{title}-jobs"
+            follow_rules(web, url)
+            try:
+                page_ = web.get(url)[0].decode("utf8", "replace")
+            except Refused:
+                if not out:
+                    raise
+                return list(out.values())
+            at = page_.find('"jobs":[')
+            try:
+                rows = json.JSONDecoder().raw_decode(page_[at + 7:])[0] if at >= 0 else []
+            except ValueError:                                                                 # the page is built in another way now
+                rows = []
+            for j in rows:
+                boss, where = j.get("company") or {}, j.get("location") or {}
+                if boss.get("title") and where.get("countryName") in LAND.values():
+                    text = " ".join(j.get(k) or "" for k in ("description", "requirementsSection"))
+                    out[j["id"]] = {**item(j["id"], j["title"] + (" (contract)" if re.search(r"contract|temporary", j.get("employmentType") or "", re.I) else ""), text, j.get("url") or "", j.get("created"), boss["title"], where["countryName"], f"{where.get('city') or ''}, {where['countryName']}"), "site": boss.get("website") or ""}
+    if not out:
+        raise ValueError("no adverts on any page")
+    return list(out.values())
+
+
 COUNTRY = {"DEU": "Germany", "AUT": "Austria", "CHE": "Switzerland", "SWE": "Sweden", "DNK": "Denmark", "NOR": "Norway", "FIN": "Finland", "POL": "Poland", "LIE": "Liechtenstein", "ISL": "Iceland"}
 TED = {**COUNTRY, "FRA": "France", "NLD": "Netherlands", "BEL": "Belgium", "LUX": "Luxembourg", "IRL": "Ireland", "ITA": "Italy", "ESP": "Spain", "PRT": "Portugal", "CZE": "Czechia", "SVK": "Slovakia", "HUN": "Hungary", "ROU": "Romania", "BGR": "Bulgaria", "GRC": "Greece", "HRV": "Croatia", "SVN": "Slovenia", "EST": "Estonia", "LVA": "Latvia", "LTU": "Lithuania", "CYP": "Cyprus", "MLT": "Malta"}
 
@@ -519,8 +596,9 @@ def verama(web, s):
     return out
 
 
-READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, jobtech, arbeitnow, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
+READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, jobtech, arbeitnow, eures, smartsearch, workable_jobs, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
 TENDER_READERS = {"ted", "find_a_tender", "contracts_finder", "vergabe", "bzp", "simap"}      # official lists of purchases
+BOARD_READERS = {"arbeitnow", "eures", "smartsearch", "workable_jobs"}                 # job boards with adverts of many employers
 OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
 JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "oracle", "teamtailor", "personio", "recruitee", "workable", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
 

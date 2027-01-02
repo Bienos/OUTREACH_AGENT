@@ -14,7 +14,7 @@ from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
 from . import articles, careers, roundups, store
-from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near, oracle_text
+from .readers import BOARD_READERS, JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near, oracle_text
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
@@ -85,8 +85,9 @@ def in_body(rx, body: str):
 
 def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     """One company's job list -> a few signals about the company, not one per advert."""
-    tech = [i for i in items if is_tech(i["title"]) and in_reach(i.get("place") or "", home)]         # only jobs in our markets
-    wide = tech + [i for i in items if i["body"] and not is_tech(i["title"]) and about_tech(i["title"]) and in_reach(i.get("place") or "", home)]
+    sure = lambda i: is_tech(i["title"]) or bool(i.get("tech")) and not J["not_title"].search(i["title"])          # tech: the board itself sorts it under IT
+    tech = [i for i in items if sure(i) and in_reach(i.get("place") or "", home)]         # only jobs in our markets
+    wide = tech + [i for i in items if i["body"] and not sure(i) and about_tech(i["title"]) and in_reach(i.get("place") or "", home)]
     out = []
 
     def add(signal, group, say, proof=""):
@@ -175,6 +176,8 @@ def employers(items: list[dict], today) -> list[dict]:
             continue
         site = next((x for x in (employer_site(i.get("site", "")) for i in own) if x), "") or next((x for i in own for x in map(employer_site, i.get("sites", [])) if x and like(name, x)), "")
         size = max(filter(None, (facts.people(i["body"]) for i in own)), default=None)
+        lands = collections.Counter(i["country"] for i in own if i["country"])                       # an employer with adverts in two countries is one company, and most of its jobs say where
+        own = [{**i, "country": lands.most_common(1)[0][0]} for i in own] if lands else own
         about = (f"Employer website: {site} . " if site else "") + (f"{size[1]} . " if size else "")
         out += [{**s, "body": about + s["body"]} for s in jobs(own, today)]
     return out
@@ -182,7 +185,7 @@ def employers(items: list[dict], today) -> list[dict]:
 
 def board(source) -> bool:
     """A job board with adverts of many employers"""
-    return source["reader"] == "arbeitnow" or source["reader"] == "rss" and source["kind"] == "Job adverts"
+    return source["reader"] in BOARD_READERS or source["reader"] == "rss" and source["kind"] == "Job adverts"
 
 
 def who(i: dict) -> str:
