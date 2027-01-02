@@ -4,7 +4,7 @@ import json
 import types
 import unittest
 
-from agents import firms, readers, registers
+from agents import firms, readers, registers, store
 
 from .test_agents import db
 
@@ -59,7 +59,7 @@ class Registers(unittest.TestCase):
         self.web = Web(no=[unit("TARNHELM BUSS AS")]); self.web.uk = readers.Refused("answered 403"); n = registers.run(self.d, self.web, DAY); self.assertEqual((n["uk did not work"], n["norway added"]), (1, 1))
 
     def test_an_empty_database_waits(self):
-        self.d.execute("delete from people"); self.d.execute("delete from signals"); self.d.execute("delete from accounts"); n = self.go(uk=line("TARNHELM FOODS LIMITED", codes="10110")); self.assertEqual((n, self.web.asked), ({"registers": "wait for the first companies"}, []))
+        self.d = store.connect(":memory:"); self.addCleanup(self.d.close); n = self.go(uk=line("TARNHELM FOODS LIMITED", codes="10110")); self.assertEqual((n, self.web.asked), ({"registers": "wait for the first companies"}, []))
 
     def test_names_are_written_as_people_write_them(self):
         for raw, want in {"MARSTON AND VALE PUBLIC LIMITED COMPANY": "Marston and Vale", "JCB SALES LIMITED": "JCB Sales", "L.ROWE & COMPANY (RETAIL) LIMITED": "L.Rowe & Company", "FJORD1 AS": "Fjord1", "Tarnhelm plc": "Tarnhelm", "KITCH'N AS": "Kitch'n", "TARN A/S": "Tarn", "GRID UK LIMITED": "Grid UK", "B.F.T. LIMITED": "B.F.T."}.items(): self.assertEqual(registers.tidy(raw), want)
