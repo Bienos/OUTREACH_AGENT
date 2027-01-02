@@ -1558,6 +1558,7 @@
 ["g:zfk", "ZfK", "page", "https://zfk.de", "Germany", "Trade press", 24],
 ["g:zühlke", "Zühlke", "page", "https://zuehlke.com", "", "Customers of other software houses", 24],
 ["jobtech-all", "Swedish job feed: all IT adverts", "jobtech", "field:apaJ_2ja_LuF", "Sweden", "Job adverts", 24],
+["arbeitnow", "Arbeitnow, adverts of many employers", "arbeitnow", "https://www.arbeitnow.com/api/job-board-api", "", "Job adverts", 24],
 ["contracts-finder", "Contracts Finder, smaller purchases in England", "contracts_finder", "uk", "United Kingdom", "Tenders", 12],
 ["vergabe-bund", "Federal notice service, Germany", "vergabe", "de", "Germany", "Tenders", 12],
 ["bzp", "Biuletyn Zamówień Publicznych, Poland", "bzp", "pl", "Poland", "Tenders", 12],

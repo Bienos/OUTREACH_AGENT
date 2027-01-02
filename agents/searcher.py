@@ -181,8 +181,8 @@ def employers(items: list[dict], today) -> list[dict]:
 
 
 def board(source) -> bool:
-    """A job board with adverts of many employers, as a feed."""
-    return source["reader"] == "rss" and source["kind"] == "Job adverts"
+    """A job board with adverts of many employers"""
+    return source["reader"] == "arbeitnow" or source["reader"] == "rss" and source["kind"] == "Job adverts"
 
 
 def who(i: dict) -> str:

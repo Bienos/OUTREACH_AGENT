@@ -293,6 +293,33 @@ def jobtech(web, s):
     return [item(j["id"], j["headline"], (j.get("description") or {}).get("text", ""), j.get("webpage_url", ""), j.get("publication_date"), (j.get("employer") or {}).get("name", ""), "Sweden") for j in json.loads(data)["hits"]]
 
 
+def full_name(name: str, text: str) -> str:
+    """Some adverts on a board carry only the short name of the company in its job system: 'Janestreet'. The advert itself writes it right: 'Jane Street'. '' when it does not name the company, because then nobody knows who it is."""
+    if re.search(r"\W", name.strip()):
+        return name.strip()
+    m = re.search(r"(?<!\w)" + r"[ .&-]?".join(map(re.escape, name.strip())) + r"(?!\w)", text, re.I) if len(name.strip()) > 2 else None
+    return m[0] if m else ""
+
+
+def arbeitnow(web, s):
+    """A free board with adverts of many employers, most of them in Germany. The newest first, some pages on one visit. When it asks us to slow down we stop, and what came before counts."""
+    out = {}
+    for n in range(1, LOOK["employers"]["board_pages"] + 1):
+        try:
+            rows = json.loads(web.get(f"{s['address']}?page={n}")[0])["data"]
+        except Refused:
+            if not out:
+                raise
+            break
+        for j in rows:
+            text = plain(j.get("description") or "")
+            if boss := full_name(j.get("company_name") or "", text):
+                out[j["slug"]] = item(j["slug"], j["title"], text, j.get("url") or "", j.get("created_at"), boss, place=j.get("location") or "")
+        if not rows:
+            break
+    return list(out.values())
+
+
 COUNTRY = {"DEU": "Germany", "AUT": "Austria", "CHE": "Switzerland", "SWE": "Sweden", "DNK": "Denmark", "NOR": "Norway", "FIN": "Finland", "POL": "Poland", "LIE": "Liechtenstein", "ISL": "Iceland"}
 TED = {**COUNTRY, "FRA": "France", "NLD": "Netherlands", "BEL": "Belgium", "LUX": "Luxembourg", "IRL": "Ireland", "ITA": "Italy", "ESP": "Spain", "PRT": "Portugal", "CZE": "Czechia", "SVK": "Slovakia", "HUN": "Hungary", "ROU": "Romania", "BGR": "Bulgaria", "GRC": "Greece", "HRV": "Croatia", "SVN": "Slovenia", "EST": "Estonia", "LVA": "Latvia", "LTU": "Lithuania", "CYP": "Cyprus", "MLT": "Malta"}
 
@@ -492,7 +519,7 @@ def verama(web, s):
     return out
 
 
-READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
+READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, jobtech, arbeitnow, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
 TENDER_READERS = {"ted", "find_a_tender", "contracts_finder", "vergabe", "bzp", "simap"}      # official lists of purchases
 OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
 JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "oracle", "teamtailor", "personio", "recruitee", "workable", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
