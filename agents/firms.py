@@ -15,6 +15,7 @@ from . import finder, store
 
 CFG = finder.CFG["firms"]
 GAP = "(a.people is null or coalesce(a.sector, '') = '' or coalesce(a.country, '') = '')"
+LISTED = "a.origin = 'found in a public register' and coalesce(a.website, '') = ''"                # a register says all that, but often no website, and without one the Watcher can't look for its jobs
 
 
 class Given:
@@ -56,10 +57,10 @@ def read(db) -> collections.Counter:
 
 
 def line(db, now: dt.datetime) -> list[dict]:
-    """Companies with a signal and a gap that nobody has asked for, the newest first. Who is outside Europe or sells what we sell is left out."""
+    """Companies with a signal and a gap that nobody has asked for, the newest first, and after them those from a public register whose website we don't know. Who is outside Europe or sells what we sell is left out."""
     ago = (now - dt.timedelta(days=CFG["again_days"])).strftime("%Y-%m-%d %H:%M:%S")
-    rows = db.execute(f"""select a.id, a.name, a.aliases, a.country, a.sector, a.people, a.website from accounts a where {GAP} and exists (select 1 from signals s where s.account_id = a.id)
-      and not exists (select 1 from lookups k where k.account_id = a.id and (k.company_id <> '' or k.what = 'firm' and k.at > ?)) order by a.id desc""", (ago,)).fetchall()
+    rows = db.execute(f"""select a.id, a.name, a.aliases, a.country, a.sector, a.people, a.website from accounts a where ({GAP} and exists (select 1 from signals s where s.account_id = a.id) or {LISTED})
+      and not exists (select 1 from lookups k where k.account_id = a.id and (k.company_id <> '' or k.what = 'firm' and k.at > ?)) order by case when {LISTED} then 1 else 0 end, a.id desc""", (ago,)).fetchall()
     out = []
     for r in rows:
         w = {**dict(r), "names": [r["name"], *json.loads(r["aliases"] or "[]")], "website": domain(r["website"] or ""), "seat": r["country"] or ""}
