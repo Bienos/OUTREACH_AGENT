@@ -66,7 +66,7 @@ def refit(db) -> int:
     """Works out again if the companies of all signals fit, so that a change in config/target.json also counts for what was found before."""
     n = 0
     with db:
-        for s in db.execute("select s.id, s.signal, s.fits, s.fits_why, a.country, a.sector, a.people, f.company_country from signals s join accounts a on a.id = s.account_id left join finds f on f.id = s.find_id where s.source_id is not null").fetchall():
+        for s in db.execute("select s.id, s.signal, s.fits, s.fits_why, a.name, a.country, a.sector, a.people, f.company_country from signals s join accounts a on a.id = s.account_id left join finds f on f.id = s.find_id where s.source_id is not null").fetchall():
             new = enrich.target(dict(s), score.kind({"short": s["signal"]})[1], s["company_country"] or "")
             if new != (s["fits"], s["fits_why"]):
                 n += db.execute("update signals set fits = ?, fits_why = ? where id = ?", (*new, s["id"])).rowcount
