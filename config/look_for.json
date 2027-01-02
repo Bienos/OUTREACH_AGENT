@@ -90,7 +90,9 @@
     "min_text": 300,
     "boards": "linkedin\\.|xing\\.|indeed\\.|stepstone\\.|glassdoor\\.|pracuj\\.pl|finn\\.no|facebook\\.|instagram\\.|kununu\\.|monster\\.|totaljobs|reed\\.co|youtube\\.|twitter\\.|(?:^|\\.)x\\.com|tiktok\\."
   },
+  "about_careers_at_once": "So many career pages are read side by side. Each website still gets one question a second at most. Measured on 2 January 2027: 51 pages in 100 seconds with 8, and about 115 MB of memory.",
+  "careers_at_once": 8,
   "career_pages": 20,
   "about_career_pages": "The most adverts that are opened on one visit to the career page of a company. The next visit goes on with the rest.",
-  "per_run": {"news.google.com": 30, "workable": 40, "myworkdayjobs.com": 3, "careers": 30}
+  "per_run": {"news.google.com": 30, "workable": 40, "myworkdayjobs.com": 3, "careers": 120}
 }

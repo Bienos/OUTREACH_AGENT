@@ -71,7 +71,7 @@ class TheLine(unittest.TestCase):
         self.assertEqual(len(searcher.pick(rows[:200], 400)), most); self.assertEqual(len(searcher.pick(rows[200:], 400)), most); self.assertEqual(len(searcher.pick([*rows[:200], *rows[200:203]], 400)), most)          # no place stays empty
 
     def test_one_server_for_many_employers_has_its_own_few_places(self):
-        rows = [self.row(f"w{i}", False, f"https://f{i}.wd3.myworkdayjobs.com/External") for i in range(50)] + [self.row(f"c{i}", False) for i in range(50)]; got = [r["id"][0] for r in searcher.pick(rows, 400)]
+        rows = [self.row(f"w{i}", False, f"https://f{i}.wd3.myworkdayjobs.com/External") for i in range(200)] + [self.row(f"c{i}", False) for i in range(200)]; got = [r["id"][0] for r in searcher.pick(rows, 400)]
         self.assertEqual((got.count("w"), got.count("c")), (searcher.CFG["per_run"]["myworkdayjobs.com"], searcher.CFG["per_run"]["careers"]))
 
 
