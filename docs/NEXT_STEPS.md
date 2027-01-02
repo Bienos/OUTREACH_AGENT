@@ -183,6 +183,9 @@ Still to do, in this order:
 - Career pages, blogs and websites of companies that we found, built on 1 January 2027 because Pat asked for it: the website that lemlist knows is saved after a look at its start page (log line `Sites`), and the Watcher follows 866 career pages and 381 blogs that it knew and did not read. **Done when** they were read for 4 days, and Pat looked at 10 signals that came from them.
 - Poor lists of people get longer by themselves since 1 January 2027, because Pat asked for it and the search is free: 3,692 companies with a signal have an empty role and were never looked up. **Done when** the log line `Finder` says `committees to fill: 0`, in about two weeks, because lemlist allows about 2,000 searches a day.
 
+## People who left their company, 2 January 2027
+Built with tests: `agents/leavers.py`. Of 29,050 people with a profile about 180 left the company where we have them, and 16 of those were the one we would write to. The number of the review that morning, about 540, was too high: most of them only have the same company under another name. **Done when** the log line `Leavers` says about 180, and of 20 read by hand at most 1 is still there.
+
 ## Large companies from public registers, 2 January 2027
 Built with tests, the merge is Pat's yes. `agents/registers.py` reads two free and open registers once a month: the gender pay gap file of the United Kingdom and the company register of Norway. Tried on a copy of the database: 309 companies from the first and 47 from the second would come in, 110 of them with a website. 621 others were left out because we have them, or a part of their group, and 2,264 because their code says nothing about their work (head offices, care, building, staffing).
 - The size is the lowest number of the band in the register, so it is never too high. The name of the person who signs the British report is not read.
