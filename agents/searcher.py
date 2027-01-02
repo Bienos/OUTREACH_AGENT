@@ -13,7 +13,7 @@ from engine import enrich, facts
 from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
-from . import careers, store
+from . import articles, careers, store
 from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near, oracle_text
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
@@ -141,7 +141,20 @@ def with_texts(web, s: dict, reader: str = "smartrecruiters") -> list[dict]:
 
 READERS["smartrecruiters"] = with_texts
 READERS["oracle"] = lambda web, s: with_texts(web, s, "oracle")
-OPENED_ONCE = {"careers", "smartrecruiters", "oracle"}                                            # what they opened is kept in the table 'adverts'
+LINKS = READERS["page"]
+
+
+def news_page(web, s: dict) -> list[dict]:
+    """A news page by its links. When it holds none, because a script builds it, the newest articles come from the site's list for search engines (agents/articles.py)."""
+    items = LINKS(web, s)
+    if items or s.get("have") is None:
+        return items
+    with FEW:
+        return articles.read(web, s["address"], s["have"], dt.date.today(), CFG["articles"])
+
+
+READERS["page"] = news_page
+OPENED_ONCE = {"careers", "smartrecruiters", "oracle", "page"}                                            # what they opened is kept in the table 'adverts'
 
 
 def employers(items: list[dict], today) -> list[dict]:
@@ -223,6 +236,23 @@ def left_out(source: dict, items: list[dict], finds: list[dict], new: list[str],
         return []
     took, first = {f["title"] for f in finds}, set(new)
     return [i for i in items if i["item"] in first and i["title"] not in took and NEAR.search(i["title"]) and not NEVER.search(i["title"]) and (a := age(i["published"], today)) is not None and -2 <= a <= OLD_NEWS_DAYS]
+
+
+SORT = json.loads((store.ROOT / "config" / "sorter.json").read_text())
+
+
+def to_sort(source: dict, items: list[dict], finds: list[dict], new: list[str], known, today) -> list[dict]:
+    """Fresh news that no rule took, for the Sorter. Without a date only from the company's own page, and only what was not there before."""
+    if source["reader"] not in OWN_WORDS or source.get("kind") in SORT["kinds_out"] or source["name"] in SORT["skip"]:
+        return []
+    took, first, out = {f["link"] for f in finds}, set(new), []
+    no_date = [i for i in items if i["item"] in first and not i["published"]]
+    fine = bool(known) and bool(source["account_id"]) and len(no_date) <= max(10, len(items) * 0.6)          # nearly everything new: the page was built again
+    for i in items:
+        a = age(i["published"], today)
+        if i["item"] in first and i["link"] and i["link"] not in took and len(i["title"]) >= SORT["min_title"] and not NEVER.search(i["title"]) and (fine if a is None else -2 <= a <= SORT["days"]):
+            out.append(i)
+    return out[:SORT["per_source"]]
 
 
 STILL = """insert into still_open(signal_id, at) select s.id, ? from signals s join finds f on f.id = s.find_id where s.source_id = ? and s.signal = ? and f.source_id = ? and coalesce(f.company, '') = ?
@@ -378,6 +408,8 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                 for x in left_out(s, items, finds, new, today):
                     if n["rejected, kept to look at"] < CFG["near"]["per_run"]:
                         n["rejected, kept to look at"] += db.execute("insert or ignore into left_out(link, title, source, country, published, day) values (?,?,?,?,?,?)", (x["link"], x["title"][:300], s["name"], s["country"] or "", x["published"], today.isoformat())).rowcount
+                for x in to_sort(s, items, finds, new, known[s["id"]], today):
+                    n["for the Sorter"] += db.execute("insert or ignore into to_sort(link, source_id, title, body, published) values (?,?,?,?,?)", (x["link"], s["id"], x["title"][:300], (x["body"] or "").strip("- ")[:SORT["body"]], x["published"] or "")).rowcount
                 if s["reader"] == "ted" and ok:                                                        # notices from before the whole text was read get it now
                     db.executemany("update signals set body = ? where source_id = ? and link = ? and length(coalesce(body, '')) < 60", [(i["body"][:3000], s["id"], i["link"]) for i in items if len(i["body"]) >= 60])
                 for x in finds:

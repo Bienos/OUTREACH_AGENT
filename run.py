@@ -28,7 +28,7 @@ import sqlite3
 import sys
 import time
 
-from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
+from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run(steps.CFG["wait_seconds"], steps.CFG["ask_seconds"]):
+    if server and what in ("search", "sort", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run(steps.CFG["wait_seconds"], steps.CFG["ask_seconds"]):
         raise SystemExit("Another run is still busy. This one stops here.")
     step, order = steps.Steps(db, go_on=what == "once"), steps.CFG["helper_seconds"]
     if what == "move":
@@ -86,6 +86,8 @@ if __name__ == "__main__":
         step("Sources", lambda: searcher.line(db))
     if what in ("scout", "once"):
         step("Scout", lambda: scout.run(db, float(os.environ.get("SCOUT_BUDGET") or 0)))
+    if what in ("sort", "once"):                                      # before the Matcher, so that this run already works with what it found
+        step("Sorter", lambda: sorter.run(db))
     if what in ("match", "scout", "once"):
         step("Matcher", lambda: matcher.Matcher(db).run())
         r = step("Reader", lambda: reader_ai.run(db, limit=limits.said(os.environ.get("READER_LIMIT"), 200)))
