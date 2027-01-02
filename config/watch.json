@@ -1,7 +1,7 @@
 {
   "about": "The Watcher (agents/watcher.py) puts companies that fit on the source list. It opens the website of a company, looks for its job list, its news feed and its profiles, and the Searcher reads what can be read from then on. Rules only, no AI. It follows robots.txt.",
   "on": true,
-  "per_run": 40,
+  "per_run": 120,
   "about_per_run": "So many companies in one run: new ones first, then those with a signal, then the rest of the companies that fit.",
   "again_days": 90,
   "failed_days": 14,

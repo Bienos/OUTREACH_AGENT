@@ -105,7 +105,7 @@ def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     return out
 
 
-FEW = threading.Semaphore(4)                           # the lists of large employers are big files, and the server is small
+FEW = threading.Semaphore(CFG["careers_at_once"])                  # the lists of large employers are big files, and the server is small
 
 
 def own_jobs(web, s: dict) -> list[dict]:
