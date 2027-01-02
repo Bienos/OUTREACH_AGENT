@@ -85,7 +85,7 @@ def in_body(rx, body: str):
 
 def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     """One company's job list -> a few signals about the company, not one per advert."""
-    sure = lambda i: is_tech(i["title"]) or bool(i.get("tech")) and not J["not_title"].search(i["title"])          # tech: the board itself sorts it under IT
+    sure = lambda i: is_tech(i["title"]) or bool(i.get("tech")) and not J["not_title"].search(i["title"]) and not J["not_soft"].search(i["title"])          # tech: the board itself sorts it under IT
     tech = [i for i in items if sure(i) and in_reach(i.get("place") or "", home)]         # only jobs in our markets
     wide = tech + [i for i in items if i["body"] and not sure(i) and about_tech(i["title"]) and in_reach(i.get("place") or "", home)]
     out = []
