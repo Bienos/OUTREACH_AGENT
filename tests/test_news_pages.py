@@ -45,6 +45,11 @@ class Pages(unittest.TestCase):
         items = self.page('<a href="/news/a">22 December 2026 Northmoor appoints new Chief Technology Officer</a><a href="/news/old">3 March 2024 Northmoor appoints new Chief Technology Officer</a>')
         self.assertEqual([(f["signal"], f["published"]) for f in searcher.look({"reader": "page", "account_id": "", "kind": "Company news"}, items, {}, DAY)[0]], [("New technology chief", "2026-12-22")])
 
+    def test_an_article_from_before_counts_when_its_day_is_known_now(self):
+        items = self.page('<a href="/news/a">22 December 2026 Northmoor appoints new Chief Technology Officer</a>'); finds, new = searcher.look({"reader": "page", "account_id": "", "kind": "Company news"}, items, {B + "/news/a": "2026-12-23"}, DAY)
+        self.assertEqual(([f["signal"] for f in finds], new), (["New technology chief"], [])); items[0]["published"] = ""
+        self.assertEqual(searcher.look({"reader": "page", "account_id": "", "kind": "Company news"}, items, {B + "/news/a": "2026-12-23"}, DAY)[0], [])
+
     def test_letters_are_right_when_the_server_does_not_say_which(self):
         for sent in ("utf8", "latin1"):
             raw = f'<meta charset="{sent}"><a href="/n">Northmoor führt für die Filialen ein neues Kassensystem ein</a>'.encode(sent)

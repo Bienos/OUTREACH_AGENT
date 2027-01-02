@@ -206,7 +206,8 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
     no_date = [i for i in items if not i["published"]]
     moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []
-    for i in fresh:
+    dated = [i for i in items if source["reader"] == "page" and i["published"] and i["title"] and i["item"] in known]          # seen before its day was known. One find is never saved twice
+    for i in fresh + dated:
         if source["reader"] in TENDER_READERS:
             end = re.search(r"Closing date: (\d{4}-\d{2}-\d{2})", i["body"])
             if NOT_TENDER.search(i["title"]) or not enrich.CFG["public_bodies"]["tenders"] and enrich.institution(i["company"], "", PUBLIC_BUYER in i["body"]):
