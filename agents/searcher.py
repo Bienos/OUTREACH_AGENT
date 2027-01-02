@@ -213,7 +213,8 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
     no_date = [i for i in items if not i["published"]]
     moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []
-    for i in fresh:
+    dated = [i for i in items if source["reader"] == "page" and i["published"] and i["title"] and i["item"] in known]          # seen before its day was known. One find is never saved twice
+    for i in fresh + dated:
         if source["reader"] == "roundup":                                                          # the paragraph itself says what it is and when. Without a day it counts only when it was not there on the visit before
             a = age(i["published"], today)
             if a is None and not first_visit or a is not None and -2 <= a <= CFG["roundups"]["days"]:
