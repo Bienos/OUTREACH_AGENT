@@ -113,7 +113,9 @@ Pat asked for it after a check of the live engine: 6,594 sources, 4,315 of them 
 - To do next: news pages that are built by a script (127 of 258 empty ones). Their list for search engines names fresh articles for about 67, but the date there is often wrong, so each article has to be opened for its date.
 - To do next: adverts without data for search engines. About 15 of 200 career pages show them only as links without a date.
 - To do each week: take about 30 real events from outside lists and count how many the engine found by itself. **Done when** it is 8 of 10.
-- To decide with Pat: keep some of the free lemlist searches for the button Find people (`leave_free`), a smaller database (marks of read items as short codes, pictures as bytes, the old copies away), and when the first campaign of the engine starts.
+- To decide with Pat: keep some of the free lemlist searches for the button Find people (`leave_free`), a smaller database (marks of read items as short codes, pictures as bytes, the old copies away), and a job board for the United Kingdom (devitjobs.uk: 19 employers with a signal before filtering on 2 January 2027, read its terms first).
+- Pat holds back the sending on purpose until the engine brings many people with strong signals. That is no open point.
+- Job boards with many employers are read like the Swedish feed: all adverts of one employer together (`board` and `who` in `agents/searcher.py`). Before, No Fluff Jobs and SOLID.jobs gave no company in 25,000 adverts that were read. On 2 January 2027 four boards gave 169 employers with a signal, 135 of them in Germany. Agencies, software houses and public offices are left out (`employers` in `config/look_for.json`). **Done when** the first run after the deploy brings at least 100 of them and 9 of 10 that were looked at are no agency.
 
 ## 9. The database: built, not live yet
 History, one number for each person, Forget this person, topics, one search, less work in each run. Tried with invented data, also ten times as much as today. To do, in this order:

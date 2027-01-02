@@ -141,6 +141,8 @@ It runs on Render, in The Codest workspace, since 29 December 2026. `render.yaml
 To start again with an empty database: `DATABASE_URL=... python3 run.py move` copies the SQLite file from a computer that reaches it. For a computer that does not, `tools/receive.py` takes the copy over HTTPS.
 
 ## When a source is read
+A job board with adverts of many employers (kind `Job adverts`) is read as a whole each time, and all adverts of one employer count together, such as “8 technology jobs in the last 30 days”.
+
 The engine starts every hour and takes one batch, 400 sources at most, those that waited longest first (`batch` in `config/look_for.json`).
 - Most sources have their turn once a day, web searches once a day or once a week, tenders twice a day, those of the other countries in Europe once (`every_hours` of the source).
 - A company's own page that never gave a signal is read every 3 days (`quiet_hours`). When it gives one, it goes back to its own rhythm.

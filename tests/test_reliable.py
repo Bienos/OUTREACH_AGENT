@@ -95,6 +95,27 @@ class Answers(unittest.TestCase):
     def test_read_and_empty_is_said_in_words(self): self.assertEqual(dashboard.source_state("read", "2027-01-01", 0), ("read", "Opens, but nothing was ever found on it")); self.assertEqual(dashboard.source_state("read", "2027-01-01", 5), ("read", ""))
 
 
+class Boards(unittest.TestCase):
+    """A job board shows hundreds of employers. Adverts of one employer are looked at together."""
+    S = {"reader": "rss", "kind": "Job adverts", "address": "https://board.example/rss", "country": "Germany", "account_id": None}
+    def ad(self, n, title, body="", day="2026-12-20"): return readers.item(f"{title}{n}", title, body, f"https://board.example/{n}", day)
+
+    def test_several_adverts_of_one_employer_are_a_signal_every_time(self):
+        items = [self.ad(n, f"Java Developer {n} @ Tarnhelm Versicherung AG [50.000 - 70.000 €]") for n in range(3)] + [self.ad(9, "Java Developer @ Quillfeather GmbH [50.000 €]")]
+        for known in ({}, {i["item"]: DAY for i in items}): finds, _ = searcher.look(self.S, items, known, DAY); self.assertEqual([(f["company"], f["signal"]) for f in finds], [("Tarnhelm Versicherung AG", "Several open jobs")])
+        self.assertTrue(searcher.lists(self.S)); self.assertNotIn("@", finds[0]["title"])
+
+    def test_the_employer_can_stand_in_the_text(self): self.assertEqual(searcher.who(self.ad(1, "Java Developer", "Tarnhelm • Flory 9, Warszawa 30k PLN")), "Tarnhelm"); self.assertEqual(searcher.who(self.ad(1, "Java Developer", "We • build " * 20)), "We"); self.assertEqual(searcher.who(self.ad(1, "Java Developer", "A long text about the work.")), "")
+
+    def test_who_rents_out_people_and_public_offices_are_left_out(self):
+        for firm in ("Verita HR", "Bechtle GmbH", "Universitätsklinikum Nordstadt", "Landeshauptstadt Nordstadt"): self.assertEqual(searcher.look(self.S, [self.ad(n, f"Java Developer {n} @ {firm}") for n in range(4)], {}, DAY)[0], [], firm)
+
+    def test_it_goes_into_the_database_once(self):
+        d = db(); self.addCleanup(d.close); d.execute("update sources set active = 0"); d.execute("insert into sources(id, name, reader, address, country, kind) values ('b', 'Board', 'rss', 'https://board.example/rss', 'Germany', 'Job adverts')"); d.commit()
+        for _ in range(2): d.execute("update sources set next_at = '1970-01-01'"); d.commit(); searcher.run(d, web=FakeWeb({"https://board.example/rss": "<rss>" + "".join(f"<item><title>Java Developer {n} @ Tarnhelm AG [50.000 €]</title><link>https://board.example/{n}</link><pubDate>Sun, 20 Dec 2026 08:00:00 GMT</pubDate></item>" for n in range(3)) + "</rss>"}), today=DAY, workers=1, say=lambda *a, **k: None); matcher.Matcher(d, DAY).run()
+        self.assertEqual([tuple(r) for r in d.execute("select a.name, a.country, s.signal from signals s join accounts a on a.id = s.account_id")], [("Tarnhelm AG", "Germany", "Several open jobs")]); self.assertEqual(d.execute("select count(*) from still_open").fetchone()[0], 1)
+
+
 class Proof(unittest.TestCase):
     def hit(self, k, text): return bool(searcher.in_body(searcher.J[k], text))
 

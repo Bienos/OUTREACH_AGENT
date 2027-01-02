@@ -160,6 +160,19 @@ def employers(items: list[dict], today) -> list[dict]:
     return out
 
 
+def board(source) -> bool:
+    """A job board with adverts of many employers, as a feed."""
+    return source["reader"] == "rss" and source["kind"] == "Job adverts"
+
+
+def who(i: dict) -> str:
+    """The employer of an advert on a job board: 'Java Developer @ Northmoor [50.000 €]', or 'Northmoor • High Street 1' at the start of the text. '' when the board does not say it."""
+    if " @ " in i["title"]:
+        return re.sub(r"\s*\[[^\]]*\]?\s*$", "", i["title"].rsplit(" @ ", 1)[1]).strip()
+    name = i["body"][:90].split(" • ")[0].strip() if " • " in i["body"][:90] else ""
+    return name if len(name) <= 60 else ""
+
+
 def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], list[str]]:
     """-> (finds, items seen for the first time)"""
     fresh = [i for i in items if i["item"] not in known and i["title"]]
@@ -168,6 +181,8 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
         return jobs(items, today, near(source)), [i["item"] for i in fresh]
     if source["reader"] == "jobtech" and source["address"].startswith("field:"):
         return employers(items, today), [i["item"] for i in fresh]
+    if board({"kind": "", **source}):                                                        # every advert counts each time, so that several of one employer are seen together
+        return employers([{**i, "company": i["company"] or who(i), "title": i["title"].rsplit(" @ ", 1)[0]} for i in items], today), [i["item"] for i in fresh]
     no_date = [i for i in items if not i["published"]]
     moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []
@@ -186,8 +201,6 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
                 out.append(dict(i, signal="Looks for contractors", title=f"{i['company']} looks for: {i['title']}, through a broker", proof=i["title"]))
             continue
         if source["reader"] == "jobtech" or source.get("kind") == "Job adverts":
-            if not i["company"] and " @ " in i["title"]:
-                i["company"] = re.sub(r"\s*\[.*", "", i["title"].split(" @ ")[1]).strip()
             if i["company"] and is_tech(i["title"]):
                 hit = next(((n, m) for k, n in (("outside", "Works with outside teams"), ("old_system", "Replacing an old system")) if (m := in_body(J[k], i["body"]))), None)
                 if hit:
@@ -218,7 +231,7 @@ STILL = """insert into still_open(signal_id, at) select s.id, ? from signals s j
 
 def lists(source) -> bool:
     """A source that shows every open advert each time, so an advert that is gone is filled."""
-    return source["reader"] in JOB_READERS or source["reader"] == "jobtech" and source["address"].startswith("field:")
+    return source["reader"] in JOB_READERS or source["reader"] == "jobtech" and source["address"].startswith("field:") or board(source)
 
 
 def pick(rows, limit: int) -> list[dict]:
