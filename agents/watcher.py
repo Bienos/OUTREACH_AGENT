@@ -335,9 +335,10 @@ def table(db) -> list[dict]:
     """Every page of a company that we read or keep as a link, in the columns of config/watch.json."""
     sent = {r["ours"]: r["theirs"] for r in db.execute("select ours, theirs from sheet_rows where tab = 'accounts'")}
     signals = {r[0]: r[1] for r in db.execute("select source_id, count(*) from signals where source_id is not null group by source_id")}
+    added = {r[0]: r[1] for r in db.execute("select source_id, min(at) from places where source_id <> '' group by source_id")}          # one question, and not one for each source: that read the whole table 7,000 times in a run
     firm = "a.id as account, a.name, a.country, a.website"
-    rows = [(r, "Job list" if r["reader"] in JOB_READERS else "News feed" if r["reader"] == "rss" else "News page", SHOWN.get(r["reader"], "{}").format(r["address"].removeprefix("eu:")), "Yes", str(r["last_at"] or "")[:10], signals.get(r["id"], 0), str(r["added"] or "")[:10])
-            for r in db.execute(f"select {firm}, s.id, s.reader, s.address, s.last_at, (select min(p.at) from places p where p.source_id = s.id) as added from sources s join accounts a on a.id = s.account_id where s.active = 1")]
+    rows = [(r, "Job list" if r["reader"] in JOB_READERS else "News feed" if r["reader"] == "rss" else "News page", SHOWN.get(r["reader"], "{}").format(r["address"].removeprefix("eu:")), "Yes", str(r["last_at"] or "")[:10], signals.get(r["id"], 0), str(added.get(r["id"]) or "")[:10])
+            for r in db.execute(f"select {firm}, s.id, s.reader, s.address, s.last_at from sources s join accounts a on a.id = s.account_id where s.active = 1")]
     read = {(r["account"], where) for r, _, where, *_ in rows}
     rows += [(r, r["kind"], r["address"], "No, only the link", "", "", str(r["at"])[:10]) for r in db.execute(f"select {firm}, p.kind, p.address, p.at from places p join accounts a on a.id = p.account_id where p.source_id = ''") if (r["account"], r["address"]) not in read]
     out = [dict(zip(CFG["columns"], (sent.get(r["account"], r["account"]), r["name"], r["country"] or "", r["website"] or "", *rest_))) for r, *rest_ in rows]

@@ -127,6 +127,7 @@ First time: `pip install -r requirements.txt`, then `python3 run.py seed` for th
 
 `python3 run.py once` searches, matches, reads the unclear ones and matches again.
 `python3 run.py status` shows what was read and found.
+`python3 run.py grades` gives each source one grade by the rules in `config/grades.json`: stays, repair, other use, read less, switch off or too young. It switches nothing off.
 `python3 run.py check` opens the next links from the sheet.
 `DASHBOARD_PASSWORD=... python3 serve.py` shows the website on http://localhost:10000.
 Settings: `SIGNAL_DB` (path of the database), `DATABASE_URL` (Postgres, used in place of the file), `ANTHROPIC_API_KEY` and `READER_LIMIT` (for the Reader, 0 is off), `LIMIT`, `READERS`, `WORKERS`.
