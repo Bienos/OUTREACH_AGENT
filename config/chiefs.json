@@ -1,0 +1,22 @@
+{
+  "about": "People who became the head of technology at a company that we know, seen on their own profile (agents/chiefs.py). The profiles are here already: the search for people and the photos bring them, for free. The papers write about few of these changes. Only the job title, the company and the month are used, never what somebody writes about themselves.",
+  "on": true,
+  "source": {"id": "chiefs", "name": "New heads of technology, from their profiles", "kind": "People"},
+  "months": 3,
+  "about_months": "This month and so many months before it. In October a new chief decides with whom to work until about January.",
+  "first": "(?:(?:group|global|regional|uk|emea|european|nordic|senior|executive|konzern|koncern|divisional|country)\\s+)*",
+  "about_first": "What may stand before the title.",
+  "after": "(?:\\s*[/&,|(-]+\\s*(?:group|global|uk|emea|europe|nordics|it|cio|cto|cdo|ciso|svp|evp|vice president|director|partner|managing director|board member|co-?founder|(?:executive (?:committee|board) |executive |management )?member\\b.*|mitglied\\b.*|vorstand.*)\\)?)*",
+  "about_after": "What may stand behind it. Anything else, such as the name of a team or a product, means a smaller job, and then it is none.",
+  "signals": [
+    ["New technology chief", "(?:chief\\s+(?:(?:information|technology|technical|digital|data|transformation|product|innovation|ai)(?:\\s*(?:,|and|&|/)\\s*|\\s+))*(?:information|technology|technical|digital|transformation)(?:(?:\\s*(?:,|and|&|/)\\s*)(?:information|technology|digital|data|transformation|product|innovation|ai|security|operations))*\\s+officer|cio|cto|cdo|cdio|ctio|cido|cpto|cdto|ctpo)(?:\\s*\\((?:cio|cto|cdo|cdio)\\))?"],
+    ["New AI leader", "chief (?:ai|artificial intelligence|data (?:and|&) ai|ai (?:and|&) data) officer|caio|head of (?:ai|artificial intelligence|data (?:and|&) ai|ai (?:and|&) data)"],
+    ["New IT leader", "head of (?:it|ict|information technology|technology|digital|digital transformation|digitali[sz]ation|digital (?:and|&) it|it (?:and|&) digital\\w*)|(?:it|ict|technology|digital) director|director of (?:it|ict|information technology|technology|digital)|leiter(?:in)? (?:der )?(?:it|informatik|digitalisierung)|it-?leiter(?:in)?|bereichsleiter(?:in)? it|(?:it|digital|teknik)-?(?:chef|direktør|direktör|sjef|direktor)|dyrektor (?:ds\\.? )?(?:it|technologii|informatyki)|tietohallintojohtaja|it-johtaja|directeur (?:informatique|des syst[eè]mes d['’]information)|dsi|director de (?:sistemas|tecnolog[ií]a)|hoofd ict"],
+    ["New engineering leader", "(?:senior )?(?:director of|head of|vice president,? (?:of )?|[se]?vp,? (?:of )?)\\s*(?:product |software )?engineering|head of software development|leiter(?:in)? (?:der )?softwareentwicklung|utvecklingschef|udviklingschef|utviklingssjef"]
+  ],
+  "about_signals": "The name of the reason as in config/scoring.json, and the titles. The whole title has to fit, so 'Head of Digital Marketing' and 'CTO Office' are none.",
+  "small": ["New engineering leader"],
+  "big": 5000,
+  "about_big": "In a company with this many people a head of engineering is one of many, and in a bank vice president is a rank. There only the other titles count.",
+  "not": "\\b(?:acting|interim|former|ex|assistant|deputy|office|fractional|freelance|advisor|adviser|consultant|trainee|intern)\\b"
+}
