@@ -187,6 +187,10 @@ Still to do, in this order:
 ## People who left their company, 2 January 2027
 Built with tests: `agents/leavers.py`. Of 29,050 people with a profile about 180 left the company where we have them, and 16 of those were the one we would write to. The number of the review that morning, about 540, was too high: most of them only have the same company under another name. **Done when** the log line `Leavers` says about 180, and of 20 read by hand at most 1 is still there.
 
+## Names of employers and a faster Watcher, 2 January 2027
+- Job boards write the legal name of an employer, and about one in three of the first new companies from them was one that we had. Now the website of the employer decides, and then our name at the start of the legal name in the same country (`legal_names` in `config/look_for.json`, `legal` and `by_site` in `engine/match.py`). Of 222 employers 93 are known now and 70 before, and all 23 new pairs are right when read by hand. **Done when** of 30 new companies from EURES and SmartRecruiters at most 2 are one that we had.
+- The Watcher looks at 300 companies in a run and not at 120: 6,210 were waiting, 2,384 of them in the main group, while a run took half an hour. **Done when** the log line `Watcher` says `still in the line: 0` by 4 January, and no run takes more than 50 minutes.
+
 ## Large companies from public registers, 2 January 2027
 Built with tests, the merge is Pat's yes. `agents/registers.py` reads two free and open registers once a month: the gender pay gap file of the United Kingdom and the company register of Norway. Tried on a copy of the database: 309 companies from the first and 47 from the second would come in, 110 of them with a website. 621 others were left out because we have them, or a part of their group, and 2,264 because their code says nothing about their work (head offices, care, building, staffing).
 - The size is the lowest number of the band in the register, so it is never too high. The name of the person who signs the British report is not read.
