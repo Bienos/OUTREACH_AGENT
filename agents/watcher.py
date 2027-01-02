@@ -31,7 +31,8 @@ SHOWN = {"greenhouse": "https://boards.greenhouse.io/{}", "ashby": "https://jobs
 FAILED = (requests.RequestException, ValueError, KeyError, TypeError, AttributeError, SyntaxError)              # SyntaxError: XML that is broken
 
 
-EMPTY = "(s.id like 'jobs:%' and s.active = 1 and s.reader <> 'careers' and s.last_state = 'read' and s.read_count = 0)"       # a list that answers and never held one advert: mostly a test account, or another company with that name
+DEAD = "s.last_state = 'read' or s.last_state like 'failed%' and s.fails > 0"                  # it answers and holds nothing, or it failed twice. A site that said no is not looked for somewhere else
+EMPTY = f"(s.active = 1 and s.read_count = 0 and ({DEAD}) and (s.id like 'jobs:%' and s.reader <> 'careers' or s.id like 'news:%'))"       # a list that never held one advert: mostly a test account, or another company with that name. Or a news page that was only a guess, such as news.northmoor.example
 
 
 class Shut(Exception):
@@ -194,10 +195,10 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
 
 
 def pick(db, today: dt.date) -> list[dict]:
-    """Companies that fit, with a website and without a job list that we read. A list that never held an advert is none. New ones first, then the ones with the best score."""
+    """Companies that fit, with a website and without a job list that we read, or with a news page that never worked. A list that never held an advert is none. New ones first, then the ones with the best score."""
     ago, tenders = lambda days: (today - dt.timedelta(days=days)).isoformat(), sorted(outreach.TENDERS)
     rows = db.execute(f"""select a.id, a.name, a.country, a.sector, a.people, a.website, a.origin, max(case when s.signal in ({','.join('?' * len(tenders))}) then null else s.points end) as points, max(o.score) as score
-      from accounts a left join signals s on s.account_id = a.id left join outreach o on o.account_id = a.id where coalesce(a.website, '') <> '' and not exists (select 1 from sources s where s.id = 'jobs:' || a.id and s.active = 1 and not {EMPTY})
+      from accounts a left join signals s on s.account_id = a.id left join outreach o on o.account_id = a.id where coalesce(a.website, '') <> '' and (not exists (select 1 from sources s where s.id = 'jobs:' || a.id and s.active = 1 and not {EMPTY}) or exists (select 1 from sources s where s.id = 'news:' || a.id and {EMPTY}))
         and not exists (select 1 from watched w where w.account_id = a.id and (w.at > ? or (w.state = 'read' and w.at > ?))) group by a.id, a.name, a.country, a.sector, a.people, a.website, a.origin""", (*tenders, ago(CFG["failed_days"]), ago(CFG["again_days"]))).fetchall()
     out = []
     for r in map(dict, rows):
@@ -207,6 +208,7 @@ def pick(db, today: dt.date) -> list[dict]:
     return sorted(out, key=lambda r: (not r["new"], -(r["score"] or 0), r["id"]))
 
 
+BY_HAND = "switched off by hand"                        # the button on Searches (agents/desk.py)
 MOVE = "update sources set reader = ?, address = ?, last_state = '', last_at = null, fails = 0, next_at = '1970-01-01' where id = ?"
 
 
@@ -219,18 +221,20 @@ def save(db, a: dict, state: str, found: list[dict]) -> collections.Counter:
             if reader := p.get("reader"):
                 what = "jobs" if reader in JOB_READERS else "news"
                 source = f"{what}:{a['id']}"
-                old = db.execute(f"select s.active, s.reader, s.address, case when {EMPTY} then 1 else 0 end as empty from sources s where s.id = ?", (source,)).fetchone()
+                old = db.execute(f"select s.active, s.reader, s.address, s.last_state, case when {EMPTY} then 1 else 0 end as empty from sources s where s.id = ?", (source,)).fetchone()
                 if db.execute("select 1 from sources where reader = ? and address = ? and active = 1 and id <> ?", (reader, p["address"], source)).fetchone():
                     source = ""
                 elif not old:
                     db.execute("insert into sources(id, name, reader, address, account_id, country, kind, every_hours) values (?,?,?,?,?,?,?,?)", (source, f"{a['name']}, {what}", reader, p["address"], a["id"], a["country"] or "", "Company jobs" if what == "jobs" else "Company news", CFG["hours"][what]))
                     n["job lists" if what == "jobs" else "news feeds"] += 1
+                elif not old["active"] and old["last_state"] == BY_HAND:                     # a person switched it off, and that wins
+                    source = ""
                 elif not old["active"]:
                     db.execute("update sources set reader = ?, address = ?, active = 1, fails = 0, next_at = '1970-01-01' where id = ?", (reader, p["address"], source))
                     n["sources that work again"] += 1
                 elif old["empty"] and (old["reader"], old["address"]) != (reader, p["address"]):
                     db.execute(MOVE, (reader, p["address"], source))
-                    n["empty job lists replaced"] += 1
+                    n["empty job lists replaced" if what == "jobs" else "dead news pages replaced"] += 1
             else:
                 n["links kept"] += 1
             db.execute("insert into places(account_id, kind, address, source_id) values (?,?,?,?) on conflict (account_id, address) do update set kind = excluded.kind, source_id = excluded.source_id", (a["id"], p["kind"], p["address"][:1000], source))

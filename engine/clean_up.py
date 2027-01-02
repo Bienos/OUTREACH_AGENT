@@ -38,6 +38,8 @@ def run(db) -> dict:
                 db.execute("delete from facts where account_id = ? and field = 'people' and value = ?", (a, str(wrong)))
             for i in step.get("sources off", []):
                 n["sources off"] = n.get("sources off", 0) + db.execute("update sources set active = 0, last_state = 'retired' where id = ? and active = 1", (i,)).rowcount
+            if step.get("ask again"):                                                                               # sources that nobody ever asked, because others on the same site were refused on the first day. An older rule made them wait for a week
+                n["sources asked again"] = n.get("sources asked again", 0) + db.execute("update sources set next_at = '1970-01-01', last_state = '', last_at = null, fails = 0 where active = 1 and read_count = 0 and last_state like ?", (f"%{step['ask again']}%",)).rowcount
             if step.get("banner"):                                                                                  # the notice about cookies stood where the text belongs. The Checker fetches the page again
                 for s in db.execute("select s.id, s.body, f.body as was from signals s join finds f on f.id = s.find_id where s.saved_at < ? and s.body <> f.body", (step["before"],)).fetchall():
                     if re.search(step["banner"], (s["body"] or "")[:300], re.I):
