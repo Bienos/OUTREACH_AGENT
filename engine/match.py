@@ -1,20 +1,41 @@
 """Which account does a signal belong to? An ID is only trusted when the names agree. When nothing fits, the company is new."""
+import re
 from collections import defaultdict
 
-from .text import alike, at_home, domain, first_link, key, names
+from .text import HOME, alike, at_home, domain, first_link, key, names, plain
+
+KIND = re.compile(rf" (?:gruppe|group|versicherung(?:en)?|insurance|holding|konzern|koncern(?:en)?|{'|'.join(HOME.values())})$")          # what may stand behind a name without making it another company
+
+
+def spelled(name: str) -> str:
+    """'Messe Süderhafen' -> 'Messe Suederhafen'. Many lists write it like this. '' when there is nothing to write in another way"""
+    s = name or ""
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue")):
+        s = s.replace(a, b)
+    return s if s != (name or "") else ""
+
+
+def core(name: str) -> str:
+    """'Northrisk Versicherungen' and 'Northrisk' -> 'northrisk', 'Nordlicht Gruppe Deutschland' -> 'nordlicht'"""
+    s = re.sub(r"[^a-z0-9]+", " ", plain(name)).strip()
+    while (shorter := KIND.sub("", s)) != s:
+        s = shorter
+    return key(s)
 
 
 class Accounts:
     def __init__(self, accounts: list[dict]):
         self.by_id = {a["id"]: a for a in accounts}
-        self.by_name, self.by_domain = defaultdict(list), defaultdict(list)
+        self.by_name, self.by_domain, self.by_core = defaultdict(list), defaultdict(list), defaultdict(list)
         for a in accounts:
             self._index(a)
 
     def _index(self, a: dict) -> None:
-        for k in names(a["name"]) + [key(x) for x in a.get("aliases", [])]:
+        for k in names(a["name"]) + [key(x) for x in [*a.get("aliases", []), spelled(a["name"])]]:
             if k and a not in self.by_name[k]:
                 self.by_name[k].append(a)
+        if len(core(a["name"])) >= 5:
+            self.by_core[core(a["name"]), a.get("country") or ""].append(a)
         for d in {domain(a.get("website", "")), domain(a.get("email_domain", ""))} - {""}:
             self.by_domain[d].append(a)
 
@@ -32,7 +53,7 @@ def match(signal: dict, accounts: Accounts) -> dict:
         return {"account": given, "how": "Account ID and name", "sure": "certain", "note": ""}
     wrong = f"The sheet says {given['id']}, but that is {given['name']}." if given else ""
 
-    full = [a for a in accounts.by_name.get(key(name), [])]
+    full = list(accounts.by_name.get(key(name), []) or accounts.by_name.get(key(spelled(name)), []))
     bare, home = at_home(name) if not full else ("", "")                                 # 'Ellevio Sverige AB' is Ellevio in Sweden. A branch says nothing about the home of the company
     own = [a for a in accounts.by_name.get(bare, []) if bare and (not home or a.get("country") == home)]
     if len(own) == 1:
@@ -45,6 +66,9 @@ def match(signal: dict, accounts: Accounts) -> dict:
     if len(here) > 1:
         best = max(here, key=lambda a: a.get("people_known", 0))
         return {"account": best, "how": "Name and country, more than one account", "sure": "check", "note": (wrong + " Also: " + ", ".join(a["id"] for a in here if a is not best)).strip()}
+    near = accounts.by_core.get((core(name), country), []) if country and all(a.get("country") for a in full) else []
+    if len(near) == 1:                                                                   # 'Northrisk' in a German text is 'Northrisk Versicherungen' in Germany and not 'Northrisk' in Poland
+        return {"account": near[0], "how": "Name without the kind of company, and country", "sure": "likely", "note": wrong}
     if country and all(a.get("country") and a["country"] != country for a in found):     # another country: only a full and long name counts
         found = [a for a in found if a in full and len(key(name)) >= 6]
     if len(found) == 1:
