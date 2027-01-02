@@ -5,6 +5,7 @@ python3 run.py logos     gets the logos of companies from their own websites (co
 python3 run.py faces     gets the photos of everyone on Leads, Campaigns and the buying committees first, and deletes the ones that are not needed (config/faces.json)
 python3 run.py watch     looks for the job lists and news feeds of companies that fit and puts them on the source list (config/watch.json). Free
 python3 run.py registers adds large companies that we miss from open public registers (config/registers.json). Free, once a month by itself
+python3 run.py chiefs    makes a reason of everyone who became head of technology in the last months, from the profiles that we have (config/chiefs.json). Free
 python3 run.py find      fills in the size, sector and country of companies from lemlist (firms in config/find_people.json), and looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
 python3 run.py clay      reads the email addresses that Clay found in the global Google Sheet, and sends it people who are Ready, a few each day (config/clay.json). It costs Clay credits
@@ -31,7 +32,7 @@ import sqlite3
 import sys
 import time
 
-from agents import advert_reader, approver, beside, checker, clay, closer, crm, faces, finder, firms, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, recall, registers, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
+from agents import advert_reader, approver, beside, checker, chiefs, clay, closer, crm, faces, finder, firms, guard, inbox, leads, leavers, lemlist, letters, logos, matcher, reader_ai, recall, registers, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -54,7 +55,7 @@ if __name__ == "__main__":
     if what == "move" and not (server and file.exists()):
         raise SystemExit("Moving needs DATABASE_URL and the SQLite file.")
     db, began = store.connect(server or str(file)), dt.datetime.now().isoformat(timespec="seconds")
-    if server and what in ("search", "sort", "scout", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "registers", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run(steps.CFG["wait_seconds"], steps.CFG["ask_seconds"]):
+    if server and what in ("search", "sort", "scout", "chiefs", "match", "check", "guard", "close", "lemlist", "letters", "write", "log", "logos", "faces", "find", "watch", "registers", "leads-in", "sheet", "clay", "treg", "once", "move", "order", "people") and not db.only_run(steps.CFG["wait_seconds"], steps.CFG["ask_seconds"]):
         raise SystemExit("Another run is still busy. This one stops here.")
     step, order = steps.Steps(db, go_on=what == "once"), steps.CFG["helper_seconds"]
     if what == "move":
@@ -94,6 +95,8 @@ if __name__ == "__main__":
     if what in ("sort", "once"):                                      # before the Matcher, so that this run already works with what it found
         step("Sorter", lambda: sorter.run(db))
         step("Adverts", lambda: advert_reader.run(db))
+    if what in ("chiefs", "once"):                                    # new heads of technology whom we know by their profile. Before the Matcher too
+        step("Chiefs", lambda: chiefs.run(db))
     if what in ("match", "scout", "once"):
         step("Matcher", lambda: matcher.Matcher(db).run())
         r = step("Reader", lambda: reader_ai.run(db, limit=limits.said(os.environ.get("READER_LIMIT"), 200)))
@@ -128,6 +131,7 @@ if __name__ == "__main__":
         web.app.serve(server or str(file), int(os.environ.get("WEB_PORT", 8000)))
         raise SystemExit
     if what in ("close", "once"):
+        step("Leavers", lambda: leavers.run(db), most=order)           # who left is not chosen any more
         step("Closer", lambda: closer.run(db))
         step("Missing", lambda: closer.missing(db))
         step("Links", lambda: (checker.stuck(db), "companies wait for their link"))

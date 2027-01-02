@@ -38,12 +38,12 @@ def signal(r) -> dict:
     r, own, today = dict(r), r["source_id"] is not None, dt.date.today()
     t = lambda f: r[f] or ""
     if own:
-        proof, use, fits = "Page opened", "Yes", t("own_fits").capitalize()
+        proof, use, fits = score.PROFILE if r["reader"] == "chiefs" else "Page opened", "Yes", t("own_fits").capitalize()
     else:
         proof, use, fits = t("checked") or "Not opened yet", t("can_use"), t("fits")
     sure = trust(own, r["matched"], r["page"] or "waiting")                                                          # the same words as on the dashboard
     if sure == "ok" or t("answer") == "right":                                                                       # the source or the page names the company, or a person has read it
-        proof, use = "Page opened", "Yes" if use.startswith(("Check the company", "Open the link")) else use
+        proof, use = score.PROFILE if own and proof == score.PROFILE else "Page opened", "Yes" if use.startswith(("Check the company", "Open the link")) else use
     elif sure == "read":
         proof, use = "Not opened yet", "Check the company first" if use in ("", "Yes") else use
     if own and use == "Yes" and outreach.closed(r["signal"], t("body"), today):
@@ -79,7 +79,7 @@ def load(db, account_id: str | None = None, some: list[str] | None = None, twins
             "signals": {a: [signal(r) for r in rs] for a, rs in _by_account(db.execute(SIGNALS + where.format("s.") + " order by s.id", args)).items()},
             "people": _by_account(db.execute(f"select * from {PEOPLE}" + where.format("") + " order by id", args)),
             "contacts": _by_account(db.execute("select * from contacts" + where.format("") + " order by date desc, id", args)),
-            "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if where else " where") + " chosen_by = 'Pat' order by at, person", args)),
+            "picks": _by_account(db.execute("select * from committee" + (where.format("") + " and" if where else " where") + " (chosen_by = 'Pat' or state = 'left') and state <> 'stays' order by at, person", args)),
             "blocked": {r[0] for r in db.execute("select value from blocks")},
             "talks": {r["account_id"]: dict(r) for r in db.execute("select * from talks" + where.format(""), args)},
             "written": _by_account(db.execute("select m.account_id, m.person, p.email, p.linkedin from messages m left join people p on p.id = m.person" + where.format("m.") + (" and" if where else " where") + " m.sent_at <> ''", args)),
@@ -870,6 +870,7 @@ def choose(db, account_id: str, person: str, role: str, what: str, today: dt.dat
     if not w or what not in ("in", "out", "left", "undo") or (role not in sizes and not (what in ("left", "undo") and role == "")) or person not in {p["id"] for p in w["everyone"]}:
         return False
     role = "" if what == "left" else role
+    said = {r[0] for r in db.execute("select person from committee where account_id = ? and chosen_by = 'profile' and state = 'left'", (account_id,))}
     old = [r[0] for r in db.execute("select person from committee where account_id = ? and role = ? and chosen_by = 'Pat' and state = 'in' and person <> ? order by at desc, person", (account_id, role, person))]
     with db:
         for x in names(next(p for p in w["everyone"] if p["id"] == person)):                                         # also the id from before the people file
@@ -881,6 +882,8 @@ def choose(db, account_id: str, person: str, role: str, what: str, today: dt.dat
                 db.execute("delete from committee where account_id = ? and role = ? and person = ?", (account_id, role, x))
         if what != "undo":
             db.execute("insert into committee(account_id, person, role, chosen_by, state) values (?,?,?,'Pat',?)", (account_id, person, role, what))
+        if what == "undo" and person in said:                                                                        # the profile says that they left, and a person knows better (agents/leavers.py)
+            db.execute("insert or ignore into committee(account_id, person, role, chosen_by, state) values (?,?,'','Pat','stays')", (account_id, person))
     refresh(db, account_id, today)
     return True
 

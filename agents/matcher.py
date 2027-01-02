@@ -118,7 +118,7 @@ class Matcher:
                 return [(m["account"], m["how"], m["sure"])], ""
             if m["account"]:
                 return [(m["account"], m["how"], "check")], ""
-            if f["reader"] in LOOK["boards"]["known_only"]:
+            if f["reader"] in LOOK["boards"]["known_only"] or f["reader"] == "chiefs":
                 return [], "dropped"
             return [(self.new_account(f["company"], f["company_country"]), "Named by the source, not in the database yet", "certain")], "new company"
         hits = []
@@ -160,7 +160,7 @@ class Matcher:
             if f["link"] and f["link"] != old["link"]:
                 self.db.execute("insert or ignore into proofs(signal_id, link, source_id) values (?,?,?)", (old["id"], f["link"], f["source_id"]))
             return "second proof"
-        p = score.points({"grade": f.get("grade"), "short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or (f["company"] and f["note"] not in (AI, inbox.FOUND, inbox.WAIT)) else "Not opened yet"}, self.today)
+        p = score.points({"grade": f.get("grade"), "short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": score.PROFILE if f["reader"] == "chiefs" else "Page opened" if own or (f["company"] and f["note"] not in (AI, inbox.FOUND, inbox.WAIT)) else "Not opened yet"}, self.today)
         fits, why = enrich.target(a, p["base"], f["company_country"] or "")
         self.db.execute("insert into signals(account_id, signal, title, body, proof, link, published, source_id, find_id, how, sure, fits, fits_why, points) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (a["id"], f["signal"], f["title"], f["body"], f["proof"], f["link"], f["published"], f["source_id"], f["id"] if not self.db.execute("select 1 from signals where find_id = ?", (f["id"],)).fetchone() else None, how, sure, fits, why, p["points"]))

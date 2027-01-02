@@ -1575,7 +1575,6 @@
 ["eures:ch", "EURES (European Labour Authority), IT adverts, Switzerland", "eures", "https://europa.eu/eures/portal/jv-se/search?loc=ch", "Switzerland", "Job adverts", 24],
 ["eures:fi", "EURES (European Labour Authority), IT adverts, Finland", "eures", "https://europa.eu/eures/portal/jv-se/search?loc=fi", "Finland", "Job adverts", 24],
 ["smartsearch", "SmartRecruiters, the newest adverts of all employers", "smartsearch", "https://jobs.smartrecruiters.com/sr-jobs/search", "", "Job adverts", 24],
-["workable-jobs", "Workable, adverts of many employers", "workable_jobs", "https://jobs.workable.com/search", "", "Job adverts", 24],
 ["arbeitnow", "Arbeitnow, adverts of many employers", "arbeitnow", "https://www.arbeitnow.com/api/job-board-api", "", "Job adverts", 24],
 ["contracts-finder", "Contracts Finder, smaller purchases in England", "contracts_finder", "uk", "United Kingdom", "Tenders", 12],
 ["vergabe-bund", "Federal notice service, Germany", "vergabe", "de", "Germany", "Tenders", 12],
@@ -1613,7 +1612,7 @@
 ["ted:POL", "EU tenders, Poland", "ted", "POL", "Poland", "Tenders", 12],
 ["ted:SWE", "EU tenders, Sweden", "ted", "SWE", "Sweden", "Tenders", 12]
 ],
-"retired": ["g:oferia", "gn:Takeover:Austria", "gn:Takeover:Denmark", "gn:Takeover:Finland", "gn:Takeover:Germany", "gn:Takeover:Norway", "gn:Takeover:Poland", "gn:Takeover:Sweden", "gn:Takeover:Switzerland", "gn:Takeover:United Kingdom", "jobtech:S/4HANA", "jobtech:extern leverantör systemutveckling", "jobtech:legacy modernisering utvecklare", "jobtech:mikrotjänster monolit", "jobtech:nearshore", "jobtech:stordator cobol", "jobtech:systemutvecklare konsult uppdrag", "jobtech:vendor management IT",
+"retired": ["workable-jobs", "g:oferia", "gn:Takeover:Austria", "gn:Takeover:Denmark", "gn:Takeover:Finland", "gn:Takeover:Germany", "gn:Takeover:Norway", "gn:Takeover:Poland", "gn:Takeover:Sweden", "gn:Takeover:Switzerland", "gn:Takeover:United Kingdom", "jobtech:S/4HANA", "jobtech:extern leverantör systemutveckling", "jobtech:legacy modernisering utvecklare", "jobtech:mikrotjänster monolit", "jobtech:nearshore", "jobtech:stordator cobol", "jobtech:systemutvecklare konsult uppdrag", "jobtech:vendor management IT",
 "g:tender24",
 "g:vergabeplattform-berlin",
 "gn:IT contract or supplier change: banks:Austria",
