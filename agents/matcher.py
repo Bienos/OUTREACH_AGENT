@@ -10,6 +10,7 @@ from engine.match import Accounts, match, spelled
 from engine.text import GENERIC, key
 
 from . import inbox, store
+from .advert_line import ADVERT
 from .readers import OWN_WORDS, near
 from .searcher import lists, only_known
 
@@ -159,7 +160,7 @@ class Matcher:
             if f["link"] and f["link"] != old["link"]:
                 self.db.execute("insert or ignore into proofs(signal_id, link, source_id) values (?,?,?)", (old["id"], f["link"], f["source_id"]))
             return "second proof"
-        p = score.points({"short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or (f["company"] and f["note"] not in (AI, inbox.FOUND, inbox.WAIT)) else "Not opened yet"}, self.today)
+        p = score.points({"grade": f.get("grade"), "short": f["signal"], "date": f["published"] if not own else self.today.isoformat(), "proof": "Page opened" if own or (f["company"] and f["note"] not in (AI, inbox.FOUND, inbox.WAIT)) else "Not opened yet"}, self.today)
         fits, why = enrich.target(a, p["base"], f["company_country"] or "")
         self.db.execute("insert into signals(account_id, signal, title, body, proof, link, published, source_id, find_id, how, sure, fits, fits_why, points) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (a["id"], f["signal"], f["title"], f["body"], f["proof"], f["link"], f["published"], f["source_id"], f["id"] if not self.db.execute("select 1 from signals where find_id = ?", (f["id"],)).fetchone() else None, how, sure, fits, why, p["points"]))
@@ -181,6 +182,10 @@ class Matcher:
                 hits, state = self.companies(f)
                 if f["note"] == AI:
                     hits = [(a, "Named by the AI Reader" + (", not in the database yet" if state == "new company" else ""), "likely" if sure == "certain" else sure) for a, how, sure in hits]
+                f["grade"] = 0
+                if f["note"] == ADVERT:                                                                  # it stands on the company's own job list, so the company is sure. Only how strong the change is comes from the AI
+                    f["grade"] = (self.db.execute("select grade from grades where find_id = ?", (i,)).fetchone() or [0])[0]
+                    hits = [(a, f"{ADVERT}, grade {f['grade']} of 10", sure) for a, _, sure in hits]
                 if f["note"] == inbox.PROVEN:                                                            # the engine has opened the page itself, so only the match can be in doubt
                     hits = [(a, inbox.PROVEN if sure != "check" else how, sure) for a, how, sure in hits]
                 if f["note"] in (inbox.FOUND, inbox.WAIT):                                               # AI again. This wording stays until the engine has found the proof, or a person says Right

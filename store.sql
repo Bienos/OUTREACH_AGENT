@@ -37,6 +37,8 @@ create table if not exists proof_checks (signal_id integer not null references s
 create table if not exists to_sort (link text primary key, source_id text not null, title text not null, body text not null default '', published text not null default '', state text not null default 'new', tries integer not null default 0, at text not null default current_timestamp);
 -- adverts that no word rule understood, for the Advert reader (agents/advert_reader.py). Only their telling sentences. A row goes when the advert is gone. state: new | read | found | no answer
 create table if not exists to_read (source_id text not null, item text not null, title text not null, body text not null default '', link text not null default '', published text not null default '', state text not null default 'new', tries integer not null default 0, at text not null default current_timestamp, primary key (source_id, item));
+-- how strong the AI called a change in a job advert, 1 to 10 (agents/advert_reader.py). The points of the signal are multiplied with it. A signal without a row here counts in full
+create table if not exists grades (find_id integer primary key references finds(id), grade integer not null);
 create table if not exists silent (source_id text primary key, times integer not null default 1);
 create table if not exists left_out (link text primary key, title text not null, source text not null default '', country text not null default '', published text not null default '', day text not null);
 create table if not exists runs (id integer primary key, agent text not null, started text not null, ended text, numbers text default '{}');
