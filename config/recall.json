@@ -9,8 +9,8 @@
   "fewest": 10,
   "about_fewest": "With fewer events than this the share says nothing, and the log says so.",
   "fits": ["yes", "check", "low"],
-  "kinds_out": ["hands"],
-  "about_kinds_out": "Open jobs are a count and no event, so they are left out. Tenders too.",
+  "about_looked_for": "Only signals that the engine looks for count: those of the word rules (news in config/look_for.json), of the Sorter (config/sorter.json) and these. Open jobs are a count and no event, tenders have their own lists, and nobody looks for a new partnership or a product that is out.",
+  "looked_for": ["New technology chief, starts soon", "New IT leader", "New leader for platform or cloud", "Move to a new system", "Two companies become one", "Company being split", "New owner planned", "Rebuilding the software", "Data project"],
   "closed": "linkedin\\.com|xing\\.com|efinancialcareers|stepstone|totaljobs|pracuj\\.pl|justjoin|karriere\\.at|finn\\.no|arbeidsplassen|indeed\\.|glassdoor|facebook\\.com|(?:^|[/.])x\\.com",
   "about_closed": "Events from these sites are counted apart: the engine does not read them (never_sites in config/scout.json and robots.txt), so it can only find the same event in another place.",
   "examples": 15

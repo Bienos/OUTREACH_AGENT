@@ -4,8 +4,11 @@ import os
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 from agents import careers, checker, matcher, readers, recall, roundups, searcher, store
+
+from engine.match import Accounts, match
 
 from .test_agents import DAY, db
 
@@ -98,6 +101,25 @@ class WhoIsMeant(unittest.TestCase):
         for t in ("Harbourlight appoints Ben Reed as Chief AI Officer", "Lender Harbourlight names Ben Reed CTO", "Ben Reed joins Harbourlight as CTO"): self.assertEqual(self.who(t, "New technology chief")[0], ["A9"], t)
 
 
+class SameCompany(unittest.TestCase):
+    """What the first run found on 2 January 2027: three of 16 companies went to the wrong entry."""
+    def find(self, name, country, *known):
+        m = match({"company": name, "country": country, "link": ""}, Accounts([dict(id=f"A{n}", name=x, country=c, aliases=[]) for n, (x, c) in enumerate(known)])); return (m["account"] or {}).get("id"), m["sure"]
+
+    def test_the_company_of_the_country_wins_over_the_same_name_abroad(self):
+        two = (("Northrisk", "Poland"), ("Northrisk Versicherungen", "Germany")); self.assertEqual(self.find("Northrisk", "Germany", *two), ("A1", "likely")); self.assertEqual(self.find("Northrisk", "Poland", *two), ("A0", "certain"))
+        self.assertEqual(self.find("Northrisk", "Germany", two[0])[0], "A0")                              # when we know only one it is that one, as before
+        self.assertEqual(self.find("Nordlicht Gruppe", "Germany", ("Nordlicht Gruppe Deutschland", "Germany")), ("A0", "likely"))
+
+    def test_another_word_behind_the_name_is_another_company(self):
+        self.assertIsNone(self.find("Nordlicht", "Germany", ("Nordlicht Maschinenbau", "Germany"))[0]); self.assertIsNone(self.find("Nord", "Germany", ("Nord Versicherung", "Germany"))[0])          # too short to be sure
+        self.assertIsNone(self.find("Nordlicht", "Germany", ("Nordlicht Insurance", "Germany"), ("Nordlicht Versicherung", "Germany"))[0])          # two of them, so nobody can say which
+
+    def test_two_ways_to_write_one_letter(self):
+        self.assertEqual(self.find("Messe Süderhafen", "Germany", ("Messe Suederhafen", "Germany")), ("A0", "certain")); self.assertEqual(self.find("Messe Suederhafen", "Germany", ("Messe Süderhafen", "Germany")), ("A0", "certain"))
+        hits = matcher.spans("Neuer CIO bei Messe Süderhafen", Accounts([dict(id="A0", name="Messe Suederhafen", country="Germany", aliases=[])]), set()); self.assertEqual([h[1] for h in hits], ["Messe Süderhafen"])
+
+
 class Careers(unittest.TestCase):
     TEXT = "<p>" + "We build the payment systems of the company together with five other teams in London. " * 5 + "</p>"
     wanted = staticmethod(searcher.is_tech)
@@ -126,6 +148,10 @@ class Adverts(unittest.TestCase):
 
     def test_what_only_sounds_like_it(self):
         for t in ("Whether you are rebuilding a pricing model for a product or testing it, we help.", "You contribute to the modernization of market operations workflows.", "You guide our customers through large-scale migrations.", "Experience with a cloud migration is a plus.", "You lead the modernisation of our offices."): self.assertEqual(self.see(t), [], t)
+
+    def test_the_systems_of_customers_are_not_our_matter(self):
+        for t in ("You replace the functionality of legacy systems used by our customers.", "Our offering modernises our customer’s legacy relational applications.", "You help our customers to migrate from their mainframe to the cloud.", "Our platform helps organizations modernize legacy workloads.", "Sie beraten Kunden bei der Einführung von SAP S/4HANA.", "Du übernimmst Migrationen, etwa für große Praxen, Kliniken oder ungewöhnliche Altsysteme.", "Legacy modernisation experience: you know when to wait."): self.assertEqual(self.see(t), [], t)
+        for t in ("We are rebuilding the platform that our customers use every day.", "You migrate our customers from the legacy platform to our new product.", "We modernise our legacy core system for 2 million customers."): self.assertTrue(self.see(t), t)
 
     def test_others_who_work_on_the_system_speak_about_it_too(self):
         t = "Northmoor is implementing a new core insurance administration system."
@@ -175,6 +201,16 @@ class Recall(unittest.TestCase):
 
     def test_what_is_no_event_or_not_ours_is_left_out(self):
         self.event("A1", "Several open jobs"); self.event("A1", "Open tender"); self.event("A3"); self.event("A1", day="2026-10-01"); i = self.event("A1"); self.d.execute("insert into signal_reviews(signal_id, answer) values (?, 'wrong company')", (i,)); self.assertEqual(self.n().get("events", 0), 0)
+
+    def test_only_what_the_engine_looks_for(self):
+        for s in ("One open job", "New partnership", "Won a contract", "New product launched"): self.event("A1", s)
+        self.assertEqual(self.n().get("events", 0), 0)
+        for s in ("New technology chief, starts soon", "Move to a new system", "AI project", "Data project"): self.event("A1", s)
+        self.assertEqual(self.n()["events"], 4)
+
+    def test_with_other_rules_it_runs_again_at_once(self):
+        now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None); recall.run(self.d, now=now); self.assertFalse(recall.due(self.d, now))
+        with mock.patch.object(recall, "RULES", 1): self.assertTrue(recall.due(self.d, now))
 
     def test_once_a_week_and_it_says_when_there_is_too_little(self):
         self.assertIn("too few", recall.run(self.d, now=dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))); self.assertIsNone(recall.run(self.d, now=dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))); self.assertIsNotNone(recall.run(self.d, force=True))

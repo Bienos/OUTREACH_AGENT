@@ -6,7 +6,7 @@ import json
 import re
 
 from engine import enrich, outreach, score
-from engine.match import Accounts, match
+from engine.match import Accounts, match, spelled
 from engine.text import GENERIC, key
 
 from . import inbox, store
@@ -65,7 +65,7 @@ def spans(title: str, accounts: Accounts, plain: set[str]) -> list[tuple[int, st
             first, last = words[i][2], words[i + n - 1][2]
             if not (first[0].isupper() or first[0].isdigit() or any(c.isupper() for c in first)) or (n > 1 and not (last[0].isupper() or last[0].isdigit())):
                 continue
-            k = key(text)
+            k = key(text) if key(text) in accounts.by_name else key(spelled(text) or text)
             if k not in accounts.by_name or len(k) < 3 or (len(k) == 3 and not text.isupper()) or k.isdigit():
                 continue
             if n == 1 and (first.lower() in plain or first.lower().rstrip("s") in plain):
