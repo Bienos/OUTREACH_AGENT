@@ -1,7 +1,11 @@
 {
   "about": "People who became the head of technology at a company that we know, seen on their own profile (agents/chiefs.py). The profiles are here already: the search for people and the photos bring them, for free. The papers write about few of these changes. Only the job title, the company and the month are used, never what somebody writes about themselves.",
   "on": true,
-  "source": {"id": "chiefs", "name": "New heads of technology, from their profiles", "kind": "People"},
+  "source": {
+    "id": "chiefs",
+    "name": "New heads of technology, from their profiles",
+    "kind": "People"
+  },
   "months": 3,
   "about_months": "This month and so many months before it. In October a new chief decides with whom to work until about January.",
   "first": "(?:(?:group|global|regional|uk|emea|european|nordic|senior|executive|konzern|koncern|divisional|country)\\s+)*",
@@ -9,14 +13,116 @@
   "after": "(?:\\s*[/&,|(-]+\\s*(?:group|global|uk|emea|europe|nordics|it|cio|cto|cdo|ciso|svp|evp|vice president|director|partner|managing director|board member|co-?founder|(?:executive (?:committee|board) |executive |management )?member\\b.*|mitglied\\b.*|vorstand.*)\\)?)*",
   "about_after": "What may stand behind it. Anything else, such as the name of a team or a product, means a smaller job, and then it is none.",
   "signals": [
-    ["New technology chief", "(?:chief\\s+(?:(?:information|technology|technical|digital|data|transformation|product|innovation|ai)(?:\\s*(?:,|and|&|/)\\s*|\\s+))*(?:information|technology|technical|digital|transformation)(?:(?:\\s*(?:,|and|&|/)\\s*)(?:information|technology|digital|data|transformation|product|innovation|ai|security|operations))*\\s+officer|cio|cto|cdo|cdio|ctio|cido|cpto|cdto|ctpo)(?:\\s*\\((?:cio|cto|cdo|cdio)\\))?"],
-    ["New AI leader", "chief (?:ai|artificial intelligence|data (?:and|&) ai|ai (?:and|&) data) officer|caio|head of (?:ai|artificial intelligence|data (?:and|&) ai|ai (?:and|&) data)"],
-    ["New IT leader", "head of (?:it|ict|information technology|technology|digital|digital transformation|digitali[sz]ation|digital (?:and|&) it|it (?:and|&) digital\\w*)|(?:it|ict|technology|digital) director|director of (?:it|ict|information technology|technology|digital)|leiter(?:in)? (?:der )?(?:it|informatik|digitalisierung)|it-?leiter(?:in)?|bereichsleiter(?:in)? it|(?:it|digital|teknik)-?(?:chef|direktør|direktör|sjef|direktor)|dyrektor (?:ds\\.? )?(?:it|technologii|informatyki)|tietohallintojohtaja|it-johtaja|directeur (?:informatique|des syst[eè]mes d['’]information)|dsi|director de (?:sistemas|tecnolog[ií]a)|hoofd ict"],
-    ["New engineering leader", "(?:senior )?(?:director of|head of|vice president,? (?:of )?|[se]?vp,? (?:of )?)\\s*(?:product |software )?engineering|head of software development|leiter(?:in)? (?:der )?softwareentwicklung|utvecklingschef|udviklingschef|utviklingssjef"]
+    [
+      "New technology chief",
+      "(?:chief\\s+(?:(?:information|technology|technical|digital|data|transformation|product|innovation|ai)(?:\\s*(?:,|and|&|/)\\s*|\\s+))*(?:information|technology|technical|digital|transformation)(?:(?:\\s*(?:,|and|&|/)\\s*)(?:information|technology|digital|data|transformation|product|innovation|ai|security|operations))*\\s+officer|cio|cto|cdo|cdio|ctio|cido|cpto|cdto|ctpo)(?:\\s*\\((?:cio|cto|cdo|cdio|cdto|ctio)\\))?"
+    ],
+    [
+      "New AI leader",
+      "chief (?:ai|artificial intelligence|data (?:and|&) ai|ai (?:and|&) data) officer|caio|head of (?:ai|artificial intelligence|data (?:and|&) ai|ai (?:and|&) data)"
+    ],
+    [
+      "New IT leader",
+      "head of (?:it|ict|information technology|technology|digital|digital transformation|digitali[sz]ation|digital (?:and|&) it|it (?:and|&) digital\\w*)|(?:it|ict|technology|digital) director|director of (?:it|ict|information technology|technology|digital)|leiter(?:in)? (?:der )?(?:it|informatik|digitalisierung)|it-?leiter(?:in)?|bereichsleiter(?:in)? it|(?:it|digital|teknik)-?(?:chef|direktør|direktör|sjef|direktor)|dyrektor (?:ds\\.? )?(?:it|technologii|informatyki)|tietohallintojohtaja|it-johtaja|directeur (?:informatique|des syst[eè]mes d['’]information)|dsi|director de (?:sistemas|tecnolog[ií]a)|hoofd ict|head of it \\(it-leiter\\)|leiter(?:in)? (?:der )?(?:it|edv)(?:-abteilung)?(?: ?(?:&|und|and|,) ?(?:it-)?(?:infrastruktur|digitalisierung|organisation|strategie|digital\\w*))?|leiter(?:in)? digitalisierung (?:&|und) it(?:-strategie)?|chef it(?:,? (?:&|och|og)? ?(?:digital\\w*|innovation(?: och strategi)?|utveckling))?|(?:it|tieto)-?(?:päällikkö|johtaja)|(?:sektionschef|avdelningschef|områdeschef) it|kierownik (?:działu )?it|director,? it"
+    ],
+    [
+      "New engineering leader",
+      "(?:senior )?(?:director of|head of|vice president,? (?:of )?|[se]?vp,? (?:of )?)\\s*(?:product |software )?engineering|head of software development|leiter(?:in)? (?:der )?softwareentwicklung|utvecklingschef|udviklingschef|utviklingssjef"
+    ]
   ],
   "about_signals": "The name of the reason as in config/scoring.json, and the titles. The whole title has to fit, so 'Head of Digital Marketing' and 'CTO Office' are none.",
-  "small": ["New engineering leader"],
+  "small": [
+    "New engineering leader"
+  ],
   "big": 5000,
   "about_big": "In a company with this many people a head of engineering is one of many, and in a bank vice president is a rank. There only the other titles count.",
-  "not": "\\b(?:acting|interim|former|ex|assistant|deputy|office|fractional|freelance|advisor|adviser|consultant|trainee|intern)\\b"
+  "not": "\\b(?:acting|interim|former|ex|assistant|deputy|office|fractional|freelance|advisor|adviser|consultant|trainee|intern)\\b",
+  "ask": {
+    "about": "The same question to lemlist for everybody, once a week and free: who has a job as head of technology for less than six months in one of our main countries, at a company with this many people. Each row brings the company with its website, its country and its size, so a company that we don't know comes in complete. It was tried by hand on 2 January 2027: of 35 people that the rules took 34 were right, and 15 of their companies were new.",
+    "on": true,
+    "every_days": 7,
+    "size": 100,
+    "pages": 12,
+    "about_pages": "The most pages for one question, 100 people each.",
+    "leave_free": 100,
+    "about_leave_free": "With fewer searches left today the rest waits for the next run.",
+    "questions": [
+      {
+        "countries": [
+          "United Kingdom"
+        ],
+        "titles": [
+          "Chief Information Officer",
+          "Chief Technology Officer",
+          "Chief Digital Officer",
+          "Chief AI Officer",
+          "Head of IT",
+          "IT Director"
+        ]
+      },
+      {
+        "countries": [
+          "Germany",
+          "Austria",
+          "Switzerland"
+        ],
+        "titles": [
+          "Chief Information Officer",
+          "Chief Technology Officer",
+          "Chief Digital Officer",
+          "Head of IT",
+          "Leiter IT",
+          "IT-Leiter",
+          "Leiter Digitalisierung"
+        ]
+      },
+      {
+        "countries": [
+          "Poland"
+        ],
+        "titles": [
+          "Chief Information Officer",
+          "Chief Technology Officer",
+          "Chief Digital Officer",
+          "Head of IT",
+          "Dyrektor IT"
+        ]
+      },
+      {
+        "countries": [
+          "Sweden",
+          "Norway",
+          "Denmark",
+          "Finland",
+          "Iceland"
+        ],
+        "titles": [
+          "Chief Information Officer",
+          "Chief Technology Officer",
+          "Chief Digital Officer",
+          "Head of IT",
+          "IT Director",
+          "IT-chef",
+          "IT-direktør",
+          "IT-sjef",
+          "Tietohallintojohtaja"
+        ]
+      }
+    ],
+    "headcount": [
+      "201-500",
+      "501-1000",
+      "1001-5000",
+      "5001-10000",
+      "10001+"
+    ],
+    "least": 100,
+    "about_least": "A company that we don't know comes in only with this many people who have a profile there.",
+    "no_industry": [
+      "IT Services and IT Consulting",
+      "Staffing and Recruiting",
+      "Business Consulting and Services"
+    ],
+    "about_no_industry": "Companies that we don't know and that do what we do, or rent out people, stay out."
+  }
 }

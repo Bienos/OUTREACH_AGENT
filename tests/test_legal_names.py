@@ -22,6 +22,10 @@ class LegalNames(unittest.TestCase):
         a = Accounts(ROWS); got = lambda n, s: (by_site(n, s, a) or {}).get("id", "")
         self.assertEqual([got("Dirk Farrow GmbH", "karriere.farrow.example"), got("Something Else GmbH", "farrow.example"), got("Vale Three GmbH", "vale.example"), got("Farrow GmbH", "other.example")], ["B1", "", "", ""])          # another name, or an address that two share, proves nothing
 
+    def test_an_ending_that_many_share_is_no_website(self):
+        a = Accounts([{"id": "H1", "name": "Farrow University NHS Foundation Trust", "country": "United Kingdom", "website": "nhs.uk"}, {"id": "H2", "name": "Quill Hospital NHS Trust", "country": "United Kingdom", "website": "quill.nhs.uk"}, {"id": "H3", "name": "Tarn Bank", "country": "United Kingdom", "website": "tarn.example"}])
+        got = lambda n, s: (by_site(n, s, a) or {}).get("id", ""); self.assertEqual([got("Ostwerk Hospital NHS Foundation Trust", "ostwerk.nhs.uk"), got("Quill Hospital", "careers.quill.nhs.uk"), got("Vale Bank", "tarn.example")], ["", "H2", ""])
+
     def test_a_find_goes_to_the_company_that_we_know(self):
         d = db(); self.addCleanup(d.close); d.executemany("insert into accounts(id, name, country, website) values (?,?,?,?)", OURS); d.execute("insert into sources(id, name, reader, address, kind) values ('e', 'Board', 'eures', 'https://board.example', 'Job adverts')"); d.execute("insert into sources(id, name, reader, address, kind) values ('p', 'Paper', 'rss', 'https://paper.example', 'Trade press')")
         for n, (s, c, b) in enumerate((("e", "Dirk Farrow GmbH", "Employer website: farrow.example . Words"), ("e", "Quill Maschinenbau GmbH", ""), ("p", "Quill Maschinenbau GmbH", ""), ("e", "Unheard GmbH", ""))): d.execute("insert into finds(source_id, item, title, body, company, company_country, signal, published) values (?, ?, '3 technology jobs', ?, ?, 'Germany', 'Several open jobs', '2026-12-28')", (s, str(n), b, c))

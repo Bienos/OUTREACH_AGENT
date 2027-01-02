@@ -9,7 +9,7 @@ from .text import GENERIC, HOME, LAST, LEGAL, alike, at_home, domain, first_link
 KIND = re.compile(rf" (?:gruppe|group|versicherung(?:en)?|insurance|holding|konzern|koncern(?:en)?|{'|'.join(HOME.values())})$")          # what may stand behind a name without making it another company
 
 NAMES = json.loads((pathlib.Path(__file__).parent.parent / "config" / "look_for.json").read_text())["legal_names"]
-FRONT, ANOTHER = re.compile(NAMES["in_front"]), re.compile(NAMES["another"])
+FRONT, ANOTHER, ENDINGS, SHARED = (re.compile(NAMES[k]) for k in ("in_front", "another", "endings", "shared"))
 
 
 def spelled(name: str) -> str:
@@ -63,9 +63,9 @@ def tokens(name: str) -> list[str]:
 def by_site(name: str, site: str, accounts: Accounts) -> dict | None:
     """The one company with this website, when the two names share a word. Many offices of a group share one address, and then it says nothing."""
     d = domain(site)
-    while d.count(".") >= 1:
+    while d.count(".") >= 1 and not ENDINGS.fullmatch(d):
         if hit := accounts.by_domain.get(d):
-            share = {w for w in tokens(name) if len(w) >= 3} & set(tokens(hit[0]["name"]))
+            share = {w for w in tokens(name) if len(w) >= 3 and w not in GENERIC and not SHARED.fullmatch(w)} & set(tokens(hit[0]["name"]))
             return hit[0] if len(hit) == 1 and (share or begins(name, hit[0]["name"])) else None
         d = d.split(".", 1)[1]
     return None
