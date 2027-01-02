@@ -108,6 +108,7 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - To decide with Pat: a job board for the United Kingdom (devitjobs.uk, read its terms first), and letting the AI Reader look at the headlines that no rule took.
 - SuccessFactors stays closed: its robots.txt says no. 84 of those 88 companies are followed on their own career page.
 - Public institutions are no longer in the main group (`main_group` under `public_bodies` in `config/target.json`), 2 January 2027. 361 of 4,245 companies were one, 17 of them Ready. They stay leads, with fewer points. Before this the words called 36 companies an institution, among them 16 cantonal banks, and left their tenders out. **Done when** after the next run the page Companies shows about 3,900 in the main group, and none of 20 institutions read by hand is a company.
+- Companies from the United States with an office here, 2 January 2027, because Pat asked for it (`agents/offices.py`). Before this all 574 of them were left out, also 52 with a signal. **Done when** the log line `Offices` names them once, and 10 read by hand all have an office in that country.
 
 ## Reliable sources and strong signals, 2 January 2027
 Pat asked for it after a check of the live engine: 6,594 sources, 4,315 of them gave something, 928 opened and never held anything. In a test with 12 events from outside lists the engine had found 6, the others stood only in the sheet.

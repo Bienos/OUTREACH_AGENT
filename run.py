@@ -32,7 +32,7 @@ import sqlite3
 import sys
 import time
 
-from agents import advert_reader, approver, beside, checker, chiefs, clay, closer, crm, faces, finder, firms, guard, inbox, leads, leavers, lemlist, letters, logos, matcher, reader_ai, recall, registers, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
+from agents import advert_reader, approver, beside, checker, chiefs, clay, closer, crm, faces, finder, firms, guard, inbox, leads, leavers, lemlist, letters, logos, matcher, offices, reader_ai, recall, registers, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -97,6 +97,8 @@ if __name__ == "__main__":
         step("Adverts", lambda: advert_reader.run(db))
     if what in ("chiefs", "once"):                                    # new heads of technology whom we know by their profile. Before the Matcher too
         step("Chiefs", lambda: chiefs.run(db))
+    if what in ("match", "once"):                                     # before the Matcher, which says at once if a company fits
+        step("Offices", lambda: offices.run(db), most=order)
     if what in ("match", "scout", "once"):
         step("Matcher", lambda: matcher.Matcher(db).run())
         r = step("Reader", lambda: reader_ai.run(db, limit=limits.said(os.environ.get("READER_LIMIT"), 200)))
