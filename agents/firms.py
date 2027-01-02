@@ -63,13 +63,13 @@ def line(db, now: dt.datetime) -> list[dict]:
     out = []
     for r in rows:
         w = {**dict(r), "names": [r["name"], *json.loads(r["aliases"] or "[]")], "website": domain(r["website"] or ""), "seat": r["country"] or ""}
-        if (w["website"] or w["seat"]) and enrich.target(w)[0] != "no" and not enrich.institution(w["name"], w["sector"] or ""):
+        if enrich.target(w)[0] != "no" and not enrich.institution(w["name"], w["sector"] or ""):
             out.append(w)
     return out
 
 
 def groups(rows: list[dict]) -> list[tuple[str, list[dict]]]:
-    """-> [(what is asked for: 'site', or the country for names, the companies)]"""
+    """-> [(what is asked for: 'site', or the country for names, '' when we don't know it, the companies)]"""
     out, sites, lands = [], [w for w in rows if w["website"]], collections.defaultdict(list)
     for w in rows:
         if not w["website"]:
@@ -85,8 +85,17 @@ def ask(api, what: str, ws: list[dict]) -> dict[str, tuple[dict | None, list[dic
         rows = api.search("companies", {"currentCompanyWebsiteUrl": [w["website"] for w in ws]}, finder.FIRM)[0]
         return {w["id"]: finder.which(w, Given(sites=rows)) for w in ws}
     names = list(dict.fromkeys(s for w in ws for n in w["names"][:2] for s in finder.spellings(n)[:CFG["spellings"]]))
-    rows = api.search("companies", {"currentCompany": names, "currentCompanyCountry": [what]}, finder.FIRM)[0]
-    return {w["id"]: finder.which(w, Given(names=rows)) for w in ws}
+    rows = api.search("companies", {"currentCompany": names, **({"currentCompanyCountry": [what]} if what else {})}, finder.FIRM)[0]
+    if what:
+        return {w["id"]: finder.which(w, Given(names=rows)) for w in ws}
+    return {w["id"]: (far(w, more), more) for w in ws for more in [finder.which(w, Given(names=rows))[1]]}
+
+
+def far(w: dict, found: list[dict]) -> dict | None:
+    """A company of which we know only the name. When one entry with this name is far bigger than all others and sits outside Europe, it is that one, and the company is none for us. Inside Europe nothing is taken: there it could become a lead with the data of somebody else."""
+    big = max(found, key=lambda c: c["many"], default=None)
+    sure = big and big["country"] and big["country"] not in enrich.COUNTRIES and big["many"] >= finder.CFG["big"] and all(c["many"] * 20 <= big["many"] for c in found if c is not big)
+    return big if sure else None
 
 
 def run(db, api=None, env=os.environ, now: dt.datetime | None = None) -> dict:

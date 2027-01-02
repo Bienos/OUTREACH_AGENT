@@ -15,7 +15,7 @@ class Ask:
     def __init__(self, rows, free=2000): self.rows, self.asked, self.free = rows, [], free
     def search(self, what, filters, includes):
         self.asked.append(filters); sites, lands = filters.get("currentCompanyWebsiteUrl"), filters.get("currentCompanyCountry")
-        rows = [r for r in self.rows if (any(s in r["company_website_url"] for s in sites) if sites else r["company_name"] in filters["currentCompany"] and r["company_headquarters_country"] in lands)]
+        rows = [r for r in self.rows if (any(s in r["company_website_url"] for s in sites) if sites else r["company_name"] in filters["currentCompany"] and (not lands or r["company_headquarters_country"] in lands))]
         return {"results": rows, "total": len(rows), "limitation": self.free}
 
 
@@ -52,6 +52,11 @@ class Firms(unittest.TestCase):
     def test_two_that_could_be_meant_stay_open_and_the_search_for_people_goes_on(self):
         self.add("N73", "Ostwerk"); api = Ask([row("3", "Ostwerk", "ostwerk.example", 400), row("4", "Ostwerk", "other.example", 90)])
         firms.run(self.d, api, now=NOW); self.assertEqual(self.got("N73"), (None, "", "Germany")); self.assertIsNone(finder.last(self.d, "N73"))
+
+    def test_a_name_alone_is_enough_only_to_rule_a_company_out(self):
+        self.add("N75", "Farrow", country=""); self.add("N76", "Nearby", country=""); self.add("N77", "Twice", country="")
+        firms.run(self.d, Ask([row("1", "Farrow", "farrow.example", 2055, land="United States"), row("2", "Farrow", "other.example", 6, land=""), row("3", "Nearby", "nearby.example", 900), row("4", "Twice", "a.example", 900, land="United States"), row("5", "Twice", "b.example", 700, land="Brazil")]), now=NOW)
+        self.assertEqual([self.got(i)[2] for i in ("N75", "N76", "N77")], ["United States", "", ""])
 
     def test_it_leaves_searches_for_the_button_and_stops_when_lemlist_fails(self):
         for k in range(12): self.add(f"N8{k}", f"Firm {k}", site=f"firm{k}.example")
