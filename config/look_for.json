@@ -90,6 +90,10 @@
     "about": "Job boards write the whole legal name of an employer. It is a company that we know when our name stands at its start and the country is the same, as in 'Farrow Maschinenbau und Service GmbH'. Words of fewer letters than 'letters' and everyday words say nothing alone. in_front: a first name may stand before it, as in 'Hans Farrow GmbH & Co. KG'. another: with one of these words behind our name it is somebody else, such as the health fund or the sports club of a company.",
     "letters": 5,
     "in_front": "hans|josef|dirk|ernst|karl|carl|heinrich|otto|wilhelm|friedrich|fritz|franz|georg|johann|johannes|hermann|robert|richard|paul|peter|max|august|anton|albert|alfred|adolf|gustav|jakob|julius|ludwig|theodor|walter|werner|emil|erich|eduard|bernhard|christian|conrad|konrad|kurt|leopold|martin|michael|philipp|rudolf|stefan|thomas|gebr|gebruder|dr",
+    "endings": "(?:co|com|org|net|gov|gob|gouv|ac|edu|nhs|police|sch|kommune|suhr|herad|admin|bund|nrw|bayern|hessen)\\.[a-z]{2,3}",
+    "about_endings": "Ends of an address that many share, so they say nothing about who somebody is: two hospitals both stand under nhs.uk.",
+    "shared": "nhs|foundation|trust|hospital|university|universitat|council|kommune?|region|klinikum|stadt|bank|services?|solutions|holding",
+    "about_shared": "Words that two companies with one address may both have without being the same.",
     "another": "krankenkasse|stiftung|foundation|verein|sport|klub|club|pensionskasse|pensjonskasse|unterstutzungskasse|betriebsrat|museum|schule|school"
   },
   "boards": {

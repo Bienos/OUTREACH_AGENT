@@ -9,7 +9,7 @@ from engine import enrich, outreach, score
 from engine.match import Accounts, by_site, legal, match, spelled
 from engine.text import GENERIC, key
 
-from . import inbox, store
+from . import chiefs, inbox, store
 from .advert_line import ADVERT
 from .readers import BOARD_READERS, OWN_WORDS, near
 from .searcher import lists, only_known
@@ -23,7 +23,7 @@ EVERYDAY = set("one next blue green smart first star box dash wise tide monday n
 LOOK = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 TOPICS = set(LOOK["vendor_topics"])
 SUPPLIER_SIGNALS, SUPPLIERS = set(LOOK["supplier_signals"]), set(enrich.CFG["sells_the_same"])
-EMPLOYERS, WEBSITE = {*BOARD_READERS, "jobtech"}, re.compile(r"Employer website: (\S+)")          # lists of adverts that name each employer with its legal name
+EMPLOYERS, WEBSITE = {*BOARD_READERS, "jobtech", "chiefs"}, re.compile(r"Employer website: (\S+)")          # lists of adverts that name each employer with its legal name
 CHIEF, CHIEF_BEFORE, CHIEF_AFTER = set(LOOK["chief_signals"]["signals"]), re.compile(LOOK["chief_signals"]["before"]), re.compile(LOOK["chief_signals"]["after"])
 VENDOR = "A software company writes about its own product"
 TOOLS, TOOL_SIGNALS = {key(x) for x in LOOK["tools"]["names"]}, set(LOOK["tools"]["signals"])
@@ -125,7 +125,7 @@ class Matcher:
                     return [(a, "The website of the employer", "certain")], ""
                 if a := legal(f["company"], country, self.accounts):
                     return [(a, "Our name stands in the legal name of the employer, same country", "likely")], ""
-            if f["reader"] in LOOK["boards"]["known_only"] or f["reader"] == "chiefs":
+            if f["reader"] in LOOK["boards"]["known_only"] or f["reader"] == "chiefs" and f["note"] != chiefs.COMPLETE:
                 return [], "dropped"
             return [(self.new_account(f["company"], f["company_country"]), "Named by the source, not in the database yet", "certain")], "new company"
         hits = []
