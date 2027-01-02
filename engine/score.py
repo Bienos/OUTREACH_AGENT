@@ -34,7 +34,8 @@ def points(signal: dict, today) -> dict:
     d = max(filter(None, (day(signal.get("open", "")), day(signal.get("date", "")))), default=None) or day(signal.get("seen", ""))          # open: the adverts stood there on that day
     age = max((today - d).days, 0) if d else None
     half = CFG["kinds"][k]["half_life_days"]
-    fresh = 0.4 if age is None else 1.0 if age <= 14 else max(0.2, 0.5 ** ((age - 14) / half))
+    full = CFG["kinds"][k].get("fresh_days", 14)                       # so long a reason counts in full. A new chief looks around for about three months before they choose somebody
+    fresh = 0.4 if age is None else 1.0 if age <= full else max(0.2, 0.5 ** ((age - full) / half))
     grade = (signal.get("grade") or 10) / 10                                                # what the AI says about the strength of a change in an advert. Without one it counts in full
     return {"kind": k, "base": base, "proof": proof, "fresh": round(fresh, 2), "age": age, "points": round(base * proof * fresh * grade, 1), "opened": round(base * fresh * grade, 1)}
 

@@ -8,7 +8,7 @@
     "outside": {"name": "Looks for outside help", "half_life_days": 45, "offer": "One defined piece of work", "ask": "Which piece would you hand over first?"},
     "system":  {"name": "Replaces or builds a system", "half_life_days": 90, "offer": "One move, one link or one round of tests", "ask": "Which system still has to move?"},
     "hands":   {"name": "Not enough hands", "half_life_days": 30, "offer": "One feature or one backlog for a fixed time", "ask": "Which part of the work waits for those roles?"},
-    "leader":  {"name": "New leader", "half_life_days": 60, "offer": "One first project with a clear result", "ask": "What did you decide to look at first?"},
+    "leader":  {"name": "New leader", "fresh_days": 100, "half_life_days": 60, "offer": "One first project with a clear result", "ask": "What did you decide to look at first?"},
     "join":    {"name": "Companies join or split", "half_life_days": 90, "offer": "Join one pair of systems", "ask": "Will both end up on one platform?"},
     "money":   {"name": "Money or a plan", "half_life_days": 60, "offer": "One feature or a small team for a fixed time", "ask": "What has to ship first?"},
     "ai":      {"name": "AI in daily work", "half_life_days": 60, "offer": "One use case, from test to daily use", "ask": "Which process comes first in daily use?"},
