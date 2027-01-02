@@ -25,10 +25,10 @@ summary{cursor:pointer;font:900 22px/1.3 var(--display);color:var(--navy)}
 </div></section>
 <section id="list"><div class="in">
   <h2>All sources</h2>
-  <p>The ones that gave the most signals come first. New companies that fit get their job list and news feed here by themselves.</p>
+  <p>The ones that gave the most signals come first. New companies that fit get their job list and news feed here by themselves. “Read it next” puts a source into the next hourly run. What you switch off stays off.</p>
   <p style="margin-top:14px"><a class="btn" style="margin:0" href="/company-sources.csv" download="">Download the pages of all companies</a> <span style="font-size:14px">For Excel or Google Sheets: job lists, news feeds and profiles of each company.</span></p>
   <form class="filters" id="filters" action="/searches#list"></form>
-  <div class="scroll"><table><thead><tr><th style="width:32%">Source</th><th>Kind</th><th>Last read</th><th>Next turn</th><th class="r">Items</th><th class="r">Kept</th><th style="width:130px">Signals</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th style="width:32%">Source</th><th>Kind</th><th>Last read</th><th>Next turn</th><th class="r">Items</th><th class="r">Kept</th><th style="width:130px">Signals</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <div class="pages" id="pages"></div>
 </div></section>
 <section><div class="in">
@@ -55,15 +55,16 @@ $('plan').setAttribute('aria-label', D.plan.map(p => `${when(p.at)[1]}: ${p.n}`)
 $('plan').append(...D.plan.map((p, i) => el('div', {title: `${when(p.at)[1]}: ${fmt(p.n)} sources. ${Object.entries(p.kinds).map(([k, n]) => `${k} ${fmt(n)}`).join(', ')}`}, el('span', {}, p.n > top / 8 ? fmt(p.n) : ''), el('i', {style: `--h:${100 * p.n / top}%`}), el('span', {}, i % 2 ? '' : when(p.at)[1].slice(0, 2)))));
 const often = h => h < 24 ? `Every ${h} hours` : h === 24 ? 'Every day' : h === 168 ? 'Every week' : h % 24 ? `Every ${h} hours` : `Every ${h / 24} days`;
 $('state-title').textContent = `${pc(S.read, all)}% could be read the last time`;
-stacked('s-bar', 's-key', all, [[S.read, 'read', 'Worked the last time.', 'navy'], [S.no, 'said no', 'We stopped there.', 'p2'], [S.failed, 'failed', 'Tried again later.', 'orange'], [S.never, 'not read yet', 'They wait for their turn.', 'grey']]);
+stacked('s-bar', 's-key', all, [[S.read, 'read', 'Worked the last time.', 'navy'], [S.empty, 'empty', 'Opens, but never showed us anything.', 'purple'], [S.no, 'said no', 'We stopped there.', 'p2'], [S.failed, 'failed', 'Tried again later.', 'orange'], [S.never, 'not read yet', 'They wait for their turn.', 'grey']]);
 const w1 = Math.max(1, ...D.source_why.map(w => w.n));
 $('why').append(...D.source_why.map(w => el('li', {}, el('span', {class: 'bar1', style: 'display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:12px;align-items:center;font-size:14px;min-height:34px'}, el('span', {}, w.why), el('i', {style: `--w:${100 * w.n / w1}%`}), el('b', {}, fmt(w.n))))));
-const say = {read: 'Read', no: 'Said no', failed: 'Failed', never: 'Not read yet', off: 'Switched off'}, mark = {read: 'good', no: 'off', failed: 'look', never: 'off', off: 'off'}, best = Math.max(1, ...D.list.rows.map(s => s.signals));
+const say = {read: 'Read', empty: 'Opens, but empty', no: 'Said no', failed: 'Failed', never: 'Not read yet', off: 'Switched off'}, mark = {read: 'good', empty: 'look', no: 'off', failed: 'look', never: 'off', off: 'off'}, best = Math.max(1, ...D.list.rows.map(s => s.signals));
 search('filters', 'Name or address');
 choose('filters', 'group', 'Kind', 'All', D.choices.group);
 choose('filters', 'state', 'State', 'All', D.choices.state, v => say[v]);
 choose('filters', 'gave', 'Result', 'All', [['1', null]], () => 'Gave a signal');
-$('rows').append(...D.list.rows.map(s => el('tr', {}, el('td', {}, el('b', {}, link(s.address, s.name)), el('small', {}, [s.country, often(s.hours).toLowerCase()].filter(Boolean).join(', '))), el('td', {}, s.group), el('td', {}, chip(mark[s.state], say[s.state]), el('small', {}, s.last_at ? stamp(s.last_at) : '', s.why && s.last_at ? el('span', {}, `. ${s.why}`) : '')), el('td', {}, s.state === 'off' ? 'None' : stamp(s.next_at < D.as_of.replace(' ', 'T') ? D.plan[0].at : s.next_at)), el('td', {class: 'r'}, fmt(s.items)), el('td', {class: 'r'}, fmt(s.finds)), el('td', {}, nb(s.signals, best)))));
+const BUTTON = {again: 'Read it next', off: 'Switch off', on: 'Switch on'}, press = (s, w) => el('form', {method: 'post', action: '/do'}, ...Object.entries({do: 'source', id: s.id, what: w, back: location.search.slice(1)}).map(([name, value]) => el('input', {type: 'hidden', name, value})), el('button', {'aria-label': `${BUTTON[w]}: ${s.name}`}, BUTTON[w]));
+$('rows').append(...D.list.rows.map(s => el('tr', {}, el('td', {}, el('b', {}, link(s.address, s.name)), el('small', {}, [s.country, often(s.hours).toLowerCase()].filter(Boolean).join(', '))), el('td', {}, s.group), el('td', {}, chip(mark[s.state], say[s.state]), el('small', {}, s.last_at ? stamp(s.last_at) : '', s.why && s.last_at ? el('span', {}, `. ${s.why}`) : '')), el('td', {}, s.state === 'off' ? 'None' : stamp(s.next_at < D.as_of.replace(' ', 'T') ? D.plan[0].at : s.next_at)), el('td', {class: 'r'}, fmt(s.items)), el('td', {class: 'r'}, fmt(s.finds)), el('td', {}, nb(s.signals, best)), el('td', {}, el('div', {class: 'act'}, ...s.can.map(w => press(s, w)))))));
 pager('pages', D.list, 'sources', '#list');
 const done = r => Object.keys(r.numbers).length ? did(r.agent, r.numbers) : r.ended ? 'Nothing was waiting' : r.id === D.runs[0].id && D.stages[r.agent]?.tone === 'now' ? 'Working now' : 'Did not finish, tried again in the next run';
 $('runs').append(...D.runs.slice(0, 24).map(r => el('tr', {}, el('td', {}, stamp(r.started)), el('td', {}, el('b', {}, r.agent[0].toUpperCase() + r.agent.slice(1))), el('td', {class: 'r'}, took(r)), el('td', {}, done(r)))));

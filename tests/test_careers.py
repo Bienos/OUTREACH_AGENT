@@ -70,6 +70,29 @@ class Careers(unittest.TestCase):
         web = FakeWeb({f"{B}/jobs": '<a href="/jobs/java-developer-7">x</a><a href="/about">y</a>', f"{B}/jobs/java-developer-7": advert("Java Developer")})
         self.assertEqual([i["title"] for i in self.read(web, B + "/jobs")[0]], ["Java Developer"])
 
+    def test_the_list_stands_one_page_further(self):
+        home, jobs = "https://www.northmoor.example/careers", "https://jobs.northmoor.example/search"
+        pages = {home: f'<a href="/careers/life">Life here</a><a href="https://jobs.quillfeather.example/jobs">Open positions</a><a href="/careers/students/jobs">Student jobs</a><a href="{jobs}">See our open positions</a>',
+                 jobs: '<a href="/jobs/77">Java Developer</a>', "https://jobs.northmoor.example/jobs/77": advert("Java Developer")}
+        web = FakeWeb(pages); got, how = self.read(web, home)
+        self.assertEqual(([i["title"] for i in got], how["way"]), (["Java Developer"], "one page further, links on the job page"))              # the address holds only a number, so the words on the link count
+        self.assertFalse([u for u in web.asked if "quillfeather" in u or "students" in u])                                                     # never the jobs of another company
+        web = FakeWeb(pages, no=["jobs.northmoor.example"]); self.assertEqual(self.read(web, home)[0], []); self.assertNotIn(jobs, web.asked)     # the page further says no
+
+    def test_the_name_in_an_address(self):
+        for u, want in {"https://www.northmoor.com/careers": "northmoor", "https://jobs.northmoor.co.uk": "northmoor", "https://northmoor.example": "northmoor", "https://northmoor.peoplehr.net/JobBoard": "peoplehr"}.items(): self.assertEqual(careers.company_of(u), want)
+        self.assertEqual(careers.deeper('<a href="https://northmoor.peoplehr.net/JobBoard">Vacancies</a>', "https://www.northmoor.com/careers"), ["https://northmoor.peoplehr.net/JobBoard"])
+
+    def test_an_advert_without_data_counts_when_it_surely_is_one(self):
+        text, u = "<p>You build the payment platform of our bank together with four other developers.</p>" * 5, B + "/jobs/7"
+        page = lambda title, more="<a>Apply now</a>": f"<h1>{title}</h1>{text}{more}"
+        got = careers.plain_advert(page("Java Developer (m/f/d)"), u, searcher.is_tech)
+        self.assertEqual([(i["title"], i["published"], i["place"]) for i in got], [("Java Developer (m/f/d)", "", "")])                         # what the page does not say stays open
+        for p, at in ((page("Java Developer", ""), u), (page("Careers for software developers"), u), (page("Software Engineers"), u), (page("Java Developer"), B + "/blog/java-developer"), (page("Branch Manager"), u), ("<h1>Java Developer</h1>Apply", u)):
+            self.assertEqual(careers.plain_advert(p, at, searcher.is_tech), [], (p[:60], at))
+
+    def test_oracle_in_europe_is_known(self): self.assertEqual(careers.known_system("https://nm.fa.ocs.oraclecloud.eu/hcmUI/CandidateExperience/en/sites/CX_1001/jobs"), ("oracle", "https://nm.fa.ocs.oraclecloud.eu/hcmUI/CandidateExperience/en/sites/CX_1001"))
+
     def test_marks_inside_the_page_are_read_too(self):
         page = '<div itemscope itemtype="http://schema.org/JobPosting"><h1><span itemprop="title">Java Developer</span></h1><meta itemprop="datePosted" content="Wed Sep 23 02:00:00 UTC 2026"><span itemprop="jobLocation">London, GB</span><span itemprop="description"><p>We replace our legacy platform.</p></span></div>'
         i = careers.adverts(page, "https://jobs.northmoor.example/job/x/1/")[0]

@@ -4,6 +4,11 @@
  "about_old_tables": "people_old and blocks_old are copies from before 30 December 2026 that nothing reads. 'drop' deletes them for good with the next run. That can not be undone, so only Pat changes this.",
  "steps": [
   {
+   "name": "2027-01-02 never asked",
+   "before": "2027-01-02 12:00",
+   "ask again": "asked us to slow down"
+  },
+  {
    "name": "2027-01-02",
    "before": "2027-01-02 12:00",
    "wrong company": [9914, 9922]

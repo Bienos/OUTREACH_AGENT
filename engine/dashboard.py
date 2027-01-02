@@ -101,12 +101,12 @@ def onward(path: str) -> str:
 
 
 def source_state(state: str, last_at, items: int = 1) -> tuple[str, str]:
-    """-> (read | no | failed | never, the reason in plain words)"""
+    """-> (read | empty | no | failed | never, the reason in plain words). empty: it opens, but it never showed us anything, so it does not work for us"""
     s = state or ""
     if not last_at:
         return "never", "Not read yet, waiting for its turn"
     if s == "read":
-        return "read", "" if items else "Opens, but nothing was ever found on it"
+        return ("read", "") if items else ("empty", "Opens, but nothing was ever found on it")
     if "slow down" in s or "429" in s:
         return "no", "Asked us to slow down"
     if "robots.txt" in s:
@@ -494,6 +494,45 @@ def _some(db, sql: str, key: str, first=0, size: int = 4000):
         first = got[-1][0]
 
 
+def buttons(s, state: str) -> list[str]:
+    """What a person may do with a source on Searches. A site that said no is not asked sooner, and a source that the rules took out stays out."""
+    if s["reader"] == "inbox":
+        return []
+    if not s["active"]:
+        return [] if s["last_state"] == "retired" else ["on"]
+    return ["off"] if state in ("no", "never") else ["again", "off"]
+
+
+def places_read(db, by_source: dict, now: dt.datetime) -> dict:
+    """Every source with its state, and the numbers above the list on Searches"""
+    from agents import searcher
+    day_ago = (now - dt.timedelta(hours=24)).isoformat(timespec="seconds")
+    sources, states, why = [], collections.Counter(), collections.Counter()
+    for s in db.execute("select id, name, reader, address, account_id, country, kind, every_hours, active, next_at, last_at, last_state, read_count, find_count from sources"):
+        state, reason = source_state(s["last_state"], s["last_at"], int(s["read_count"] or 0))
+        if s["active"]:                                                                  # those that nobody reads any more say nothing about how well it works
+            states[state] += 1
+            if reason:
+                why[state, reason] += 1
+        found = by_source[s["id"]]
+        group = s["kind"] or ("Company pages" if s["account_id"] else READER_NAMES.get(s["reader"], "Job pages"))
+        sources.append({"id": s["id"], "name": s["name"], "reader": s["reader"], "address": s["address"], "group": group, "country": s["country"] or "", "every_hours": s["every_hours"], "hours": searcher.pause(s, False), "active": bool(s["active"]), "next_at": s["next_at"], "last_at": s["last_at"] or "",
+                        "state": state if s["active"] else "off", "can": buttons(s, state), "why": reason, "items": int(s["read_count"] or 0), "finds": int(s["find_count"] or 0), "signals": found})
+    sources.sort(key=lambda s: (-s["signals"], -s["finds"], -s["items"], s["name"]))
+    groups = {}
+    for s in sources:
+        g = groups.setdefault(s["group"], collections.Counter())
+        g.update(all=1, day=s["last_at"] >= day_ago, items=s["items"], finds=s["finds"], signals=s["signals"], read=s["state"] == "read")
+    rhythm = collections.Counter(s["hours"] for s in sources if s["active"])
+    return {"source_rows": sources, "sources": {k: states[k] for k in ("read", "empty", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
+            "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())], "plan": plan(sources, now), "items": sum(s["items"] for s in sources)}
+
+
+def places_now(db) -> dict:
+    """The same right after a button on Searches"""
+    return places_read(db, collections.Counter({r[0]: int(r[1]) for r in db.execute("select source_id, count(*) from signals where source_id is not null group by source_id")}), dt.datetime.now())
+
+
 def collect(db, today=None, env=os.environ, now=None) -> dict:
     from agents import leads, searcher
     date = today or dt.date.today()
@@ -518,22 +557,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
                      "check": "" if own else c["state"] if c else "waiting" if link else "no link", "note": c["note"] if c else "", "trust": trust(own, r["sure"], c["state"] if c else "waiting" if link else "no link"), "saved": str(r["saved_at"])[:19], "future": (r["published"] or "") > today, "id": r["id"]}))
     rows.sort(key=lambda r: (-r["points"], r["future"], r["date"] == "", [-ord(x) for x in r["date"]], r["id"]))
 
-    sources, states, why = [], collections.Counter(), collections.Counter()
-    for s in db.execute("select id, name, reader, address, account_id, country, kind, every_hours, active, next_at, last_at, last_state, read_count, find_count from sources"):
-        state, reason = source_state(s["last_state"], s["last_at"], int(s["read_count"] or 0))
-        states[state] += 1
-        if reason:
-            why[state, reason] += 1
-        found = by_source[s["id"]]
-        group = s["kind"] or ("Company pages" if s["account_id"] else READER_NAMES.get(s["reader"], "Job pages"))
-        sources.append({"id": s["id"], "name": s["name"], "reader": s["reader"], "address": s["address"], "group": group, "country": s["country"] or "", "every_hours": s["every_hours"], "hours": searcher.pause(s, False), "active": bool(s["active"]), "next_at": s["next_at"], "last_at": s["last_at"] or "",
-                        "state": state if s["active"] else "off", "why": reason, "items": int(s["read_count"] or 0), "finds": int(s["find_count"] or 0), "signals": found})
-    sources.sort(key=lambda s: (-s["signals"], -s["finds"], -s["items"], s["name"]))
-    groups = {}
-    for s in sources:
-        g = groups.setdefault(s["group"], collections.Counter())
-        g.update(all=1, day=s["last_at"] >= day_ago, items=s["items"], finds=s["finds"], signals=s["signals"], read=s["state"] == "read")
-    rhythm = collections.Counter(s["hours"] for s in sources if s["active"])
+    places = places_read(db, by_source, now)
 
     finds = {r["state"]: int(r["n"]) for r in db.execute("select state, count(*) n from finds group by state")}
     runs = runs_of(db, "", 40)
@@ -542,13 +566,11 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     checked, known = one("select max(checked_at) from company_checks") or "", leads.about(db)
     lines = outreach.sort([json.loads(r["line"], object_pairs_hook=_pairs) for r in _some(db, "select account_id, line from outreach", "account_id", "")])
     return {
-        "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
+        "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, **places, "runs": runs,
         "run_at": [str(r[0])[:19] for r in db.execute("select started from runs where agent = 'searcher' order by id desc limit 80")],
         "mark": stand, "alarms": [*alarm.agents(db), *alarm.broken(db), *alarm.quiet(db), *alarm.sources(db), *alarm.emptied(db), *alarm.disk(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
-        "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
-        "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],
-        "plan": plan(sources, now), "batch": searcher.CFG["batch"], "checker": searcher.CFG["checker"], "items": sum(s["items"] for s in sources),
+        "batch": searcher.CFG["batch"], "checker": searcher.CFG["checker"],
         "finds": {"matched": finds.get("matched", 0), "new": finds.get("new company", 0), "reader": finds.get("needs reader", 0), "line": finds.get("waiting", 0) + finds.get("taken", 0), "dropped": finds.get("dropped", 0)},
         "total": {"all": len(rows), "companies": len({r["company"] for r in rows}), "accounts": one("select count(*) from accounts"), "fits": sum(r["fits"] == "yes" for r in rows)},
         "trust": {"link": sum(r["link"].startswith("http") for r in rows), "date": sum(bool(r["date"]) for r in rows), "words": sum(bool(r["words"]) for r in rows), "size": sum(r["fits"] != "unknown" for r in rows), "second": sum(r["second"] for r in rows), "reviewed": reviewed},

@@ -105,6 +105,18 @@ class Watching(unittest.TestCase):
         self.d.execute("update sources set active = 0 where id in ('news:N1', 'jobs:A2')"); self.d.execute("delete from watched"); self.d.commit()
         self.assertEqual(watcher.run(self.d, DAY, Web(SITE))["sources that work again"], 1); self.assertEqual(self.sources()["news:N1"][:3], ("rss", "https://www.eastfield.example/feed.xml", 1))
 
+    def test_a_news_page_that_never_worked_is_looked_for_again(self):
+        put = lambda state, fails, count=0: (self.d.execute("delete from watched"), self.d.execute("delete from sources where id like 'news:%' or id like 'jobs:%'"), self.d.execute("insert into sources(id, name, reader, address, account_id, last_state, fails, read_count) values ('jobs:N1', 'j', 'greenhouse', 'x', 'N1', 'read', 0, 5), ('news:N1', 'x', 'page', 'https://news.eastfield.example', 'N1', ?, ?, ?)", (state, fails, count)), self.d.commit())
+        new = ("rss", "https://www.eastfield.example/feed.xml")
+        for state, fails in (("failed: ConnectTimeout", 1), ("read", 0)):
+            put(state, fails); n = watcher.run(self.d, DAY, Web(SITE)); self.assertEqual((n["dead news pages replaced"], self.sources()["news:N1"][:2], self.sources()["jobs:N1"][1]), (1, new, "x"))
+        for state, fails, count in (("said no: answered 403", 2, 0), ("failed: ConnectTimeout", 0, 0), ("failed: ConnectTimeout", 3, 40), ("read", 0, 9)):          # a no is a no, once is a hiccup, and what worked before may come back
+            put(state, fails, count); self.assertNotIn("N1", [r["id"] for r in watcher.pick(self.d, DAY)], state); watcher.run(self.d, DAY, Web(SITE)); self.assertEqual(self.sources()["news:N1"][1], "https://news.eastfield.example")
+
+    def test_what_a_person_switched_off_stays_off(self):
+        self.d.execute("insert into sources(id, name, reader, address, account_id, active, last_state) values ('news:N1', 'x', 'page', 'https://old.example', 'N1', 0, ?)", (watcher.BY_HAND,)); self.d.commit()
+        watcher.run(self.d, DAY, Web(SITE)); self.assertEqual(self.sources()["news:N1"][:3], ("page", "https://old.example", 0))
+
     def test_a_company_that_does_not_fit_is_taken_off_again(self):
         watcher.run(self.d, DAY, Web(SITE)); self.d.execute("update accounts set people = 20, sector = 'Payments' where id = 'N1'"); self.d.commit()
         self.assertEqual(watcher.run(self.d, DAY, Web(SITE))["do not fit any more"], 2); self.assertEqual({v[2] for v in self.sources().values()}, {0}); self.assertEqual(self.d.execute("select active from sources where id = 'own'").fetchone()[0], 1)

@@ -3,7 +3,7 @@ import datetime as dt
 import json
 import unittest
 
-from agents import careers, matcher, readers, scout, searcher, watcher
+from agents import desk, careers, matcher, readers, scout, searcher, watcher
 from engine import alarm, dashboard
 
 from .test_agents import DAY, FakeWeb, db, feed
@@ -93,7 +93,28 @@ class Answers(unittest.TestCase):
 
     def test_a_disk_that_gets_full_is_named(self): self.assertEqual(alarm.disk(self.d), []); self.assertEqual(alarm.disk(self.d, 400 << 20), []); self.assertIn("80%", alarm.disk(self.d, 820 << 20)[0]["say"])
 
-    def test_read_and_empty_is_said_in_words(self): self.assertEqual(dashboard.source_state("read", "2027-01-01", 0), ("read", "Opens, but nothing was ever found on it")); self.assertEqual(dashboard.source_state("read", "2027-01-01", 5), ("read", ""))
+    def test_read_and_empty_is_said_in_words(self): self.assertEqual(dashboard.source_state("read", "2027-01-01", 0), ("empty", "Opens, but nothing was ever found on it")); self.assertEqual(dashboard.source_state("read", "2027-01-01", 5), ("read", ""))
+
+
+class Buttons(unittest.TestCase):
+    """Searches: read a source next, switch it off, and on again."""
+    def setUp(self): self.d = db(); self.d.execute("update sources set last_at = '2027-01-01', last_state = 'read', read_count = 3, next_at = '2027-02-01' where id = 'news'"); self.d.commit()
+    def press(self, what, i="news"): return desk.act(self.d, {"do": "source", "id": i, "what": what})
+    def row(self): return tuple(self.d.execute("select active, last_state, next_at from sources where id = 'news'").fetchone())
+    def shown(self): return next(s for s in dashboard.places_now(self.d)["source_rows"] if s["id"] == "news")
+
+    def test_the_way_round(self):
+        self.assertEqual(self.shown()["can"], ["again", "off"]); self.assertEqual(self.press("again"), ("", "/searches")); self.assertEqual(self.row()[2], "1970-01-01")
+        self.press("off"); self.assertEqual(self.row()[:2], (0, "switched off by hand")); self.assertEqual((self.shown()["state"], self.shown()["can"]), ("off", ["on"]))
+        self.press("on"); self.assertEqual(self.row(), (1, "", "1970-01-01")); self.assertEqual(self.shown()["state"], "never")
+
+    def test_a_no_is_not_asked_sooner_and_what_the_rules_took_out_stays_out(self):
+        self.d.execute("update sources set last_state = 'said no: answered 403' where id = 'news'"); self.assertIn("not possible", self.press("again")[0]); self.assertEqual(self.row()[2], "2027-02-01")
+        self.d.execute("update sources set last_state = 'retired', active = 0 where id = 'news'"); self.assertIn("not possible", self.press("on")[0]); self.assertEqual(self.row()[0], 0)
+        self.assertIn("not there", self.press("off", "nobody")[0]); self.assertIn("not possible", self.press("")[0])
+
+    def test_sources_that_are_off_do_not_count(self):
+        before = sum(dashboard.places_now(self.d)["sources"].values()); self.press("off"); self.assertEqual(sum(dashboard.places_now(self.d)["sources"].values()), before - 1)
 
 
 class Boards(unittest.TestCase):

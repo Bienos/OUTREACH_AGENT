@@ -25,9 +25,15 @@ class CleanUp(unittest.TestCase):
             self.assertEqual(clean_up.run(d), {"sources off": 1})
         self.assertEqual(d.execute("select active from sources where id = 'news:N1'").fetchone()[0], 0)
 
+    def test_sources_that_nobody_asked_have_their_turn_once(self):
+        d = db(); put = lambda i, state, count=0: d.execute("insert into sources(id, name, reader, address, last_state, last_at, next_at, read_count) values (?, 'x', 'rss', 'https://x.example', ?, '2026-12-29', '2027-01-05', ?)", (i, state, count))
+        put("a", "said no: x.example asked us to slow down"); put("b", "said no: answered 403"); put("c", "said no: x.example asked us to slow down", 7); d.commit()
+        with mock.patch.dict(clean_up.CFG, {"steps": [{"name": "z", "before": "2027-01-02 12:00", "ask again": "asked us to slow down"}]}): self.assertEqual(clean_up.run(d), {"sources asked again": 1}); self.assertEqual(clean_up.run(d), {})
+        self.assertEqual({r[0] for r in d.execute("select id from sources where id in ('a', 'b', 'c') and next_at < '2027'")}, {"a"})
+
     def test_the_real_list_holds_only_numbers_and_known_answers(self):
         for s in clean_up.CFG["steps"]:
-            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off", "join", "banner"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
+            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off", "join", "banner", "ask again"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
 
 
 if __name__ == "__main__":
