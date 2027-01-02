@@ -100,13 +100,13 @@ def onward(path: str) -> str:
     return f'<nav class="onward" aria-label="Next step"><div class="in"><p><b>{"Next" if n < len(FLOW["steps"]) else "And again"}: {s["question"]}</b>{s["you"]}</p><a class="btn" href="{s["pages"][0][0]}">{n % len(FLOW["steps"]) + 1}. {s["name"]}</a></div></nav>'
 
 
-def source_state(state: str, last_at) -> tuple[str, str]:
+def source_state(state: str, last_at, items: int = 1) -> tuple[str, str]:
     """-> (read | no | failed | never, the reason in plain words)"""
     s = state or ""
     if not last_at:
         return "never", "Not read yet, waiting for its turn"
     if s == "read":
-        return "read", ""
+        return "read", "" if items else "Opens, but nothing was ever found on it"
     if "slow down" in s or "429" in s:
         return "no", "Asked us to slow down"
     if "robots.txt" in s:
@@ -226,7 +226,7 @@ def imports(rows: list[dict], lines: list[dict]) -> dict:
             "new": len(new), "size": sum(bool(r["people"]) for r in new.values()), "sector": sum(bool(r["sector"]) for r in new.values()), "website": sum(bool(r["website"]) for r in new.values()), "person": sum(a in person for a in new)}
 
 
-NOT_COUNTED = ("counted", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history", "searchable", "person_keys", "jobs", "topics", "signal_topics", "sheet_now", "touched")                                              # these tables change without a new number on these pages
+NOT_COUNTED = ("counted", "silent", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history", "searchable", "person_keys", "jobs", "topics", "signal_topics", "sheet_now", "touched")                                              # these tables change without a new number on these pages
 
 
 def mark(db, today: dt.date | None = None) -> str:
@@ -520,7 +520,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
 
     sources, states, why = [], collections.Counter(), collections.Counter()
     for s in db.execute("select id, name, reader, address, account_id, country, kind, every_hours, active, next_at, last_at, last_state, read_count, find_count from sources"):
-        state, reason = source_state(s["last_state"], s["last_at"])
+        state, reason = source_state(s["last_state"], s["last_at"], int(s["read_count"] or 0))
         states[state] += 1
         if reason:
             why[state, reason] += 1
@@ -544,7 +544,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     return {
         "as_of": max((r["ended"] or r["started"] for r in runs), default=""), "today": today, "rows": rows, "source_rows": sources, "runs": runs,
         "run_at": [str(r[0])[:19] for r in db.execute("select started from runs where agent = 'searcher' order by id desc limit 80")],
-        "mark": stand, "alarms": [*alarm.agents(db), *alarm.broken(db), *alarm.quiet(db), *alarm.sources(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
+        "mark": stand, "alarms": [*alarm.agents(db), *alarm.broken(db), *alarm.quiet(db), *alarm.sources(db), *alarm.emptied(db), *alarm.disk(db)], "agents": {a: {**_stage(r, newest, clock), **day_of(today_runs, a, clock), "last": r} for a, r in last.items()},
         "stages": {**{a: _stage(r, newest, clock) for a, r in last.items()}, "timer": {"tone": "good", "say": "Runs on the server"} if env.get("RENDER") else {"tone": "off", "say": "Started by hand"}},
         "sources": {k: states[k] for k in ("read", "never", "no", "failed")}, "source_why": [{"state": s, "why": w, "n": n} for (s, w), n in why.most_common()],
         "groups": [{"name": k, **g} for k, g in sorted(groups.items(), key=lambda x: -x[1]["all"])], "rhythm": [{"hours": h, "n": n} for h, n in sorted(rhythm.items())],

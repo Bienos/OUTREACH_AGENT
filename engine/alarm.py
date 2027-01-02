@@ -50,6 +50,20 @@ def sources(db, since: str = "") -> list[dict]:
              "new": bool(since) and any(r["fails"] == CFG["source_fails"] and (r["last_at"] or "") >= since for r in rows)}]
 
 
+def emptied(db) -> list[dict]:
+    """Sources that gave signals, still open, and show nothing any more. Nothing fails there, so nobody would see it."""
+    rows = [r[0] for r in db.execute("select s.name from silent q join sources s on s.id = q.source_id where s.active = 1 and s.find_count > 0 and q.times >= ? order by s.name", (CFG["empty_visits"],))]
+    return [{"say": f"{len(rows)} {'source' if len(rows) == 1 else 'sources'} that gave signals before open but show nothing any more: {', '.join(rows[:CFG['show_sources']])}. The site was probably built again.", "to": "/searches?gave=1#list", "new": False}] if rows else []
+
+
+def disk(db, used: int | None = None) -> list[dict]:
+    """A database without room stops everything. used: bytes, only for the tests."""
+    if used is None:
+        used = db.execute("select pg_database_size(current_database())").fetchone()[0] if hasattr(db, "pg") else 0
+    share = used / (CFG["disk_mb"] * 1024 * 1024)
+    return [{"say": f"The database fills {share:.0%} of its disk. Make the disk bigger in Render, signal-engine-db, before it is full.", "to": "/searches", "new": False}] if share >= CFG["disk_full"] else []
+
+
 def silent(last: str, now: dt.datetime) -> list[dict]:
     """last: the last sign of the engine, in UTC like 'now'. An engine that never ran is not broken, it is new."""
     if not last or now - dt.datetime.fromisoformat(last[:19].replace("T", " ")) < dt.timedelta(hours=CFG["silent_hours"]):
@@ -60,5 +74,5 @@ def silent(last: str, now: dt.datetime) -> list[dict]:
 
 def after_run(db, since: str) -> tuple[list[str], bool]:
     """For the end of a run on the server: -> (all open problems, is one of them new)"""
-    found = agents(db, over=True) + broken(db) + quiet(db) + sources(db, since)
+    found = agents(db, over=True) + broken(db) + quiet(db) + sources(db, since) + emptied(db) + disk(db)
     return [a["say"] for a in found], any(a["new"] for a in found)

@@ -218,6 +218,33 @@ def advert_text(web, company: str, advert: str) -> str:
     return plain(" ".join((parts.get(k) or {}).get("text") or "" for k in ("jobDescription", "qualifications", "additionalInformation")))[:6000]
 
 
+ORACLE = re.compile(r"(https://[^/]+)/hcmUI/CandidateExperience/[\w-]+/sites/([\w-]+)")
+
+
+def oracle(web, s):
+    """The open list of a career site on Oracle Cloud, the newest first. Its texts are opened in agents/searcher.py. robots.txt counts here: some employers say no."""
+    host, site = ORACLE.match(s["address"]).groups()
+    out, most = [], LOOK["employers"]["list_pages"]
+    for n in range(most):
+        url = f"{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList&finder=findReqs;siteNumber={site},limit=100,offset={n * 100},sortBy=POSTING_DATES_DESC"
+        follow_rules(web, url)
+        d = json.loads(web.get(url)[0])["items"][0]
+        rows = d.get("requisitionList") or []
+        out += [item(j["Id"], j["Title"], "", f"{s['address'].rstrip('/')}/job/{j['Id']}", j.get("PostedDate"), place=j.get("PrimaryLocation") or "") for j in rows]
+        if not rows or len(out) >= (d.get("TotalJobsCount") or 0):
+            break
+    return out
+
+
+def oracle_text(web, address: str, advert: str) -> str:
+    """What one advert on Oracle Cloud says about the work"""
+    host, site = ORACLE.match(address).groups()
+    url = f"{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22{advert}%22,siteNumber={site}"
+    follow_rules(web, url)
+    d = (json.loads(web.get(url)[0]).get("items") or [{}])[0]
+    return plain(" ".join(d.get(k) or "" for k in ("ExternalDescriptionStr", "ExternalResponsibilitiesStr", "ExternalQualificationsStr")))[:6000]
+
+
 def teamtailor(web, s):
     data, _ = web.get(s["address"].rstrip("/") + "/jobs.rss")
     return parse_feed(data)
@@ -462,10 +489,10 @@ def verama(web, s):
     return out
 
 
-READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
+READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, jobtech, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
 TENDER_READERS = {"ted", "find_a_tender", "contracts_finder", "vergabe", "bzp", "simap"}      # official lists of purchases
 OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
-JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "teamtailor", "personio", "recruitee", "workable", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
+JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "oracle", "teamtailor", "personio", "recruitee", "workable", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
 
 
 def near(source) -> str:

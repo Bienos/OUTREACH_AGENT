@@ -13,7 +13,8 @@ JOB = re.compile(r"/(?:jobs?|vacanc(?:y|ies)|careers?|positions?|openings?|stell
 LOCALE = re.compile(r"^[a-z]{2}(?:[-_][a-z]{2})?$", re.I)
 # systems with an open feed, which the engine reads already -> (what the address looks like, reader, what the reader wants)
 KNOWN = [(r"(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board\?for=)?([\w-]+)", "greenhouse", "{}"), (r"jobs\.ashbyhq\.com/([^/?#]+)", "ashby", "{}"), (r"jobs\.eu\.lever\.co/([\w-]+)", "lever", "eu:{}"), (r"jobs\.lever\.co/([\w-]+)", "lever", "{}"),
-         (r"(?:jobs|careers)\.smartrecruiters\.com/([\w-]+)", "smartrecruiters", "{}"), (r"([\w-]+)\.teamtailor\.com", "teamtailor", "https://{}.teamtailor.com"), (r"([\w-]+)\.jobs\.personio\.(?:de|com)", "personio", "https://{}.jobs.personio.de"), (r"([\w-]+)\.recruitee\.com", "recruitee", "https://{}.recruitee.com"), (r"apply\.workable\.com/([\w-]+)", "workable", "{}")]
+         (r"(?:jobs|careers)\.smartrecruiters\.com/([\w-]+)", "smartrecruiters", "{}"), (r"([\w-]+)\.teamtailor\.com", "teamtailor", "https://{}.teamtailor.com"), (r"([\w-]+)\.jobs\.personio\.(?:de|com)", "personio", "https://{}.jobs.personio.de"), (r"([\w-]+)\.recruitee\.com", "recruitee", "https://{}.recruitee.com"), (r"apply\.workable\.com/([\w-]+)", "workable", "{}"),
+         (r"([\w.-]+\.oraclecloud\.com(?::443)?/hcmUI/CandidateExperience/[\w-]+/sites/[\w-]+)", "oracle", "https://{}")]
 
 
 def known_system(url: str) -> tuple[str, str] | None:
@@ -138,7 +139,7 @@ def leads_to(page: str, site: str) -> str:
     m = re.search(r"href=[\"']([^\"']*/jobs\.rss)[\"']", page)
     if m:
         return up.urljoin(site, m[1])
-    for u in re.findall(r"https?://[\w.-]+\.(?:greenhouse\.io|ashbyhq\.com|lever\.co|teamtailor\.com|jobs\.personio\.(?:de|com)|recruitee\.com|workable\.com|smartrecruiters\.com)[^\s\"'<>]*", page):
+    for u in re.findall(r"https?://[\w.-]+\.(?:greenhouse\.io|ashbyhq\.com|lever\.co|teamtailor\.com|jobs\.personio\.(?:de|com)|recruitee\.com|workable\.com|smartrecruiters\.com|oraclecloud\.com/hcmUI)[^\s\"'<>]*", page):
         k = known_system(html.unescape(u))
         if k and not re.search(r"(?:^|/|\.)(?:app|www|api|assets|static|cdn|support|help|embed|j)(?:$|\.|/)", k[1]) and "embed" not in k[1]:
             return u

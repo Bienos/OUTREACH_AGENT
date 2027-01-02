@@ -14,7 +14,7 @@ from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
 from . import careers, store
-from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near
+from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near, oracle_text
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
@@ -115,13 +115,14 @@ def own_jobs(web, s: dict) -> list[dict]:
 
 
 READERS["careers"] = own_jobs
-LISTED = READERS["smartrecruiters"]
+LISTED = {k: READERS[k] for k in ("smartrecruiters", "oracle")}
+TEXT_OF = {"smartrecruiters": advert_text, "oracle": oracle_text}
 
 
-def with_texts(web, s: dict) -> list[dict]:
-    """SmartRecruiters gives a list without texts. The jobs that matter are opened, each one once and some on one visit, so that outside teams and old systems named in them are seen too.
+def with_texts(web, s: dict, reader: str = "smartrecruiters") -> list[dict]:
+    """SmartRecruiters and Oracle give a list without texts. The jobs that matter are opened, each one once and some on one visit, so that outside teams and old systems named in them are seen too.
     Without 'have' somebody only asks if the list works (agents/watcher.py)."""
-    items, have, left = LISTED(web, s), s.get("have"), CFG["career_pages"]
+    items, have, left = LISTED[reader](web, s), s.get("have"), CFG["career_pages"]
     if have is None:
         return items
     for i in items:
@@ -130,7 +131,7 @@ def with_texts(web, s: dict) -> list[dict]:
         elif left and is_tech(i["title"]) and in_reach(i["place"], near(s)):
             left -= 1
             try:
-                i["body"] = advert_text(web, s["address"], i["item"])
+                i["body"] = TEXT_OF[reader](web, s["address"], i["item"])
             except Refused:                                                                        # the list itself is good
                 left = 0
             except Exception:                                                                      # one advert that is gone may not cost the others
@@ -139,7 +140,8 @@ def with_texts(web, s: dict) -> list[dict]:
 
 
 READERS["smartrecruiters"] = with_texts
-OPENED_ONCE = {"careers", "smartrecruiters"}                                            # what they opened is kept in the table 'adverts'
+READERS["oracle"] = lambda web, s: with_texts(web, s, "oracle")
+OPENED_ONCE = {"careers", "smartrecruiters", "oracle"}                                            # what they opened is kept in the table 'adverts'
 
 
 def employers(items: list[dict], today) -> list[dict]:
@@ -220,16 +222,20 @@ def lists(source) -> bool:
 
 
 def pick(rows, limit: int) -> list[dict]:
-    """One batch out of the line. Some sites allow only a few questions at a time: the rest of theirs waits for the next batch and takes no place in this one."""
-    taken, out = collections.Counter(), []
+    """One batch out of the line. Some sites allow only a few questions at a time: the rest of theirs waits for the next batch and takes no place in this one.
+    New sources stand first in the line. So that hundreds of new ones don't keep away those that we read already, these have at least half of the places of their site."""
+    rows, part = [dict(r) for r in rows], collections.defaultdict(list)
     for r in rows:
-        if len(out) >= limit:
-            break
-        shy = next((site for site in CFG["per_run"] if site in r["address"] or site == r["reader"]), None)
-        taken[shy] += 1
-        if shy is None or taken[shy] <= CFG["per_run"][shy]:
-            out.append(dict(r))
-    return out
+        if shy := next((site for site in CFG["per_run"] if site in r["address"] or site == r["reader"]), None):
+            part[shy].append(r)
+    wait = set()
+    for shy, own in part.items():
+        most = CFG["per_run"][shy]
+        again = [r for r in own if r.get("last_at")]
+        first = again[:max(most // 2, most - (len(own) - len(again)))]
+        go = {r["id"] for r in first + [r for r in own if not r.get("last_at")][:most - len(first)]}
+        wait |= {r["id"] for r in own} - go
+    return [r for r in rows if r["id"] not in wait][:limit]
 
 
 def pause(source, found: bool, empty: bool = False) -> int:
@@ -288,12 +294,20 @@ def retire(db, gone: list[str]) -> int:
     return n
 
 
+def silent(db, s: dict, ok: bool, items: list[dict]) -> None:
+    """Counts how often in a row a source opened but showed nothing at all, although it did before. Mostly the site was built again. A job list may be empty. Shown by engine/alarm.py."""
+    if items:
+        db.execute("delete from silent where source_id = ?", (s["id"],))
+    elif ok and s["read_count"] and s["reader"] in OWN_WORDS and "news.google.com" not in s["address"]:
+        db.execute("insert into silent(source_id, times) values (?, 1) on conflict (source_id) do update set times = silent.times + 1", (s["id"],))
+
+
 def line(db, now: dt.datetime | None = None) -> dict:
     """What waits after this run, for the log. An empty Searcher is fine only when nothing is due."""
     now = now or dt.datetime.now()
     at = lambda hours: (now + dt.timedelta(hours=hours)).isoformat(timespec="seconds")
     turns = [r[0] for r in db.execute("select next_at from sources where active = 1 order by next_at")]
-    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns), "switched off after failures": db.execute("select count(*) from sources where active = 0 and fails > 0").fetchone()[0],
+    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns), "open but never held anything": db.execute("select count(*) from sources where active = 1 and last_state = 'read' and read_count = 0").fetchone()[0], "switched off after failures": db.execute("select count(*) from sources where active = 0 and fails > 0").fetchone()[0],
             "next": next((t for t in turns if t > at(0)), ""), "last read": db.execute("select max(last_at) from sources").fetchone()[0] or "",
             "rhythm": {f"{r[0]} h": r[1] for r in db.execute("select every_hours, count(*) from sources where active = 1 group by every_hours order by every_hours")}}
 
@@ -321,11 +335,12 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                 break
             f = next(iter(cf.wait(jobs_, return_when=cf.FIRST_COMPLETED).done))
             s, state, finds, new, items, k, waits = jobs_.pop(f), "read", [], [], [], k + 1, False
+            busy = False                                                                               # 'slow down' is about how fast we ask, not about this source
             try:
                 items = f.result()
                 finds, new = look(s, items, known[s["id"]], today)
             except Refused as e:
-                state, waits = f"said no: {e}", not e.asked
+                state, waits, busy = f"said no: {e}", not e.asked, e.code == 429 or "answered 429" in str(e)
             except Exception as e:
                 state = f"failed: {type(e).__name__} {str(e)[:80]}"
             if waits:                                                                                  # others on the same site were refused, this one was never asked: it is not its fault and it comes again soon
@@ -335,7 +350,7 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                 continue
             ok = state == "read"
             again = state.startswith("failed") and not s["fails"] and not str(s["last_state"] or "").startswith("failed")          # the first time it is mostly a hiccup: once more soon, and only then it counts
-            wait = pause(s, bool(finds), not items) if ok else CFG["batch"]["retry_hours"] if again else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
+            wait = pause(s, bool(finds), not items) if ok else max(24, s["every_hours"]) if busy else CFG["batch"]["retry_hours"] if again else min(24 * 7, s["every_hours"] * 2 ** min(s["fails"] + 1, 4))
             with db:                                                                                   # one source, one step: seen and finds are saved together
                 db.executemany("insert or ignore into seen(source_id, item) values (?, ?)", [(s["id"], i) for i in new])
                 if items:                                                                              # what has not stood there for so long does not come back, and if it does, 'finds' still knows it
@@ -358,7 +373,8 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                     for x in finds:
                         n["still open"] += db.execute(STILL, (today.isoformat(), s["id"], x["signal"], s["id"], x["company"] or "", today.isoformat())).rowcount
                 db.execute("update sources set last_at = ?, last_state = ?, next_at = ?, fails = case when ? then 0 else fails + ? end, active = case when ? or fails < 5 then active else 0 end, read_count = read_count + ?, find_count = find_count + ? where id = ?",
-                           (now, state, turn(s["id"], dt.datetime.now(), wait), ok, int(not again), ok, len(items), saved, s["id"]))
+                           (now, state, turn(s["id"], dt.datetime.now(), wait), ok, int(not again and not busy), ok or busy, len(items), saved, s["id"]))
+                silent(db, s, ok, items)
             n["sources read" if ok else "sources that said no" if state.startswith("said") else "sources that failed"] += 1
             n["items"] += len(items)
             n["new items"] += len(new)
