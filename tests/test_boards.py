@@ -3,9 +3,9 @@ import json
 import types
 import unittest
 
-from agents import readers, searcher
+from agents import matcher, readers, searcher
 
-from .test_agents import DAY
+from .test_agents import DAY, db
 
 E = {"id": "eures:de", "name": "EURES", "reader": "eures", "address": "https://europa.eu/eures/portal/jv-se/search?loc=de#words", "country": "Germany", "kind": "Job adverts", "account_id": None}
 
@@ -59,6 +59,12 @@ class Others(unittest.TestCase):
         items = readers.workable_jobs(web, s); self.assertEqual([(i["company"], i["site"], i["place"]) for i in items], [("Nordwerk", "https://nordwerk.example", "Leeds, United Kingdom")]); self.assertFalse([u for u, _ in web.asked if "?" in u])          # robots.txt says no to a question mark
         self.assertEqual([f["signal"] for f in searcher.look(s, items, {}, DAY)[0]], ["Replacing an old system"])
         with self.assertRaises(ValueError): readers.workable_jobs(Web(lambda u, k: "<html>"), s)          # a page that changed is a source that failed, and not one without adverts
+
+    def test_workable_brings_no_strangers(self):
+        d = db(); self.addCleanup(d.close)
+        for i, r in (("w", "workable_jobs"), ("s", "smartsearch")): d.execute("insert into sources(id, name, reader, address, kind) values (?, 'Board', ?, 'https://board.example', 'Job adverts')", (i, r))
+        for n, (s, c) in enumerate((("w", "Northmoor Bank plc"), ("w", "Farrow"), ("s", "Farrow"))): d.execute("insert into finds(source_id, item, title, company, company_country, signal, published) values (?, ?, '3 technology jobs', ?, 'United Kingdom', 'Several open jobs', '2026-12-28')", (s, str(n), c))
+        d.commit(); matcher.Matcher(d, DAY).run(); self.assertEqual([r[0] for r in d.execute("select state from finds order by id")], ["matched", "dropped", "new company"])
 
     def test_all_of_them_are_boards(self):
         for r in readers.BOARD_READERS: self.assertTrue(searcher.lists({"reader": r, "kind": "Job adverts", "address": ""}), r)
