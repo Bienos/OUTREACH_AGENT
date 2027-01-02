@@ -7,6 +7,7 @@ import csv
 import datetime as dt
 import json
 import re
+import zlib
 
 from engine import outreach, score
 from engine.match import Accounts, match
@@ -16,6 +17,8 @@ from . import store
 
 CFG = json.loads((store.ROOT / "config" / "recall.json").read_text())
 CLOSED = re.compile(CFG["closed"], re.I)
+LOOKED_FOR = ({r["signal"] for r in json.loads((store.ROOT / "config" / "look_for.json").read_text())["news"]} | set(json.loads((store.ROOT / "config" / "sorter.json").read_text())["signals"]) | set(CFG["looked_for"])) - outreach.TENDERS
+RULES = zlib.crc32(json.dumps([CFG, sorted(LOOKED_FOR)], sort_keys=True).encode())          # with other rules the numbers can't be compared, so the test runs again at once
 
 
 def same_page(link: str) -> str:
@@ -23,7 +26,8 @@ def same_page(link: str) -> str:
 
 
 def due(db, now: dt.datetime) -> bool:
-    last = db.execute("select max(started) from runs where agent = 'recall'").fetchone()[0]
+    r = db.execute("select started, numbers from runs where agent = 'recall' order by id desc limit 1").fetchone()
+    last = r["started"] if r and json.loads(r["numbers"] or "{}").get("rules") == RULES else ""
     return not last or now - dt.datetime.fromisoformat(str(last)[:19].replace("T", " ")) >= dt.timedelta(days=CFG["every_days"], hours=-1)
 
 
@@ -58,7 +62,7 @@ def count(db, events: list[dict]) -> dict:
     read = {r[0] for r in db.execute("select distinct account_id from sources where account_id is not null and active = 1 and read_count > 0")}
     n, by, missed = collections.Counter(), collections.defaultdict(collections.Counter), []
     for e in events:
-        if e["signal"] and (of(e["signal"]) in CFG["kinds_out"] or e["signal"] in outreach.TENDERS):
+        if e["signal"] and e["signal"] not in LOOKED_FOR:
             continue
         at, k = day(e["date"] or ""), of(e["signal"]) if e["signal"] else ""
         found = e["id"] in proved or same_page(e["link"]) in pages or any((not k or k == x) and (not at or not d or abs((at - d).days) <= CFG["apart"]) for x, d in ours[e["account_id"]])
@@ -74,7 +78,7 @@ def count(db, events: list[dict]) -> dict:
             if not closed and len(missed) < CFG["examples"]:
                 missed.append([e["account_id"], e["signal"], e["date"], e["link"][:200]])
     share = lambda a, b: round(n[a] / n[b], 3) if n[b] else None
-    return {**n, "share": share("found", "events"), "share there": share("found there", "on pages we may open"), "by kind": {k: dict(v) for k, v in sorted(by.items())}, "missed": missed}
+    return {**n, "rules": RULES, "share": share("found", "events"), "share there": share("found there", "on pages we may open"), "by kind": {k: dict(v) for k, v in sorted(by.items())}, "missed": missed}
 
 
 def say(r: dict) -> str:
