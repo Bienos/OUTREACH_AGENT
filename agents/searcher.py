@@ -14,7 +14,7 @@ from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
 from . import articles, careers, roundups, store
-from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near, oracle_text
+from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, bamboohr_text, near, oracle_text
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
@@ -123,23 +123,24 @@ def own_jobs(web, s: dict) -> list[dict]:
 
 
 READERS["careers"] = own_jobs
-LISTED = {k: READERS[k] for k in ("smartrecruiters", "oracle")}
-TEXT_OF = {"smartrecruiters": advert_text, "oracle": oracle_text}
+LISTED = {k: READERS[k] for k in ("smartrecruiters", "oracle", "bamboohr")}
+TEXT_OF = {"smartrecruiters": advert_text, "oracle": oracle_text, "bamboohr": bamboohr_text}
 
 
 def with_texts(web, s: dict, reader: str = "smartrecruiters") -> list[dict]:
-    """SmartRecruiters and Oracle give a list without texts. The jobs that matter are opened, each one once and some on one visit, so that outside teams and old systems named in them are seen too.
+    """SmartRecruiters, Oracle and BambooHR give a list without texts, and BambooHR without dates too. The jobs that matter are opened, each one once and some on one visit, so that outside teams and old systems named in them are seen too.
     Without 'have' somebody only asks if the list works (agents/watcher.py)."""
     items, have, left = LISTED[reader](web, s), s.get("have"), CFG["career_pages"]
     if have is None:
         return items
     for i in items:
         if i["item"] in have:
-            i["body"] = have[i["item"]].get("body") or ""
+            i["body"], i["published"] = have[i["item"]].get("body") or "", i["published"] or have[i["item"]].get("published") or ""
         elif left and is_tech(i["title"]) and in_reach(i["place"], near(s)):
             left -= 1
             try:
-                i["body"] = TEXT_OF[reader](web, s["address"], i["item"])
+                text = TEXT_OF[reader](web, s["address"], i["item"])
+                i["body"], i["published"] = text if isinstance(text, tuple) else (text, i["published"])
             except Refused:                                                                        # the list itself is good
                 left = 0
             except Exception:                                                                      # one advert that is gone may not cost the others
@@ -149,6 +150,7 @@ def with_texts(web, s: dict, reader: str = "smartrecruiters") -> list[dict]:
 
 READERS["smartrecruiters"] = with_texts
 READERS["oracle"] = lambda web, s: with_texts(web, s, "oracle")
+READERS["bamboohr"] = lambda web, s: with_texts(web, s, "bamboohr")
 LINKS = READERS["page"]
 
 
@@ -163,7 +165,7 @@ def news_page(web, s: dict) -> list[dict]:
 
 READERS["page"] = news_page
 READERS["roundup"] = lambda web, s: roundups.read(web, s["address"], dt.date.today())
-OPENED_ONCE = {"careers", "smartrecruiters", "oracle", "page"}                                            # what they opened is kept in the table 'adverts'
+OPENED_ONCE = {"careers", "smartrecruiters", "oracle", "bamboohr", "page"}                                            # what they opened is kept in the table 'adverts'
 
 
 def employers(items: list[dict], today) -> list[dict]:

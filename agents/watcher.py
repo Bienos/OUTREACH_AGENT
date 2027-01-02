@@ -5,6 +5,7 @@ import collections
 import concurrent.futures as cf
 import csv
 import datetime as dt
+import hashlib
 import html
 import io
 import json
@@ -194,12 +195,25 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
     return "read", out + job_list(web, visit, links, a["name"], site)
 
 
+WORDS = hashlib.sha256("|".join(CFG[k] for k in ("job_words", "more_jobs", "news_words")).encode()).hexdigest()[:12]
+
+
+def since_words(db) -> str:
+    """Since when the Watcher works with the words of today. Noted with the first run that has them."""
+    row = db.execute("select value, at from settings where name = 'watch words'").fetchone()
+    if not row or row[0] != WORDS:
+        with db:
+            db.execute("insert into settings(name, value) values ('watch words', ?) on conflict (name) do update set value = excluded.value, at = current_timestamp", (WORDS,))
+        row = db.execute("select value, at from settings where name = 'watch words'").fetchone()
+    return str(row[1])[:19]
+
+
 def pick(db, today: dt.date) -> list[dict]:
     """Companies that fit, with a website and without a job list that we read, or with a news page that never worked. A list that never held an advert is none. New ones first, then the ones with the best score, then those without a reason yet, our main group first."""
     ago, tenders = lambda days: (today - dt.timedelta(days=days)).isoformat(), sorted(outreach.TENDERS)
     rows = db.execute(f"""select a.id, a.name, a.country, a.sector, a.people, a.website, a.origin, max(case when s.signal in ({','.join('?' * len(tenders))}) then null else s.points end) as points, max(o.score) as score
       from accounts a left join signals s on s.account_id = a.id left join outreach o on o.account_id = a.id where coalesce(a.website, '') <> '' and (not exists (select 1 from sources s where s.id = 'jobs:' || a.id and s.active = 1 and not {EMPTY}) or exists (select 1 from sources s where s.id = 'news:' || a.id and {EMPTY}))
-        and not exists (select 1 from watched w where w.account_id = a.id and (w.at > ? or (w.state = 'read' and w.at > ?))) group by a.id, a.name, a.country, a.sector, a.people, a.website, a.origin""", (*tenders, ago(CFG["failed_days"]), ago(CFG["again_days"]))).fetchall()
+        and not exists (select 1 from watched w where w.account_id = a.id and (w.at > ? or (w.state = 'read' and w.at > ?)) and not (w.at < ? and w.state = 'read' and a.country in ({','.join('?' * len(CFG['new_words']))}))) group by a.id, a.name, a.country, a.sector, a.people, a.website, a.origin""", (*tenders, ago(CFG["failed_days"]), ago(CFG["again_days"]), since_words(db), *CFG["new_words"])).fetchall()
     out = []
     for r in map(dict, rows):
         new, fits = str(r["origin"]).startswith("found"), enrich.target(r)[0]
