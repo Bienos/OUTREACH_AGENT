@@ -73,13 +73,15 @@ def in_reach(place: str, home: str = "") -> bool:
     return any(n and (n > 1 or not away) for n, away in parts)
 
 
-def in_body(rx, body: str):
-    """The first place that describes the work. 'Experience with legacy systems' is a wish for the person, not news about the company. 'No external agencies, please' and 'no mainframe' say the opposite."""
+def in_body(rx, body: str, own: bool = False):
+    """The first place that describes the work. 'Experience with legacy systems' is a wish for the person, not news about the company. 'No external agencies, please' and 'no mainframe' say the opposite.
+    own: it has to be about the company itself, so 'the legacy systems of our customers' does not count."""
     def good(m):
         before = body[max(0, m.start() - 110):m.start()]
         a = max((x.end() for x in STOP.finditer(body, max(0, m.start() - 250), m.start())), default=max(0, m.start() - 250))
         end = STOP.search(body, m.end())
-        return not J["wish"].search(before) and not J["none"].search(before) and not J["not_us"].search(body[a:end.start() if end else m.end() + 200])
+        line = body[a:end.start() if end else m.end() + 200]
+        return not J["wish"].search(before) and not J["wish_after"].search(body[m.end():m.end() + 60]) and not J["none"].search(before) and not J["not_us"].search(line) and not (own and J["theirs"].search(line))
     return next(filter(good, rx.finditer(body)), None)
 
 
@@ -102,7 +104,7 @@ def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     if len(new) >= J["several_count"]:
         add("Several open jobs", new, f"{len(new)} technology jobs in the last {J['several_days']} days: {names(new)}.")
     for key, signal, where in (("outside", "Works with outside teams", "body"), ("old_system", "Replacing an old system", "body"), ("rebuild", "Rebuilding the software", "body"), ("data", "Data project", "body"), ("contract", "Looks for contractors", "title"), ("leader", "Looks for a leader", "title")):
-        g = [(i, in_body(J[key], i["body"]) if where == "body" else J[key].search(i["title"])) for i in (wide if key in ("old_system", "rebuild", "data") else tech)]
+        g = [(i, in_body(J[key], i["body"], key in ("old_system", "rebuild", "data")) if where == "body" else J[key].search(i["title"])) for i in (wide if key in ("old_system", "rebuild", "data") else tech)]
         g = [(i, m) for i, m in g if m]
         if g:
             i, m = g[0]
@@ -227,7 +229,7 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
             continue
         if source["reader"] == "jobtech" or source.get("kind") == "Job adverts":
             if i["company"] and is_tech(i["title"]):
-                hit = next(((n, m) for k, n in (("outside", "Works with outside teams"), ("old_system", "Replacing an old system")) if (m := in_body(J[k], i["body"]))), None)
+                hit = next(((n, m) for k, n in (("outside", "Works with outside teams"), ("old_system", "Replacing an old system")) if (m := in_body(J[k], i["body"], k == "old_system"))), None)
                 if hit:
                     out.append(dict(i, signal=hit[0], proof=sentence(i["body"], [hit[1].start(), hit[1].end()])))
             continue
