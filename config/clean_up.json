@@ -4,6 +4,33 @@
  "about_old_tables": "people_old and blocks_old are copies from before 30 December 2026 that nothing reads. 'drop' deletes them for good with the next run. That can not be undone, so only Pat changes this.",
  "steps": [
   {
+   "name": "2027-01-02 no consultants",
+   "before": "2027-01-02 12:00",
+   "about_sector": "The lead database calls these large companies consultants, and their own start page says that they do something else. Each was read on 2 January 2027. Only a company that still stands under from is changed.",
+   "from": "Consulting & IT Services",
+   "sector": {
+    "Banking": ["A02034", "A11975"],
+    "Education & Research": ["A03508"],
+    "Energy & Utilities": ["A12738"],
+    "Enterprise Software": ["A05704", "A07287", "A09720", "A09931", "A10549", "A10797", "A11275", "A11553", "A11623", "A12538", "A12704", "A13526", "A13528"],
+    "Financial Software": ["A11510", "A12386"],
+    "Fintech": ["A12425"],
+    "HRTech": ["A10423", "A12309", "A12428", "A12823"],
+    "HealthTech": ["A06441", "A12627", "A13065"],
+    "Healthcare & Pharma": ["A08474"],
+    "Industrial & Manufacturing": ["A02271", "A05670", "A09646", "A10237", "A10502", "A11162", "A12801", "A12803", "A12919", "A13525", "A13759"],
+    "Insurance": ["A13492", "A13806", "A14535"],
+    "Internet": ["A05762"],
+    "Legal Services": ["A02209", "A03276"],
+    "Other": ["A04141", "A04170", "A04558", "A10649", "A11749", "A13506"],
+    "Payments": ["A13788"],
+    "Real Estate & Construction": ["A04260", "A05625", "A07096", "A07341", "A07464", "A13544"],
+    "SaaS": ["A09980", "A10553", "A11283", "A11334", "A11550", "A14322"],
+    "Telecom & Media": ["A07115", "A10989", "A11231", "A11264", "A12777"],
+    "Transport & Logistics": ["A03279", "A07098", "A13306"]
+   }
+  },
+  {
    "name": "2027-01-02 first roundup",
    "before": "2027-01-02 10:00",
    "wrong company": [10164],
