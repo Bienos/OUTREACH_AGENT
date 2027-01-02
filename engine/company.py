@@ -38,12 +38,12 @@ def signal(r) -> dict:
     r, own, today = dict(r), r["source_id"] is not None, dt.date.today()
     t = lambda f: r[f] or ""
     if own:
-        proof, use, fits = "Page opened", "Yes", t("own_fits").capitalize()
+        proof, use, fits = score.PROFILE if r["reader"] == "chiefs" else "Page opened", "Yes", t("own_fits").capitalize()
     else:
         proof, use, fits = t("checked") or "Not opened yet", t("can_use"), t("fits")
     sure = trust(own, r["matched"], r["page"] or "waiting")                                                          # the same words as on the dashboard
     if sure == "ok" or t("answer") == "right":                                                                       # the source or the page names the company, or a person has read it
-        proof, use = "Page opened", "Yes" if use.startswith(("Check the company", "Open the link")) else use
+        proof, use = score.PROFILE if own and proof == score.PROFILE else "Page opened", "Yes" if use.startswith(("Check the company", "Open the link")) else use
     elif sure == "read":
         proof, use = "Not opened yet", "Check the company first" if use in ("", "Yes") else use
     if own and use == "Yes" and outreach.closed(r["signal"], t("body"), today):

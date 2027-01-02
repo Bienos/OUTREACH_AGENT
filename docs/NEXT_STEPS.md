@@ -189,3 +189,8 @@ Built with tests, the merge is Pat's yes. `agents/registers.py` reads two free a
 - Those without a website are looked up in lemlist by name (`LISTED` in `agents/firms.py`), after the companies that have a signal. That takes about 35 searches once.
 - They are not written into the Google Sheet: `origins` in `config/sheet.json` does not name them. Pat decides.
 - **Done when** the log line `Registers` says `uk added` and `norway added`, 200 of them have a website after a week, and 20 have a first signal after two weeks. Read 20 by hand: at most 2 may be a company that we had already.
+
+## New heads of technology from their profiles, 2 January 2027
+Papers write about few new chiefs: a test with 43 more trade papers gave 40 finds in two to four weeks, of which about 8 were worth anything, so none was added. The profiles that the people search and the photos bring for free hold the month in which a job started, and nobody used it.
+- Built with tests: `agents/chiefs.py`. Tried on the real profiles without saving: 55 people who started since October 2026 at 53 companies, about 50 of them right when read one by one, 32 companies in the main group. **Done when** the log line `Chiefs` says about 50 new ones, and 24 of 30 are right.
+- It only sees people whose profile we have. lemlist can also be asked for everybody who has a job for less than six months (`currentPositionTenure`), free. On 2 January it knew 278 chiefs of technology in the United Kingdom and 259 in the eight other main countries at large companies. To do: look at real rows when the searches of the day are free again, then ask once a week.
