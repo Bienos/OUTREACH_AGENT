@@ -39,7 +39,8 @@ ROLE = {r["id"]: r["name"] for r in committee.ROLES}
 class Door(guard.Api):
     def search(self, what: str, filters: dict, includes: list[str]) -> dict:
         """One free search. what: people | companies. It has to be a POST, but nothing is saved or changed there."""
-        body = {"filters": [{"filterId": k, "in": v, "out": []} for k, v in filters.items()], "page": 1, "size": CFG["size"], "includes": includes}
+        size = max(CFG["size"], min(100, len(filters.get("leadLinkedInSlug", ()))))                 # as many as there are profiles in the question. 100 is the most that lemlist gives at once
+        body = {"filters": [{"filterId": k, "in": v, "out": []} for k, v in filters.items()], "page": 1, "size": size, "includes": includes}
         r = self.s.request("POST", f"{self.base}database/{what}", json=body, timeout=60, allow_redirects=False)
         if r.status_code != 200:
             raise RuntimeError(f"lemlist answered {r.status_code}")
