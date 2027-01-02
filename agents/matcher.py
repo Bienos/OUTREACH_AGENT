@@ -11,7 +11,7 @@ from engine.text import GENERIC, key
 
 from . import inbox, store
 from .readers import OWN_WORDS, near
-from .searcher import lists
+from .searcher import lists, only_known
 
 BOTH = {"Takeover done", "Takeover planned", "Many systems become one", "Part of the company sold"}      # two companies in one headline both have the signal
 SAME_FACT_DAYS = 30
@@ -188,6 +188,8 @@ class Matcher:
                     n[{"new": "signals saved", "second proof": "second proof added"}.get(r, r)] += 1
                     n[f"  {sure}"] += r == "new"
                 if state == "needs reader" and score.kind({"short": f["signal"]})[1] < 24:                 # not worth a question to the reader
+                    state = "dropped"
+                if state == "needs reader" and only_known(f["title"], f["body"] or "", f["signal"]):
                     state = "dropped"
                 n["weak and no company, dropped"] += state == "dropped"
                 if state == VENDOR:

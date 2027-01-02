@@ -18,7 +18,7 @@ from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READE
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 NEVER, NOT_SO = re.compile(CFG["never"], re.I), re.compile(CFG["not_so"], re.I)
-NEWS = [(r["signal"], [re.compile(x, re.I) for x in r["all"]], re.compile(r["not"], re.I) if r.get("not") else None, r.get("title_only", False)) for r in CFG["news"]]
+NEWS, KNOWN = ([(r["signal"], [re.compile(x, re.I) for x in r["all"]], re.compile(r["not"], re.I) if r.get("not") else None, r.get("title_only", False)) for r in CFG[k]] for k in ("news", "news_known"))
 J = {k: re.compile(v, re.I) if isinstance(v, str) else v for k, v in CFG["jobs"].items()}
 TOPIC, NOT_TENDER = re.compile(CFG["tender_topic"], re.I), re.compile(CFG["tender_never"], re.I)
 STOP = re.compile(r"[.!?:•*\n](?=\s|$)")                                              # the end of a sentence
@@ -40,13 +40,18 @@ def news(title: str, body: str) -> list[tuple[str, str]]:
         return []
     text, out = f"{title}. {body[:900]}", []
     opposite = bool(NOT_SO.search(title))                                              # 'has no plans to replace', 'scraps its takeover'
-    for name, need, no, title_only in NEWS:
-        if no and no.search(title) or opposite and name not in CFG["even_so"]:
+    for name, need, no, title_only in [*NEWS, *KNOWN]:
+        if no and no.search(title) or name in {n for n, _ in out} or opposite and name not in CFG["even_so"]:
             continue
         hits = [n.search(title if title_only else text) for n in need]
         if all(hits) and any(h.start() < len(title) for h in hits) and max(h.start() for h in hits) - min(h.start() for h in hits) < 320:
             out.append((name, sentence(text, [h.start() for h in hits])))
     return out[:2]
+
+
+def only_known(title: str, body: str, signal: str) -> bool:
+    """Did only a wide rule (news_known) take this headline? It counts for companies that we know, and nobody asks who else it could be."""
+    return any(n == signal for n, _ in news(title, body)) and not any(name == signal and not (no and no.search(title)) and all(n.search(title if title_only else f"{title}. {body[:900]}") for n in need) for name, need, no, title_only in NEWS)
 
 
 def age(day: str, today) -> int | None:
