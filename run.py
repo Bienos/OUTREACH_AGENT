@@ -4,7 +4,7 @@ python3 run.py lemlist   counts what was sent, fetches the answers, adds approve
 python3 run.py logos     gets the logos of companies from their own websites (config/logos.json)
 python3 run.py faces     gets the photos of everyone on Leads, Campaigns and the buying committees first, and deletes the ones that are not needed (config/faces.json)
 python3 run.py watch     looks for the job lists and news feeds of companies that fit and puts them on the source list (config/watch.json). Free
-python3 run.py find      looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
+python3 run.py find      fills in the size, sector and country of companies from lemlist (firms in config/find_people.json), and looks for people at companies where nobody is known, a few in each run (auto in config/find_people.json). Free
 python3 run.py sheet     adds new companies, their people and signals to the global Google Sheet (config/sheet.json). It only adds rows
 python3 run.py clay      reads the email addresses that Clay found in the global Google Sheet, and sends it people who are Ready, a few each day (config/clay.json). It costs Clay credits
 python3 run.py treg      looks for the email addresses of people who are Ready and have none, a few each day (config/treg.json). It costs about a cent for each and needs TREG_TOKEN
@@ -28,7 +28,7 @@ import sqlite3
 import sys
 import time
 
-from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
+from agents import approver, beside, checker, clay, closer, crm, faces, finder, firms, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -126,6 +126,7 @@ if __name__ == "__main__":
         step("Missing", lambda: closer.missing(db))
         step("Links", lambda: (checker.stuck(db), "companies wait for their link"))
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
+        step("Firms", lambda: firms.run(db), most=order)              # first: it needs few of the 2,000 searches that lemlist allows in a day, and the Finder can use up all of them
         step("Finder", lambda: finder.auto(db))
         step("Nobody", lambda: finder.nobody(db))
         step("Sites", lambda: finder.sites(db), most=order)  # the Watcher of the next run looks there for jobs and news

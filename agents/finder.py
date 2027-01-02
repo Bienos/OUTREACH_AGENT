@@ -330,7 +330,7 @@ def can(db, env=os.environ, today: dt.date | None = None) -> dict:
 
 
 def last(db, account_id: str) -> dict | None:
-    r = db.execute("select what, state, company_id, note, at from lookups where account_id = ? order by id desc limit 1", (account_id,)).fetchone()
+    r = db.execute("select what, state, company_id, note, at from lookups where account_id = ? and what <> 'firm' order by id desc limit 1", (account_id,)).fetchone()
     return {**dict(r), "at": str(r["at"])[:19], "note": json.loads(r["note"])} if r else None
 
 
@@ -466,7 +466,7 @@ def run(db, account_id: str, what: str, chosen: str = "", api=None, ask=scout.as
 def alone(db, now: dt.datetime) -> list[str]:
     """Companies that wait for a person, the highest score first. A search that found nobody rests for a while, one that did not work is tried again, and what Pat has to say waits for him."""
     old, seen = (now - dt.timedelta(days=CFG["auto"]["again_days"])).strftime("%Y-%m-%d %H:%M:%S"), {}
-    for r in db.execute("select account_id, state, at, numbers, company_id from lookups order by id"):
+    for r in db.execute("select account_id, state, at, numbers, company_id from lookups where what <> 'firm' order by id"):
         seen[r["account_id"]] = r["state"], str(r["at"])[:19] if json.loads(r["numbers"] or "{}").get("rules", 1) >= CFG["rules"] else ""          # found nobody by older rules: once more
     due = lambda i: i not in seen or seen[i][0] in ("failed", "busy") or (seen[i][0] in ("done", "no company") and seen[i][1] < old)
     return [i for i in waiting(db) if due(i)]
