@@ -153,6 +153,7 @@ class Photos(unittest.TestCase):
     def test_the_search_only_searches(self):
         door = finder.Door("https://api.example/"); door.s = mock.Mock(); door.s.request.return_value = mock.Mock(status_code=200, json=lambda: {"results": [1]}); self.assertEqual(door.search("people", {"a": ["b"]}, []), {"results": [1]})
         self.assertEqual(door.s.request.call_args[0], ("POST", "https://api.example/database/people")); self.assertFalse(door.s.request.call_args[1]["allow_redirects"])
+        size = lambda n: (door.search("people", {"leadLinkedInSlug": ["x"] * n}, []), door.s.request.call_args[1]["json"]["size"])[1]; self.assertEqual([size(n) for n in (1, 80, 130)], [finder.CFG["size"], 80, 100]); self.assertLessEqual(faces.CFG["per_search"], 100)
         door.s.request.return_value.status_code = 402
         with self.assertRaises(RuntimeError): door.search("people", {}, [])
 
