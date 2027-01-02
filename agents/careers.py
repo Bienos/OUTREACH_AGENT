@@ -6,15 +6,20 @@ import json
 import re
 import urllib.parse as up
 
-from .readers import READERS, Refused, item, parse_feed, plain
+from .readers import LOOK, READERS, Refused, item, parse_feed, plain
 
 PAGES, LISTS = 60, 12                                  # the most adverts and lists read on one visit to one company
-JOB = re.compile(r"/(?:jobs?|vacanc(?:y|ies)|careers?|positions?|openings?|stellen\w*|karriere|ledige\w*|stillinger?|jobb?|rekry|tyopaikat|oferty|job-?details?|requisitions?)(?:[-/]|$)", re.I)
+CFG = LOOK["careers"]
+JOB, DEEPER, NOT_DEEPER, APPLY, NO_ADVERT, NO_PATH, NOT_HERE = (re.compile(CFG[k], re.I) for k in ("advert_path", "deeper", "not_deeper", "apply", "no_advert", "no_advert_path", "boards"))
+FRAME = re.compile(r"<iframe\b[^>]*?\bsrc=[\"']([^\"']+)", re.I)
+LINK = re.compile(r"<a\b[^>]*?href=[\"']([^\"'#]+)[^>]*>(.*?)</a>", re.S | re.I)
+HEADS = [re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I), re.compile(r'<meta[^>]*property="og:title"[^>]*content="([^"]+)"', re.I)]
+TEXT = re.compile(r"<(?:p|li|h2|h3)\b[^>]*>(.*?)</(?:p|li|h2|h3)>", re.S | re.I)
 LOCALE = re.compile(r"^[a-z]{2}(?:[-_][a-z]{2})?$", re.I)
 # systems with an open feed, which the engine reads already -> (what the address looks like, reader, what the reader wants)
 KNOWN = [(r"(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board\?for=)?([\w-]+)", "greenhouse", "{}"), (r"jobs\.ashbyhq\.com/([^/?#]+)", "ashby", "{}"), (r"jobs\.eu\.lever\.co/([\w-]+)", "lever", "eu:{}"), (r"jobs\.lever\.co/([\w-]+)", "lever", "{}"),
          (r"(?:jobs|careers)\.smartrecruiters\.com/([\w-]+)", "smartrecruiters", "{}"), (r"([\w-]+)\.teamtailor\.com", "teamtailor", "https://{}.teamtailor.com"), (r"([\w-]+)\.jobs\.personio\.(?:de|com)", "personio", "https://{}.jobs.personio.de"), (r"([\w-]+)\.recruitee\.com", "recruitee", "https://{}.recruitee.com"), (r"apply\.workable\.com/([\w-]+)", "workable", "{}"),
-         (r"([\w.-]+\.oraclecloud\.com(?::443)?/hcmUI/CandidateExperience/[\w-]+/sites/[\w-]+)", "oracle", "https://{}")]
+         (r"([\w.-]+\.oraclecloud\.(?:com|eu)(?::443)?/hcmUI/CandidateExperience/[\w-]+/sites/[\w-]+)", "oracle", "https://{}")]
 
 
 def known_system(url: str) -> tuple[str, str] | None:
@@ -84,6 +89,43 @@ def adverts(page: str, url: str) -> list[dict]:
     return out or marked(page, url)
 
 
+def plain_advert(page: str, url: str, wanted) -> list[dict]:
+    """An advert on a page without data for search engines. It counts only when its headline is a job that we look for and the page asks people to apply. The date and the place are not known, so they stay empty."""
+    title = next((t for rx in HEADS if (m := rx.search(page)) and (t := plain(m[1]))), "")
+    if NO_PATH.search(up.urlparse(url).path) or not 8 <= len(title) <= 120 or not wanted(title) or NO_ADVERT.search(title) or not APPLY.search(plain(page)):
+        return []
+    text = " ".join(p for p in map(plain, TEXT.findall(page)) if len(p) >= 30)
+    return [item(same_advert(url), title, text, url)] if len(text) >= CFG["min_text"] else []
+
+
+def company_of(url: str) -> str:
+    """The name inside an address: https://www.northmoor.co.uk/careers -> northmoor"""
+    parts = up.urlparse(url).netloc.lower().split(":")[0].split(".")[:-1]                     # without the country, or com
+    while len(parts) > 1 and parts[-1] in ("co", "com", "org", "gov", "ac", "net"):
+        parts.pop()
+    return parts[-1] if parts else ""
+
+
+def deeper(page: str, url: str) -> list[str]:
+    """Most career pages only tell how nice it is to work there, and the list stands one click further. -> the pages that are most likely the list, the best first.
+    Another website counts only when our name stands in its address, as in northmoor.peoplehr.net, so that we never read the jobs of another company."""
+    ours, out = company_of(url), {}
+    for h, label in [*LINK.findall(page), *((h, "") for h in FRAME.findall(page))]:
+        try:
+            u = up.urljoin(url, html.unescape(h).strip())
+            p = up.urlparse(u)
+        except ValueError:                                                                # an address that is none
+            continue
+        label = plain(label)
+        if p.scheme not in ("http", "https") or same_advert(u) == same_advert(url) or NOT_HERE.search(p.netloc) or len(ours) < 3 or ours not in (p.netloc + p.path + "?" + p.query).lower():
+            continue
+        own_site = bool(re.match(r"(?:jobs?|careers?|karriere|kariera|vacancies|stellen|rekry)\b", p.netloc, re.I)) and p.netloc != up.urlparse(url).netloc
+        points = 2 * bool(DEEPER.search(p.path)) + 2 * bool(DEEPER.search(label) and len(label) <= 60) + 2 * own_site + (company_of(u) != ours)
+        if points >= 2 and not NOT_DEEPER.search(p.path + " " + label):
+            out[u] = max(points, out.get(u, 0))
+    return sorted(out, key=lambda u: (-out[u], len(u)))[:CFG["deeper_pages"]]
+
+
 def lists(web, site: str) -> list[str]:
     """Where the site says its lists are. A site with many job sites on one server names one list per employer: take ours."""
     base, path = "/".join(site.split("/")[:3]), up.urlparse(site).path.strip("/")
@@ -124,9 +166,12 @@ def addresses(web, site: str) -> list[str]:
     return list(out.values())
 
 
-def links(page: str, site: str) -> list[str]:
-    """The adverts linked on the job page, for a site without a list."""
+def links(page: str, site: str, labels: dict | None = None) -> list[str]:
+    """The adverts linked on the job page, for a site without a list. labels takes the words on each link: some addresses hold only a number."""
     out = {}
+    if labels is not None:
+        for h, label in LINK.findall(page):
+            labels.setdefault(same_advert(up.urljoin(site, html.unescape(h))), plain(label)[:150])
     for h in re.findall(r"href=[\"']([^\"'#]+)", page):
         u = up.urljoin(site, html.unescape(h))
         if u.startswith("http") and JOB.search(up.urlparse(u).path) and same_advert(u) != same_advert(site) and not re.search(r"\.(?:css|js|ico|png|jpe?g|svg|rss|xml)(?:\?|$)|/wp-json/", u):
@@ -139,7 +184,7 @@ def leads_to(page: str, site: str) -> str:
     m = re.search(r"href=[\"']([^\"']*/jobs\.rss)[\"']", page)
     if m:
         return up.urljoin(site, m[1])
-    for u in re.findall(r"https?://[\w.-]+\.(?:greenhouse\.io|ashbyhq\.com|lever\.co|teamtailor\.com|jobs\.personio\.(?:de|com)|recruitee\.com|workable\.com|smartrecruiters\.com|oraclecloud\.com/hcmUI)[^\s\"'<>]*", page):
+    for u in re.findall(r"https?://[\w.-]+\.(?:greenhouse\.io|ashbyhq\.com|lever\.co|teamtailor\.com|jobs\.personio\.(?:de|com)|recruitee\.com|workable\.com|smartrecruiters\.com|oraclecloud\.(?:com|eu)/hcmUI)[^\s\"'<>]*", page):
         k = known_system(html.unescape(u))
         if k and not re.search(r"(?:^|/|\.)(?:app|www|api|assets|static|cdn|support|help|embed|j)(?:$|\.|/)", k[1]) and "embed" not in k[1]:
             return u
@@ -147,7 +192,32 @@ def leads_to(page: str, site: str) -> str:
     return m[0] if m else ""
 
 
-def read(web, site: str, wanted, near, have: dict | None = None, most: int = PAGES) -> tuple[list[dict], dict]:
+def read(web, site: str, wanted, near, have: dict | None = None, most: int = PAGES, go_on: bool = True) -> tuple[list[dict], dict]:
+    """The adverts of one company. When its career page shows none, the pages behind it are tried too. go_on: False on such a page, so that it ends there. See read_one."""
+    got, how = read_one(web, site, wanted, near, have, most)
+    if got or not go_on or known_system(site) or "myworkdayjobs.com" in site or not web.allowed(site):
+        return got, how
+    try:
+        data, r = web.get(site)
+    except Refused:
+        raise
+    except Exception:                                                                     # its list could be read, only the page is gone
+        return got, how
+    page = data.decode("utf8", "replace")
+    other = leads_to(page, site)
+    for u in [*([other] if other and not other.endswith(".rss") else []), *deeper(page, getattr(r, "url", "") or site)]:
+        try:
+            more, way = read(web, u, wanted, near, have, most, False)
+        except Refused:                                                                   # this page says no, and we stop there. The career page itself was open
+            continue
+        except Exception:
+            continue
+        if more:
+            return more, {**way, "way": f"one page further, {way['way']}"}
+    return got, how
+
+
+def read_one(web, site: str, wanted, near, have: dict | None = None, most: int = PAGES) -> tuple[list[dict], dict]:
     """-> (adverts that are open now, how it went). wanted(title) says which adverts are worth opening, near(text) puts our markets first.
     have: adverts from earlier visits by address. They are not opened again, so a second visit costs the site very little. most: how many adverts are opened on one visit, the next visit goes on from there."""
     have = have or {}
@@ -155,7 +225,7 @@ def read(web, site: str, wanted, near, have: dict | None = None, most: int = PAG
     if known:
         got = READERS[known[0]](web, {"address": known[1]})
         return got, {"way": known[0], "listed": len(got), "opened": 0}
-    listed, way = addresses(web, site), "list for search engines"
+    listed, way, labels = addresses(web, site), "list for search engines", {}
     first = next((x for x in up.urlparse(site).path.split("/") if x and not LOCALE.match(x)), "")
     ours = [u for u in listed if first and f"/{first.lower()}/" in u.lower()]                   # one server, many employers: only the ones under our name
     listed = ours if ours and not JOB.search(f"/{first}/") else listed
@@ -168,10 +238,10 @@ def read(web, site: str, wanted, near, have: dict | None = None, most: int = PAG
             got = parse_feed(web.get(other)[0])
             return got, {"way": "feed", "listed": len(got), "opened": 0}
         if other and up.urlparse(other).netloc != up.urlparse(site).netloc:
-            return read(web, other, wanted, near, have, most)
-        more = links(text, site)
+            return read_one(web, other, wanted, near, have, most)
+        more = links(text, site, labels)
         listed, way = (more, "links on the job page") if len(more) > len(listed) else (listed, way)
-    good = sorted((u for u in listed if wanted(words(u))), key=lambda u: not near(words(u)))
+    good = sorted((u for u in listed if wanted(words(u)) or wanted(labels.get(same_advert(u), ""))), key=lambda u: not near(words(u)))
     out, opened, empty = [], 0, 0
     for u in good:
         k = same_advert(u)
@@ -182,7 +252,8 @@ def read(web, site: str, wanted, near, have: dict | None = None, most: int = PAG
             continue
         opened += 1
         try:
-            found = adverts(web.get(u)[0].decode("utf8", "replace"), u)
+            page = web.get(u)[0].decode("utf8", "replace")
+            found = adverts(page, u) or plain_advert(page, u, wanted)
         except Refused:
             raise
         except Exception:
