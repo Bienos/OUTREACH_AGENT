@@ -4,6 +4,7 @@ import pathlib
 import re
 
 from . import join
+from .text import domain
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "clean_up.json").read_text())
 
@@ -36,6 +37,12 @@ def run(db) -> dict:
             for a, wrong in step.get("size", {}).items():
                 n["sizes emptied"] = n.get("sizes emptied", 0) + db.execute("update accounts set people = null where id = ? and people = ?", (a, wrong)).rowcount
                 db.execute("delete from facts where account_id = ? and field = 'people' and value = ?", (a, str(wrong)))
+            for new, ids in step.get("sector", {}).items():
+                for a in ids:
+                    if db.execute("update accounts set sector = ? where id = ? and sector = ? and added_at < ?", (new, a, step["from"], step["before"])).rowcount:
+                        n["sectors corrected"] = n.get("sectors corrected", 0) + 1
+                        site = domain(db.execute("select website from accounts where id = ?", (a,)).fetchone()[0] or "")
+                        db.execute("insert into facts(account_id, field, value, words, link) values (?, 'sector', ?, ?, ?) on conflict (account_id, field) do update set value = excluded.value, words = excluded.words, link = excluded.link, at = current_timestamp", (a, new, f"Its own start page says so, read on {step['before'][:10]}. Before: {step['from']}", f"https://{site}/" if site else ""))
             for i in step.get("sources off", []):
                 n["sources off"] = n.get("sources off", 0) + db.execute("update sources set active = 0, last_state = 'retired' where id = ? and active = 1", (i,)).rowcount
             if step.get("ask again"):                                                                               # sources that nobody ever asked, because others on the same site were refused on the first day. An older rule made them wait for a week

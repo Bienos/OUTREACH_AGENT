@@ -31,9 +31,20 @@ class CleanUp(unittest.TestCase):
         with mock.patch.dict(clean_up.CFG, {"steps": [{"name": "z", "before": "2027-01-02 12:00", "ask again": "asked us to slow down"}]}): self.assertEqual(clean_up.run(d), {"sources asked again": 1}); self.assertEqual(clean_up.run(d), {})
         self.assertEqual({r[0] for r in d.execute("select id from sources where id in ('a', 'b', 'c') and next_at < '2027'")}, {"a"})
 
+    def test_a_company_that_is_no_consultant_gets_its_sector_once(self):
+        d = db(); put = lambda i, sector, at="2026-12-20": d.execute("insert into accounts(id, name, country, people, sector, website, added_at) values (?, ?, 'Germany', 4000, ?, 'https://www.quill.example/de', ?)", (i, i, sector, at))
+        put("A91", "Consulting & IT Services"); put("A92", "Banking"); put("A93", "Consulting & IT Services", "2027-02-01"); d.commit()
+        with mock.patch.dict(clean_up.CFG, {"steps": [{"name": "s", "before": "2027-01-02 12:00", "from": "Consulting & IT Services", "sector": {"SaaS": ["A91", "A92", "A93", "A94"]}}]}): self.assertEqual(clean_up.run(d), {"sectors corrected": 1}); self.assertEqual(clean_up.run(d), {})
+        self.assertEqual([r[0] for r in d.execute("select sector from accounts where id in ('A91', 'A92', 'A93') order by id")], ["SaaS", "Banking", "Consulting & IT Services"])                      # somebody changed the second one, and the third is another one
+        self.assertEqual([tuple(r) for r in d.execute("select value, link from facts where account_id = 'A91'")], [("SaaS", "https://quill.example/")])
+
+    def test_the_real_list_gives_each_company_one_known_sector(self):
+        ids = [i for s in clean_up.CFG["steps"] for v in s.get("sector", {}).values() for i in v]; self.assertEqual(len(ids), len(set(ids))); self.assertTrue(all(i[0] in "AN" and i[1:].isdigit() for i in ids))
+        self.assertNotIn("Consulting & IT Services", [k for s in clean_up.CFG["steps"] for k in s.get("sector", {})])
+
     def test_the_real_list_holds_only_numbers_and_known_answers(self):
         for s in clean_up.CFG["steps"]:
-            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off", "join", "banner", "ask again"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
+            self.assertEqual(set(s) - {"name", "before", "country unknown", "size", "sources off", "join", "banner", "ask again", "sector", "from", "about_sector"} - company.WRONG, set()); self.assertTrue(all(isinstance(i, int) for k in company.WRONG for i in s.get(k, [])))
 
 
 if __name__ == "__main__":
