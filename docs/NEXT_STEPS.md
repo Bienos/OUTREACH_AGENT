@@ -189,3 +189,6 @@ Built with tests, the merge is Pat's yes. `agents/registers.py` reads two free a
 - Those without a website are looked up in lemlist by name (`LISTED` in `agents/firms.py`), after the companies that have a signal. That takes about 35 searches once.
 - They are not written into the Google Sheet: `origins` in `config/sheet.json` does not name them. Pat decides.
 - **Done when** the log line `Registers` says `uk added` and `norway added`, 200 of them have a website after a week, and 20 have a first signal after two weeks. Read 20 by hand: at most 2 may be a company that we had already.
+
+## People who left their company, 2 January 2027
+Built with tests: `agents/leavers.py`. Of 29,050 people with a profile about 180 left the company where we have them, and 16 of those were the one we would write to. The number of the review that morning, about 540, was too high: most of them only have the same company under another name. **Done when** the log line `Leavers` says about 180, and of 20 read by hand at most 1 is still there.

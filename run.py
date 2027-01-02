@@ -31,7 +31,7 @@ import sqlite3
 import sys
 import time
 
-from agents import advert_reader, approver, beside, checker, clay, closer, crm, faces, finder, firms, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, recall, registers, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
+from agents import advert_reader, approver, beside, checker, clay, closer, crm, faces, finder, firms, guard, inbox, leads, leavers, lemlist, letters, logos, matcher, reader_ai, recall, registers, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -128,6 +128,7 @@ if __name__ == "__main__":
         web.app.serve(server or str(file), int(os.environ.get("WEB_PORT", 8000)))
         raise SystemExit
     if what in ("close", "once"):
+        step("Leavers", lambda: leavers.run(db), most=order)           # who left is not chosen any more
         step("Closer", lambda: closer.run(db))
         step("Missing", lambda: closer.missing(db))
         step("Links", lambda: (checker.stuck(db), "companies wait for their link"))
