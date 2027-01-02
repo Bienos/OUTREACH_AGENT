@@ -6,7 +6,7 @@ import re
 import urllib.parse as up
 
 from . import careers
-from .readers import Refused, date, item, plain
+from .readers import Refused, date, item, letters, plain
 
 PARAGRAPH = re.compile(r"<(?:p|li|h2|h3)\b[^>]*>(.*?)</(?:p|li|h2|h3)>", re.S | re.I)
 LD_DATE = re.compile(r'"datePublished"\s*:\s*"(\d{4}-\d{2}-\d{2})')
@@ -26,8 +26,8 @@ def day_in(url: str) -> str:
         return ""
 
 
-def listed(web, site: str, cfg: dict) -> list[tuple[str, str]]:
-    """-> [(address of an article, the day in the list)], from a few files at most, those about news first"""
+def listed(web, site: str, cfg: dict, ready: dict | None = None) -> list[tuple[str, str]]:
+    """-> [(address of an article, the day in the list)], from a few files at most, those about news first. ready takes the articles whose title and day stand in the list itself, as news sites write them for Google News."""
     news, no = re.compile(cfg["words"], re.I), re.compile(cfg["not"], re.I)
     todo, done, out = careers.lists(web, site)[:cfg["files"]], set(), {}
     while todo and len(done) < cfg["files"]:
@@ -49,6 +49,10 @@ def listed(web, site: str, cfg: dict) -> list[tuple[str, str]]:
             u, d = re.search(r"<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)", block), re.search(r"<lastmod>\s*(\d{4}-\d{2}-\d{2})", block)
             u = html.unescape(u[1]) if u else ""
             path = up.urlparse(u).path
+            told, day = re.search(r"<news:title>\s*(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?\s*</news:title>", block, re.S), re.search(r"<news:publication_date>\s*(\d{4}-\d{2}-\d{2})", block)
+            if ready is not None and u and told and day:
+                ready[u] = item(u, told[1], "", u, day[1])
+                continue
             if u and news.search(path) and not no.search(path) and len(re.findall(r"\w+", path.rstrip("/").rsplit("/", 1)[-1])) >= cfg["title_words"]:
                 out.setdefault(u, d[1] if d else "")
     return list(out.items())
@@ -80,15 +84,18 @@ def article(page: str, url: str) -> dict:
 
 def read(web, site: str, have: dict, today: dt.date, cfg: dict) -> list[dict]:
     """-> the newest articles. have: those that were opened before, by address. Only a few new ones are opened on one visit, the next visit goes on."""
-    out, left = [], cfg["open"]
-    for u in fresh(listed(web, site, cfg), today, cfg):
+    told, left = {}, cfg["open"]
+    rows = listed(web, site, cfg, told)
+    since = (today - dt.timedelta(days=cfg["days"])).isoformat()
+    out = sorted((i for i in told.values() if since <= i["published"] <= today.isoformat()), key=lambda i: i["published"], reverse=True)[:cfg["most_told"]]
+    for u in fresh(rows, today, cfg):
         if u in have:
             out.append(have[u])
         elif left and web.allowed(u):
             left -= 1
             try:
                 data, r = web.get(u)
-                out.append(article(data.decode(getattr(r, "encoding", None) or "utf8", "replace"), u))
+                out.append(article(letters(data, r), u))
             except Refused:
                 if not out:
                     raise
