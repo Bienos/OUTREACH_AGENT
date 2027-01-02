@@ -121,7 +121,9 @@ def free(db, budget: float, now: dt.datetime, agent: str) -> float:
     """What may be spent now. The budget is spread over the month, so that the last week still has its searches."""
     days = calendar.monthrange(now.year, now.month)[1]
     hours = (now.day - 1) * 24 + now.hour + CFG["first_hours"]
-    return budget * CFG["share"][agent] * min(1, hours / (days * 24)) - spent(db, now.date(), agent)
+    more = CFG["extra"].get(agent, {})
+    extra = more["usd"] if more and budget > 0 and more["from"] <= now.date().isoformat() <= more["until"] else 0
+    return budget * CFG["share"][agent] * min(1, hours / (days * 24)) + extra - spent(db, now.date(), agent)
 
 
 def usable(link: str) -> bool:
@@ -258,10 +260,11 @@ def fill(db, budget: float = 0, now: dt.datetime | None = None, ask=ask, web=Non
     rows = first(rows, now.date(), db.execute("select count(*) from runs where agent = 'filler'").fetchone()[0] % 3 == 2)[:CFG["companies"]]
     if not rows:
         return {"filler": "nothing to look up"}
+    most = min(CFG["fill_usd"], free(db, budget, now, "filler"))
     bill, n, web, run_id = Bill(), collections.Counter({"looked up": 0}), web or Web(), store.start(db, "filler")
     try:
         for r in rows:
-            if bill.usd >= CFG["keep_back"]:
+            if bill.usd >= most:
                 break
             try:
                 about = "" if r["country"] else " The news about it: " + (db.execute("select title from signals where account_id = ? order by points desc, id desc limit 1", (r["id"],)).fetchone()[0] or "")[:200]

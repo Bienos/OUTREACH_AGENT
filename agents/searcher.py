@@ -71,7 +71,7 @@ def in_reach(place: str, home: str = "") -> bool:
 def in_body(rx, body: str):
     """The first place that describes the work. 'Experience with legacy systems' is a wish for the person, not news about the company. 'No external agencies, please' and 'no mainframe' say the opposite."""
     def good(m):
-        before = body[max(0, m.start() - 70):m.start()]
+        before = body[max(0, m.start() - 110):m.start()]
         a = max((x.end() for x in STOP.finditer(body, max(0, m.start() - 250), m.start())), default=max(0, m.start() - 250))
         end = STOP.search(body, m.end())
         return not J["wish"].search(before) and not J["none"].search(before) and not J["not_us"].search(body[a:end.start() if end else m.end() + 200])
@@ -95,12 +95,12 @@ def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     new = [i for i in tech if i["published"] and age(i["published"], today) <= J["several_days"]]
     if len(new) >= J["several_count"]:
         add("Several open jobs", new, f"{len(new)} technology jobs in the last {J['several_days']} days: {names(new)}.")
-    for key, signal, where in (("outside", "Works with outside teams", "body"), ("old_system", "Replacing an old system", "body"), ("contract", "Looks for contractors", "title"), ("leader", "Looks for a leader", "title")):
+    for key, signal, where in (("outside", "Works with outside teams", "body"), ("old_system", "Replacing an old system", "body"), ("rebuild", "Rebuilding the software", "body"), ("data", "Data project", "body"), ("contract", "Looks for contractors", "title"), ("leader", "Looks for a leader", "title")):
         g = [(i, in_body(J[key], i["body"]) if where == "body" else J[key].search(i["title"])) for i in tech]
         g = [(i, m) for i, m in g if m]
         if g:
             i, m = g[0]
-            say = {"outside": "A job advert says the team works with outside suppliers", "old_system": "A job advert names an old system or a move", "contract": "Looks for people on a contract or for a fixed time", "leader": "Looks for a technology leader"}[key]
+            say = {"outside": "A job advert says the team works with outside suppliers", "old_system": "A job advert names an old system or a move", "rebuild": "A job advert says that software is built new", "data": "A job advert names a new data platform", "contract": "Looks for people on a contract or for a fixed time", "leader": "Looks for a technology leader"}[key]
             add(signal, [x for x, _ in g], f"{say}: {names([x for x, _ in g])}.", sentence(i[where], [m.start(), m.end()]) if where == "body" else i["title"])
     return out
 

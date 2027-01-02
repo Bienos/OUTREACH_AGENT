@@ -1,8 +1,9 @@
 """What the review of 2 January 2027 found: pages that are no list, a line in which new sources kept the good ones away, sites that say slow down, Oracle job lists, and words that prove nothing. All companies are invented."""
+import datetime as dt
 import json
 import unittest
 
-from agents import careers, matcher, readers, searcher, watcher
+from agents import careers, matcher, readers, scout, searcher, watcher
 from engine import alarm, dashboard
 
 from .test_agents import DAY, FakeWeb, db, feed
@@ -116,12 +117,32 @@ class Boards(unittest.TestCase):
         self.assertEqual([tuple(r) for r in d.execute("select a.name, a.country, s.signal from signals s join accounts a on a.id = s.account_id")], [("Tarnhelm AG", "Germany", "Several open jobs")]); self.assertEqual(d.execute("select count(*) from still_open").fetchone()[0], 1)
 
 
+class Money(unittest.TestCase):
+    """Pat agreed to five dollars for the look-up of new companies in January 2027."""
+    def test_five_dollars_in_all_and_only_in_these_days(self):
+        d = db(); self.addCleanup(d.close); left = lambda day, agent="filler": scout.free(d, 10, dt.datetime.fromisoformat(f"{day}T23:00:00+00:00"), agent)
+        self.assertGreater(left("2027-01-02"), 2.5); self.assertAlmostEqual(left("2027-01-31"), 5.0, places=2); self.assertLess(left("2027-02-01"), 0.2); self.assertLess(left("2027-01-02", "scout"), 0.8); self.assertEqual(scout.free(d, 0, dt.datetime(2027, 1, 5, tzinfo=dt.timezone.utc), "filler"), 0)
+
+
 class Proof(unittest.TestCase):
     def hit(self, k, text): return bool(searcher.in_body(searcher.J[k], text))
 
     def test_old_systems_need_a_change(self):
         for t in ("Du blir en del av ett större Cobol-community med över 35 utvecklare.", "Technologies: COBOL JCL Java Mobile SQL"): self.assertFalse(self.hit("old_system", t), t)
         for t in ("Mitarbeit an der Ablösung eines Legacy-Systems.", "Du begleitest die Migration vom Großrechner in die Cloud.", "We are migrating our legacy platform to AWS.", "Vi ersätter vårt äldre system under året."): self.assertTrue(self.hit("old_system", t), t)
+
+    def test_a_move_to_a_new_sap_is_seen_in_german_word_order(self):
+        for t in ("Sie begleiten den globalen Rollout von SAP S/4HANA in unseren Gesellschaften.", "Mitarbeit an der S/4HANA-Transformation in enger Abstimmung.", "Bei Tests und Einführung des neuen ERP-Systems mitwirken.", "Support our SAP S/4HANA Public Cloud transformation."): self.assertTrue(self.hit("old_system", t), t)
+        for t in ("Nachweisbare Erfahrung als Architekt oder Technical Lead auf Kundenseite bei SAP-S/4HANA-Einführungen.", "Inhouse Consultant SAP S/4HANA FICO, IT-Projektmanagement", "Betrieb von SAP S/4HANA."): self.assertFalse(self.hit("old_system", t), t)
+
+    def test_software_that_is_built_new_and_a_data_platform(self):
+        for k, t in (("rebuild", "Du gestaltest die Modernisierung unserer IT-Landschaft."), ("rebuild", "You will rebuild our payments platform."), ("data", "Aufbau einer neuen Datenplattform in der Cloud."), ("data", "You are building our new data platform.")): self.assertTrue(self.hit(k, t), t)
+        for k, t in (("rebuild", "You create documents from scratch."), ("data", "You work with our data warehouse.")): self.assertFalse(self.hit(k, t), t)
+        ad = readers.item("1", "Software Engineer", "You will rebuild our payments platform.", "https://x.example/1", "2026-12-20"); self.assertEqual([f["signal"] for f in searcher.jobs([ad], DAY)], ["Rebuilding the software"])
+
+    def test_heads_of_engineering_data_and_ai(self):
+        for t, want in (("Tarnhelm names Ida Moe chief product and technology officer", "New technology chief"), ("Tarnhelm holt CIO Ida Moe in den Vorstand", "New technology chief"), ("Tarnhelm appoints Ida Moe as Head of Engineering", "New engineering leader"), ("Tarnhelm appoints new head of data operations", "New data leader"), ("Ida Moe wird Chief AI Officer bei Tarnhelm", "New AI leader")): self.assertEqual(searcher.news(t, "")[0][0], want, t)
+        for t in ("Ida Moe ny utvecklingschef i Hammarby", "Tarnhelm Buses appoints Engineering Director"): self.assertEqual(searcher.news(t, ""), [], t)
 
     def test_working_beside_suppliers_is_not_steering_them(self):
         for t in ("Du arbeitest eng mit Fachbereichen und externen Dienstleistern zusammen.", "Du trivs med att samarbeta med utvecklare och externa leverantörer."): self.assertFalse(self.hit("outside", t), t)

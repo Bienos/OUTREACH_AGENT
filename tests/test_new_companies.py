@@ -80,6 +80,7 @@ class Website(unittest.TestCase):
         for name, site, yes in (("Trelborg Group", "https://www.trelborg.example", 1), ("Calk AB", "calkrobotics.example", 1), ("Jämtkraft Aktiebolag", "jamtkraft.example", 1), ("Eastfield Pay", "eastfield.co.uk", 1), ("Eastfield Pay", "paper.example", 0), ("EP", "ep.example", 0), ("Northmoor Financial Services Holding", "north.example", 0)): self.assertEqual(like(name, site), bool(yes), name)
 
 
+@mock.patch.dict(scout.CFG, companies=1)                                                    # one at a time shows the order
 class LookUp(unittest.TestCase):
     def setUp(self):
         self.d = d = db()
