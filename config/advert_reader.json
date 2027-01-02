@@ -1,0 +1,27 @@
+{
+  "about": "The Advert reader (agents/advert_reader.py): Claude Haiku reads what job adverts say about a change of systems, when no word rule understood it. Only the job lists of companies that fit, and only companies for which the rules found no such change in their adverts. Pat asked for it on 2 January 2027. on: false means that it makes no signals. month_usd: the most US dollars in a calendar month.",
+  "on": false,
+  "trial": 100,
+  "about_trial": "So many adverts are read once, also when 'on' is false, to see how good the answers are. Nothing becomes a signal. The answers stay in 'settings' under 'advert trial'. 0: no trial.",
+  "month_usd": 5.0,
+  "per_run": 300,
+  "batch": 10,
+  "about_batch": "How many adverts in one question.",
+  "fits": ["yes"],
+  "days": 365,
+  "about_days": "Adverts that are older are left out, they are mostly standing ones. An advert without a date counts.",
+  "per_source": 15,
+  "about_per_source": "The most new adverts of one company in one visit.",
+  "letters": 900,
+  "about_letters": "Only the sentences with one of 'words' go to the AI, so many letters of each advert at most. This makes it about 15 times cheaper than the whole text, and an advert without such a sentence costs nothing.",
+  "known_days": 90,
+  "about_known_days": "A change that we know already from the last days is not saved again.",
+  "words": "legacy|monolith|mainframe|COBOL|Altsystem|Großrechner|stordator|äldre system|\\bmigrat(?!ionshinter)|\\bmigrier|migrering|migracj|migraatio|moderni|rebuild|rewrit(?:e|ing) (?!URL)|re-?architect|re-?platform|\\breplac|ablös|\\bersetz|ersätt|erstatt|korvaa|zastąp|wymian|decommission|sunset|phas(?:e|ing) out|consolidat|konsolid|\\bunif(?:y|ied|ication)|from scratch|greenfield|von Grund auf|från grunden|fra bunnen|od podstaw|\\bnew (?:[\\w-]+ ){0,3}(?:platform|system|ERP|CRM|architecture)|\\bneue[nrms]? (?:[\\w-]+ ){0,2}(?:Plattform|System|Architektur|ERP)|\\bny(?:tt|a|e)? (?:[\\w-]+ ){0,2}(?:plattform|platform|system|dataplatt?form)|now\\w+ (?:platform|system)|transformation(?:s?program|s?projekt|er\\b|sresa|srejse| journey| programme| program)|transformasjon|transformacj|muutosohjelm|(?:digital|technolog\\w+|teknolog\\w+|IT|business)[- ]transformation|Umstellung|Neuentwicklung|Neuaufbau|S/?4 ?-?HANA|Datenplattform|to the cloud|in die Cloud|til skyen|till molnet|do chmury|acquired (?:compan|entit|business)|acquisitions|post-merger|carve-?out",
+  "not_words": "^(?:experience|erfahrung|proven|strong|knowledge|familiar|you have|du hast)\\b|mission to transform|help transform how|Migrationshintergrund|migration background",
+  "signals": {
+    "Replacing an old system": {"what": "the company replaces or moves away from an old system, or moves its own systems to another platform or to the cloud", "say": "A job advert names an old system or a move"},
+    "Rebuilding the software": {"what": "the company builds its own software or platform new, or renews it in a large programme", "say": "A job advert says that software is built new"},
+    "Data project": {"what": "the company builds a new platform for its data", "say": "A job advert names a new data platform"},
+    "Many systems become one": {"what": "the company joins the systems of several brands, countries or bought companies", "say": "A job advert says that several systems become one"}
+  }
+}

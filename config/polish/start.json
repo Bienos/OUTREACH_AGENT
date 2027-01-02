@@ -225,5 +225,8 @@
   "{t}: AI Reader {x}, Writer, replies and plans {x2}, Web search {x3}": "{t}: AI Reader {x}, Writer, odpowiedzi i plany {x2}, wyszukiwanie w sieci {x3}",
   "{t}: AI Reader , Writer, replies and plans , Web search": "{t}: nic",
   "Done {t}": "Gotowe {t}",
-  "From everything read to a meeting: {y}": "Od wszystkiego, co przeczytano, do spotkania: {y}"
+  "From everything read to a meeting: {y}": "Od wszystkiego, co przeczytano, do spotkania: {y}",
+  "Advert reader": "Czytanie ogłoszeń",
+  "Reads what job adverts say about a change of systems, when no word rule understood it.": "Czyta, co ogłoszenia o pracę mówią o zmianie systemów, gdy nie zrozumiała tego żadna reguła słów.",
+  "Looks at the headlines that no word rule took and sorts them by reason.": "Przegląda nagłówki, których nie wzięła żadna reguła słów, i dzieli je według powodu."
 }
