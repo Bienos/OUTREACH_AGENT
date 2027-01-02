@@ -105,7 +105,7 @@ def way_now(db, account: str, person: str) -> str:
 
 def _fact(s: dict) -> dict:
     d = score.day(s["date"])
-    return {"kind": s["short"], "text": s["text"], "exact_words": s["words"], "more": s["body"][:1200], "from_profile": s["proof"] == "LinkedIn profile", "reported_on": f"{d.day} {d:%B %Y}" if d else "", "link": s["link"]}
+    return {"kind": s["short"], "text": s["text"], "exact_words": s["words"], "more": s["body"][:1200], "from_profile": s["proof"] == "LinkedIn profile", "reported_on": "" if not d else f"{d:%B %Y}" if s["proof"] == "LinkedIn profile" and s.get("own") else f"{d.day} {d:%B %Y}", "link": s["link"]}
 
 
 def case(w: dict) -> dict | None:

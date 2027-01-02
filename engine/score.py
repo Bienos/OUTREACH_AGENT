@@ -7,6 +7,7 @@ import re
 from .text import day
 
 CFG = json.loads((pathlib.Path(__file__).parent.parent / "config" / "scoring.json").read_text())
+PROFILE = "LinkedIn profile"                                                         # what stands there as the people search has it (agents/chiefs.py). Nobody opened the page, so it counts a little less, and the texts don't quote it
 
 
 def kind(signal: dict) -> tuple[str, int]:
