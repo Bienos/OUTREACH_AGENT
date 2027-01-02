@@ -89,9 +89,13 @@ def adverts(page: str, url: str) -> list[dict]:
     return out or marked(page, url)
 
 
-def plain_advert(page: str, url: str, wanted) -> list[dict]:
-    """An advert on a page without data for search engines. It counts only when its headline is a job that we look for and the page asks people to apply. The date and the place are not known, so they stay empty."""
+def plain_advert(page: str, url: str, wanted, label: str = "") -> list[dict]:
+    """An advert on a page without data for search engines. It counts only when its headline is a job that we look for and the page asks people to apply. The date and the place are not known, so they stay empty.
+    Some sites write 'Career opportunities' over every advert. Then its own address says which job it is, and where that is only a number the words on the link that led here (label)."""
     title = next((t for rx in HEADS if (m := rx.search(page)) and (t := plain(m[1]))), "")
+    if not wanted(title) and NO_ADVERT.search(title or "jobs"):
+        own = [x for x in re.split(r"[-_+.\s]+", up.unquote(up.urlparse(url).path.rstrip("/").rsplit("/", 1)[-1])) if x and not re.search(r"\d", x)]
+        title = " ".join(own).capitalize() if len(own) > 1 else label if len(label) <= 80 else ""
     if NO_PATH.search(up.urlparse(url).path) or not 8 <= len(title) <= 120 or not wanted(title) or NO_ADVERT.search(title) or not APPLY.search(plain(page)):
         return []
     text = " ".join(p for p in map(plain, TEXT.findall(page)) if len(p) >= 30)
@@ -181,6 +185,9 @@ def links(page: str, site: str, labels: dict | None = None) -> list[str]:
 
 def leads_to(page: str, site: str) -> str:
     """Many job pages only point at the real job system: a feed on the same site, or a system we know. -> its address, or ''"""
+    at, server = re.search(r"/sites/(CX_\w+)", up.urlparse(site).path), re.search(r"https?://([\w.-]+\.oraclecloud\.(?:com|eu))", page)
+    if at and server and "oraclecloud." not in site:                                       # Oracle Cloud under the own name of the company
+        return f"https://{server[1]}/hcmUI/CandidateExperience/en/sites/{at[1]}"
     m = re.search(r"href=[\"']([^\"']*/jobs\.rss)[\"']", page)
     if m:
         return up.urljoin(site, m[1])
@@ -253,7 +260,7 @@ def read_one(web, site: str, wanted, near, have: dict | None = None, most: int =
         opened += 1
         try:
             page = web.get(u)[0].decode("utf8", "replace")
-            found = adverts(page, u) or plain_advert(page, u, wanted)
+            found = adverts(page, u) or plain_advert(page, u, wanted, labels.get(k, ""))
         except Refused:
             raise
         except Exception:

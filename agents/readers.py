@@ -118,8 +118,11 @@ def follow_rules(web, url: str) -> None:
         raise Refused("robots.txt says no") if getattr(web, "heard", lambda u: True)(url) else not_asked(f"{up.urlparse(url).netloc} asked us to slow down")
 
 
+UNSEEN = re.compile("[\u00ad\u200b-\u200d\u2060\ufeff]")                                  # signs inside a word that nobody sees, such as the place for a hyphen: 'Bereichs|vorstand'. No rule would know the word
+
+
 def plain(s: str) -> str:
-    s = html.unescape(html.unescape(s or ""))
+    s = UNSEEN.sub("", html.unescape(html.unescape(s or "")))
     return re.sub(r"\s+", " ", re.sub(r"<(?:script|style).*?</(?:script|style)>|<[^>]+>", " ", s, flags=re.S | re.I)).strip()
 
 

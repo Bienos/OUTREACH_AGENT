@@ -11,6 +11,7 @@ python3 run.py treg      looks for the email addresses of people who are Ready a
 python3 run.py order     finds out who is who, keeps what lemlist will forget and updates the search. Part of each run (engine/persons.py, engine/history.py)
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off, all is no limit. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
+python3 run.py recall    counts how many events that others found the engine found by itself. Once a week by itself, or for a list of your own: recall data/events.csv (config/recall.json). Free
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
@@ -28,7 +29,7 @@ import sqlite3
 import sys
 import time
 
-from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
+from agents import approver, beside, checker, clay, closer, crm, faces, finder, guard, inbox, leads, lemlist, letters, logos, matcher, reader_ai, recall, scout, sorter, searcher, sheet, sheet_now, steps, store, treg, watcher, writer
 from engine import alarm, clean_up, company, dashboard, example, facts, history, join, import_people, lead_sheet, limits, persons, search, topics
 
 BEGAN = time.monotonic()
@@ -125,6 +126,8 @@ if __name__ == "__main__":
         step("Closer", lambda: closer.run(db))
         step("Missing", lambda: closer.missing(db))
         step("Links", lambda: (checker.stuck(db), "companies wait for their link"))
+    if what in ("recall", "once"):                                    # after the Closer, which says who fits
+        step("Recall", lambda: recall.run(db, sys.argv[2] if what == "recall" and len(sys.argv) > 2 else "", force=what == "recall"), most=order)
     if what in ("find", "once"):                                      # before the Approver and the photos, so that both see who is new
         step("Finder", lambda: finder.auto(db))
         step("Nobody", lambda: finder.nobody(db))

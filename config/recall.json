@@ -1,0 +1,17 @@
+{
+  "about": "The weekly test of the search (agents/recall.py): of the events that somebody else found, how many did the engine find by itself? Without it nobody knows if a change helped. It costs nothing and changes nothing.",
+  "every_days": 7,
+  "days": 30,
+  "about_days": "Events of the last days. apart: a find of the engine counts when its day is at most so many days away from the day of the event, or when it has none.",
+  "apart": 30,
+  "goal": 0.8,
+  "about_goal": "The share that Pat wants for events on pages that the engine may open.",
+  "fewest": 10,
+  "about_fewest": "With fewer events than this the share says nothing, and the log says so.",
+  "fits": ["yes", "check", "low"],
+  "kinds_out": ["hands"],
+  "about_kinds_out": "Open jobs are a count and no event, so they are left out. Tenders too.",
+  "closed": "linkedin\\.com|xing\\.com|efinancialcareers|stepstone|totaljobs|pracuj\\.pl|justjoin|karriere\\.at|finn\\.no|arbeidsplassen|indeed\\.|glassdoor|facebook\\.com|(?:^|[/.])x\\.com",
+  "about_closed": "Events from these sites are counted apart: the engine does not read them (never_sites in config/scout.json and robots.txt), so it can only find the same event in another place.",
+  "examples": 15
+}
