@@ -11,6 +11,7 @@
   "agents": {
     "scout": {"name": "Scout", "what": "Searches the open web for reasons that the word rules miss, and reads the pages.", "done": ["opened"], "unit": "page"},
     "sorter": {"name": "Sorter", "what": "Looks at the headlines that no word rule took and sorts them by reason.", "done": ["sorted"], "unit": "headline"},
+    "adverts": {"name": "Advert reader", "what": "Reads what job adverts say about a change of systems, when no word rule understood it.", "done": ["read", "tried"], "unit": "advert"},
     "filler": {"name": "Company look-up", "what": "Finds the size, the website and the sector of new companies.", "done": ["looked up"], "unit": "company"},
     "finder": {"name": "People search", "what": "Looks on the web for people at one company when you press the button. The search in lemlist uses no AI.", "done": ["asked"], "unit": "click"},
     "reader": {"name": "AI Reader", "what": "Reads news where the rules found no company name.", "done": ["read"], "unit": "text"},

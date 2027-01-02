@@ -13,7 +13,7 @@ from engine import enrich, facts
 from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
-from . import articles, careers, roundups, store
+from . import advert_line, articles, careers, roundups, store
 from .readers import BOARD_READERS, JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, bamboohr_text, near, oracle_text
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
@@ -291,6 +291,20 @@ STILL = """insert into still_open(signal_id, at) select s.id, ? from signals s j
   on conflict (signal_id) do update set at = excluded.at where still_open.at <> ?"""
 
 
+def for_reader(db, s: dict, items: list[dict], finds: list[dict], today) -> int:
+    """Adverts of a company that fits whose words no rule understood wait for the Advert reader. What is gone from the list goes here too, and what it found stays as fresh as the advert."""
+    if not s["account_id"] or s["reader"] not in JOB_READERS or not items:
+        return 0
+    here, had = {i["item"] for i in items}, {r["item"]: r["state"] for r in db.execute("select item, state from to_read where source_id = ?", (s["id"],))}
+    db.executemany("delete from to_read where source_id = ? and item = ?", [(s["id"], i) for i in had if i not in here])
+    for i in (i for i, state in had.items() if state == "found" and i in here):
+        db.execute("update still_open set at = ? where signal_id in (select g.id from signals g join finds f on f.id = g.find_id where f.source_id = ? and f.item = ?)", (today.isoformat(), s["id"], f"read:{i}"[:400]))
+    if s.get("fits") not in advert_line.CFG["fits"] or not advert_line.needed(db):
+        return 0
+    wanted = lambda i: (is_tech(i["title"]) or about_tech(i["title"])) and in_reach(i.get("place") or "", near(s))
+    return db.executemany("insert or ignore into to_read(source_id, item, title, body, link, published) values (?,?,?,?,?,?)", [(s["id"], i["item"], i["title"][:300], i["body"], i["link"], i["published"] or "") for i in advert_line.waiting(items, finds, set(had), wanted, today)]).rowcount
+
+
 def lists(source) -> bool:
     """A source that shows every open advert each time, so an advert that is gone is filled."""
     return source["reader"] in JOB_READERS or source["reader"] == "jobtech" and source["address"].startswith("field:") or board(source)
@@ -464,6 +478,8 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                         n["rejected, kept to look at"] += db.execute("insert or ignore into left_out(link, title, source, country, published, day) values (?,?,?,?,?,?)", (x["link"], x["title"][:300], s["name"], s["country"] or "", x["published"], today.isoformat())).rowcount
                 for x in to_sort(s, items, finds, new, known[s["id"]], today):
                     n["for the Sorter"] += db.execute("insert or ignore into to_sort(link, source_id, title, body, published) values (?,?,?,?,?)", (x["link"], s["id"], x["title"][:300], (x["body"] or "").strip("- ")[:SORT["body"]], x["published"] or "")).rowcount
+                if ok:
+                    n["adverts for the AI"] += max(0, for_reader(db, s, items, finds, today))
                 if s["reader"] == "ted" and ok:                                                        # notices from before the whole text was read get it now
                     db.executemany("update signals set body = ? where source_id = ? and link = ? and length(coalesce(body, '')) < 60", [(i["body"][:3000], s["id"], i["link"]) for i in items if len(i["body"]) >= 60])
                 for x in finds:
