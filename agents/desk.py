@@ -3,10 +3,10 @@ import datetime as dt
 import json
 import os
 
-from engine import company, limits, ideas, letter, linkedin as waiting, message, plans, talks
+from engine import company, dashboard, limits, ideas, letter, linkedin as waiting, message, plans, talks
 from engine.text import day, slug
 
-from . import closer, lemlist, pusher, store
+from . import closer, lemlist, pusher, store, watcher
 
 MAX = 3000
 WAITS = lemlist.WAITS
@@ -337,7 +337,25 @@ def met(db, f, today) -> str:
     return ""
 
 
-DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (accept, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (into, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"))}
+def source(db, form: dict, today: dt.date) -> str:
+    """The buttons on Searches: read a source in the next run, switch it off, or on again. What a person switched off stays off, the Watcher does not bring it back."""
+    s = db.execute("select id, reader, active, last_at, last_state, read_count from sources where id = ?", (form.get("id", ""),)).fetchone()
+    what = form.get("what", "")
+    if not s:
+        return "This source is not there any more."
+    if what not in dashboard.buttons(s, dashboard.source_state(s["last_state"], s["last_at"], int(s["read_count"] or 0))[0]):
+        return "That is not possible for this source now. Open the page again to see its state."
+    with db:
+        if what == "off":
+            db.execute("update sources set active = 0, last_state = ? where id = ?", (watcher.BY_HAND, s["id"]))
+        elif what == "on":
+            db.execute("update sources set active = 1, last_state = '', last_at = null, fails = 0, next_at = '1970-01-01' where id = ?", (s["id"],))
+        else:
+            db.execute("update sources set next_at = '1970-01-01' where id = ?", (s["id"],))
+    return ""
+
+
+DO = {f.__name__: (f, page) for f, page in ((save, "/messages"), (approve, "/messages"), (accept, "/messages"), (again, "/messages"), (back, "/messages"), (push, "/messages"), (footer, "/messages"), (plan, "/sequences"), (into, "/sequences"), (idea_save, "/ideas"), (idea_take, "/ideas"), (idea_stop, "/ideas"), (signature, "/conversations"), (approve_all, "/outreach"), (linkedin, "/messages"), (helper, "/messages"), (way, "/messages"), (only_linkedin, "/messages"), (settle, "/messages"), (reply, "/conversations"), (tick, "/conversations"), (talk, "/conversations"), (meet, "/conversations"), (met, "/conversations"), (source, "/searches"))}
 
 
 def act(db, form: dict, today: dt.date | None = None) -> tuple[str, str]:

@@ -350,7 +350,7 @@ def make(site: Site):
             site.saves += 1
             if site.data:
                 site.data.update(new)
-            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page", "q", "kind", "country", "box", "tab", "way", "id")])
+            back = up.urlencode([(k, v) for k, v in up.parse_qsl(form.get("back", "")) if k in ("state", "page", "q", "kind", "country", "box", "tab", "way", "id", "group", "gave")])
             here = page + ("?" + back if back else "")
             if wrong:                                                                         # going back in the browser keeps what was typed
                 return self.send(409, f"<p>{html.escape(wrong)}</p><p><a href=\"{html.escape(here)}\">Open the page again</a></p>")
@@ -414,7 +414,7 @@ def decide(*what) -> dict | bool:
 
 
 def act(form: dict):
-    return ask(lambda db: (*desk.act(db, form), dashboard.work(db, dt.date.today())))
+    return ask(lambda db: (*desk.act(db, form), dashboard.places_now(db) if form.get("do") == "source" else dashboard.work(db, dt.date.today())))
 
 
 def reply(form: dict):
