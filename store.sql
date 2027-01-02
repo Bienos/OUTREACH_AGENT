@@ -34,6 +34,7 @@ create table if not exists still_open (signal_id integer primary key references 
 -- which of the second links in 'proofs' the Checker opened, because the first one proved nothing
 create table if not exists proof_checks (signal_id integer not null references signals(id), link text not null, state text not null, at text not null default current_timestamp, primary key (signal_id, link));
 -- fresh news that no rule took although the title sounds like our topics. A few from each run, for a person to look at on Checks
+create table if not exists silent (source_id text primary key, times integer not null default 1);
 create table if not exists left_out (link text primary key, title text not null, source text not null default '', country text not null default '', published text not null default '', day text not null);
 create table if not exists runs (id integer primary key, agent text not null, started text not null, ended text, numbers text default '{}');
 -- people, blocks, contacts and signal_details come from the private files in data/ (python3 run.py people data/)

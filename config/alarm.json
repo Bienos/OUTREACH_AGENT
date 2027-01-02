@@ -10,5 +10,10 @@
   "repeats": {"sheet": ["tries again", "stopped"], "writer": ["stopped"], "treg": ["stopped", "treg does not answer"]},
   "about_expected": "Steps that say nothing when their key is missing. The most hours between two runs of each.",
   "expected": {"guard": 50, "lemlist": 8},
+  "empty_visits": 3,
+  "about_empty_visits": "A source that gave signals, opens without an error and shows nothing so many times in a row is named on the website.",
+  "disk_mb": 1024,
+  "disk_full": 0.7,
+  "about_disk": "The size of the disk in render.yaml (diskSizeGB). From this share on the website says that it gets full. Change disk_mb when the disk gets bigger.",
   "show_sources": 5
 }

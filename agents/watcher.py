@@ -24,6 +24,7 @@ from .searcher import J
 CFG = json.loads((store.ROOT / "config" / "watch.json").read_text())
 R = {k: re.compile(CFG[k], re.I) for k in ("job_words", "more_jobs", "news_words", "other_systems")}
 NO = {k: re.compile(CFG[f"no_{k}"], re.I) for k in ("jobs", "news")}
+NEVER = {k: re.compile(CFG[f"never_{k}"], re.I) for k in NO}
 PROFILES = {k: re.compile(v, re.I) for k, v in CFG["profiles"].items()}
 OPEN = {"greenhouse": "{}", "ashby": "{}", "lever": "{}", "teamtailor": "https://{}.teamtailor.com", "personio": "https://{}.jobs.personio.de", "recruitee": "https://{}.recruitee.com"}      # job systems that say in the open what a company looks for
 SHOWN = {"greenhouse": "https://boards.greenhouse.io/{}", "ashby": "https://jobs.ashbyhq.com/{}", "lever": "https://jobs.lever.co/{}", "smartrecruiters": "https://jobs.smartrecruiters.com/{}", "workable": "https://apply.workable.com/{}"}
@@ -102,9 +103,19 @@ def works(web, reader: str, wants: str) -> bool:
         return False
 
 
+def no_list(what: str, u: str) -> bool:
+    """Is this certainly no list of jobs or news? Such as a page about building sites ('Baustellen'), school holidays ('vacances'), an imprint ('Impressum') or one single article."""
+    return bool(NEVER[what].search(u)) or "myworkdayjobs.com" not in u and not careers.known_system(u) and up.urlparse(u).path.rstrip("/").rsplit("/", 1)[-1].count("-") > CFG["article_words"]
+
+
+def wrong(what: str, u: str) -> bool:
+    """A page that is not followed: no list, a job board, or a page to write to the press."""
+    return no_list(what, u) or bool(NO[what].search(u))
+
+
 def job_list(web, visit: Visit, links: list[tuple[str, str]], name: str, site: str) -> list[dict]:
     """The job page of the company, and its open list when there is one: first by the links on the website, then by asking the open job systems for the name."""
-    first = list(dict.fromkeys(u for u, words in links if R["job_words"].search(up.urlparse(u).netloc + up.urlparse(u).path) or len(words) < 40 and R["job_words"].search(words)))[:3]
+    first = list(dict.fromkeys(u for u, words in links if not wrong("jobs", u) and (R["job_words"].search(up.urlparse(u).netloc + up.urlparse(u).path) or len(words) < 40 and R["job_words"].search(words))))[:3]
     out, found, other = [{"kind": "Job page", "address": first[0]}] if first else [], None, ""
     todo = list(first)
     while todo and not found:
@@ -163,7 +174,7 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
     for kind, rx in PROFILES.items():
         if m := next((m for u, _ in links if (m := rx.match(u))), None):
             out.append({"kind": kind, "address": m[0]})
-    news = next((u for u, words in links if domain(u).endswith(site) and (R["news_words"].search(up.urlparse(u).path) or len(words) < 30 and R["news_words"].search(words))), "")
+    news = next((u for u, words in links if domain(u).endswith(site) and not wrong("news", u) and (R["news_words"].search(up.urlparse(u).path) or len(words) < 30 and R["news_words"].search(words))), "")
     sites = {site, domain(url)}                                                                # a website can send us on to the one it uses today
     feed = feed_of(page, url, sites)
     if news:
@@ -233,28 +244,31 @@ def follow(db) -> collections.Counter:
     n, has = collections.Counter(), {r[0] for r in db.execute(f"select s.id from sources s where (s.id like 'jobs:%' or s.id like 'news:%') and not {EMPTY}")}
     empty = {r[0] for r in db.execute(f"select s.id from sources s where {EMPTY}")}                # their own career page is better
     has |= {f"{'jobs' if r[0] == 'Job list' else 'news'}:{r[1]}" for r in db.execute("select kind, account_id from places where kind in ('Job list', 'News feed')")}          # we know the real list, and when it is not read here another company of the group has it
+    blind = {r[0] for r in db.execute("select id from sources where id like 'jobs:%' and active = 1 and reader = 'careers' and last_state = 'read' and read_count = 0")}          # a career page that shows us nothing, while the real list is known
     taken, best = {(r[0], r[1]) for r in db.execute("select reader, address from sources where active = 1")}, {}
     shared = {(r[0].split(":")[0], r[1]) for r in db.execute(f"select s.id, p.address from places p join sources s on s.account_id = p.account_id and s.active = 1 and not {EMPTY} where s.id like 'jobs:%' and p.kind in ('Job system', 'Job page') or s.id like 'news:%' and p.kind = 'News page'")}          # one page is never read for two companies
     rank = {"Job system": 0, "Job page": 1, "News page": 2}
     for r in map(dict, db.execute("""select p.account_id, p.kind, p.address, a.name, a.country, a.sector, a.people, (select max(points) from signals g where g.account_id = a.id) as points
       from places p join accounts a on a.id = p.account_id where p.kind in ('Job system', 'Job page', 'News page') and coalesce(p.source_id, '') = ''""").fetchall()):
         what, u = "news" if r["kind"] == "News page" else "jobs", r["address"]
-        path = up.urlparse(u).path
-        if f"{what}:{r['account_id']}" in has or r["kind"] == "Job system" and "myworkdayjobs.com" not in u or NO[what].search(u) or what == "news" and path.rstrip("/").rsplit("/", 1)[-1].count("-") > CFG["article_words"]:
+        known = careers.known_system(u) if r["kind"] == "Job system" else None
+        if f"{what}:{r['account_id']}" in has and not (known and f"jobs:{r['account_id']}" in blind) or r["kind"] == "Job system" and "myworkdayjobs.com" not in u and not known or wrong(what, u):
             continue
         if (k := (r["account_id"], what)) not in best or rank[r["kind"]] < rank[best[k]["kind"]]:
             best[k] = r
     with db:
         for (account, what), r in best.items():
-            reader = "careers" if what == "jobs" else "page"
+            reader, r["page"] = "careers" if what == "jobs" else "page", r["address"]
+            if r["kind"] == "Job system" and (known := careers.known_system(r["address"])):
+                reader, r["address"] = known
             if (reader, r["address"]) in taken or (what, r["address"]) in shared or enrich.target(r, 34)[0] == "no":
                 continue
             taken.add((reader, r["address"]))
-            if f"{what}:{account}" in empty:
+            if f"{what}:{account}" in empty | blind:
                 db.execute(MOVE, (reader, r["address"], f"{what}:{account}"))
             else:
                 db.execute("insert into sources(id, name, reader, address, account_id, country, kind, every_hours) values (?,?,?,?,?,?,?,?)", (f"{what}:{account}", f"{r['name']}, {what}", reader, r["address"], account, r["country"] or "", "Company jobs" if what == "jobs" else "Company news", CFG["hours"][what]))
-            db.execute("update places set source_id = ? where account_id = ? and address = ?", (f"{what}:{account}", account, r["address"]))
+            db.execute("update places set source_id = ? where account_id = ? and address = ?", (f"{what}:{account}", account, r["page"]))
             n["career pages to follow" if what == "jobs" else "blogs and news pages to follow"] += 1
     return n
 
@@ -268,6 +282,22 @@ def rest(db) -> int:
     return len(gone)
 
 
+def tidy(db) -> int:
+    """Takes out pages that older rules took for a list of jobs or news. The company is looked at again with the rules of today. What gave a signal stays."""
+    rows = [r for r in db.execute("select id, address, account_id from sources where active = 1 and reader in ('careers', 'page') and find_count = 0 and (id like 'jobs:%' or id like 'news:%')").fetchall() if no_list("jobs" if r["id"].startswith("jobs:") else "news", r["address"])]
+    with db:
+        for r in rows:
+            if db.execute("select 1 from places where source_id = ?", (r["id"],)).fetchone() and not db.execute("select 1 from signals where source_id = ?", (r["id"],)).fetchone():
+                db.execute("delete from seen where source_id = ?", (r["id"],))
+                db.execute("delete from adverts where source_id = ?", (r["id"],))
+                db.execute("update places set source_id = '' where source_id = ?", (r["id"],))
+                db.execute("delete from sources where id = ?", (r["id"],))
+                db.execute("delete from watched where account_id = ?", (r["account_id"],))
+            else:
+                db.execute("update sources set active = 0, last_state = 'retired', fails = 0 where id = ?", (r["id"],))
+    return len(rows)
+
+
 def run(db, today: dt.date | None = None, web=None) -> dict:
     if not CFG["on"]:
         return {"watcher": "off"}
@@ -275,6 +305,8 @@ def run(db, today: dt.date | None = None, web=None) -> dict:
     try:
         if gone := rest(db):
             n["do not fit any more"] = gone
+        if out := tidy(db):
+            n["no list of jobs or news, taken out"] = out
         line = pick(db, today)
         todo = line[:CFG["per_run"]]
         with cf.ThreadPoolExecutor(CFG["workers"]) as pool:                                   # only the websites are asked side by side, the database stays with one

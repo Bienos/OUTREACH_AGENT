@@ -107,6 +107,16 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - To decide with Pat: a job board for the United Kingdom (devitjobs.uk, read its terms first), and letting the AI Reader look at the headlines that no rule took.
 - SuccessFactors stays closed: its robots.txt says no. 84 of those 88 companies are followed on their own career page.
 
+## Reliable sources and strong signals, 2 January 2027
+Pat asked for it after a check of the live engine: 6,594 sources, 4,315 of them gave something, 928 opened and never held anything. In a test with 12 events from outside lists the engine had found 6, the others stood only in the sheet.
+- Done, each with a test (`tests/test_reliable.py`): pages that are no list are taken out (24 career pages such as “Baustellen”, 35 news pages such as “Impressum”), job lists on Oracle Cloud are read (19 of 20 answered, 7 gave a signal at once), new sources no longer keep the good ones away, “slow down” switches nobody off, a source that goes silent and a full disk are named, COBOL alone and working beside suppliers are no reason any more, SAP in a headline is not the company that moves, and two signals of a wrong company are marked. **Done when** the first run after the deploy says `no list of jobs or news, taken out: 59` or close to it, and Oracle lists stand as read on Searches.
+- To do next: news pages that are built by a script (127 of 258 empty ones). Their list for search engines names fresh articles for about 67, but the date there is often wrong, so each article has to be opened for its date.
+- To do next: adverts without data for search engines. About 15 of 200 career pages show them only as links without a date.
+- To do each week: take about 30 real events from outside lists and count how many the engine found by itself. **Done when** it is 8 of 10.
+- To decide with Pat: keep some of the free lemlist searches for the button Find people (`leave_free`), a smaller database (marks of read items as short codes, pictures as bytes, the old copies away), and a job board for the United Kingdom (devitjobs.uk: 19 employers with a signal before filtering on 2 January 2027, read its terms first).
+- Pat holds back the sending on purpose until the engine brings many people with strong signals. That is no open point.
+- Job boards with many employers are read like the Swedish feed: all adverts of one employer together (`board` and `who` in `agents/searcher.py`). Before, No Fluff Jobs and SOLID.jobs gave no company in 25,000 adverts that were read. On 2 January 2027 four boards gave 169 employers with a signal, 135 of them in Germany. Agencies, software houses and public offices are left out (`employers` in `config/look_for.json`). **Done when** the first run after the deploy brings at least 100 of them and 9 of 10 that were looked at are no agency.
+
 ## 9. The database: built, not live yet
 History, one number for each person, Forget this person, topics, one search, less work in each run. Tried with invented data, also ten times as much as today. To do, in this order:
 - Deploy the engine first, then the website. The first run fills the search and the numbers of the people, which takes some minutes once. **Done when** `Persons`, `Sent`, `Topics` and `Search` stand in the log without “failed”.

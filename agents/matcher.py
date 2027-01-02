@@ -22,6 +22,7 @@ EVERYDAY = set("one next blue green smart first star box dash wise tide monday n
 LOOK = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 TOPICS = set(LOOK["vendor_topics"])
 VENDOR = "A software company writes about its own product"
+TOOLS, TOOL_SIGNALS = {key(x) for x in LOOK["tools"]["names"]}, set(LOOK["tools"]["signals"])
 SOFTWARE = {"Enterprise Software", "SaaS", "Financial Software", "Internet", "IoT", "AdTech", "HRTech", "RegTech", "InsurTech", "Financial Data & Analytics", "Consulting & IT Services"}
 
 
@@ -39,6 +40,8 @@ AFTER = re.compile(rf"(?:{LOOK['after_a_name']})$", re.I)
 def vague(title: str, at: int, text: str) -> bool:
     """One word that can just as well be a part of a longer name, 'Runway' in 'Rent the Runway' or 'Paramount' in 'Paramount Wires & Cables', or an abbreviation in the middle of a sentence, 'DNA'. The Checker or a person has to see first that it is this company."""
     if at and len(key(text)) <= 4 and text.isupper():
+        return True
+    if re.search(r"\b[A-Z][\w’'-]* the\s+$", title[:at]):
         return True
     after = re.match(r"\s+(?:&\s+)?([^\W\d_][\w’'-]*)", title[at + len(text):])
     return bool(after) and after[1][0].isupper() and not AFTER.match(after[1])
@@ -113,6 +116,8 @@ class Matcher:
             if m["account"] and self.own_story(f, m["account"]):                                                  # another name in the same headline can be the one with the need
                 continue
             if m["account"] and f["signal"] == "AI project" and m["account"].get("sector") in SOFTWARE:            # their own product news, not a need
+                continue
+            if m["account"] and single and at and key(text) in TOOLS and f["signal"] in TOOL_SIGNALS:           # 'moves to SAP' is about who moves, the AI Reader finds the name
                 continue
             if m["account"] and m["account"].get("country") and m["account"]["country"] not in enrich.COUNTRIES:   # outside Europe
                 continue
