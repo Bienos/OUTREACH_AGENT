@@ -4,6 +4,7 @@ import io
 import json
 import types
 import unittest
+from unittest import mock
 import zipfile
 
 import requests
@@ -100,6 +101,16 @@ class Institutions(unittest.TestCase):
         for n in ("Serviços Partilhados do Ministério dos Testes, EPE", "Testijos ryšių reguliavimo tarnyba", "Testovská zdravotní, a.s.", "Teszt Ügynökség Zrt.", "Πανεπιστήμιο Δοκιμής", "ΙΝΣΤΙΤΟΥΤΟ ΔΟΚΙΜΩΝ", "Shared Services Centre in Testowo", "Primăria Testești", "Câmara Municipal de Teste"): self.assertTrue(enrich.institution(n), n)          # other languages
         for n in ("UAB Testo grupė", "Testes Dzelzceļš SIA", "Letiště Testov, a. s.", "Teszt Vonatflotta Zrt", "Portos de Teste, SA", "Testo Elettrico S.p.A."): self.assertFalse(enrich.institution(n), n)
         self.assertEqual([enrich.institution(*x) for x in (("Testlab", "", True), ("Testlab GmbH", "", True), ("Testlab", "Public Sector"), ("Testlab",))], [True, False, True, False])          # the notice says it, but a legal form counts more
+
+    def test_a_part_of_a_word_makes_no_institution(self):
+        for n in ("Testland Hospitality & Retail", "Testtal Kantonalbank", "Banque Cantonale de Testville", "Test Land Motors", "Testbank Commercial and Institutional", "Test Republic", "Testowy Fundusz Leasingowy", "Testlab Fire & Security", "Kaufhaus Teststadt", "Testford University Press"): self.assertFalse(enrich.institution(n), n)
+        for n in ("Kanton Testtal", "Land Testenburg", "HM Land Registry", "Testlab Institute", "Republic of Testland", "Testowy Fundusz Zdrowia", "Testshire Fire and Rescue Service", "Landeshauptstadt Testlingen", "Test Hospital", "University of Testford"): self.assertTrue(enrich.institution(n), n)
+
+    def test_an_institution_is_a_lead_but_not_in_the_main_group(self):
+        fit = lambda name, sector="Other", people=5000, country="Germany": enrich.target({"name": name, "country": country, "sector": sector, "people": people})
+        self.assertEqual(fit("University of Testford"), ("low", "A public institution, not in our main group."))
+        self.assertEqual([fit(*x)[0] for x in (("Testtal Kantonalbank", "Banking"), ("AOK Testland", "Insurance"), ("Testlab", "Public Sector"), ("University of Testford", "Other", 20))], ["yes", "check", "check", "no"])                 # a sector alone proves nothing, the lead database has companies under Public Sector too
+        with mock.patch.dict(enrich.CFG["public_bodies"], main_group=True): self.assertEqual(fit("University of Testford")[0], "check")
 
     def test_their_tenders_do_not_come_in(self):
         for name, n in (("Eastfield City Council", 0), ("Eastfield Water Ltd", 1)):

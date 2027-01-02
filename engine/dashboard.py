@@ -141,10 +141,10 @@ def order(db, today: dt.date) -> dict:
     What companies want stands in engine/demand.py."""
     cfg, names = score.CFG["patterns"], {k: v["name"] for k, v in score.CFG["kinds"].items()}
     since, firms = (today - dt.timedelta(days=cfg["days"])).isoformat(), {}
-    for r in db.execute("select s.account_id, s.signal, s.published, a.country, a.sector, a.people from signals s join accounts a on a.id = s.account_id where s.published >= ? and s.published <= ? order by s.id", (since, today.isoformat())):
+    for r in db.execute("select s.account_id, s.signal, s.published, a.name, a.country, a.sector, a.people from signals s join accounts a on a.id = s.account_id where s.published >= ? and s.published <= ? order by s.id", (since, today.isoformat())):
         day, p = score.day(r["published"]), score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened"}, today)
         if day and p["base"] >= score.CFG["min_reason_points"]:
-            f = firms.setdefault(r["account_id"], {"country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "base": 0, "first": {}})
+            f = firms.setdefault(r["account_id"], {"name": r["name"], "country": r["country"] or "", "sector": r["sector"] or "", "people": r["people"], "base": 0, "first": {}})
             f["base"] = max(f["base"], p["base"])
             f["first"][p["kind"]] = min(f["first"].get(p["kind"], day), day)
     ours, out = [f["first"] for f in firms.values() if enrich.target(f, f["base"])[0] in ("yes", "check")], []
@@ -546,7 +546,7 @@ def collect(db, today=None, env=os.environ, now=None) -> dict:
     for r in _some(db, "select s.id, s.account_id, a.name, a.country, a.sector, a.people, a.website, a.origin, substr(s.body, 1, 1500) as body, s.signal, s.title, s.proof, s.link, s.published, s.sure, s.how, s.fits, s.fits_why, s.points, s.state, s.source_id, s.saved_at, c.state as page, c.note as page_note, c.words as page_words from signals s join accounts a on a.id = s.account_id left join checks c on c.signal_id = s.id", "s.id"):
         own, c = r["source_id"] is not None, {"state": r["page"], "note": r["page_note"], "words": r["page_words"]} if r["page"] else None
         p = score.points({"short": r["signal"], "date": r["published"], "proof": "Page opened" if c and c["state"] == "named" else ""}, date)
-        fits, why = (r["fits"] or "unknown", r["fits_why"] or "") if own else enrich.target({"country": r["country"], "sector": r["sector"], "people": r["people"]}, p["base"])
+        fits, why = (r["fits"] or "unknown", r["fits_why"] or "") if own else enrich.target({"name": r["name"], "country": r["country"], "sector": r["sector"], "people": r["people"]}, p["base"])
         link = r["link"] or ""
         link = link if link.startswith("http") and " " not in link else first_link(link)
         by_source[r["source_id"]] += own

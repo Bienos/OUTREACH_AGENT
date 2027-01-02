@@ -12,7 +12,7 @@ REGION = {c: r for r, cs in CFG["regions"].items() for c in cs}                 
 COUNTRIES = [*REGION, *CFG["also"]]                                                    # everywhere a signal makes a lead
 
 
-PUBLIC = {k: re.compile(CFG["public_bodies"][k], re.I) for k in ("always", "firm", "public")}
+PUBLIC = {k: re.compile(CFG["public_bodies"][k], re.I) for k in ("always", "firm", "public", "stay")}
 
 
 def institution(name: str, sector: str = "", said: bool = False) -> bool:
@@ -20,6 +20,11 @@ def institution(name: str, sector: str = "", said: bool = False) -> bool:
     if PUBLIC["always"].search(name or ""):
         return True
     return not PUBLIC["firm"].search(name or "") and bool(said or sector == "Public Sector" or PUBLIC["public"].search(name or ""))
+
+
+def apart(name: str) -> bool:
+    """A public institution that is not in our main group. Only the name counts: the sector of the lead database calls some companies public too."""
+    return not CFG["public_bodies"]["main_group"] and institution(name) and not PUBLIC["stay"].search(name or "")
 
 
 def put(account: dict, field: str, value, source: str, sure: str = "likely") -> bool:
@@ -52,7 +57,7 @@ def fill(account: dict, providers: list) -> list[str]:
 
 
 def target(account: dict, best_points: float = 0, market: str = "") -> tuple[str, str]:
-    """-> (yes | check | low | no | unknown, the reason in one sentence). low: a lead in Europe that is not in our main group, for its country, size or sector. It gets fewer points."""
+    """-> (yes | check | low | no | unknown, the reason in one sentence). low: a lead in Europe that is not in our main group, for its country, size or sector, or because it is a public institution. It gets fewer points."""
     country, sector, people = account.get("country"), account.get("sector"), account.get("people")
     if market in REGION:                                  # a foreign company with work in one of our markets counts there
         country = market
@@ -67,6 +72,8 @@ def target(account: dict, best_points: float = 0, market: str = "") -> tuple[str
         return "unknown", "We don't know the " + " and ".join(k for k, v in need.items() if not v) + "."
     if country not in REGION:
         return ("low", f"{country} is not one of our main countries.") if people >= CFG["lead_min_people"] else ("no", f"{people:,} people is too small.")
+    if people >= CFG["lead_min_people"] and apart(account.get("name") or ""):
+        return "low", "A public institution, not in our main group."
     floor, small = CFG["min_people"].get(sector), "no" if people < CFG["lead_min_people"] else "low"
     if floor and people >= floor:
         return "yes", f"{sector} with {people:,} people."
