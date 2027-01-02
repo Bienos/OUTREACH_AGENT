@@ -89,9 +89,9 @@ def story(web, link: str, title: str, most: int = 0, whole: bool = False) -> tup
 
 
 def thin(db, today: dt.date, limit: int) -> list[dict]:
-    """New signals of the engine that hold little more than a headline. Google News links lead through its own page, so they are left out."""
+    """New signals of the engine that hold little more than a headline. Google News links lead through its own page, so they are left out. So are articles about many companies: their text is mostly about the others."""
     rows = [dict(r) for r in db.execute("""select s.id, s.title, s.link, s.published, s.signal from signals s left join texts c on c.signal_id = s.id where s.source_id is not null and length(coalesce(s.body, '')) < ? and s.link like 'http%'
-      and s.link not like '%news.google.com%' and s.link not like '%ted.europa.eu%' and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-10080 minutes'))) order by s.id desc limit ?""", (C["thin"], limit * 4))]
+      and s.link not like '%news.google.com%' and s.link not like '%ted.europa.eu%' and not exists (select 1 from sources q where q.id = s.source_id and q.reader = 'roundup') and (c.signal_id is null or (c.state = 'no answer' and c.tries < 3 and c.at < datetime('now', '-10080 minutes'))) order by s.id desc limit ?""", (C["thin"], limit * 4))]
     sites, out = collections.Counter(), []
     for r in rows:
         host = up.urlparse(r["link"]).netloc.lower().removeprefix("www.")

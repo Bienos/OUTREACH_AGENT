@@ -21,6 +21,8 @@ PUBLIC = re.compile(r"minister|council|kommun|kommune|stadt|gemeinde|landkreis|b
 EVERYDAY = set("one next blue green smart first star box dash wise tide monday notion slack zoom square stripe circle block chime plaid ramp brex shell boots target gap apple orange three sky virgin king hero spring summer flow pulse signal vision focus atlas apollo orbit nova alpha beta delta omega sigma prime core base cloud data digital global united national express direct active advance bridge compass horizon summit peak pioneer liberty phoenix eagle lion tiger falcon london berlin paris europe europa deutschland polska sverige norge danmark suomi finland germany poland sweden norway denmark austria switzerland munich hamburg wien zurich warsaw january february march april may june july august september october november december january monday tuesday wednesday thursday friday saturday sunday bank banken versicherung insurance group fintech tech software payments media news reuters bloomberg google microsoft amazon openai anthropic linkedin expert experts wind insights blink norwegian swedish danish finnish german polish british zero advent meta union european capital energy power norddeutschland expert:innen customers klient".split())
 LOOK = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 TOPICS = set(LOOK["vendor_topics"])
+SUPPLIER_SIGNALS, SUPPLIERS = set(LOOK["supplier_signals"]), set(enrich.CFG["sells_the_same"])
+CHIEF, CHIEF_BEFORE, CHIEF_AFTER = set(LOOK["chief_signals"]["signals"]), re.compile(LOOK["chief_signals"]["before"]), re.compile(LOOK["chief_signals"]["after"])
 VENDOR = "A software company writes about its own product"
 TOOLS, TOOL_SIGNALS = {key(x) for x in LOOK["tools"]["names"]}, set(LOOK["tools"]["signals"])
 SOFTWARE = {"Enterprise Software", "SaaS", "Financial Software", "Internet", "IoT", "AdTech", "HRTech", "RegTech", "InsurTech", "Financial Data & Analytics", "Consulting & IT Services"}
@@ -45,6 +47,12 @@ def vague(title: str, at: int, text: str) -> bool:
         return True
     after = re.match(r"\s+(?:&\s+)?([^\W\d_][\w’'-]*)", title[at + len(text):])
     return bool(after) and after[1][0].isupper() and not AFTER.match(after[1])
+
+
+def person(title: str, at: int, text: str) -> bool:
+    """One word that is the family name of the new chief and not a company, as in 'Ocular appoints Ben Northmoor as CTO' or 'Ben Northmoor joins Ocular as CTO'."""
+    before = title[:at]
+    return bool(CHIEF_BEFORE.search(before)) or bool(re.fullmatch(r"[A-ZÅÄÖØÆŁŚŻ][\w’'.-]+\s+", before) and CHIEF_AFTER.match(title[at + len(text):]))
 
 
 def spans(title: str, accounts: Accounts, plain: set[str]) -> list[tuple[int, str, bool]]:
@@ -114,6 +122,10 @@ class Matcher:
         for at, text, single in spans(f["title"], self.accounts, self.plain):
             m = match({"company": text, "country": country, "link": ""}, self.accounts)
             if m["account"] and self.own_story(f, m["account"]):                                                  # another name in the same headline can be the one with the need
+                continue
+            if m["account"] and f["signal"] in SUPPLIER_SIGNALS and m["account"].get("sector") in SUPPLIERS:      # the supplier, the buyer is somebody else
+                continue
+            if single and f["signal"] in CHIEF and person(f["title"], at, text):
                 continue
             if m["account"] and f["signal"] == "AI project" and m["account"].get("sector") in SOFTWARE:            # their own product news, not a need
                 continue

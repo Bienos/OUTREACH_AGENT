@@ -508,7 +508,7 @@ def places_read(db, by_source: dict, now: dt.datetime) -> dict:
     from agents import searcher
     day_ago = (now - dt.timedelta(hours=24)).isoformat(timespec="seconds")
     sources, states, why = [], collections.Counter(), collections.Counter()
-    for s in db.execute("select id, name, reader, address, account_id, country, kind, every_hours, active, next_at, last_at, last_state, read_count, find_count from sources"):
+    for s in map(dict, db.execute("select s.id, s.name, s.reader, s.address, s.account_id, s.country, s.kind, s.every_hours, s.active, s.next_at, s.last_at, s.last_state, s.read_count, s.find_count, (select l.fits from lines l where l.account_id = s.account_id) as fits from sources s")):
         state, reason = source_state(s["last_state"], s["last_at"], int(s["read_count"] or 0))
         if s["active"]:                                                                  # those that nobody reads any more say nothing about how well it works
             states[state] += 1

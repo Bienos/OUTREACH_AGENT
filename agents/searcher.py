@@ -13,7 +13,7 @@ from engine import enrich, facts
 from engine.enrich import COUNTRIES
 from engine.text import employer_site, like, tender_name
 
-from . import articles, careers, store
+from . import articles, careers, roundups, store
 from .readers import JOB_READERS, OWN_WORDS, PUBLIC_BUYER, READERS, TENDER_READERS, Refused, Web, advert_text, near, oracle_text
 
 CFG = json.loads((store.ROOT / "config" / "look_for.json").read_text())
@@ -60,6 +60,11 @@ def is_tech(title: str) -> bool:
     return bool(J["tech_title"].search(title)) and not J["not_title"].search(title) and (not J["not_soft"].search(title) or bool(J["clear"].search(title)))
 
 
+def about_tech(title: str) -> bool:
+    """Not a developer, but somebody who works on the same systems: the business analyst for a new core system says more about it than three developers."""
+    return bool(J["also_title"].search(title)) and not J["not_title"].search(title) and not J["not_soft"].search(title)
+
+
 def in_reach(place: str, home: str = "") -> bool:
     """Is this job in Europe? 'Cambridge, MA' and 'London, Ontario' are not. Only 'Remote' means the country of the company, and without one nobody knows."""
     if not place or J["remote"].fullmatch(place.strip()):
@@ -81,6 +86,7 @@ def in_body(rx, body: str):
 def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     """One company's job list -> a few signals about the company, not one per advert."""
     tech = [i for i in items if is_tech(i["title"]) and in_reach(i.get("place") or "", home)]         # only jobs in our markets
+    wide = tech + [i for i in items if i["body"] and not is_tech(i["title"]) and about_tech(i["title"]) and in_reach(i.get("place") or "", home)]
     out = []
 
     def add(signal, group, say, proof=""):
@@ -96,7 +102,7 @@ def jobs(items: list[dict], today, home: str = "") -> list[dict]:
     if len(new) >= J["several_count"]:
         add("Several open jobs", new, f"{len(new)} technology jobs in the last {J['several_days']} days: {names(new)}.")
     for key, signal, where in (("outside", "Works with outside teams", "body"), ("old_system", "Replacing an old system", "body"), ("rebuild", "Rebuilding the software", "body"), ("data", "Data project", "body"), ("contract", "Looks for contractors", "title"), ("leader", "Looks for a leader", "title")):
-        g = [(i, in_body(J[key], i["body"]) if where == "body" else J[key].search(i["title"])) for i in tech]
+        g = [(i, in_body(J[key], i["body"]) if where == "body" else J[key].search(i["title"])) for i in (wide if key in ("old_system", "rebuild", "data") else tech)]
         g = [(i, m) for i, m in g if m]
         if g:
             i, m = g[0]
@@ -154,6 +160,7 @@ def news_page(web, s: dict) -> list[dict]:
 
 
 READERS["page"] = news_page
+READERS["roundup"] = lambda web, s: roundups.read(web, s["address"], dt.date.today())
 OPENED_ONCE = {"careers", "smartrecruiters", "oracle", "page"}                                            # what they opened is kept in the table 'adverts'
 
 
@@ -200,6 +207,11 @@ def look(source: dict, items: list[dict], known, today) -> tuple[list[dict], lis
     moved = len(no_date) >= 10 and sum(not i["published"] for i in fresh) > len(no_date) * 0.6          # nearly every link is new: the page was built again, and old news stands under new addresses
     out = []
     for i in fresh:
+        if source["reader"] == "roundup":                                                          # the paragraph itself says what it is and when. Without a day it counts only when it was not there on the visit before
+            a = age(i["published"], today)
+            if a is None and not first_visit or a is not None and -2 <= a <= CFG["roundups"]["days"]:
+                out.append(i)
+            continue
         if source["reader"] in TENDER_READERS:
             end = re.search(r"Closing date: (\d{4}-\d{2}-\d{2})", i["body"])
             if NOT_TENDER.search(i["title"]) or not enrich.CFG["public_bodies"]["tenders"] and enrich.institution(i["company"], "", PUBLIC_BUYER in i["body"]):
@@ -284,10 +296,10 @@ def pick(rows, limit: int) -> list[dict]:
 def pause(source, found: bool, empty: bool = False) -> int:
     """Hours until the next visit. A company's own page that never gave a signal is read less often."""
     if source["account_id"] and not found and not source["find_count"]:
-        return max(source["every_hours"], CFG["batch"]["quiet_hours"])
+        return max(min(source["every_hours"], CFG["batch"]["fit_hours"]) if source.get("fits") == "yes" else source["every_hours"], CFG["batch"]["quiet_hours"])
     if empty and "news.google.com" in source["address"] and not source["read_count"]:                  # a news search that never had an answer keeps its place, but once a week is enough
         return max(source["every_hours"], 24 * 7)
-    return source["every_hours"]
+    return min(source["every_hours"], CFG["batch"]["fit_hours"]) if source["account_id"] and source.get("fits") == "yes" else source["every_hours"]
 
 
 def turn(source_id: str, now: dt.datetime, wait: int) -> str:
@@ -300,11 +312,11 @@ def turn(source_id: str, now: dt.datetime, wait: int) -> str:
 
 
 def due(db, now: str, limit: int, readers: list[str] | None = None) -> list[dict]:
-    q, a = "select * from sources where active = 1 and next_at <= ?", [now]
+    q, a = "select s.*, (select l.fits from lines l where l.account_id = s.account_id) as fits from sources s where s.active = 1 and s.next_at <= ?", [now]
     if readers:
-        q += f" and reader in ({','.join('?' * len(readers))})"
+        q += f" and s.reader in ({','.join('?' * len(readers))})"
         a += readers
-    return pick(db.execute(q + " order by next_at, every_hours", a), limit)
+    return pick(db.execute(q + " order by s.next_at, s.every_hours", a), limit)
 
 
 def rhythm(db, rows) -> int:
@@ -322,6 +334,18 @@ def rhythm(db, rows) -> int:
     return n
 
 
+def sooner(db) -> int:
+    """The pages of companies that fit are read at least every fit_hours. One that waits longer, because the lead database said once a week or a month, gets its turn sooner. One that failed or said no keeps its wait."""
+    most, n = CFG["batch"]["fit_hours"], 0
+    for s in db.execute("""select s.id, s.last_at, s.next_at from sources s join lines l on l.account_id = s.account_id
+      where s.active = 1 and l.fits = 'yes' and s.every_hours > ? and s.last_state = 'read' and s.last_at is not null""", (most,)).fetchall():
+        at = turn(s["id"], dt.datetime.fromisoformat(s["last_at"]), most)
+        if at < s["next_at"]:
+            db.execute("update sources set next_at = ? where id = ?", (at, s["id"]))
+            n += 1
+    return n
+
+
 def moved(db, rows) -> int:
     """A source that got another address in config/sources.json is read there from the next run on. What was seen before stays known."""
     want = {r[0]: r[3] for r in rows}
@@ -332,7 +356,7 @@ def moved(db, rows) -> int:
 
 def home(source: dict) -> str:
     """The country of a find when the item says none. A paper or a news search writes about companies from everywhere, so there it stays open: its own country says nothing about them. A list of jobs or purchases is about its own country."""
-    news = source["reader"] in OWN_WORDS and not source["account_id"] and source["kind"] not in ("Job adverts", "Tenders")
+    news = source["reader"] in (*OWN_WORDS, "roundup") and not source["account_id"] and source["kind"] not in ("Job adverts", "Tenders")
     return "" if news else near(source)
 
 
@@ -366,6 +390,8 @@ def line(db, now: dt.datetime | None = None) -> dict:
 def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=print) -> dict:
     today, web = today or dt.date.today(), web or Web()
     now = dt.datetime.now().isoformat(timespec="seconds")
+    with db:
+        earlier = sooner(db)
     run_id, todo, n = store.start(db, "searcher"), due(db, now, limit or CFG["batch"]["sources"], readers), collections.Counter()
     known = {s["id"]: {r[0]: str(r[1]) for r in db.execute("select item, first_at from seen where source_id = ?", (s["id"],))} for s in todo}
     long_ago = (today - dt.timedelta(days=CFG["forget_days"])).isoformat()
@@ -436,5 +462,7 @@ def run(db, limit=None, readers=None, web=None, today=None, workers=40, say=prin
                 say(k, dict(n), flush=True)
     with db:
         db.execute("delete from left_out where day < ?", ((today - dt.timedelta(days=CFG["near"]["days"])).isoformat(),))
+    if earlier:
+        n["pages of companies that fit, read sooner"] = earlier
     store.finish(db, run_id, n)
     return dict(n)

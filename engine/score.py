@@ -23,7 +23,7 @@ def kind(signal: dict) -> tuple[str, int]:
 def first_seen(reader: str, saved_at: str, hours: int | None, own_page: bool = False) -> str:
     """For news on a page that says no date: the last visit before it stood there, so the news is not older than this. It is never shown as the date of the news and never gets into a text.
     Only for pages and feeds, where the first visit counts nothing without a date. '' for everything else."""
-    d = day(str(saved_at)[:10]) if reader in ("page", "rss") else None
+    d = day(str(saved_at)[:10]) if reader in ("page", "rss", "roundup") else None
     return (d - dt.timedelta(days=-(-max(hours or 24, CFG["quiet_hours"] if own_page else 0) // 24))).isoformat() if d else ""
 
 

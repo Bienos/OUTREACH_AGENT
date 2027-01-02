@@ -897,6 +897,7 @@
 ["g:it-brief-uk", "IT Brief UK", "rss", "https://itbrief.co.uk/feed", "United Kingdom", "Trade press", 24],
 ["g:it-business", "IT-BUSINESS", "rss", "https://www.it-business.de/rss/news.xml", "", "Trade press", 24],
 ["g:it-daily", "it-daily", "rss", "https://www.it-daily.net/feed", "Germany", "Trade press", 24],
+["r:cio-de", "CIO.de, all new IT chiefs of a month", "roundup", "https://www.cio.de/", "Germany", "Trade press", 24],
 ["g:it-finanzmagazin", "IT Finanzmagazin", "rss", "https://www.it-finanzmagazin.de/feed/", "", "Trade press", 24],
 ["g:it-job-board", "IT Job Board", "rss", "https://www.itjobboard.co.uk/rss/", "United Kingdom", "Job adverts", 24],
 ["g:it-kanalen", "IT-Kanalen", "rss", "https://it-kanalen.se/feed/", "Sweden", "Trade press", 24],
