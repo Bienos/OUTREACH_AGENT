@@ -3,7 +3,7 @@ import json
 import types
 import unittest
 
-from agents import matcher, readers, searcher
+from agents import matcher, readers, searcher, store
 
 from .test_agents import DAY, db
 
@@ -65,6 +65,9 @@ class Others(unittest.TestCase):
         for i, r in (("w", "workable_jobs"), ("s", "smartsearch")): d.execute("insert into sources(id, name, reader, address, kind) values (?, 'Board', ?, 'https://board.example', 'Job adverts')", (i, r))
         for n, (s, c) in enumerate((("w", "Northmoor Bank plc"), ("w", "Farrow"), ("s", "Farrow"))): d.execute("insert into finds(source_id, item, title, company, company_country, signal, published) values (?, ?, '3 technology jobs', ?, 'United Kingdom', 'Several open jobs', '2026-12-28')", (s, str(n), c))
         d.commit(); matcher.Matcher(d, DAY).run(); self.assertEqual([r[0] for r in d.execute("select state from finds order by id")], ["matched", "dropped", "new company"])
+
+    def test_the_search_of_workable_said_no(self):
+        file_ = json.loads((store.ROOT / "config" / "sources.json").read_text()); self.assertNotIn("workable-jobs", [r[0] for r in file_["sources"]]); self.assertIn("workable-jobs", file_["retired"])
 
     def test_all_of_them_are_boards(self):
         for r in readers.BOARD_READERS: self.assertTrue(searcher.lists({"reader": r, "kind": "Job adverts", "address": ""}), r)
