@@ -71,9 +71,9 @@ class Languages(unittest.TestCase):
     def test_companies_seen_with_the_old_words_are_looked_at_once_more(self):
         d = db(); self.addCleanup(d.close); today = dt.date.today()
         for i, land in (("A71", "France"), ("A72", "Germany")):
-            d.execute("insert into accounts(id, name, country, sector, people, website) values (?,?,?,'Banking',6000,?)", (i, "Tarn " + i, land, i.lower() + ".example")); d.execute("insert into watched(account_id, state, at) values (?, 'read', datetime('now', '-1 day'))", (i,))
+            d.execute("insert into accounts(id, name, country, sector, people, website) values (?,?,?,'Banking',6000,?)", (i, "Tarn " + i, land, i.lower() + ".example")); d.execute("insert into watched(account_id, state, at) values (?, 'read', ?)", (i, str(today - dt.timedelta(days=1))))
         line = lambda: [a["id"] for a in watcher.pick(d, today) if a["id"] in ("A71", "A72")]
-        self.assertEqual(line(), ["A71"]); d.execute("update watched set at = datetime('now', '+1 minute')"); self.assertEqual(line(), [])
+        self.assertEqual(line(), ["A71"]); d.execute("update watched set at = ?", (str(today + dt.timedelta(days=1)),)); self.assertEqual(line(), [])
 
 
 if __name__ == "__main__":
