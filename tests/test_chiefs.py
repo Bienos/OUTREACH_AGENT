@@ -33,11 +33,16 @@ class Chiefs(unittest.TestCase):
         self.assertNotIn("private", json.dumps(f))
 
     def test_who_is_no_news(self):
-        self.person("old", job("CTO", start="March 2026")); self.person("same", job("Group CIO"), job("CIO", start="May 2019", end="September 2026")); self.person("gone", job("CTO", end="December 2026")); self.person("board", job("CTO", "Ostwerk"))
+        self.person("old", job("CTO", start="March 2026")); self.person("same", job("Group CIO"), job("CIO", start="May 2019", end="September 2026")); self.person("gone", job("CTO", end="December 2026")); self.person("board", job("CTO", "Ostwerk"), job("Software Engineer", start="May 2019"))
         self.person("no", job("CTO"), may="no"); self.person("small", job("Software Engineer")); self.assertEqual(chiefs.run(self.d, DAY), {"chiefs": "nothing new"}); self.assertEqual(self.found(), {})
 
     def test_the_people_search_says_it_too(self):
         self.person("tarn", since="November 2026", title="Head of IT"); self.person("late", since="November 2025", title="Head of IT"); chiefs.run(self.d, DAY); self.assertEqual(list(self.found().values()), ["New IT leader"])
+
+    def test_who_went_to_another_company_is_news_there_when_we_know_it(self):
+        self.person("quist", job("CTO", "Ostwerk AG", "December 2026"), job("Head of IT", start="May 2020", end="November 2026")); self.person("tarn", job("CTO", "Unheard Of Ltd")); self.d.execute("insert into accounts(id, name, country) values ('A77', 'Ostwerk AG', 'Germany')"); self.d.commit()
+        self.assertEqual(chiefs.run(self.d, DAY)["new"], 2); matcher.Matcher(self.d, DAY).run()
+        self.assertEqual([tuple(r) for r in self.d.execute("select account_id, title from signals where source_id = 'chiefs'")], [("A77", "Vera Quist is CTO at Ostwerk AG since December 2026")]); self.assertEqual(self.d.execute("select count(*) from accounts where name like 'Unheard%'").fetchone()[0], 0)
 
     def test_it_reaches_the_company_as_a_profile_and_is_not_quoted(self):
         self.person("quist", job("Chief Information Officer")); chiefs.run(self.d, DAY); matcher.Matcher(self.d, DAY).run()

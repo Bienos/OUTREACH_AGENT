@@ -43,7 +43,7 @@ def now_at(jobs: list[dict], firm: str) -> tuple[dict | None, list[dict]]:
 
 
 def changes(db, today: dt.date) -> list[dict]:
-    """Everyone who started as a head of technology in the last months, at the company where we have them."""
+    """Everyone who started as a head of technology in the last months, at the company where we have them or at another one."""
     months, rows, out = window(today), {}, {}
     like = " or ".join("f.jobs like ?" for _ in months)
     fresh = {r["slug"]: json.loads(r["jobs"] or "[]") for r in db.execute(f"select slug, jobs from profiles f where {like}", tuple(f'%"from": "{m}"%' for m in months))}
@@ -59,6 +59,13 @@ def changes(db, today: dt.date) -> list[dict]:
                 continue
             out.setdefault((r["account_id"], who), {"item": f"{who}:{job['from']}:{r['account_id']}", "signal": what, "company": r["name"], "country": r["country"] or "", "day": months[job["from"]], "link": r["linkedin"],
                                                     "title": f"{r['first']} {r['last']} is {job['title']} at {r['name']} since {job['from']}", "words": f"{job['title']}, {job['company']}, {job['from']}"})
+        if any(now_at(fresh.get(who, []), x["name"])[0] for x in mine):                    # still here, so a job somewhere else is one more on the side
+            continue
+        for j in fresh.get(who, ()):                                                       # somebody we knew at one company is the new chief of another one. Only the Matcher can say if we know that one
+            r, what = mine[0], "" if j.get("to") or j["from"] not in months or not j.get("company") or any(alike(j["company"], x["name"]) for x in mine) else signal(j["title"], j["company"])
+            if what and r["last"]:
+                out.setdefault((j["company"], who), {"item": f"{who}:{j['from']}:{j['company']}"[:300], "signal": what, "company": j["company"], "country": "", "day": months[j["from"]], "link": r["linkedin"],
+                                                     "title": f"{r['first']} {r['last']} is {j['title']} at {j['company']} since {j['from']}", "words": f"{j['title']}, {j['company']}, {j['from']}"})
     return list(out.values())
 
 

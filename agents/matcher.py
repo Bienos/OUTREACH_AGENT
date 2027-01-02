@@ -117,7 +117,7 @@ class Matcher:
                 return [(m["account"], m["how"], m["sure"])], ""
             if m["account"]:
                 return [(m["account"], m["how"], "check")], ""
-            if f["reader"] in LOOK["boards"]["known_only"]:
+            if f["reader"] in LOOK["boards"]["known_only"] or f["reader"] == "chiefs":
                 return [], "dropped"
             return [(self.new_account(f["company"], f["company_country"]), "Named by the source, not in the database yet", "certain")], "new company"
         hits = []
