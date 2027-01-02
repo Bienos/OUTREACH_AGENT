@@ -121,6 +121,11 @@ class Score(unittest.TestCase):
         x = ready()
         self.assertEqual(x["score"], sum(v[0] for v in x["parts"].values()))
 
+    def test_a_new_chief_is_a_good_reason_for_a_hundred_days(self):
+        pts = lambda short, day, proof="LinkedIn profile": score.points({"short": short, "date": day, "proof": proof}, dt.date(2027, 1, 2))
+        self.assertEqual(pts("New technology chief", "2026-10-01")["fresh"], 1.0); self.assertGreaterEqual(pts("New engineering leader", "2026-10-01")["points"], score.CFG["min_reason_points"])
+        self.assertLess(pts("New technology chief", "2026-07-01")["points"], score.CFG["min_reason_points"]); self.assertLess(pts("Several open jobs", "2026-10-01")["fresh"], 0.3)                      # other reasons get old as before
+
 
 class Outreach(unittest.TestCase):
     def test_ready_line_has_a_full_explanation(self):
