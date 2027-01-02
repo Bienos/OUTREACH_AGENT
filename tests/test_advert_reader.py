@@ -10,6 +10,8 @@ import requests
 
 from agents import advert_line, advert_reader as reader, matcher, scout, searcher, store
 
+from engine import company, score
+
 from .test_agents import DAY, db
 
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.timezone.utc)
@@ -54,7 +56,7 @@ class Line(unittest.TestCase):
         self.d.execute("update sources set next_at = '1970-01-01'"); self.d.commit()
         with mock.patch.dict(searcher.READERS, {"greenhouse": lambda web, s: list(items)}): return searcher.run(self.d, web=object(), today=DAY, workers=1, say=lambda *a, **k: None)
     def rows(self): return {r["item"]: r["state"] for r in self.d.execute("select item, state from to_read")}
-    def answer(self, **k): return {"number": 0, "signal": "Replacing an old system", "exact_words": WORDS, **k}
+    def answer(self, **k): return {"number": 0, "signal": "Replacing an old system", "exact_words": WORDS, "grade": 8, **k}
 
     def test_nothing_waits_when_nobody_reads(self):
         with on(on=False): self.search(advert(1)); self.assertEqual(self.rows(), {}); self.assertEqual(reader.run(self.d, says(), "k", NOW), {"adverts": "off"})
@@ -68,8 +70,17 @@ class Line(unittest.TestCase):
         with on():
             self.assertEqual(self.search(advert(1), advert(2, "Nurse"))["adverts for the AI"], 1); ask = says(self.answer()); n = reader.run(self.d, ask, "k", NOW); self.assertEqual((n["read"], n["saved"], n["still waiting"]), (1, 1, 0))
             self.assertIn("0. [Fjordkraft Pay AS] Senior Java Developer", ask.asked[0]); self.assertNotIn("fruit", ask.asked[0]); matcher.Matcher(self.d, DAY).run()
-            s = self.d.execute("select * from signals").fetchone(); self.assertEqual((s["account_id"], s["signal"], s["sure"], s["proof"]), ("A2", "Replacing an old system", "likely", WORDS)); self.assertTrue(s["title"].startswith("A job advert names"))
+            s = self.d.execute("select * from signals").fetchone(); self.assertEqual((s["account_id"], s["signal"], s["sure"], s["proof"]), ("A2", "Replacing an old system", "certain", WORDS)); self.assertTrue(s["title"].startswith("A job advert names"))
             self.search(advert(1)); self.assertEqual(reader.run(self.d, says(), "k", NOW), {"adverts": "nothing to read"}); self.assertEqual(self.rows(), {"1": "found"})          # each advert is paid for once
+
+    def test_the_grade_decides_and_counts_in_the_points(self):
+        with on():
+            self.search(advert(1)); n = reader.run(self.d, says(self.answer(grade=6)), "k", NOW); self.assertEqual((n.get("saved", 0), n["too weak"]), (0, 1)); self.assertEqual(reader.wrong(self.answer(grade=11), TEXT), "too weak")
+            self.search(advert(1), advert(2, "Cloud Engineer")); reader.run(self.d, says(self.answer(grade=8)), "k", NOW); matcher.Matcher(self.d, DAY).run(); s = self.d.execute("select * from signals").fetchone()
+            self.assertEqual(s["how"], "Read by AI in a job advert, grade 8 of 10"); full = score.points({"short": s["signal"], "date": DAY.isoformat(), "proof": "Page opened"}, DAY)["points"]; self.assertEqual(s["points"], round(full * 0.8, 1))
+            row = self.d.execute(company.SIGNALS + " where s.id = ?", (s["id"],)).fetchone(); x = company.signal(row); self.assertEqual((x["grade"], x["proof"], x["use"]), (8, "Page opened", "Yes")); self.assertEqual(score.points(x, DAY)["points"], s["points"])
+
+    def test_a_signal_without_a_grade_counts_in_full(self): x = {"short": "Data project", "date": "2026-12-28", "proof": "Page opened"}; self.assertEqual(score.points(x, DAY), score.points({**x, "grade": None}, DAY)); self.assertEqual(score.points({**x, "grade": 5}, DAY)["points"], score.points(x, DAY)["points"] / 2)
 
     def test_it_stays_fresh_as_long_as_the_advert_stands_there(self):
         with on():
@@ -79,7 +90,7 @@ class Line(unittest.TestCase):
     def test_what_the_advert_does_not_prove_is_thrown_away(self):
         with on():
             self.search(advert(1)); n = reader.run(self.d, says(self.answer(exact_words="We are replacing the whole core banking system now")), "k", NOW); self.assertEqual((n.get("saved", 0), n["words not in the advert"]), (0, 1))
-            body = "You replace the legacy systems of our customers in many countries with your team."; self.assertEqual(reader.wrong({"exact_words": body[:-1]}, body), "about the systems of customers"); self.assertEqual(reader.wrong({"exact_words": "too short"}, "too short"), "words not in the advert")
+            body = "You replace the legacy systems of our customers in many countries with your team."; self.assertEqual(reader.wrong({"grade": 9, "exact_words": body[:-1]}, body), "about the systems of customers"); self.assertEqual(reader.wrong({"grade": 9, "exact_words": "too short"}, "too short"), "words not in the advert")
 
     def test_what_we_know_already_is_not_saved_again(self):
         self.d.execute("insert into signals(account_id, signal, title, published) values ('A2', 'Replacing an old system', 't', '2026-12-10')")

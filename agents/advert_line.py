@@ -7,6 +7,7 @@ from . import store
 
 CFG = json.loads((store.ROOT / "config" / "advert_reader.json").read_text())
 WORDS, NOT_WORDS, PARTS = re.compile(CFG["words"], re.I), re.compile(CFG["not_words"], re.I), re.compile(r"(?<=[.!?•:;])\s+|\s+[-–•*]\s+")
+ADVERT = "Read by AI in a job advert"                                                      # the note of such a find, for the Matcher
 TRIAL = "advert trial"                                                                     # the name in 'settings'
 
 
