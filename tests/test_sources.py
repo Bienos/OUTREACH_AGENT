@@ -40,6 +40,7 @@ class Waiting(unittest.TestCase):
 
     def test_a_retired_source_is_no_failure(self):
         self.d.execute("update sources set fails = 3 where id = 'news'"); searcher.retire(self.d, ["news"]); self.assertEqual(self.row()[:3], (0, "retired", 0)); self.assertEqual(searcher.line(self.d)["switched off after failures"], 0)
+        for state, n in (("retired", 0), ("failed: HTTPError 404", 1), ("said no: answered 403", 1)): self.d.execute("update sources set fails = 1, last_state = ? where id = 'news'", (state,)); self.assertEqual(searcher.line(self.d)["switched off after failures"], n, state)          # an old one that we took out ourselves is none
 
 
 class LongLists(unittest.TestCase):

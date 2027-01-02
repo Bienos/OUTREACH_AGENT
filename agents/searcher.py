@@ -358,7 +358,7 @@ def line(db, now: dt.datetime | None = None) -> dict:
     now = now or dt.datetime.now()
     at = lambda hours: (now + dt.timedelta(hours=hours)).isoformat(timespec="seconds")
     turns = [r[0] for r in db.execute("select next_at from sources where active = 1 order by next_at")]
-    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns), "open but never held anything": db.execute("select count(*) from sources where active = 1 and last_state = 'read' and read_count = 0").fetchone()[0], "switched off after failures": db.execute("select count(*) from sources where active = 0 and fails > 0").fetchone()[0],
+    return {"active": len(turns), "due now": sum(t <= at(0) for t in turns), "due in 6 hours": sum(t <= at(6) for t in turns), "due in 24 hours": sum(t <= at(24) for t in turns), "open but never held anything": db.execute("select count(*) from sources where active = 1 and last_state = 'read' and read_count = 0").fetchone()[0], "switched off after failures": db.execute("select count(*) from sources where active = 0 and fails > 0 and (last_state like 'failed%' or last_state like 'said no%')").fetchone()[0],
             "next": next((t for t in turns if t > at(0)), ""), "last read": db.execute("select max(last_at) from sources").fetchone()[0] or "",
             "rhythm": {f"{r[0]} h": r[1] for r in db.execute("select every_hours, count(*) from sources where active = 1 group by every_hours order by every_hours")}}
 
