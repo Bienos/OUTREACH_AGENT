@@ -269,6 +269,39 @@ def workable(web, s):
     return [item(j["shortcode"], j["title"], j.get("description", ""), j["url"], j.get("published_on"), place=f"{j.get('city') or ''} {j.get('country') or ''}") for j in json.loads(data)["jobs"]]
 
 
+def pinpoint(web, s):
+    """The open list of a career site at Pinpoint. It does not say since when an advert stands there."""
+    url = f"https://{s['address']}.pinpointhq.com/postings.json"
+    follow_rules(web, url)
+    parts = ("description", "key_responsibilities", "skills_knowledge_expertise")
+    return [item(j["id"], j["title"] + (" (contract)" if re.search(r"contract|temporary|fixed", j.get("employment_type") or "", re.I) else ""), " ".join(j.get(k) or "" for k in parts), j["url"], place=(j.get("location") or {}).get("name") or "") for j in json.loads(web.get(url)[0])["data"]]
+
+
+def bamboohr(web, s):
+    """A list without texts and dates. Both stand in the advert, which is opened in agents/searcher.py."""
+    url = f"https://{s['address']}.bamboohr.com/careers/list"
+    follow_rules(web, url)
+    where = lambda j: " ".join(str(v) for k in ("location", "atsLocation") for v in ((j.get(k) or {}).get(x) for x in ("city", "country", "addressCountry")) if v)
+    return [item(j["id"], j["jobOpeningName"] + (" (contract)" if re.search(r"contract|temporary|fixed", j.get("employmentStatusLabel") or "", re.I) else ""), "", f"https://{s['address']}.bamboohr.com/careers/{j['id']}", place=where(j)) for j in json.loads(web.get(url)[0])["result"]]
+
+
+def bamboohr_text(web, company: str, advert: str) -> tuple[str, str]:
+    """-> (what one advert says, the day it was put there)"""
+    url = f"https://{company}.bamboohr.com/careers/{advert}/detail"
+    follow_rules(web, url)
+    j = json.loads(web.get(url)[0])["result"]["jobOpening"]
+    return plain(j.get("description") or "")[:6000], date(j.get("datePosted"))
+
+
+def dvinci(web, s):
+    """The open list of a career site at d.vinci"""
+    url = f"https://{s['address']}.dvinci-hr.com/jobPublication/list.json"
+    follow_rules(web, url)
+    parts = ("introduction", "tasks", "profile")
+    where = lambda j: " ".join(str(v) for x in (j.get("jobOpening") or {}).get("locations") or [] for v in (x.get("name"), (x.get("address") or {}).get("city") if isinstance(x.get("address"), dict) else "", x.get("city")) if v)
+    return [item(j["id"], j["position"], " ".join(j.get(k) or "" for k in parts), j.get("jobPublicationURL") or "", j.get("startDate") or (j.get("jobOpening") or {}).get("createdDate"), place=where(j)) for j in json.loads(web.get(url)[0])]
+
+
 def jobtech(web, s):
     """All public job adverts in Sweden. The address is the words to search for, or field: and the number of a line of work. That brings every advert in it that is open today, the newest first."""
     if s["address"].startswith("field:"):
@@ -596,11 +629,11 @@ def verama(web, s):
     return out
 
 
-READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, jobtech, arbeitnow, eures, smartsearch, workable_jobs, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
+READERS = {f.__name__: f for f in (verama, rss, page, greenhouse, ashby, lever, smartrecruiters, oracle, teamtailor, personio, recruitee, workable, pinpoint, bamboohr, dvinci, jobtech, arbeitnow, eures, smartsearch, workable_jobs, ted, find_a_tender, contracts_finder, vergabe, bzp, simap)}
 TENDER_READERS = {"ted", "find_a_tender", "contracts_finder", "vergabe", "bzp", "simap"}      # official lists of purchases
 BOARD_READERS = {"arbeitnow", "eures", "smartsearch", "workable_jobs"}                 # job boards with adverts of many employers
 OWN_WORDS = {"rss", "page"}                             # feeds and pages with articles, not lists of jobs or purchases
-JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "oracle", "teamtailor", "personio", "recruitee", "workable", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
+JOB_READERS = {"greenhouse", "ashby", "lever", "smartrecruiters", "oracle", "teamtailor", "personio", "recruitee", "workable", "pinpoint", "bamboohr", "dvinci", "careers"}                              # careers: any other career page (own_jobs in agents/searcher.py)
 
 
 def near(source) -> str:
