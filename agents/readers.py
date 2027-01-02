@@ -126,6 +126,20 @@ def plain(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<(?:script|style).*?</(?:script|style)>|<[^>]+>", " ", s, flags=re.S | re.I)).strip()
 
 
+def letters(data: bytes, r=None) -> str:
+    """The text of a page with the right letters. Many servers don't say that they send UTF-8, and then 'für' would become 'fÃ¼r' and no rule and no name would be found."""
+    try:
+        return data.decode("utf8")
+    except UnicodeDecodeError:
+        said = re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", data[:3000], re.I)
+        for name in (said[1].decode("ascii", "replace") if said else "", getattr(r, "encoding", None) or "", "utf8"):
+            try:
+                if name:
+                    return data.decode(name, "replace")
+            except LookupError:                                                               # a name that nobody knows
+                continue
+
+
 def date(s) -> str:
     if not s:
         return ""
@@ -172,17 +186,72 @@ def rss(web, s):
     return out
 
 
+MONTHS = [(re.compile(rf"(?:{words})$", re.I), n) for n, words in enumerate(LOOK["months"], 1)]
+MONTH = "(" + "|".join(f"(?:{words})" for words in LOOK["months"]) + ")"
+DAYS = [(re.compile(rf"(?<![\d.])(\d{{1,2}})(?:st|nd|rd|th|er|\.|º)?\s*(?:of |de |di |den )?{MONTH}\.?,?\s+(?:de )?(20\d\d)(?!\d)", re.I), "dmy"), (re.compile(rf"(?<!\w){MONTH}\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(20\d\d)(?!\d)", re.I), "mdy"),
+        (re.compile(r"(?<![\d./-])(20\d\d)-(\d\d)-(\d\d)(?!\d)"), "ymd"), (re.compile(r"(?<![\d./])(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d\d)(?!\.?\d)"), "dmy"), (re.compile(r"(?<![\d./])(\d{1,2})/(\d{1,2})/(20\d\d)(?!\d)"), "slash")]
+
+
+def day_in_words(text: str) -> tuple[str, str]:
+    """A day that a person wrote -> (the day, the text without it): 'News 22 December 2026 We grow' -> ('2026-12-22', 'News We grow'). 4/5/2026 is May in London and April in Boston, so nobody knows and it stays open."""
+    for rx, order in DAYS:
+        for m in rx.finditer(text):
+            a, b, c = m[1], m[2], m[3]
+            if order == "slash":
+                order_ = "dmy" if int(a) > 12 or a == b else "mdy" if int(b) > 12 else ""
+                if not order_:
+                    continue
+            else:
+                order_ = order
+            d, month, y = {"dmy": (a, b, c), "mdy": (b, a, c), "ymd": (c, b, a)}[order_]
+            month = int(month) if month.isdigit() else next(n for rx_, n in MONTHS if rx_.match(month))
+            try:
+                day = dt.date(int(y), month, int(d)).isoformat()
+            except ValueError:                                                                # no such day
+                continue
+            return day, re.sub(r"\s+", " ", text[:m.start()] + " " + text[m.end():]).strip(" |·•–—-,:")
+    return "", text
+
+
+CARD = re.compile(r"<(article|li|tr)\b[^>]*>(.{0,8000}?)</\1>", re.S | re.I)                 # a box that is never closed may not cost minutes
+A = re.compile(r"<a\s[^>]*?href=[\"']([^\"'#]+)[^>]*>(.*?)</a>", re.S | re.I)
+HEADING = re.compile(r"<h[1-6]\b[^>]*>(.*?)</h[1-6]>", re.S | re.I)
+STAMP = re.compile(r"<time\b[^>]*datetime=[\"'](20\d\d-\d\d-\d\d)", re.I)
+
+
 def page(web, s):
-    """A news page without a feed. We take the links only, so the first visit is the starting point and later visits show what is new."""
+    """A news page without a feed. We take the links. When the page shows the day of an article, on the link or in the same box, we keep it, and the article counts at once.
+    Without a day the first visit is the starting point, and later visits show what is new."""
     follow_rules(web, s["address"])
     data, r = web.get(s["address"])
-    t = data.decode(r.encoding or "utf8", "replace")
-    host, out, had = up.urlparse(r.url).netloc.replace("www.", ""), [], set()
-    for href, text in re.findall(r"<a\s[^>]*href=[\"']([^\"'#]+)[^>]*>(.*?)</a>", t, re.S | re.I):
-        u, title = up.urljoin(r.url, html.unescape(href)).split("?")[0], plain(text)
+    t = letters(data, r)
+    host, out, had, days = up.urlparse(r.url).netloc.replace("www.", ""), [], set(), {}
+    at = lambda href: up.urljoin(r.url, html.unescape(href)).split("?")[0]
+    for _, box in CARD.findall(t):                                                             # a box with one article and one day
+        inside, found = {h for h, _ in A.findall(box)}, set(STAMP.findall(box))
+        if not found:
+            day, rest = day_in_words(plain(box))
+            found = {d for d in (day, day_in_words(rest)[0]) if d}
+        if len(found) == 1 and inside:
+            try:
+                there = {at(h) for h in inside}
+            except ValueError:
+                continue
+            if len(there) == 1:
+                days.setdefault(there.pop(), found.pop())
+    for href, text in A.findall(t):
+        try:
+            u = at(href)
+        except ValueError:                                                                     # an address that is none
+            continue
+        whole, head = plain(text), HEADING.search(text)
+        day, title = day_in_words(whole)
+        if head and len(plain(head[1])) >= 15:
+            title = day_in_words(plain(head[1]))[1]
+        day = (STAMP.search(text) or [0, ""])[1] or day or days.get(u, "")
         if 28 <= len(title) <= 260 and up.urlparse(u).netloc.replace("www.", "").endswith(host) and u not in had and u.rstrip("/") != r.url.rstrip("/"):
             had.add(u)
-            out.append(item(u, title, "", u))
+            out.append(item(u, title, whole if head and len(whole) > len(title) + 20 else "", u, day))
     return out
 
 
