@@ -1,0 +1,12 @@
+{
+  "about": "One grade for each source that is switched on (engine/grades.py, python3 run.py grades). It only counts and says, it switches nothing off. The first rule that is true decides.",
+  "grades": ["stays", "repair", "other use", "read less", "switch off", "too young"],
+  "young_days": 14,
+  "about_young_days": "A source that is read for less than this many days gets no bad grade for finding nothing: many are read once a week.",
+  "off_days": 45,
+  "about_off_days": "After so many days without one find a general source is not worth its place.",
+  "fails": 3,
+  "about_fails": "So many failed visits in a row mean that the address is wrong, and not that the site had a bad day.",
+  "other_use": ["Customers of other software houses", "Software suppliers", "Who helps your buyers now", "Job systems"],
+  "about_other_use": "Kinds whose pages advertise the work of somebody else. They name companies that buy such work, and are better read as a list of names than as news."
+}

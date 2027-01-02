@@ -136,6 +136,29 @@ Counted in the live database: of 693 events of December that stood in the sheet,
 - To decide with Pat, it costs money: let Claude Haiku read the texts of new adverts that no rule took. That would find the other third of such adverts.
 - Looked at and left: LangGraph and CrewAI (nothing that is lost is lost because of how the steps are tied together), and news searches by the names of companies (4 searches gave no signal, and Google refused 2 more).
 
+## Sources, words and data, reviewed on 2 January 2027
+Counted in the live database that morning, and tried on the real sources without writing anything. The number that decides: companies that fit, with a true signal that is no tender and that the engine had not found for them before. From 30 December to 1 January it was about 39 a day, of which about six in ten are true when read by hand. Those were holidays, and many of them came from lists that were read for the first time, so it is no normal week.
+- Right when read by hand, 30 of each kind: job lists of companies 22, job boards 20, trade press 9, news searches of Google 3, web search by AI 15 of 29, news of the companies themselves 2 of 22.
+- In a test with 50 events from lists that the engine does not read, 6 were attacks, which are left out on purpose. Of the other 44 the engine had 6 by itself. 22 had no source, for 3 the source was broken or not read yet, 4 stood on a page that was read wrong, and 9 stood in a source that it reads but no word rule took them.
+- Word rules: of 200 news items that no rule took, 3 to 5 were useful. Of 26 that only the list `never` or `not_so` stopped, none was.
+
+Built, each with tests. They go in one after the other, in this order:
+1. Size, sector and country from lemlist (`agents/firms.py`). Before: 172 companies that the Searcher found, with a signal that is no tender, have a gap. **Done when** fewer than 20 have one, and the log line `Firms` says that at least half of those asked for were found. Not tried with the real lemlist: its 2,000 searches of that day were used up.
+2. More career pages (`agents/careers.py`, `new_words` in `config/watch.json`). Before: 67 of 405 career pages that were read held an advert, and 41 of 79 companies in France, the Netherlands, Belgium, Spain and Italy led to a job page. In the test 62 of 79. **Done when** at least 30% of the career pages hold an advert and 20 companies from these countries have a first signal from their own list.
+3. EURES, SmartRecruiters and Workable (`boards` in `config/look_for.json`). On the first visit to four of them 61 companies that we know and that fit would have got their first signal. **Done when** they brought 60 such companies in a week and 24 of 30 of their signals are true. If not, add the names of IT service firms to `not` under `employers`, they are the most common mistake. Workable gives signals only for companies that we know (`known_only`), because none of 9 finds about others was true. Belgium and Czechia were tried and left out.
+4. The day of an article on news pages (`page` in `agents/readers.py`). Before: 2 of 120 news pages of companies had an article with a day, after: 57. **Done when** these pages brought 10 signals in two weeks and 6 of 10 are true. Expect no more: only about one in fifty of their articles is a reason.
+5. Words in French, Dutch, Spanish and Italian, and takeovers of companies that we know (`news_known`). **Done when** the next test with outside events finds at least 15 of 44.
+6. Grades for the sources (`python3 run.py grades`). On 2 January: 300 stay, 789 open and show nothing, 393 speak about customers of somebody else, 380 belong to companies that do not fit, 235 say no, and the rest is too new. Run it again on 12 January.
+
+To decide with Pat:
+- Companies that we miss: about 1,600 to 2,000 of the main group, nearly all in retail, industry and logistics. Those from two open registers are built as `agents/registers.py`, in their own pull request. France has such a list too, but it is outside our main countries.
+- Public institutions in the main group, and large companies that the lead database calls consultants although they sell something else: each has its own pull request.
+- The searches of lemlist need no new limit. From the evening of 1 January to the next morning the Finder used 1,290 of about 2,000 for companies that really waited, the photos took the rest, and filling committees took none. 300 are kept back already.
+- 393 sources that are websites of other software houses and suppliers give nothing as news. They could be read once as a list of who buys such work.
+- CV-Online in the Baltics, TechnoJobs and the stock exchange of Nasdaq Nordic: somebody has to read their terms in a browser.
+Looked at and left: news searches by the names of our companies (144 companies, 1 true signal), shorter names of companies in headlines (5 hits, none right), other ways into SuccessFactors (its robots.txt says no, and 59 of 440 career pages lead there), iCIMS, Avature and Webcruiter (robots.txt or no answer).
+Known limits of the data, from 50 companies read by hand: 7 have the country of one office and not of the company, 3 the wrong sector, 3 a size that is off by more than half. lemlist counts profiles, so its number is a lower limit.
+
 ## 9. The database: built, not live yet
 History, one number for each person, Forget this person, topics, one search, less work in each run. Tried with invented data, also ten times as much as today. To do, in this order:
 - Deploy the engine first, then the website. The first run fills the search and the numbers of the people, which takes some minutes once. **Done when** `Persons`, `Sent`, `Topics` and `Search` stand in the log without “failed”.

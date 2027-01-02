@@ -13,6 +13,7 @@ python3 run.py order     finds out who is who, keeps what lemlist will forget an
 python3 run.py write     writes texts for WRITER_LIMIT approved people, 0 is off, all is no limit. It costs money
 python3 run.py log       writes meetings into Pipedrive (off in config/pipedrive.json)
 python3 run.py recall    counts how many events that others found the engine found by itself. Once a week by itself, or for a list of your own: recall data/events.csv (config/recall.json). Free
+python3 run.py grades    says what each source is worth, by the rules in config/grades.json. It only reads
 python3 run.py seed      puts the general sources from config/sources.json into the database
 python3 run.py try       shows what the Reader would answer for READER_TRY finds (50), saves nothing
 python3 serve.py        shows the website on http://localhost:10000, it needs DASHBOARD_PASSWORD
@@ -199,6 +200,9 @@ if __name__ == "__main__":
             print("Problem ", p, flush=True)
         if new:
             raise SystemExit("Something new is broken, see the lines above. The run ends as failed so that Render sends a mail. What was found is saved.")
+    if what == "grades":
+        from engine import grades
+        print(*grades.show(db), sep="\n")
     if what == "status":
         for q in ("select reader, count(*) n, sum(case when last_state = 'read' then 1 else 0 end) works, sum(read_count) items, sum(find_count) finds from sources group by reader order by n desc", "select state, count(*) n from finds group by state", "select signal, count(*) n from signals where source_id is not null group by signal order by n desc"):
             for r in db.execute(q):
