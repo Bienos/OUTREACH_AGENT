@@ -105,7 +105,7 @@ class Money(unittest.TestCase):
         self.assertEqual((ask.asked, d.execute("select count(*) from runs").fetchone()[0]), ([], 0))
 
     def test_it_is_cheap_and_each_keeps_to_its_own_part(self):
-        self.assertAlmostEqual(sum(scout.CFG["share"].values()), 1); self.assertLessEqual((scout.CFG["searches"] + scout.CFG["companies"] * scout.CFG["firm_searches"]) * scout.AI["search"] / 1000, 0.05)      # dollars for the searches of one run
+        self.assertAlmostEqual(sum(scout.CFG["share"].values()), 1); self.assertLessEqual((scout.CFG["searches"] + scout.CFG["companies"] * scout.CFG["firm_searches"]) * scout.AI["search"] / 1000, 0.15); self.assertLessEqual(scout.CFG["fill_usd"], 0.2)      # dollars for the searches of one run, ten companies since 2 January 2027
         d, at = db(), dt.datetime(2026, 12, 31, 0, tzinfo=dt.timezone.utc)
         d.execute("insert into runs(agent, started, numbers) values ('scout', '2026-12-02 08:00:00', '{\"usd\": 7.5}')")
         self.assertIn("rests", scout.ready(d, 10, at, "k", "scout")); self.assertEqual(scout.ready(d, 10, at, "k", "filler"), "")
@@ -203,6 +203,7 @@ class LookingUp(unittest.TestCase):
             d = self.new(); d.execute("update accounts set country = ''"); d.commit(); self.fill(d, firm={**self.FIRM, "country": country, "country_words": words})
             self.assertEqual((d.execute("select country from accounts where id = 'N1'").fetchone()[0], d.execute("select fits from signals").fetchone()[0]), want)
 
+    @mock.patch.dict(scout.CFG, companies=1)
     def test_a_company_without_a_country_waits_behind_the_others(self):
         d = self.new(); d.execute("update accounts set country = ''"); d.execute("update signals set points = 90")
         d.execute("insert into accounts(id, name, country, origin) values ('N2', 'Westfield Pay', 'Sweden', 'found by the Searcher')")
