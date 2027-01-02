@@ -89,14 +89,16 @@ class Lists(unittest.TestCase):
         self.assertEqual({r[3].split(":")[0] for r in rows if r[2] == "ted"}, set(readers.TED))
 
     def test_licences_and_hardware_are_no_work_for_us(self):
-        for t in ("Zakup licencji bezpieczeństwa", "Odnowienie subskrypcji oprogramowania", "Dostawa serwerów", "Dostawa komputerów"): self.assertTrue(searcher.NOT_TENDER.search(t), t)
-        for t in ("Budowa portalu dla mieszkańców", "Wdrożenie platformy e-learningowej", "Softwareentwicklung mit .NET", "Development of a server application"): self.assertFalse(searcher.NOT_TENDER.search(t), t)
+        for t in ("Zakup licencji bezpieczeństwa", "Odnowienie subskrypcji oprogramowania", "Dostawa serwerów", "Dostawa komputerów", "Furnizare licențe suplimentare", "Programinės įrangos licencijos", "Rozšíření licencí", "Licenciamento de software", "Kjøp av lisenser", "Aquisição de subscrições"): self.assertTrue(searcher.NOT_TENDER.search(t), t)
+        for t in ("Budowa portalu dla mieszkańców", "Wdrożenie platformy e-learningowej", "Softwareentwicklung mit .NET", "Development of a server application", "Desenvolvimento do Portal Licenciamento+", "Plattform für Silent Alarme"): self.assertFalse(searcher.NOT_TENDER.search(t), t)
 
 
 class Institutions(unittest.TestCase):
     def test_companies_of_a_town_stay_and_the_town_goes(self):
         for n in ("Stadtwerke Testlingen", "Testlinger Verkehrsbetriebe AG", "Landesbank Testland", "Testowe Porty Lotnicze Spółka Akcyjna", "Eastfield Water Ltd", "Eastfield Rail", "Ystadt Energi"): self.assertFalse(enrich.institution(n), n)
         for n in ("Stadt Testlingen", "Gmina Testowa", "Eastfield City Council", "Testby kommun", "Ministerstwo Testów", "Universität Testlingen", "Szpital Testowy sp. z o.o.", "Klinikum Testlingen GmbH", "Landesamt für Tests", "Kantonsspital Testlingen AG"): self.assertTrue(enrich.institution(n), n)
+        for n in ("Serviços Partilhados do Ministério dos Testes, EPE", "Testijos ryšių reguliavimo tarnyba", "Testovská zdravotní, a.s.", "Teszt Ügynökség Zrt.", "Πανεπιστήμιο Δοκιμής", "ΙΝΣΤΙΤΟΥΤΟ ΔΟΚΙΜΩΝ", "Shared Services Centre in Testowo", "Primăria Testești", "Câmara Municipal de Teste"): self.assertTrue(enrich.institution(n), n)          # other languages
+        for n in ("UAB Testo grupė", "Testes Dzelzceļš SIA", "Letiště Testov, a. s.", "Teszt Vonatflotta Zrt", "Portos de Teste, SA", "Testo Elettrico S.p.A."): self.assertFalse(enrich.institution(n), n)
         self.assertEqual([enrich.institution(*x) for x in (("Testlab", "", True), ("Testlab GmbH", "", True), ("Testlab", "Public Sector"), ("Testlab",))], [True, False, True, False])          # the notice says it, but a legal form counts more
 
     def test_their_tenders_do_not_come_in(self):
