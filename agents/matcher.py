@@ -6,12 +6,12 @@ import json
 import re
 
 from engine import enrich, outreach, score
-from engine.match import Accounts, match, spelled
+from engine.match import Accounts, by_site, legal, match, spelled
 from engine.text import GENERIC, key
 
 from . import inbox, store
 from .advert_line import ADVERT
-from .readers import OWN_WORDS, near
+from .readers import BOARD_READERS, OWN_WORDS, near
 from .searcher import lists, only_known
 
 BOTH = {"Takeover done", "Takeover planned", "Many systems become one", "Part of the company sold"}      # two companies in one headline both have the signal
@@ -23,6 +23,7 @@ EVERYDAY = set("one next blue green smart first star box dash wise tide monday n
 LOOK = json.loads((store.ROOT / "config" / "look_for.json").read_text())
 TOPICS = set(LOOK["vendor_topics"])
 SUPPLIER_SIGNALS, SUPPLIERS = set(LOOK["supplier_signals"]), set(enrich.CFG["sells_the_same"])
+EMPLOYERS, WEBSITE = {*BOARD_READERS, "jobtech"}, re.compile(r"Employer website: (\S+)")          # lists of adverts that name each employer with its legal name
 CHIEF, CHIEF_BEFORE, CHIEF_AFTER = set(LOOK["chief_signals"]["signals"]), re.compile(LOOK["chief_signals"]["before"]), re.compile(LOOK["chief_signals"]["after"])
 VENDOR = "A software company writes about its own product"
 TOOLS, TOOL_SIGNALS = {key(x) for x in LOOK["tools"]["names"]}, set(LOOK["tools"]["signals"])
@@ -118,6 +119,12 @@ class Matcher:
                 return [(m["account"], m["how"], m["sure"])], ""
             if m["account"]:
                 return [(m["account"], m["how"], "check")], ""
+            if f["reader"] in EMPLOYERS:                                                         # the whole legal name of an employer, and often its website
+                site = WEBSITE.search(f["body"] or "")
+                if site and (a := by_site(f["company"], site[1], self.accounts)):
+                    return [(a, "The website of the employer", "certain")], ""
+                if a := legal(f["company"], country, self.accounts):
+                    return [(a, "Our name stands in the legal name of the employer, same country", "likely")], ""
             if f["reader"] in LOOK["boards"]["known_only"] or f["reader"] == "chiefs":
                 return [], "dropped"
             return [(self.new_account(f["company"], f["company_country"]), "Named by the source, not in the database yet", "certain")], "new company"

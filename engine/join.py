@@ -3,7 +3,7 @@ Only an entry that nobody has worked with can go: no people, texts, decisions, a
 import collections
 import json
 
-from .match import Accounts, match
+from .match import Accounts, legal, match
 from .text import domain, key, names
 
 WORK = ("people", "jobs", "messages", "decisions", "ways", "committee", "talks", "meetings", "idea_people", "replies")          # one row here, and a person has to look first
@@ -60,6 +60,8 @@ def twin(a: dict, idx: Accounts) -> str:
         return m["account"]["id"]
     same = idx.by_domain.get(domain(a["website"] or ""), []) if a["website"] else []
     begins = lambda x, y: x == y or min(len(x), len(y)) >= 4 and (x.startswith(y) or y.startswith(x))
+    if len(same) == 1 and legal(a["name"], same[0]["country"] or "", Accounts(same)):                 # 'Hans Farrow Maschinenbau GmbH' with the website of Farrow
+        return same[0]["id"]
     return same[0]["id"] if len(same) == 1 and any(begins(x, y) for x in names(a["name"]) for y in names(same[0]["name"])) else ""
 
 

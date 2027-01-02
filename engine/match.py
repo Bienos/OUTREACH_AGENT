@@ -1,10 +1,15 @@
 """Which account does a signal belong to? An ID is only trusted when the names agree. When nothing fits, the company is new."""
+import json
+import pathlib
 import re
 from collections import defaultdict
 
-from .text import HOME, alike, at_home, domain, first_link, key, names, plain
+from .text import GENERIC, HOME, LAST, LEGAL, alike, at_home, domain, first_link, key, names, plain
 
 KIND = re.compile(rf" (?:gruppe|group|versicherung(?:en)?|insurance|holding|konzern|koncern(?:en)?|{'|'.join(HOME.values())})$")          # what may stand behind a name without making it another company
+
+NAMES = json.loads((pathlib.Path(__file__).parent.parent / "config" / "look_for.json").read_text())["legal_names"]
+FRONT, ANOTHER = re.compile(NAMES["in_front"]), re.compile(NAMES["another"])
 
 
 def spelled(name: str) -> str:
@@ -26,7 +31,7 @@ def core(name: str) -> str:
 class Accounts:
     def __init__(self, accounts: list[dict]):
         self.by_id = {a["id"]: a for a in accounts}
-        self.by_name, self.by_domain, self.by_core = defaultdict(list), defaultdict(list), defaultdict(list)
+        self.by_name, self.by_domain, self.by_core, self.by_tokens = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
         for a in accounts:
             self._index(a)
 
@@ -36,6 +41,8 @@ class Accounts:
                 self.by_name[k].append(a)
         if len(core(a["name"])) >= 5:
             self.by_core[core(a["name"]), a.get("country") or ""].append(a)
+        if t := tuple(tokens(a["name"])):
+            self.by_tokens[t].append(a)
         for d in {domain(a.get("website", "")), domain(a.get("email_domain", ""))} - {""}:
             self.by_domain[d].append(a)
 
@@ -43,6 +50,48 @@ class Accounts:
         self.by_id[a["id"]] = a
         self._index(a)
         return a
+
+
+def tokens(name: str) -> list[str]:
+    """'Farrow Gruppe' -> ['farrow'], the words without the legal form and the kind of company"""
+    s = re.sub(r"[^a-z0-9]+", " ", plain(re.sub(r"\(.*?\)", " ", name or ""))).strip()
+    while (shorter := KIND.sub("", LAST.sub("", re.sub(r"\s+", " ", re.sub(LEGAL, " ", s)).strip()))) != s:
+        s = shorter
+    return s.split()
+
+
+def by_site(name: str, site: str, accounts: Accounts) -> dict | None:
+    """The one company with this website, when the two names share a word. Many offices of a group share one address, and then it says nothing."""
+    d = domain(site)
+    while d.count(".") >= 1:
+        if hit := accounts.by_domain.get(d):
+            share = {w for w in tokens(name) if len(w) >= 3} & set(tokens(hit[0]["name"]))
+            return hit[0] if len(hit) == 1 and (share or begins(name, hit[0]["name"])) else None
+        d = d.split(".", 1)[1]
+    return None
+
+
+def begins(a: str, b: str) -> bool:
+    x, y = "".join(tokens(a)), "".join(tokens(b))
+    return min(len(x), len(y)) >= 4 and (x.startswith(y) or y.startswith(x))
+
+
+def legal(name: str, country: str, accounts: Accounts) -> dict | None:
+    """'Hans Farrow Maschinenbau GmbH & Co. KG' -> Farrow in the same country (legal_names in config/look_for.json). The longest of our names counts, and when two companies have it, it is none."""
+    w = tokens(name)
+    if not country or not w:
+        return None
+    for start in (0, 1):
+        if start and not FRONT.fullmatch(w[0]):
+            break
+        for n in range(len(w), start, -1):
+            ours, rest = w[start:n], " ".join(w[n:])
+            if n - start == 1 and (len(ours[0]) < NAMES["letters"] or ours[0] in GENERIC):
+                continue
+            hit = [a for a in accounts.by_tokens.get(tuple(ours), []) if a.get("country") == country]
+            if hit:
+                return hit[0] if len(hit) == 1 and not ANOTHER.search(rest) else None
+    return None
 
 
 def match(signal: dict, accounts: Accounts) -> dict:

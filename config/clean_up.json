@@ -4,6 +4,11 @@
  "about_old_tables": "people_old and blocks_old are copies from before 30 December 2026 that nothing reads. 'drop' deletes them for good with the next run. That can not be undone, so only Pat changes this.",
  "steps": [
   {
+   "name": "2027-01-02 legal names",
+   "before": "2027-01-02 12:00",
+   "join": {"N01452": "A11226", "N01433": "A00155", "N01462": "A11638", "N01471": "A04868", "N01488": "N00209", "N01489": "A00563", "N01470": "A04991", "N01449": "A01046", "N01484": "A00850", "N01439": "A13087", "N01450": "A11114", "N01405": "A09504"}
+  },
+  {
    "name": "2027-01-02 no consultants",
    "before": "2027-01-02 12:00",
    "about_sector": "The lead database calls these large companies consultants, and their own start page says that they do something else. Each was read on 2 January 2027. Only a company that still stands under from is changed.",
