@@ -6,9 +6,10 @@ import subprocess
 import sys
 import types
 import unittest
+from unittest import mock
 
 from agents import checker, closer, desk, lemlist, matcher, readers, searcher, writer
-from engine import company, dashboard, facts, message, talks
+from engine import company, dashboard, enrich, facts, message, talks
 from engine.text import tender_name
 
 from .test_agents import DAY, db
@@ -29,7 +30,8 @@ NOTICE = {"publication-number": "1-2026", "notice-title": {"eng": "Sweden – IT
 def tender():
     d = db()
     d.execute("insert into sources(id, name, reader, address, kind) values ('ted:SWE', 'EU tenders', 'ted', 'SWE', 'Tenders')")
-    searcher.run(d, readers=["ted"], web=Answers({"notices": [NOTICE]}), today=DAY, workers=1)
+    with mock.patch.dict(enrich.CFG["public_bodies"], tenders=True):                        # the switch that lets towns in again
+        searcher.run(d, readers=["ted"], web=Answers({"notices": [NOTICE]}), today=DAY, workers=1)
     matcher.Matcher(d, DAY).run()
     return d
 
@@ -46,7 +48,7 @@ class Imports(unittest.TestCase):
         self.assertNotIn("public body", readers._tender_text({**NOTICE, "buyer-legal-type": ["pub-undert"]}, ""))
 
     def test_old_tenders_get_their_text_later(self):
-        d = tender(); d.execute("update signals set body = '' where source_id = 'ted:SWE'"); d.execute("update sources set next_at = '1970-01-01'")
+        d = tender(); d.execute("update signals set body = '' where source_id = 'ted:SWE'"); d.execute("update sources set next_at = '1970-01-01'")          # it is not new any more, so the switch does not matter
         searcher.run(d, readers=["ted"], web=Answers({"notices": [NOTICE]}), today=DAY, workers=1)
         self.assertIn("wants help", d.execute("select body from signals where source_id = 'ted:SWE'").fetchone()[0])
 

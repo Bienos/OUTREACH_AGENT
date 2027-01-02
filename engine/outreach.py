@@ -1,9 +1,10 @@
 """From a scored account to a line on the Outreach screen. One line per company: the reason, the person, what to offer, what to ask and what to watch."""
 import datetime as dt
+import re
 
 from . import people, score
 from .enrich import CFG as TARGET
-from .enrich import COUNTRIES, missing, target
+from .enrich import COUNTRIES, institution, missing, target
 from .text import brand, domain, slug
 
 DEAD = {"Closed": "The offer or tender is closed.", "Too old": "The news is too old.", "Not our market or size": "Not our market or size."}
@@ -12,6 +13,15 @@ UNSEEN = "Nobody of us has opened this source, because the site does not let pro
 WEAK, OPEN = "Look for a newer or stronger reason", "Open the link and check the fact"
 WATCHED = "The reason is too old or too weak now. The engine keeps watching and brings the company back with a new one."
 TENDERS = {"Purchase in planning", "Open tender", "Open supplier list", "Tender, closing date not known"}
+INSTITUTION = "A public institution that buys by tender. We leave these out."
+PUBLIC_BUYER = "Buyer: public body."                                                   # how agents/readers.py writes it
+CLOSES = re.compile(r"Closing date: (\d{4}-\d{2}-\d{2})")                          # how agents/readers.py writes it
+
+
+def closed(signal: str, body: str, today) -> bool:
+    """A purchase that takes no offers any more. Without a date nobody knows, so it stays."""
+    m = CLOSES.search(body or "") if signal in TENDERS else None
+    return bool(m) and m[1] < today.isoformat()
 
 
 def usable(signals: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -114,6 +124,8 @@ def build(account: dict, signals: list[dict], candidates: list[dict], b: dict, t
         state, reason = "Ask first", s.get("watch") or "A colleague may already talk to them."
     elif stop:
         state, reason = stop
+    elif s.get("short") in TENDERS and not TARGET["public_bodies"]["tenders"] and institution(account["name"], account.get("sector", ""), PUBLIC_BUYER in s.get("body", "")):
+        state, reason = "Not now", INSTITUTION                                    # not another reason instead, or the engine would write to them
     elif s.get("short") in TENDERS:
         state, reason = "Tender", ("They ask the market before they buy. Answer the notice, that is the best moment to be known." if s["short"] == "Purchase in planning" else "A purchase with its own rules. Read it and decide to bid, and don’t send a cold message.")
     elif weak:

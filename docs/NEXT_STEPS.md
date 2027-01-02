@@ -103,6 +103,10 @@ Messages, adding to lemlist, answers, one state and date per company, meetings, 
 - Ask NAV for a token, then Norway works like Sweden. Germany has no official way in, and the terms of Adzuna forbid finding sales leads.
 - News on pages without a date counts from the last visit before it was first seen (`first_seen` in `engine/score.py`). Before, it had 40% of its points and could never be Ready. The day is never shown as the date of the news and never gets into a text.
 
+- Searching better, 1 January 2027, because Pat asked for it after a review of all sources: four more official lists and 23 more countries for tenders, only companies and no public institutions in the tenders, closing dates count, feeds follow robots.txt (Google News is read all the same, Pat allowed it, and its 79 searches that were never asked get their turn), one failure is no failure, empty job lists make room (254 companies, 208 of them with an account at Workable that looks like somebody else's), all pages of SmartRecruiters, and all open adverts of the Swedish feed instead of those of 30 days. Tried with the real services the same day, except Find a Tender, which refused the test computer. **Done when** the new sources stand as read on Searches, `empty job lists replaced` shows in the log of the Watcher, and 20 of 25 new tenders are work that we could do, from companies. If not, change `tender_never` or `public_bodies`.
+- To decide with Pat: a job board for the United Kingdom (devitjobs.uk, read its terms first), and letting the AI Reader look at the headlines that no rule took.
+- SuccessFactors stays closed: its robots.txt says no. 84 of those 88 companies are followed on their own career page.
+
 ## 9. The database: built, not live yet
 History, one number for each person, Forget this person, topics, one search, less work in each run. Tried with invented data, also ten times as much as today. To do, in this order:
 - Deploy the engine first, then the website. The first run fills the search and the numbers of the people, which takes some minutes once. **Done when** `Persons`, `Sent`, `Topics` and `Search` stand in the log without “failed”.

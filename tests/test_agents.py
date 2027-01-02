@@ -10,6 +10,7 @@ DAY = dt.date(2026, 12, 29)
 
 class FakeWeb:
     def __init__(self, pages): self.pages = pages
+    def allowed(self, url): return "closed" not in url
     def get(self, url, **k):
         x = self.pages[url]
         if isinstance(x, Exception): raise x

@@ -5,7 +5,7 @@ import datetime as dt
 import json
 import re
 
-from engine import enrich, score
+from engine import enrich, outreach, score
 from engine.match import Accounts, match
 from engine.text import GENERIC, key
 
@@ -68,6 +68,12 @@ def spans(title: str, accounts: Accounts, plain: set[str]) -> list[tuple[int, st
     return out
 
 
+def same_purchase(a: str, b: str) -> bool:
+    """One buyer often has several purchases open. Two notices are one purchase when one title holds the other, as in two lists that both show it."""
+    a, b = sorted(("".join(c for c in t.lower() if c.isalnum()) for t in (a or "", b or "")), key=len)
+    return a == b or len(a) >= 15 and a[:60] in b
+
+
 class Matcher:
     def __init__(self, db, today=None):
         self.db, self.today = db, today or dt.date.today()
@@ -128,7 +134,8 @@ class Matcher:
             self.db.execute("update signals set find_id = ? where id = ?", (f["id"], was["id"]))
             self.db.execute("insert into still_open(signal_id, at) values (?, ?) on conflict (signal_id) do update set at = excluded.at", (was["id"], self.today.isoformat()))
             return "brought up to date"
-        old = self.db.execute("select id, link from signals where account_id = ? and signal = ? and coalesce(nullif(published, ''), substr(saved_at, 1, 10)) >= ? order by id desc", (a["id"], f["signal"], (self.today - dt.timedelta(days=SAME_FACT_DAYS)).isoformat())).fetchone()
+        old = self.db.execute("select id, link, title from signals where account_id = ? and signal = ? and coalesce(nullif(published, ''), substr(saved_at, 1, 10)) >= ? order by id desc", (a["id"], f["signal"], (self.today - dt.timedelta(days=SAME_FACT_DAYS)).isoformat())).fetchall()
+        old = next((o for o in old if f["signal"] not in outreach.TENDERS or same_purchase(o["title"], f["title"])), None)
         if old:
             if f["link"] and f["link"] != old["link"]:
                 self.db.execute("insert or ignore into proofs(signal_id, link, source_id) values (?,?,?)", (old["id"], f["link"], f["source_id"]))
