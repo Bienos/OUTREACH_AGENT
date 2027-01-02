@@ -197,10 +197,10 @@ def ai_use(db, today: dt.date) -> dict:
     """Tokens and what they cost, by day and by agent. A run without tokens is not counted. Runs from before the model was written down count with the model of today.
     The page names only the models in use now. What an older run cost is still counted with the price of its own model."""
     from agents import planner, reader_ai, replier, scout, writer
-    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL, "sorter": scout.MODEL, "replier": replier.MODEL, "planner": planner.MODEL, "finder": scout.MODEL}
+    since, model = today - dt.timedelta(days=AI["days"] - 1), {"reader": reader_ai.MODEL, "writer": writer.MODEL, "scout": scout.MODEL, "filler": scout.MODEL, "sorter": scout.MODEL, "adverts": scout.MODEL, "replier": replier.MODEL, "planner": planner.MODEL, "finder": scout.MODEL}
     days, sums = {(since + dt.timedelta(days=n)).isoformat(): collections.Counter() for n in range(AI["days"])}, {a: collections.Counter() for a in AI["agents"]}
     unknown, first, called = set(), "", lambda m: AI["prices"].get(m, {}).get("name", m)
-    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler') and started >= ? union all select 'replier', at, numbers from drafts where at >= ? union all select 'planner', at, numbers from ideas where at >= ? union all select 'finder', at, numbers from lookups where what = 'web' and at >= ? order by 2", (since.isoformat(),) * 4):
+    for r in db.execute("select agent, started, numbers from runs where agent in ('reader', 'writer', 'scout', 'filler', 'sorter', 'adverts') and started >= ? union all select 'replier', at, numbers from drafts where at >= ? union all select 'planner', at, numbers from ideas where at >= ? union all select 'finder', at, numbers from lookups where what = 'web' and at >= ? order by 2", (since.isoformat(),) * 4):
         n, a, day = json.loads(r["numbers"] or "{}"), r["agent"], str(r["started"])[:10]
         tokens = n.get("input_tokens", 0), n.get("output_tokens", 0)
         if not any(tokens) or day not in days:
@@ -226,7 +226,7 @@ def imports(rows: list[dict], lines: list[dict]) -> dict:
             "new": len(new), "size": sum(bool(r["people"]) for r in new.values()), "sector": sum(bool(r["sector"]) for r in new.values()), "website": sum(bool(r["website"]) for r in new.values()), "person": sum(a in person for a in new)}
 
 
-NOT_COUNTED = ("counted", "silent", "to_sort", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history", "searchable", "person_keys", "jobs", "topics", "signal_topics", "sheet_now", "touched")                                              # these tables change without a new number on these pages
+NOT_COUNTED = ("counted", "silent", "to_sort", "to_read", "lines", "seen", "logos", "faces", "profiles", "touches", "letters", "plans", "watched", "history", "searchable", "person_keys", "jobs", "topics", "signal_topics", "sheet_now", "touched")                                              # these tables change without a new number on these pages
 
 
 def mark(db, today: dt.date | None = None) -> str:
