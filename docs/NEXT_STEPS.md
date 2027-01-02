@@ -157,3 +157,10 @@ Still to do, in this order:
 - For Pat to decide: emails outside the United Kingdom and Sweden (198 Ready companies have a checked address there), more than 10 address searches a day with treg, and when the paused campaigns start.
 - Career pages, blogs and websites of companies that we found, built on 1 January 2027 because Pat asked for it: the website that lemlist knows is saved after a look at its start page (log line `Sites`), and the Watcher follows 866 career pages and 381 blogs that it knew and did not read. **Done when** they were read for 4 days, and Pat looked at 10 signals that came from them.
 - Poor lists of people get longer by themselves since 1 January 2027, because Pat asked for it and the search is free: 3,692 companies with a signal have an empty role and were never looked up. **Done when** the log line `Finder` says `committees to fill: 0`, in about two weeks, because lemlist allows about 2,000 searches a day.
+
+## Large companies from public registers, 2 January 2027
+Built with tests, the merge is Pat's yes. `agents/registers.py` reads two free and open registers once a month: the gender pay gap file of the United Kingdom and the company register of Norway. Tried on a copy of the database: 309 companies from the first and 47 from the second would come in, 110 of them with a website. 621 others were left out because we have them, or a part of their group, and 2,264 because their code says nothing about their work (head offices, care, building, staffing).
+- The size is the lowest number of the band in the register, so it is never too high. The name of the person who signs the British report is not read.
+- Those without a website are looked up in lemlist by name (`LISTED` in `agents/firms.py`), after the companies that have a signal. That takes about 35 searches once.
+- They are not written into the Google Sheet: `origins` in `config/sheet.json` does not name them. Pat decides.
+- **Done when** the log line `Registers` says `uk added` and `norway added`, 200 of them have a website after a week, and 20 have a first signal after two weeks. Read 20 by hand: at most 2 may be a company that we had already.

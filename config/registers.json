@@ -1,0 +1,23 @@
+{
+  "about": "Large companies from open public registers (agents/registers.py), so that the Watcher can follow those that we miss. Free, no key. Only companies that fit by size and sector come in, never a public office, a firm that rents out people or one that sells what we sell. Pat's yes is the merge of the change that brought this file.",
+  "on": true,
+  "every_days": 30,
+  "about_every_days": "Both registers change slowly. Each is asked once in so many days.",
+  "most": 500,
+  "about_most": "The most companies that one visit to a register may add. More than that means that something in the register or in our rules changed, and then none comes in and the log says so.",
+  "origin": "found in a public register",
+  "registers": {
+    "uk": {"name": "Gender pay gap service, United Kingdom", "country": "United Kingdom", "address": "https://gender-pay-gap.service.gov.uk/viewing/download-data/{year}", "licence": "Open Government Licence v3.0", "sizes": {"1,000 to 4,999": 1000, "5,000 to 19,999": 5000, "20,000 or more": 20000}},
+    "norway": {"name": "Enhetsregisteret, Norway", "country": "Norway", "address": "https://data.brreg.no/enhetsregisteret/api/enheter?fraAntallAnsatte=1000&size=1000", "licence": "NLOD 2.0"}
+  },
+  "about_registers": "The people in the British list (ResponsiblePerson) are never read. sizes: the lowest number of each band, so that a size is never more than what the register says.",
+  "sectors": [
+    ["^641", "Banking"], ["^6(?:49|61|63)", "Financial Services"], ["^6(?:5|62)", "Insurance"], ["^4791", "E-commerce"], ["^4[567]", "Retail & Consumer"], ["^582|^62011", "Enterprise Software"], ["^(?:58|59|60|61)", "Telecom & Media"],
+    ["^21", "Healthcare & Pharma"], ["^(?:35|36|06|192)", "Energy & Utilities"], ["^(?:1\\d|2\\d|3[0-3])", "Industrial & Manufacturing"], ["^(?:49|50|51|52|53)", "Transport & Logistics"], ["^(?:55[123]|79)", "Travel & Hospitality"]
+  ],
+  "about_sectors": "The code of the register (SIC and NACE, digits only) and our sector. The first line that is true counts, and a company whose codes are not here does not come in: head offices and holdings say nothing about what they do.",
+  "not": "\\b(?:recruit\\w*|staffing|personnel|employment|resourcing|nhs|council|university|college|academ\\w*|school\\w*|trust|charity|housing|care homes?|healthcare|hospitals?|church|police|ministry|authority|contract services|facilities|outsourc\\w*|consult\\w*|temp\\w* staff|umbrella|payroll|cleaning|security services|kommune\\w*|sykehus\\w*|helse|universitet\\w*|bemanning\\w*|barnehage\\w*|omsorg\\w*|renhold\\w*|statens|transferor|transitional)\\b",
+  "hosts": "(?:^|\\.)(?:amazonaws|azureedge|cloudfront|sharepoint|shopify|bigcontent|prismic|scene7|gcs-web|homeflow-assets|windows|ctfassets|squarespace|wixstatic|wordpress|hubspot\\w*|issuu|dropbox|google\\w*|linkedin|cdn\\w*|pcdn|blob|gov)\\.",
+  "about_hosts": "Stores of files where many companies keep a report. They say nothing about who a company is. Any other address in the register does: a company whose report stands on the website of somebody else is a part of that group.",
+  "generic": ["first", "national", "british", "the", "royal", "city", "united", "general", "global", "international", "central", "northern", "southern", "western", "eastern", "north", "south", "west", "east", "great", "london", "scottish", "norsk", "norges", "norway", "new", "one", "direct", "premier", "alliance", "associated", "independent", "american", "european", "capital", "allied", "imperial", "universal"]
+}
