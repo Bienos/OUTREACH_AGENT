@@ -195,7 +195,7 @@ def look(web, a: dict) -> tuple[str, list[dict]]:
 
 
 def pick(db, today: dt.date) -> list[dict]:
-    """Companies that fit, with a website and without a job list that we read, or with a news page that never worked. A list that never held an advert is none. New ones first, then the ones with the best score."""
+    """Companies that fit, with a website and without a job list that we read, or with a news page that never worked. A list that never held an advert is none. New ones first, then the ones with the best score, then those without a reason yet, our main group first."""
     ago, tenders = lambda days: (today - dt.timedelta(days=days)).isoformat(), sorted(outreach.TENDERS)
     rows = db.execute(f"""select a.id, a.name, a.country, a.sector, a.people, a.website, a.origin, max(case when s.signal in ({','.join('?' * len(tenders))}) then null else s.points end) as points, max(o.score) as score
       from accounts a left join signals s on s.account_id = a.id left join outreach o on o.account_id = a.id where coalesce(a.website, '') <> '' and (not exists (select 1 from sources s where s.id = 'jobs:' || a.id and s.active = 1 and not {EMPTY}) or exists (select 1 from sources s where s.id = 'news:' || a.id and {EMPTY}))
@@ -203,9 +203,9 @@ def pick(db, today: dt.date) -> list[dict]:
     out = []
     for r in map(dict, rows):
         new, fits = str(r["origin"]).startswith("found"), enrich.target(r)[0]
-        if fits in ("yes", "check") or fits in ("low", "unknown") and new and r["points"] is not None or fits == "low" and r["score"] is not None:
-            out.append({**r, "new": new})
-    return sorted(out, key=lambda r: (not r["new"], -(r["score"] or 0), r["id"]))
+        if fits in CFG["look_at"] or fits == "unknown" and new and r["points"] is not None:
+            out.append({**r, "new": new, "fits": fits})
+    return sorted(out, key=lambda r: (not r["new"], -(r["score"] or 0), CFG["look_at"].index(r["fits"]) if r["fits"] in CFG["look_at"] else 99, r["id"]))
 
 
 BY_HAND = "switched off by hand"                        # the button on Searches (agents/desk.py)

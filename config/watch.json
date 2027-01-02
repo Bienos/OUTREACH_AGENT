@@ -3,6 +3,8 @@
   "on": true,
   "per_run": 120,
   "about_per_run": "So many companies in one run: new ones first, then those with a signal, then the rest of the companies that fit.",
+  "look_at": ["yes", "check", "low"],
+  "about_look_at": "Which companies are looked at, as in engine/enrich.py (target), the first ones first. low: in Europe, but smaller, in another sector or another country. Until 2 January 2027 those had to have a signal first, and without a look at their pages they never got one. Of 44 companies that nobody had looked at, 5 had a signal in their adverts that day.",
   "again_days": 90,
   "failed_days": 14,
   "about_again_days": "A company without a job list that we can read is looked at again after this time, because companies change their job system. failed_days: the same when its website did not open.",

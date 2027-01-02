@@ -2,6 +2,8 @@
 import datetime as dt
 import json
 import unittest
+from unittest import mock
+
 
 from agents import desk, careers, matcher, readers, scout, searcher, watcher
 from engine import alarm, dashboard
@@ -115,6 +117,38 @@ class Buttons(unittest.TestCase):
 
     def test_sources_that_are_off_do_not_count(self):
         before = sum(dashboard.places_now(self.d)["sources"].values()); self.press("off"); self.assertEqual(sum(dashboard.places_now(self.d)["sources"].values()), before - 1)
+
+
+class Arbeitnow(unittest.TestCase):
+    """A board that gives its adverts page by page. All companies here are invented."""
+    S = {"id": "arbeitnow", "name": "Arbeitnow", "reader": "arbeitnow", "address": "https://board.example/api", "country": "", "kind": "Job adverts", "account_id": None}
+    def ad(self, n, boss, text="At East Field Pay you build our platform.", title="Java Developer"): return {"slug": f"{boss}-{n}", "company_name": boss, "title": title, "description": f"<p>{text}</p>", "url": f"https://board.example/{n}", "created_at": 1798200000, "location": "Berlin"}
+    def web(self, *pages):
+        def get(url):
+            p = pages[int(url.split("page=")[1]) - 1]
+            if isinstance(p, Exception): raise p
+            return json.dumps({"data": p}).encode(), None
+        return mock.Mock(get=mock.Mock(side_effect=get))
+
+    def test_the_advert_says_the_name_of_the_company(self):
+        for name, text, want in (("Eastfieldpay", "At East Field Pay you build.", "East Field Pay"), ("Skdse", "We build software.", ""), ("Northmoor GmbH", "We build.", "Northmoor GmbH"), ("quillfeather", "Quillfeather is a bank.", "Quillfeather")): self.assertEqual(readers.full_name(name, text), want)
+
+    def test_several_adverts_of_one_employer_become_a_signal(self):
+        web = self.web([self.ad(n, "Eastfieldpay") for n in range(3)] + [self.ad(9, "Skdse", "We build software.")], []); items = readers.arbeitnow(web, self.S)
+        self.assertEqual({i["company"] for i in items}, {"East Field Pay"}); self.assertEqual(web.get.call_count, 2)
+        self.assertEqual([(x["company"], x["signal"]) for x in searcher.look(self.S, items, {}, dt.date(2026, 12, 29))[0]], [("East Field Pay", "Several open jobs")])
+        self.assertTrue(searcher.lists(self.S))
+
+    def test_slow_down_ends_the_visit_and_keeps_what_came(self):
+        web = self.web([self.ad(1, "Eastfieldpay")], readers.Refused("answered 429"), [self.ad(2, "Eastfieldpay")]); self.assertEqual(len(readers.arbeitnow(web, self.S)), 1); self.assertEqual(web.get.call_count, 2)
+        with self.assertRaises(readers.Refused): readers.arbeitnow(self.web(readers.Refused("answered 429")), self.S)
+
+
+class Words(unittest.TestCase):
+    def test_titles_and_german_words_that_were_missed(self):
+        for t in ("Staff Engineer", "VP Engineering", "Engineering Team Lead", "Scrum Master (m/w/d)", "Senior MLOps Engineer", "Back-End Engineer", "Penetration Tester"): self.assertTrue(searcher.is_tech(t), t)
+        for t in ("Staff Nurse", "Principal Civil Engineer", "Team Lead Sales"): self.assertFalse(searcher.is_tech(t), t)
+        for t, want in (("Du treibst die Modernisierung bestehender Anwendungen voran.", True), ("Gewachsene Systeme modernisieren.", True), ("Du betreust bestehende Kunden und Systeme.", False)): self.assertEqual(bool(searcher.in_body(searcher.J["old_system"], t)), want, t)
 
 
 class Boards(unittest.TestCase):

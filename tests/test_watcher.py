@@ -92,6 +92,11 @@ class Watching(unittest.TestCase):
         self.d.execute("update accounts set website = 'tide.example' where id = 'A3'"); self.d.execute("insert into outreach(account_id, state, score, line) values ('A3', 'Ready', 70, '{}')"); self.assertEqual([r["id"] for r in watcher.pick(self.d, DAY)], ["N1", "A3", "A1"]); self.d.execute("update accounts set website = '' where id = 'A3'")      # the best score comes next
         self.d.execute("update signals set signal = 'Open tender'"); self.assertEqual([r["id"] for r in watcher.pick(self.d, DAY)], ["A1"])                # a buyer of tenders that we know nothing about
 
+    def test_a_company_in_europe_is_looked_at_before_it_has_a_signal(self):
+        add = lambda i, land, sector, people: self.d.execute("insert into accounts(id, name, country, sector, people, website) values (?, ?, ?, ?, ?, ?)", (i, i, land, sector, people, f"{i.lower()}.example"))
+        add("L1", "France", "Banking", 400); add("L2", "Sweden", "Retail & Consumer", 300); add("B1", "Germany", "Banking", 9000); add("C1", "Germany", "Retail & Consumer", 9000); add("X1", "Japan", "Banking", 9000); add("X2", "Germany", "Banking", 20); self.d.commit()
+        got = [r["id"] for r in watcher.pick(self.d, DAY)]; self.assertEqual((got[0], [i for i in got if i[0] in "BCLX"]), ("N1", ["B1", "C1", "L1", "L2"]))          # our main group first, and nobody outside Europe or too small
+
     def test_what_is_found_is_read_by_the_searcher_from_then_on(self):
         n = watcher.run(self.d, DAY, Web(SITE)); self.assertEqual((n["companies"], n["job lists"], n["news feeds"], n["no answer"]), (2, 1, 1, 1))
         self.assertEqual(self.sources(), {"jobs:N1": ("greenhouse", "eastfield", 1, "Company jobs", "N1"), "news:N1": ("rss", "https://www.eastfield.example/feed.xml", 1, "Company news", "N1")})
